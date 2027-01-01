@@ -1,6 +1,7 @@
 import { fencedSpans, fenceReminder, GOOGLE_DATA_FENCE } from "@shared/outsideData";
 import { EARLIER_DELETED_NOTES } from "@shared/savedOutsideData";
 import { X_DATA_FENCE } from "@shared/x";
+import { READER_DATA_LABEL } from "../orchestrator/readerData";
 
 /**
  * Replacing the words from outside a saved record holds, once they are due
@@ -132,22 +133,29 @@ export function scrubText(text: string, rule: ScrubRule, cutAt: number): Scrubbe
   return { value: out + text.slice(from), replaced };
 }
 
+const inConversationOnly = (label: string) =>
+  `[${label} words from outside, kept only in the crewmate's conversation]`;
+
 /**
  * The text with every fenced span replaced, whatever its kind or age, for a
- * copy of a crewmate's steer that keeps none: its timeline line, and the
- * first mate's notice of news a parked task got (docs/automation.md, "A rule
- * that ends a hold"). The words stay only in the crewmate's conversation,
- * which the pass cleans.
+ * copy of a crewmate's steer that keeps none: the first mate's notice of news
+ * a parked task got (docs/automation.md, "A rule that ends a hold"). The
+ * words stay only in the crewmate's conversation, which the pass cleans.
  */
 export function withoutOutsideWords(text: string, at: number): string {
-  return scrubText(
-    text,
-    {
-      due: () => true,
-      note: (label) => `[${label} words from outside, kept only in the crewmate's conversation]`,
-    },
-    at,
-  ).value;
+  return scrubText(text, { due: () => true, note: inConversationOnly }, at).value;
+}
+
+/**
+ * A crewmate's steer as its timeline line keeps it (`TaskTurns.recordSteer`):
+ * each fenced span replaced as `withoutOutsideWords` does, but an unsafe data
+ * reader's, which stays between its marks. The record holds those words
+ * already, on the card or report they came from, and no pass ends them, and
+ * the person's Crewmate tab and Activity read this line.
+ */
+export function recordedSteerText(text: string, at: number): string {
+  const due = (label: string) => label !== READER_DATA_LABEL;
+  return scrubText(text, { due, note: inConversationOnly }, at).value;
 }
 
 /** Before the line that names a whole answer's fence, when it leads the opening mark. */

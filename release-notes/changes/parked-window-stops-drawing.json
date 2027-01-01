@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "parked-window-stops-drawing",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "The first mate and crew rest while the window is parked past the screen's edge",
+      "body": "On a Mac, a window manager such as AeroSpace puts a window away by pushing it past the corner of the screen and leaving a strip one point wide, and Infinitary went on drawing its animation there. The first mate, the crew and the sound button's moving bars now stop as soon as no screen shows more than such a strip, and move again as soon as the window is back.",
+      "noPicture": "The window is out of view while this takes effect, and nothing on screen looks different.",
+      "noDocsSite": "The docs site does not describe when the animation rests.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -24,6 +24,7 @@ import { atUtilityQos } from "../utilityQos";
 import { arriveNeeds } from "./arriving";
 import { repairHandedOver, repairNeeds } from "./handOverRepair";
 import { joinNeeds } from "./joinHere";
+import { keptFilesNeed } from "./leavingKeptFiles";
 import { signInsNeed } from "./leavingSignIns";
 import { cleansSetAside } from "./outsideWordsSetAside";
 import { pendingNeeds } from "./pendingMove";
@@ -58,7 +59,7 @@ export type SetAsideHost = {
  * Whether anything may still read `move`'s set-aside folder or put it back:
  * a join or an arrive that can still be undone, a move whose destination has
  * not answered, clones a working copy may still lack objects of, or sign-ins
- * the computer it left has not taken yet. Each owner says its own part. Once
+ * or kept working files the computer it left has not taken yet. Each owner says its own part. Once
  * none does, none will again: every later move or join names a folder of its own.
  */
 export async function setAsideNeeded(
@@ -72,7 +73,8 @@ export async function setAsideNeeded(
     repairNeeds(homeData, move) ||
     (await joinNeeds(homeData, move)) ||
     (await arriveNeeds(workDir, move)) ||
-    (await signInsNeed(workDir, move, homeKey))
+    (await signInsNeed(workDir, move, homeKey)) ||
+    (await keptFilesNeed(workDir, move, homeKey))
   );
 }
 

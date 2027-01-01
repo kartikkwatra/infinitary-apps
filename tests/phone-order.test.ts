@@ -227,7 +227,7 @@ describe("the release order between the phone and the desktop app", () => {
       () => Response.json(jobs),
     );
     await expect(blip.read()).resolves.toEqual(jobs);
-    expect(blip.asked).toEqual(Array(3).fill(`https://api.github.com${path}`));
+    expect(blip.asked).toEqual(new Array(3).fill(`https://api.github.com${path}`));
     expect(blip.waits).toEqual([
       `GitHub gave HTTP 502 for ${path} after 0s; it is not answering, so the read is tried again in ${GITHUB_PATIENCE.pauseMs / 1000}s.`,
       `GitHub gave no answer (fetch failed) for ${path} after ${GITHUB_PATIENCE.pauseMs / 1000}s; it is not answering, so the read is tried again in ${GITHUB_PATIENCE.pauseMs / 1000}s.`,
@@ -307,12 +307,20 @@ describe("the release order between the phone and the desktop app", () => {
           internal: { result: "success" },
         },
       });
-    const internalJob = names({ version: "0.1.0", move: "none" }, "upload").find((name) =>
-      name.endsWith(PLAY_INTERNAL_JOB),
-    ) as string;
-    const moveJob = names({ version: "0.1.0", move: "production", build: "3" }, "production").find(
-      (name) => name.endsWith("Publish the listing and move the build"),
-    ) as string;
+    const jobNamed = (shown: string[], purpose: string) => {
+      const name = shown.find((each) => each.endsWith(purpose));
+      if (!name)
+        throw new Error(`android-release.yml shows no job "${purpose}": ${shown.join(", ")}`);
+      return name;
+    };
+    const internalJob = jobNamed(
+      names({ version: "0.1.0", move: "none" }, "upload"),
+      PLAY_INTERNAL_JOB,
+    );
+    const moveJob = jobNamed(
+      names({ version: "0.1.0", move: "production", build: "3" }, "production"),
+      "Move the build",
+    );
     // android-release.yml's runs as GitHub lists them, newest first, titled by its run-name.
     const androidRuns = [
       run(
@@ -348,6 +356,29 @@ describe("the release order between the phone and the desktop app", () => {
       );
       expect(builds).toEqual([{ build: "3", source: "e".repeat(40) }]);
       expect(await playInternalBuilds(androidRuns, jobs([]))).toEqual([]);
+    });
+
+    // The approved plan for how an Android build reaches everyone: a crashed build's replacement is built off main,
+    // so its contract is its own source's, while its upload run's commit is main's newest.
+    it("reads a replacement's own source, not the main its upload ran from", async () => {
+      const source = "337aa8c4197769eafec54dc2a119a949bd1fb5bc";
+      const title = workflowString(
+        (loadYamlFile(".github/workflows/android-release.yml") as { "run-name": string })[
+          "run-name"
+        ],
+        { inputs: { version: "0.1.2", move: "none", hand_upload: false, source } },
+      );
+      const replacement = run(42100000006, 6, "a".repeat(40), title);
+      const runs = [replacement, ...androidRuns];
+      const passes = async (one: { id: number }) =>
+        one.id === replacement.id
+          ? [{ name: internalJob, status: "completed", conclusion: "success" }]
+          : [];
+      expect(await playInternalBuilds(runs, passes)).toEqual([{ build: "6", source }]);
+      const live = [release("6 (0.1.2)", [6], "RELEASE_LIFECYCLE_STATE_PUBLISHED")];
+      expect(playLiveBuilds(live, runs)).toEqual([{ build: "6", source }]);
+      expect(androidStableOrder(live, runs, (built) => built === source, 7).waits).toBe(false);
+      expect(androidStableOrder(live, runs, (built) => built !== source, 7).waits).toBe(true);
     });
 
     // Formal verification, a bounded check: every list of up to four runs, each an upload, a hand upload or a move

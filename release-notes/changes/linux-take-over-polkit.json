@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "linux-take-over-polkit",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Take over works on Linux",
+      "body": "A Linux computer that keeps a copy of your first mate can now take over while the computer it lives on is out of reach. Take over asks for your password through the system's own dialog, as Secrets does, instead of refusing in words about Touch ID. Where the system cannot ask, as from the AppImage, it says which install and session can. The Linux password dialog now reads \"Confirm the request shown in Infinitary\" for every confirmation, Secrets included.",
+      "noPicture": "Only a few words of the Take over question change on Linux; the rest is the system's own password dialog.",
+      "docsSite": [
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

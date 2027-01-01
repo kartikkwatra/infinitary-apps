@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HERE } from "./deviceNames";
+import { FACT_GAP } from "./factGap";
 import { englishOf, said } from "./i18n/said";
 import { AUTOMATIC_COMPUTER } from "./placement";
 import {
@@ -10,6 +11,7 @@ import {
   repoSetupSpecSchema,
 } from "./repos";
 import { rigorSchema } from "./rigor";
+import { CLOUD } from "./runsIn";
 import { devicePlace } from "./signIns";
 import {
   AUTONOMY_SWITCH_NAME,
@@ -232,7 +234,7 @@ export const SETUP_CARD_WORDS = {
   key: "Task key",
   /** The fact naming the project a repository joins, and its key. */
   project: "Project",
-  projectFact: (name: string, key: string) => `${name} · ${key}`,
+  projectFact: (name: string, key: string) => `${name}${FACT_GAP}${key}`,
 } as const;
 
 /** How the captain answered a setup card, as Firstmate hears it once. */
@@ -250,7 +252,13 @@ export function setupSettingsWords(
   repo: RepoView,
   devices: Parameters<typeof devicePlace>[0],
 ): string {
-  const where = repo.runsOn ? devicePlace(devices, repo.runsOn).where : `on ${HERE.this}`;
+  const where =
+    repo.runsOn === CLOUD
+      ? // i18n-exempt: told only to the first mate, whose text stays English
+        "in a cloud sandbox"
+      : repo.runsOn
+        ? devicePlace(devices, repo.runsOn).where
+        : `on ${HERE.this}`;
   return [
     `changes go as ${PROJECT_DELIVERY_WORDS[repo.delivery]} (${repo.delivery})`,
     repo.autonomy

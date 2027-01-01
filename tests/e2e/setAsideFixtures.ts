@@ -1,5 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { ARRIVING_FILE, type Arriving } from "../../src/core/homeMove/arrivingState";
+import { HOME_ARRIVING_DIR } from "../../src/core/homeMove/record";
 
 /**
  * Folders finished moves left under `moved-away/` in the first mate's own
@@ -8,6 +10,7 @@ import { dirname, join } from "node:path";
  * which each line of Settings' row opens with.
  * @journey-area src/core/homeMove/setAside.ts
  * @journey-area src/core/homeMove/setAsideHome.ts
+ * @journey-area src/core/homeMove/arrivingState.ts
  */
 
 const MIB = 1024 * 1024;
@@ -37,4 +40,11 @@ export function seedSetAside(userDataDir: string): { joined: string; returned: s
     JSON.stringify({ version: 1, devices: {}, own: SET_ASIDE_COMPUTER }),
   );
   return { joined, returned };
+}
+
+/** Writes how far a move to this computer went, as its work service keeps it, and answers the file. */
+export function writeArriving(userDataDir: string, move: string, state: Arriving): string {
+  const file = join(userDataDir, "work", HOME_ARRIVING_DIR, move, ARRIVING_FILE);
+  put(file, `${JSON.stringify(state)}\n`);
+  return file;
 }

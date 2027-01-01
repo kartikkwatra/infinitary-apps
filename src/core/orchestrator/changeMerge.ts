@@ -18,7 +18,7 @@ import {
 import { type PullReview, reviewHolds, reviewWho } from "@shared/pullReview";
 import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repos";
 import { branchWorkGoesInto, resolvedWorkBranch } from "@shared/workingBranch";
-import { appTool, seatWords } from "../axi/appToolWords";
+import { appTool, inSeatCommands } from "../axi/appToolWords";
 import {
   BATCH_WAITING_WORDS,
   type Forge,
@@ -34,6 +34,7 @@ import {
   whichIs,
 } from "../forge";
 import { wayToSend } from "../forge/mergeWays";
+import { failureWithBlock } from "../forge/projectBlocks";
 import { type MergeSend, sendMerge } from "../forge/sendMerge";
 import { currentChange, storyNumberOf } from "../storage/changeProjection";
 import { mergeResult } from "../storage/mergeReceipt";
@@ -79,6 +80,7 @@ import {
   reasonOf,
   withdrawnOutcome,
 } from "./mergeOutcome";
+import { goesElsewhere, isOwnRequest, mergeElsewhereWords } from "./otherBranch";
 import { approveOnce } from "./outsideApproval";
 import {
   pinnedRequestRepo,
@@ -217,7 +219,7 @@ function greenApartFromConflict(delivery: Parameters<typeof currentCheckStatus>[
 
 function storyHeld(caught: unknown): never {
   const message = caught instanceof Error ? caught.message : String(caught);
-  throw new Error(`${message} ${seatWords(softHoldWords("story", "firstmate"))}`);
+  throw new Error(`${message} ${inSeatCommands(softHoldWords("story", "firstmate"))}`);
 }
 
 /**
@@ -375,6 +377,17 @@ export class ChangeMerge {
         };
       }
     }
+    // Every merge reads where the task's own request goes, a project that merges by itself included:
+    // the host can move an open request onto another branch after it was approved.
+    const task = this.options.tasks.get(taskId);
+    const elsewhere =
+      task && checked && !target?.repoId && isOwnRequest(task, checked.change)
+        ? goesElsewhere(task, { ...checked.change, head: checked.change.headSha })
+        : undefined;
+    if (checked && elsewhere) {
+      const words = mergeElsewhereWords(elsewhere, checked.forge.label(checked.change));
+      return { ok: false, text: inSeatCommands(words.text), ...reasonOf(words.said) };
+    }
     // Every merge reads it, an unapproved one sent on the captain's words included.
     const unpushed =
       checked && (await this.unpushedPast(taskId, guard?.head ?? checked.change.headSha, guard));
@@ -420,6 +433,18 @@ export class ChangeMerge {
         : undefined;
     if (sent === "sent") return this.mergeOnce(taskId, guard, boundary, settle, previousSend);
     if (sent) return sent;
+    // An approval the project asks for is read before every merge, the
+    // captain's own click included, since the host may hold nothing for it, or
+    // let an administrator's sign-in past the review it requires;
+    // one that said to merge without it goes to the host as before.
+    const readsFirst =
+      guard?.unattended ||
+      boundary?.unattended ||
+      settle ||
+      checked?.forge.mergeNamesNoVersion ||
+      (checked?.change.number !== undefined &&
+        !guard?.withoutApproval &&
+        this.context.needsProjectReview(taskId, guard?.prNumber ?? checked.change.number));
     // Actual check results are a soft hold: the captain's override on
     // the checks passes them at the version it covers. GitHub's own rules
     // still decide whether it merges.
@@ -443,12 +468,7 @@ export class ChangeMerge {
     // while it conflicts (#544). The captain's own click with checks
     // otherwise passed still goes to the host, whose refusal names the
     // conflict in its own words.
-    if (
-      checked &&
-      status.conflict &&
-      (guard?.unattended || boundary?.unattended || settle || checked.forge.mergeNamesNoVersion)
-    )
-      return conflictStop(checked.forge, status.text);
+    if (checked && status.conflict && readsFirst) return conflictStop(checked.forge, status.text);
     const green =
       reading?.overall === "green" ||
       (checked !== undefined &&
@@ -466,7 +486,7 @@ export class ChangeMerge {
       const reason = englishOf(plainSaid);
       return {
         ok: false,
-        text: `Cannot merge yet - ${reason}. ${status.text}${unfinished ? ` ${seatWords(softHoldWords("checks", "firstmate"))}` : ""}`,
+        text: `Cannot merge yet - ${reason}. ${status.text}${unfinished ? ` ${inSeatCommands(softHoldWords("checks", "firstmate"))}` : ""}`,
         notGreen: true,
         ...(guard ? { stop: "checks" as const } : {}),
         plain: reason,
@@ -520,10 +540,7 @@ export class ChangeMerge {
       // A host whose merge names no version is read this way on every merge,
       // the captain's own click included: its merge would not hold to the
       // version or, for an owner's sign-in, to the branch's rules.
-      if (
-        hasChangeRequests(forge.kind) &&
-        (guard?.unattended || boundary?.unattended || settle || forge.mergeNamesNoVersion)
-      ) {
+      if (hasChangeRequests(forge.kind) && readsFirst) {
         if (change.number === undefined)
           return {
             ok: false,
@@ -533,7 +550,7 @@ export class ChangeMerge {
         const number = guard?.prNumber ?? change.number;
         const head = guard?.head ?? change.headSha;
         const { pull } = await readDecided(
-          () => this.context.pullOf(forge, number),
+          () => this.context.readPull(taskId, forge, number),
           head,
           settle ? UNDECIDED_REREAD_MS : [],
         );
@@ -542,7 +559,12 @@ export class ChangeMerge {
         if (pull.merged) return alreadyMerged(forge, pull, head, previousAttempt());
         this.checks.observeReview(taskId, pull);
         const kept = this.options.tasks.get(taskId)?.delivery?.pullReview;
-        const held = readinessStop(forge, pull, { head }, kept);
+        const held = readinessStop(
+          forge,
+          pull,
+          { head, ...(guard?.withoutApproval ? { withoutApproval: true } : {}) },
+          kept,
+        );
         if (held) return held;
       }
       // The review this merge's own checks read just now, not the one the card
@@ -550,7 +572,9 @@ export class ChangeMerge {
       // it, so an approval since, or a read the host could not answer, gives
       // the plain line (INF-8780 f18).
       const skippedReview =
-        reviewHolds(checked.review) && checked.review?.signInMaySkip ? checked.review : undefined;
+        reviewHolds(checked.review) && checked.review?.signInMaySkip && !checked.review.projectRule
+          ? checked.review
+          : undefined;
       // The change's saved story, the same way a continuing merge reads it.
       // A saved-story card names no review: its ordinary merge still reads
       // the selected fork by number and uses the crew's title, not the
@@ -653,7 +677,7 @@ export class ChangeMerge {
         };
       return withdrawnOutcome(caught.refusal ?? caught.held ?? caught.message);
     }
-    const message = caught instanceof Error ? caught.message : String(caught);
+    const message = await failureWithBlock(forge, caught);
     const repoId = this.options.tasks.get(taskId)?.repoId;
 
     const stop = guard ? await this.refusalStop(forge, guard, caught, message, taskId) : undefined;
@@ -792,7 +816,7 @@ export class ChangeMerge {
         await tryEarly(entry, taskId, repo, located, checked.change, guard, boundary);
       return {
         ok: false,
-        text: `Cannot merge yet - ${reason}. ${status.text}${unfinished ? ` ${seatWords(softHoldWords("checks", "firstmate"))}` : ""}`,
+        text: `Cannot merge yet - ${reason}. ${status.text}${unfinished ? ` ${inSeatCommands(softHoldWords("checks", "firstmate"))}` : ""}`,
         notGreen: true,
         stop: "checks",
         plain: reason,
@@ -904,7 +928,7 @@ export class ChangeMerge {
         stop: "queue",
       };
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : String(caught);
+      const message = await failureWithBlock(forge, caught);
       return {
         ok: false,
         text: `Cannot merge: ${message}`,
@@ -1502,7 +1526,10 @@ export class ChangeMerge {
     if (
       outcome.ok ||
       (outcome.stop !== "protected" && outcome.stop !== "review") ||
-      guard?.prNumber === undefined
+      guard?.prNumber === undefined ||
+      // Only a host's rules can be skipped there; the project's own have their button.
+      (outcome.stop === "review" &&
+        this.options.tasks.get(taskId)?.delivery?.pullReview?.projectRule)
     )
       return outcome;
     const skip = await this.protectedSkip(taskId, guard.prNumber, guard.head, on);
@@ -1574,7 +1601,10 @@ export class ChangeMerge {
     }
     try {
       if (guard.prNumber !== undefined) {
-        const pull = await this.context.pullOf(forge, guard.prNumber);
+        const pull =
+          taskId === undefined
+            ? await this.context.pullOf(forge, guard.prNumber)
+            : await this.context.readPull(taskId, forge, guard.prNumber);
         if (taskId !== undefined) this.checks.observeReview(taskId, pull);
         const kept =
           taskId === undefined ? undefined : this.options.tasks.get(taskId)?.delivery?.pullReview;
@@ -1648,7 +1678,8 @@ export class ChangeMerge {
    * Discard's counterpart to merge: best-effort close of the task's open
    * change where the project lives without putting it in, so an abandoned
    * task never leaves one open behind it. Every "nothing to do" edge (no
-   * branch, no change on the record, local-only, the folder already gone,
+   * branch, no change on the record, local-only with no pull request kept
+   * from before its delivery moved, the folder already gone,
    * no open change) is silent success; only a forge failure once a change
    * is found is reported. A task that never opened a change asks the host
    * nothing at all: its record is where the host learns of one
@@ -1664,7 +1695,7 @@ export class ChangeMerge {
       return { ok: true, text: "" };
     }
     // The task's own branch: a change it opened elsewhere stays as it is.
-    const located = this.context.locate(record.id, "check", "own");
+    const located = this.context.locate(record.id, "close", "own");
     if ("said" in located) return { ok: true, text: "" };
     const { forge, branch } = located;
     try {

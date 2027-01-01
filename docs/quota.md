@@ -14,7 +14,14 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
     A 401 - and only a 401, never a 403, which is also how a WAF refuses - makes `fetchOneAccount` (`src/core/quota/fetchQuota.ts`) ask `AccountBackend.renew` (`vendor_rejected`), then retry once after an observed credential change.
     A Claude rejection the renewal did not fix is then held until a release fact ("A rejected sign-in is held" below).
     Claude sessions renew their own sign-in; health reads the modification-date-cached store without a client status poll or an advance renewal.
-    Only after a rejection, with no live session and the store slot free, `ClaudeAuthBackend.renew` starts the installed client idle in the account's folder, asks its own usage read once (the client refreshes its saved sign-in before sending it; no model turn), closes it and rereads the store; only a changed saved sign-in counts as renewal (`docs/claude-renew-probe.md`).
+    Only after a rejection,
+    with no live session and the store slot free,
+    `ClaudeAuthBackend.renew` starts the installed client idle in the account's folder,
+    asks its own usage read once (the client refreshes its saved sign-in with it,
+    except one refused before its expiry where the person turned off nonessential traffic;
+    no model turn),
+    closes it and rereads the store;
+    only a changed saved sign-in counts as renewal (`docs/claude-renew-probe.md`).
     While the rejection is held, that renewal runs again on the hold's timer ("A rejected sign-in is held" below).
     It runs no fallback command and never speaks Anthropic OAuth.
     Pi accounts keep their existing proactive health policy and resolve-is-renewal: `getAuth` already refreshed.
@@ -74,6 +81,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   This runs no model turn and needs the same exclusive store lease as renewal.
   Both routes keep the sensor’s normal schedule and explicit refresh.
   If only the client can read and it is busy, missing or gives no usable answer, there is no fresh reading and no fallback to a permission dialog.
+  A person who turned off the client's nonessential traffic gets no usable answer from it (`docs/claude-client.md`, "What a person turned off").
   On an attended Mac’s own request and on other systems, `src/core/claude/claudeQuota.ts` reads each account's own login live (`.credentials.json` in the account's Claude Code folder, else that folder's Keychain item by its exact name - presence-probe first): `Claude Code-credentials-` and the first eight hex digits of the folder path's SHA-256 for an account's own folder, the bare `Claude Code-credentials` for the Terminal's `~/.claude`, which an account connected before each account had its own folder still uses (`docs/claude-client.md`, "Each Claude account's own folder").
   What it reads never leaves the computer except the token's own request to Anthropic: the folder's `.claude.json` (`~/.claude.json` for the Terminal's) email, account ID and organization ID only label the account, and `docs/sharing.md`, "What the app reads and never sends", is the promise.
   The item is found under whatever account the client keyed it on: the client names it after `USER`, but it runs on Bun, which names an unset `USER` `unknown` where the app would name the real user.
@@ -92,7 +100,12 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
 ## Keeping the Claude reading current
 
 - Health, allowance, identity and login ownership use `readClaudeStore`: one `present`, `absent` or `unreadable` result carrying the access token, advisory expiry and current identity from Claude Code's config.
-  A token command set up for Claude Code comes first: while one is set, health is that access, the allowance is not measured unless the person set an allowance reader ("An allowance reader"), and the store is not read for it (`docs/claude-client.md`, "Access a company set up").
+  A token command or an address's own key set up for Claude Code comes first:
+  while one is set,
+  health is that access,
+  the allowance is not measured unless the person set an allowance reader ("An allowance reader"),
+  and the store is not read for it (`docs/claude-client.md`,
+  "Access a company set up").
   File credentials and the account config are cached by modification date; a Keychain value is cached only when the item reports its modification date, and is invalidated by a changed item or config.
   Access expiry alone does not discard a cached value, and concurrent equivalent reads share their work.
   A local Retry that may ask for permission and the reads around the idle renewal bypass the value cache; an explicit permission request never joins a silent read.
@@ -248,7 +261,13 @@ The home turns the period's estimated spend into a reading in an allowance reade
   A budget counts only priced replies, so a custom connection needs a price or Free on every model before it takes one (`budgetCounts`): the sheet and the Edit form name each model with neither and save nothing, and `HomeQuota.setBudget` refuses the same.
   A connection whose models are all Free has nothing to count and takes no budget; it stays after subscriptions, as a model no allowance is read for (`docs/routing.md`).
 - **The reading** (`budgetRow` in `src/core/quota/budgetRows.ts`, `budgetReading`).
-  Each allowance refresh reads the period's records from its start to now: a month budget through the month line's own read, which adds only the records written since the last refresh (`UsageStore.monthlySpend`, `docs/usage.md`, "A pay-per-use account's month"), and a day or week budget through the same sum over its period (`UsageStore.spendBetween`), adding the records booked under the account's copies on computers that run work, so one budget counts the connection's turns on every computer.
+  Each read takes the period's records from its start to now,
+  through the month line's own read (`UsageStore.monthlySpend`,
+  and `spendBetween` for a day or a week;
+  `docs/usage.md`,
+  "A pay-per-use account's month"),
+  which adds only the records written since the last one.
+  It adds the records booked under the account's copies on computers that run work, so one budget counts the connection's turns on every computer.
   The row is `ok`, measured now, with one window `budget` that bounds the whole account: left is the budget less the spend as a percent, from 100 down to 0, resetting at the period's end, and its `budget` field carries the amount, the period, the spend and whether it is `partial`.
   Missing spend is never zero.
   A period with records none of which is priced gives no reading, so the account ranks as one no allowance is read for; records with no price or no token counts beside priced ones keep the sum a lower bound, and the row says so.
@@ -256,16 +275,63 @@ The home turns the period's estimated spend into a reading in an allowance reade
 - **Routing.**
   With a reading, the account's models join the home's quota catalog as a reader's do (`readerCustomModels`, `allowanceRowProviderOf`), and routing weighs them as measured: behind an even pace to the period's end they rank ahead, past it they yield (`docs/routing.md`, "Models no allowance is read for").
   OpenRouter and Amazon Bedrock list each model once for all of a provider's accounts, so their models are measured only while every enabled account of the provider on the home has a budget reading (`payPerUseAccounts` in `buildModelsCatalog`); until then an account without one ranks exactly as one no allowance is read for.
-  At nothing left, the home records `no_headroom` on the account until the period's end, held as any spent allowance is ("The cut-off on the account"); a later reading with more left ends it (`AccountVault.noteReading`), and a Save that raises or removes the budget ends a hold the old budget set at once (`AccountVault.setBudget`), since a removed budget gives no reading.
   A copy of a home connection on a computer that runs work is routed there by the home's budget row, laid on the copy where that computer reads no row of its own (`withBudgetRows`, through `DeviceSignIns`' and Automatic placement's `laid`).
-  A spent budget lays the home's own hold, with the moment it began, on the copy's account there until the period's end (`withBudgetRows`), since work placed there reads the copy's cut-off, so a task there waits or stops at a safe point as one on the home does, and the first mate hears of the hold once.
+  A spent budget lays the home's own hold,
+  with the moment it began,
+  on the copy's account there until the period's end,
+  whether or not the home's row has been read since a Save (`withBudgetRows`),
+  since work placed there reads the copy's cut-off,
+  so a task there waits or stops at a safe point as one on the home does,
+  and the first mate hears of the hold once.
+- **When it is compared.**
+  One comparison (`compareBudgets` in `homeQuota.ts`) runs as each reply's cost is recorded,
+  the first mate's and every crewmate's (`HomeQuota.noteSpend`,
+  which the usage ledger's owner calls),
+  at each allowance refresh,
+  as a budget is saved,
+  and as any other hold on the account ends,
+  since an account holds one cut-off at a time and a lost sign-in takes the place of its budget's.
+  A reply's cost is known only once the reply ends, so the reply that spends the budget, and any other request already sent on the account by then, still counts past it.
+- **The hold.**
+  At nothing left, the home records `no_headroom` on the account until the period's end, with the budget that set it (`CutOff.budget`).
+  It stops the account's work as "An account that takes no turn" says: a running crewmate stops at its next safe point and carries on once the hold ends, and the first mate finishes its running turn.
+  Only the period's end, an allowance reader added to the connection, or a Save that raises or removes the budget or changes its period (`AccountVault.setBudget`), ends it.
+  A reading with more left does not:
+  spend only grows within a period,
+  so a lower sum is one that misses replies,
+  such as those of a computer out of reach since the app started.
+  A provider's own refusal,
+  a replaced key,
+  credits and Keep going on credits do not,
+  and neither does Try again (`AccountVault.tryPastSpent`):
+  no provider refuses a request for the person's own budget,
+  so nothing would stop the spending again.
+- **What the hold says.**
+  The first mate's pause card names the account,
+  the budget's amount and its reset,
+  and offers Raise the budget,
+  which opens the account's budget sheet (`budgetSheetItem`),
+  and Wait for the reset,
+  with a move to another provider beside them when one can serve.
+  The Activity line,
+  the waiting line under a crewmate's card,
+  the task's own waits,
+  the line of a task that moved off the account or waits on another computer's,
+  and the first mate's own notice name the budget the same way.
+  Each saved budget stands on the record with its amount and period, and only a removed one as removed (`accountTrail`).
 - **A reader wins.**
   A custom connection with an allowance reader takes no budget: its reader's reading is its row, and a saved budget waits unused until the reader is removed.
 - **Where it shows.**
   The row and the connection's block draw the budget's window and say what it spent of the amount this period, with partial words when it is a lower bound, or that no priced reply counts yet (`BudgetLine`).
   Why this model names the budget beside the candidate it read (`ModelChoice` candidates' `budget`), and the spent-start card says which provider's budget is used up and when it resets (`SpentAllowance.budgets`, `docs/routing.md`, "A start a spent allowance stops").
 - **Tests.**
-  `budget.bounded.test.ts` checks every combination of records, priced, unpriced and uncounted counts up to a bound and every day across two years in five time zones for each period; `budgetRows.test.ts` and `homeQuota.budget.integration.test.ts` check the row, its copies and the hold.
+  `budget.bounded.test.ts` checks every combination of records,
+  priced,
+  unpriced and uncounted counts up to a bound and every day across two years in five time zones for each period;
+  `budgetHold.bounded.test.ts` checks that the account is held exactly while its budget is spent,
+  over every order of up to three events;
+  `budgetRows.test.ts` and `homeQuota.budget.integration.test.ts` check the row,
+  its copies and the hold a recorded reply sets.
 
 ## Typed cut-offs
 
@@ -307,11 +373,20 @@ Three product-neutral classes ride `turn_failed.cutOff` (`src/shared/events.ts`)
 Whether a turn failed is the result's to say (`is_error`, or a subtype other than `success`); only the turn's own assistant messages count, never a subagent's (`parent_tool_use_id` set), whose error the main agent may have recovered from.
 Every other failure (`overloaded`, `server_error`, `unknown`, `max_output_tokens`, `invalid_request`, `model_not_found`, and the `error_*` results) is an ordinary failed turn with the honest retry.
 A turn that answered is `ok` whatever its pushed reading said, and so is a turn the client cut short for a steer or an interrupt (`terminal_reason` `aborted_*`) with no API error behind it.
+A 401 on a subscription sent through an address Claude Code's settings name also says so (`CutOff.gateway`),
+since the address itself may have refused ([an address that refuses](claude-client.md#an-address-that-refuses)).
 When one turn carries several signals the sign-in wins, then a refusal, then a spent allowance.
 A backend declares which kind of failure it reports (`ControlProfile.failureSignals`: `typed` for Claude, `text` for Pi); a typed backend's failure without a class is never read as a sign-in.
 The record keeps the class: `TaskService.turns.recordTurnFailure` stores `failureSignals: "typed"` and the `cutOff` beside the words (a typed backend's fatal close, `TaskClosing.closeRecord`, stores `failureSignals: "typed"` too, with no class: a session that exits is a session failure), and the feed line and the stall card read it back through `typedFailureOf`, so `plainProblem` picks the line by class (`signed_out` the sign-in line, `no_headroom` the allowance line, `refused` the plain fallback until it has its own) and never runs its sign-in, allowance or slow-down word rules over a typed failure.
 A typed `signed_out` takes the crewmate's sign-in path (`CrewTurns.turnComplete`); `no_headroom` and `refused` take the provider-failure path, and the account's fact - or, for a hold on one model, that model's - then holds the lane (`docs/inbox.md`, "A lane on a withheld account").
-A Pi failure is prose, with one typed exception: xAI's `402` (credits spent) is read from where Pi's error puts the status, `xai API error (402): ...` or `402: ...`, never from its words, and only for xAI (`isOutOfCreditsRefusal`, with the session's provider; another provider's 402 can be about one oversized request).
+A Pi failure is prose, with two typed exceptions.
+OpenRouter's `402` and `403` are named from its documented fields ("A limit set at OpenRouter" below),
+and xAI's `402` (credits spent) is read from where Pi's error puts the status,
+`xai API error (402): ...` or `402: ...`,
+never from its words,
+and only for xAI (`isOutOfCreditsRefusal`,
+with the session's provider;
+another provider's 402 can be about one oversized request).
 `piEvents` types it as `no_headroom` with no reset, and the protocol's `refusal` stop, which the Antigravity program does not send, would report the same shape; the host fills the reset where the hold is recorded (`recordCutOff` in `src/core/quota/spentAllowance.ts`, through `recordOwnCutOff` in `src/core/accounts/ownAccounts.ts` on every computer), from the limiting window of that sign-in's latest reading on the computer where the refusal happened (for Antigravity, the lowest of its groups' weekly windows).
 A refusal with no reset to hold against stays an ordinary failed turn, retried as before.
 On this Mac the hold also lays a `rejected` reading over that window, the way Claude's refusal is laid over its meter, so the sign-in reads 0% left until the reset and routing skips it; `servesThere` already skips a held sign-in on a computer.
@@ -338,13 +413,24 @@ The fact lives on the account's registry row (`cutOff`, additive: a row an older
   The vault's `health()` lays a standing `refused` or `signed_out` over the backend's reading as `degraded` with that reason, so the account stays connected - only proof shows "sign in again" - but serves nothing.
   A proven sign-out still reads as one, and a missing client keeps its own sentence.
   The routing pool (`availableModelsByAccount`), the flagship's eligibility (`Flagship.isEligible` through `servesSync`) and account selection (`selectAccount`, whose `account` row says `skipped <label>: withheld (<reason>)`, and names a withheld account of another provider too, since routing never reached it) read the same predicate.
-  Crew delivery holds a lane while a typed cut-off stands on its account - the fact itself, a spent allowance included - and leaves every other not-serving reason to fail its turn as before (`docs/inbox.md`, "A lane on a withheld account").
+  Crew delivery holds a lane while a typed cut-off stands on its account - the fact itself,
+  a spent allowance included - or while the account takes no turn by its own switches or reading ("An account that takes no turn" below),
+  and leaves every other not-serving reason to fail its turn as before (`docs/inbox.md`,
+  "A lane on a withheld account").
 - **A spent allowance withholds nothing.**
   Its predicate is headroom: a pushed `rejected` reading is a zero window until its reset, even for the sensed Claude row (`withRejectedReadings`, laid over each sensed row by `createQuotaFetcher`'s `overlay`; a reading that flips to or from `rejected` refreshes the snapshot at once).
   The row the sensor measured keeps its other windows; a row it could not measure carries only the refusal; `auth_required` is left standing.
   Only a `rejected` reading's reset is trusted (rows from before migration 51 held seconds).
-  The vault still records `no_headroom` with its reset for the lane and seat phases, and holds none with no reset named, since nothing could clear it.
-  When the captain's Try again ends the hold, the home's quota wiring ends the account's `rejected` readings with it (`AccountVault.onCutOffChange` in `src/core/quota/homeQuota.ts`, only while the account goes by its answers), so the seat, the crew lanes and the meter never read two answers.
+  The vault still records `no_headroom` with its reset for the lane and seat phases,
+  and holds none with no reset named,
+  since nothing could clear it;
+  a limit set at OpenRouter is the one exception ("A limit set at OpenRouter" below).
+  When the captain's Try again ends the hold,
+  the home's quota wiring ends the account's `rejected` readings with it (`AccountVault.onCutOffChange` in `src/core/quota/homeQuota.ts`,
+  only while the account goes by its answers),
+  so none of the seat,
+  the crew lanes and the meter still reads that refusal;
+  crew work then waits by the account's own reading alone ("An account that takes no turn" below).
   Every other way a hold ends keeps its own way with the readings: a reset ends each at its own reset, a reading with more left ends them, credits serve past them, and another login forgets them.
 - **A hold on one model.**
   A cut-off that names a model while the sensor's latest reading shows room in the plan's account-wide windows (`roomOf`, `spentAllowanceHold`; a model's own weekly does not count) holds only that model on the account (`AccountVault.modelHolds`, kept on the registry row as `modelHolds`, additive), never the account: the account's other models, and the crewmates on them, serve on, and the plan's window is not laid at 0% for it.
@@ -360,7 +446,11 @@ The fact lives on the account's registry row (`cutOff`, additive: a row an older
   A part the note could not see is adopted from the next read that does, never counted as a change.
   One fact stands at a time, and a cut-off with a looser way back never replaces a stricter one that stands (refused, then signed_out, then no_headroom): a turn already in flight that settles after a refusal cannot hand it to a clock or a routine rewrite.
   Before the first read after a restart, `servesSync` and `withheldReason` answer from the standing fact.
-  - `no_headroom` clears at its reset, or when the store names another login: the spent allowance belonged to the old login, so a swapped-in login is not held by it (and held crew lanes resume within the idle ladder's next tick).
+  - `no_headroom` for a limit set at OpenRouter clears as "A limit set at OpenRouter" below says;
+    any other clears at its reset,
+    or when the store names another login:
+    the spent allowance belonged to the old login,
+    so a swapped-in login is not held by it (and held crew lanes resume within the idle ladder's next tick).
     It also clears on the captain's "Try <provider> again" on the first mate's spent-allowance card, offered once the captain's recheck from the card leaves the seat paused, whether or not its reading was taken (`AccountVault.tryPastSpent`).
     The client can answer on a login the store does not name, such as a token a launcher passes it, and only the provider sees that one, so the account then goes by the provider's answers rather than its allowance reading (`AccountRecord.goesByAnswers`, which `Flagship.pause` reads) until the provider refuses it again or the store names another login.
     The next turn is the attempt: served, the seat stays on the account; refused, the hold, its refused reading and the pause come back, at the cost of that one refused request.
@@ -368,6 +458,9 @@ The fact lives on the account's registry row (`cutOff`, additive: a row an older
     A dead login cannot renew itself, so a rewrite is a new sign-in (or a renewal that worked).
     A still-live login never rewrites itself, so a good allowance reading or a turn that succeeded on it clears the mark too (`AccountVault.noteAccepted`), and so does the row's Sign in once it ends, since a store the app cannot read shows no rewrite of the new login.
     A refusal is not cleared by any of those.
+    One that came back from an address Claude Code's settings name (`gateway`) also clears on another address or Try again,
+    and never on an accepted reading,
+    which only shows the address refused it ([an address that refuses](claude-client.md#an-address-that-refuses)).
   - `refused` clears only on the captain's "Try Claude again" (`AccountVault.tryAgain`, which the seat's refused card calls through its `try-again` host op) or a crew hold card's Resume crew work there, another login, or another client version.
     A live credential renews itself routinely, so a rewrite alone is not a changed login here - which also means signing in again to the same account and organisation does not clear a refusal; "Try Claude again" is the way back after a fix that keeps the same login.
 - **A changed login** (INF-1079).
@@ -376,6 +469,11 @@ The fact lives on the account's registry row (`cutOff`, additive: a row an older
   Each health or allowance read passes its non-secret projection to `AccountVault.noteCredentialRead`; the vault compares that login and updates Claude's row label from the current identity.
   There is no separate focus-time identity scan; the next ordinary reading observes a swap.
   The first login seen is adopted and an unreadable one is no change; a different one clears whatever cut-off stood on the account and is heard through `AccountVault.onLoginChange`.
+  A Codex account's allowance read notes a login the same way,
+  a hash of the ChatGPT account and user ids its token names (`codexLoginHash`),
+  so a Codex row signed in to another ChatGPT account is a changed login too,
+  and a join folds two rows with one hash into one (`docs/devices.md`,
+  "The work already there").
   The home's quota wiring (`src/core/quota/homeQuota.ts`) then forgets the old login's pushed readings (`PushedQuotaStore.forget`), drops its row from the last snapshot so it is not carried forward (`QuotaService.forgetAccount`), and takes a reading at once (`refresh("account-changed")`, which, like `demand`, chains after a refresh in flight instead of joining it).
   The sensor keeps each Claude answer under the login it was asked with (`createQuotaFetcher`'s `loginOf`): an answer the old login got is never served from the five-minute ledger, and one that lands after the switch is dropped as `skipped`.
   An unchanged login keeps its spacing, its backoff and its genuine refusal.
@@ -393,7 +491,24 @@ One function builds that shape on every computer (`ownAccountFacts`): the home r
 Only the home picks, on this Mac and for every computer, so a computer that runs work keeps nothing of the pick.
 
 - An account serves when it is on, signed in, needs no new sign-in and nothing withholds it: on a computer that runs work, a missing or outdated client its row names, or a standing refusal or lost sign-in, withholds it as the vault withholds its own.
-- The Prefer for crew work pin wins while it serves and its allowance is not spent.
+- The Prefer for crew work pin wins while it serves and its allowance is not spent, with one exception for crew work (`healthierThanPin` in `src/core/routing/accountPolicy.ts`).
+  A pin with 10% or less left (the near-floor band) gives way to the provider's other crew accounts while one of them is in the room or conserve band,
+  or, with none, to the first mate's account while crew work may share it (below),
+  so the provider is ranked on that account and keeps the work.
+  It never gives way to an account whose allowance is unknown or one on credits; with no account to give way to, it wins.
+  Decision-model picks and providers with one active account keep the pin.
+  Activity says the switch once as it starts,
+  naming both accounts and,
+  off this Mac,
+  the computer (`PreferredSwitches`):
+  the saved `preferred-switches` setting keeps it standing across a restart until a crew pick reads the account above 10% for the model that started it,
+  or finds another account preferred.
+- The first mate's account goes last: a pick skips it while another account of the provider serves on its included allowance, with one exception for crew work (`sharesFlagship` in the same file).
+  Crew work takes it while it has more than 15% left (`FLAGSHIP_RESERVE_PERCENT`) in the room or conserve band and every other account that serves has 10% or less left, one on credits included.
+  At 15% or less it is last again.
+  An account whose allowance is unknown is not known to be low, so beside one the first mate's stays last.
+  Credits come after every included allowance, the first mate's too: with no other account that serves, or only ones on credits, every pick uses it down to nothing.
+  Decision-model picks never share it, and only the home holds it, so another computer's accounts are never kept back.
 - Otherwise the allowance band, then spend priority, then headroom rank the rest, an account whose allowance is spent passed over; accounts whose allowance is unknown or tied take turns, the least recently picked first.
   The home keeps when it last picked each account, its own by its id and a computer that runs work's by its key (`SelectionMarks`, `<accountId>@<deviceId>`); an account's first read after a restart takes its newest pick from the home's decision record (`DecisionStore.lastAccountPick`), so equal accounts keep taking turns across a restart on every computer.
 - The work already running on each account counts against its reading on every computer (`PlacedWorkScores`): a task on a computer that runs work charges that computer's reading of its account, never the home's.
@@ -416,7 +531,13 @@ Only the home picks, on this Mac and for every computer, so a computer that runs
   Work tied to no project, and the first mate's own moves, use only accounts on All projects.
 - Each pick records every account it weighed, why each was passed over and why the winner won (`account-candidates`), with the computer named for a computer that runs work's pick and each account by its key there.
 - A resume's check and a pick ask the accounts one lookup at a time, and a computer that runs work's pool reads its last report anew for each, narrowing it against the kept models in settings: each run of a resume's or a pick's lookups shares one read projection of the task record and the facts it composes (`AccountSelectorOptions.readFacts`, `TaskService.readProjection`), so it narrows that report once, however many accounts the computer holds.
-- What stops a task's turns reads the computer it runs on, too: a cut-off or a hold on its model there holds its lane (`AccountServeability`, over that computer's rows), and a task waiting for an allowance's reset goes on once that computer's own sign-ins have room (`quotaGateWhere`).
+- What stops a task's turns reads the computer it runs on,
+  too:
+  a cut-off,
+  a hold on its model there,
+  or that account's own pause or used-up allowance holds its lane (`AccountServeability`,
+  over that computer's rows),
+  and a task waiting for an allowance's reset goes on once that computer's own sign-ins have room (`quotaGateWhere`).
   The reset gate reads that computer's pool built for the task, as routing builds it, so only an account whose Use on allows the task's project clears it, on every computer (`QuotaGateReads.allows`).
   A provider's gate counts only those accounts' readings.
   A level's gate reads each model's catalog row, which is the best of every account's readings; once an account the task's Use on leaves out holds a reading of that model's provider, the accounts it lets in judge the model by the catalog's own rule for that model (`effectiveFromProvider`), and none of them measured yet stays eligible.
@@ -484,6 +605,7 @@ The row's menu offers it, and the provider's own limit is the only cap: Infinita
 - **The run-out cards.**
   When the first mate's account runs out and its provider says credits are available while its switch is off, the spent-allowance card (`card-fm-no-headroom`) puts Keep going on credits first, with Recheck allowance beside it (`Flagship.creditsOffer`, the `keep-going-on-credits` host op).
   When a crew decision would wait or drop a level because an account's allowance is spent, the router names those accounts (`RoutePreview.spentAt`), and the home raises one crew card per account (`creditsOffers`, `creditsOfferCard`), never keyed by a reset time, which moves with every Codex reading.
+  The same card comes up when an account's used-up allowance begins to hold crew work ("An account that takes no turn" below).
   The card carries Keep waiting (`declines`, `decline-offer`), which keeps the no in `SettingsStore` (`OfferAnswers`) for that account and computer across restarts and resets while the card would offer the same choices; a new choice (such as a saved reset becoming available) or another account or computer asks again, and the account row keeps the switch and Use a saved reset.
   An unanswered card put aside stays remembered in memory for the current spent episode until the allowance answers again (`answeredOfferAccounts`).
   Turning the switch on takes the account's card down.
@@ -502,6 +624,59 @@ The row's menu offers it, and the provider's own limit is the only cap: Infinita
   4pm" (`clockDay`),
   and the first mate's pause sentence names the date of one more than six days away (`formatResetDate`),
   since a weekday alone names two days.
+
+### An account that takes no turn
+
+A crewmate starts no turn on an account that is paused,
+whose spending budget is spent,
+or whose allowance is used up while Keep going on credits is off,
+and a turn already running there stops at its next safe point.
+Without it the provider keeps answering on the person's paid credits, since no request is refused.
+
+- **One rule.**
+  `accountStop` (`src/core/quota/accountStops.ts`) answers with why an account takes no turn:
+  `paused`,
+  or `no_headroom` with its reset,
+  for the whole account or for one model whose own limit is used up while the account's others go on, and with the `budget` when the person's own is what is spent ("A spending budget").
+  The first mate's seat reads it (`Flagship.pause`),
+  and crew work reads it through `crewAccountStop`,
+  which an account whose switch is on meets only for a spent budget:
+  otherwise only its provider's refusal stops that one.
+  Each cause is a class of its own, so another cause adds its class, its words where a hold is named, and what ends it.
+- **It is read, never saved.**
+  The hold follows the account's switches and its newest reading, so it ends at the reset, when the switch goes on, when the pause ends, or when a reading shows room.
+  A used-up window counts until its own reset even when the reading has gone stale, so a failed read ends nothing, and a window whose reset has passed counts no more.
+  The captain's Try again on the first mate's card (`tryPastSpent`) lifts the reading for the first mate alone: crew work still waits, and the switch is how it goes on.
+  A spent budget is the one cause saved as well, as the hold its last reply set, so it stops the account before the next reading lands.
+- **The lane and the running turn.**
+  The lane is held as for a typed cut-off (`AccountHolds.heldBy`; `docs/inbox.md`, "A lane on a withheld account").
+  A running turn is asked for its safe stop,
+  as at a cost limit (`stopTurnSafely`,
+  `src/core/orchestrator/accountTurnStops.ts`):
+  its running calls finish and keep their results,
+  and a `turn-resumed` row carries it on once the hold ends.
+  On a computer that runs work the turn is stopped as Interrupt stops it, since this computer cannot ask a session there for a safe stop.
+  A turn the client starts by itself on such an account is stopped the same way, after the request it began with.
+  One still being prepared, such as while its dependencies install or its review refreshes, never reaches its model:
+  the rule is read again right before its prompt goes out (`AccountTurnStops.stopsBeforeStart`),
+  and its words go again once the hold ends.
+- **When it is read.**
+  Each new reading,
+  each change of the account's switches and each tick run it (`CrewSupervisor.reconcileCutOffs`),
+  so the hold begins as the allowance is crossed,
+  on a reading the client pushes in the middle of a turn too.
+- **What the person sees.**
+  As the hold begins,
+  the run-out card comes up for that account when its provider offers a way on,
+  and one feed line says that its crew work waits (`sayAccountHeld`,
+  `src/core/orchestrator/accountHeldNews.ts`).
+  Keep waiting takes the card down and leaves the hold.
+  A task whose account is used up may move to another Claude account by itself,
+  as after a refusal (`docs/claude-client.md`,
+  "Moving work between Claude accounts");
+  a paused account's tasks wait for the pause to end.
+- **The first mate.**
+  Its running turn finishes its answer, and its next one is held with a card that says why.
 
 ### OpenCode Go's balance
 
@@ -601,3 +776,57 @@ An ambiguous local profile failure says that Infinitary could not use the AWS si
 The sign-in action opens AWS's own sign-in for an existing AWS IAM Identity Center or console profile, or asks for a replacement Bedrock API key.
 Before work resumes after profile sign-in, Infinitary rechecks Claude model access in that account’s region and saves the new list.
 AWS may bill those checks.
+
+## A limit set at OpenRouter
+
+A person can limit what a key spends at OpenRouter itself: a limit on the key, a guardrail budget or a workspace budget.
+It stands beside Infinitary's own budget ("A spending budget" above), which counts spending here and holds the account by its readings.
+When OpenRouter refuses a request because such a limit is spent,
+the account is held as `no_headroom` with `spendingLimit: true` (`CutOff.spendingLimit`),
+through the same hold and safe stop as any spent allowance ("The cut-off on the account").
+
+`classifyOpenRouterRefusal` (`src/shared/authFailure.ts`) is the one classifier, and reads the status and the documented fields:
+
+| OpenRouter's answer | Meaning | What follows |
+| --- | --- | --- |
+| 401 | The key is refused | Asks for a sign-in; no other answer does |
+| `limit_source` `openrouter_guardrail_budget` or `openrouter_workspace_budget`, or `openrouter_key_limit` on a 403 | The limit is spent | Holds the account until `resets_at` |
+| `limit_source` `openrouter_key_limit` on a 402 | The limit is spent, or this request costs more than is left | Reads the key: spent holds, anything else is a refused request |
+| A limit of $0 | Paid models are off for this key; free ones still answer | A refused request, no hold |
+| `openrouter_in_flight_budget` | Other requests hold the rest of the limit for now | Waits as `Retry-After` says and asks again, for at most two minutes |
+| `openrouter_credits` | The OpenRouter account has too few credits | Says to add credits, no hold |
+| A 403 with moderation fields, or the documented region sentence | Moderation or region | Says so, no hold |
+| Any other 402 or 403, as every `/api/v1/messages` refusal is | Unnamed | Reads the key: spent holds; otherwise too few credits, a permission or a refused request |
+
+The key read is `GET /api/v1/key` with the refused key, once per refusal (`readOpenRouterKey`).
+The key's own limit is spent at `limit_remaining` 0,
+and an enforced budget at `remaining_usd` 0 or below;
+the reset is the latest `resets_at` of the spent ones,
+where the key's own limit is listed as `key_limit`.
+Money left does not prove that the limit is fine, since the figure can trail the spending: the turn says that OpenRouter refused the request, nothing is held, and the next refusal decides.
+A 429, a 5xx, a timeout or an unknown shape on that read means unknown: no hold and no sign-in.
+A 401 on it is a refused key.
+
+A hold ends at its reset, or when a read of the key shows money left, as after the limit was raised at OpenRouter.
+A limit with no reset stands until such a read (`spentHoldOver`).
+The allowance refresh reads each held key, at most once a minute, or at once when the person presses Recheck allowance (`spendingLimits` in `src/core/accounts/ownAccounts.ts`).
+No allowance percentage and no reading of Infinitary's budget ends it.
+An account keeps one hold, so where both are spent the one that stands stays:
+a refusal never renames a hold Infinitary's budget set, and the next refusal after that budget's period holds the account for the limit;
+a budget spent while a limit's hold stands is compared again as that hold ends.
+
+Where each request is named:
+
+- The first mate's and crew's turns and one-off requests,
+  in OpenRouter's provider itself (`openRouterRefusalsNamed`,
+  `src/core/pi/openRouterRefusal.ts`),
+  which `src/core/pi/modelRuntime.ts` puts on every runtime.
+- A custom connection whose address is `openrouter.ai`, through its own guarded transport (`openRouterTransport`).
+- Decision models and live voice, through `ProviderSpendingLimits.refused`; a voice connection shows only the refusal's status, so its meaning comes from the key read.
+
+An error OpenRouter sends after a reply has begun carries none of these fields by the time it reaches the app, so it stays an ordinary failed turn, and the retry's own refusal is named.
+`src/core/pi/openRouterRefusal.bounded.test.ts` checks over every documented combination of status,
+source,
+limit,
+reset and key answer that a spent limit never asks for a sign-in and a 401 is never a spent limit,
+and over every order of up to four events when a hold may end.

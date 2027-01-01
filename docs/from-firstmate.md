@@ -8,9 +8,25 @@ On the first mate's own computer each opens the folder picker and drafts the mig
 ## What the runbook holds
 
 - `runbook.json`: manifest with id `from-firstmate`, name "Moving from kunchenguid/firstmate", first-mate guide `guide.md` and skills folder `skills`.
-- `guide.md`: six sentences served to the first mate while the runbook is on.
+- `guide.md`: what the first mate reads while the runbook is on, once its index line's moment comes: a migration ask, that move's reports and card, or a message starting with an old command.
   It routes a migration ask to one read-only plan task with no project on the computer holding the folder, proposes the projects the crewmate's survey reports through `project-setup`, steers the crewmate with each project's outcome, and on card approval saves kept directions citing that card, starts one `bring-secrets` task per kept secrets file, sets kept project scopes and schedules each `hold-until` date (while the crewmate saves ticked personal facts itself).
+  Its table covers the old setup's seven commands (`/ahoy`,
+  `/bearings`,
+  `/afk`,
+  `/quiet`,
+  `/stow`,
+  `/lavish-url`,
+  `/updatefirstmate`,
+  or `$` for `/` as Codex wrote them):
+  Infinitary supports none of them,
+  so the first mate carries none out and says what does its job here,
+  such as the stack of cards in place of `/ahoy`.
+  A request in plain words is then done as any other.
 - `skills/from-firstmate/SKILL.md`: the crewmate's three-step procedure (survey, wait for projects, one plan card for the rest) and ten read-only safety rules.
+  Projects a GitHub organization keeps from Infinitary are grouped by organization on its card,
+  each organization one step of the person's with both ways on (`docs/forge.md`,
+  "An organization that blocks the app"),
+  and their work stays in `kunchenguid/firstmate` until GitHub opens them.
 - `skills/from-firstmate/home.md`: how to locate the code root and operational home (`FM_HOME` included), survey local second-mate homes, parse `data/projects.md`, `data/backlog.md` (or another `.tasks.toml` backend), `state/<id>.meta` and `state/<id>.status`, preference files and relevant `config/` files, and fall back to the home's own layout skill when a checkout differs.
 - `skills/from-firstmate/mapping.md`: how projects, delivery postures (`no-mistakes`, `no-mistakes-prod-only`, `direct-PR`, `local-only`, `+yolo`, `branch=`, `pr=manual`, `forge=`), backlog rows, holds, preferences, second mates' scopes, secrets files, settings and items with no counterpart map into Infinitary.
 - `skills/from-firstmate/live-work.md`: how to detect a running `kunchenguid/firstmate`, find work that exists only in a clone or worktree (counting only `origin`, never a local `no-mistakes` gate remote, and never fetching), choose fresh clone vs link, handle work in flight and list what retiring `kunchenguid/firstmate` would lose.

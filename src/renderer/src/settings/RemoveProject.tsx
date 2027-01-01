@@ -15,11 +15,20 @@ import { RowTitle } from "./RowTitle";
  * `components/projects/RemoveProject`). Remove first reads the tasks still on
  * the project: any of them is named at once and nothing is asked. Otherwise
  * the line turns into one question with Cancel focused, so Enter never
- * removes. The folder is never touched.
+ * removes. The folder is never touched. Remove takes the project off the page
+ * at the press; one that could not be removed is back, with why (`error`).
  */
-type Phase = { kind: "rest" } | { kind: "checking" } | { kind: "asking" } | { kind: "removing" };
+type Phase = { kind: "rest" } | { kind: "checking" } | { kind: "asking" };
 
-export function RemoveProject({ repo, onRemoved }: { repo: RepoView; onRemoved: () => void }) {
+export function RemoveProject({
+  repo,
+  error,
+  onRemove,
+}: {
+  repo: RepoView;
+  error: string | undefined;
+  onRemove: () => void;
+}) {
   const [phase, setPhase] = useState<Phase>({ kind: "rest" });
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -41,14 +50,12 @@ export function RemoveProject({ repo, onRemoved }: { repo: RepoView; onRemoved: 
   };
 
   const remove = () => {
-    setPhase({ kind: "removing" });
-    window.infinitary.repos.remove(repo.id).then(onRemoved, (caught: unknown) => {
-      setNotice(caught instanceof Error ? caught.message : m.settingsProjectsRemoveFailed());
-      setPhase({ kind: "rest" });
-    });
+    setPhase({ kind: "rest" });
+    onRemove();
   };
 
-  const asking = phase.kind === "asking" || phase.kind === "removing";
+  const asking = phase.kind === "asking";
+  const said = notice ?? (phase.kind === "rest" ? error : null);
   return (
     <div
       data-remove-project={repo.id}
@@ -73,13 +80,13 @@ export function RemoveProject({ repo, onRemoved }: { repo: RepoView; onRemoved: 
             note={REPO_REMOVAL_LINE}
           />
         )}
-        {notice && (
+        {said && (
           <div
             role="status"
             data-remove-notice
             style={{ fontSize: "var(--text-xs)", color: "var(--danger)", paddingTop: 4 }}
           >
-            <KeyedText text={notice} />
+            <KeyedText text={said} />
           </div>
         )}
       </div>
@@ -89,18 +96,11 @@ export function RemoveProject({ repo, onRemoved }: { repo: RepoView; onRemoved: 
             variant="secondary"
             size="sm"
             autoFocus
-            disabled={phase.kind === "removing"}
             onClick={() => setPhase({ kind: "rest" })}
           >
             {m.settingsProjectsRemoveCancel()}
           </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            pending={phase.kind === "removing"}
-            pendingLabel={m.settingsProjectsRemoving()}
-            onClick={remove}
-          >
+          <Button variant="danger" size="sm" onClick={remove}>
             {m.settingsProjectsRemoveConfirm()}
           </Button>
         </span>
@@ -108,7 +108,7 @@ export function RemoveProject({ repo, onRemoved }: { repo: RepoView; onRemoved: 
         <Button
           variant="danger"
           size="sm"
-          disabled={phase.kind === "checking"}
+          pending={phase.kind === "checking"}
           onClick={begin}
           aria-label={m.settingsProjectsRemoveNamed({ name: repo.name })}
         >

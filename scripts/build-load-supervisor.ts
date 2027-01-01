@@ -75,6 +75,15 @@ export function buildFolderWatchHelper(): void {
 }
 
 /**
+ * The program that reads a Mac's graphics chip (scripts/graphics-use.c),
+ * shipped and signed as the folder watch program is.
+ */
+export function buildGraphicsUseHelper(): void {
+  if (process.platform !== "darwin") return;
+  buildNative("scripts/graphics-use.c", "infinitary-graphics-use", true, ["CoreFoundation", "IOKit"]);
+}
+
+/**
  * What stands between the app and each crew program (scripts/task-keeper.c),
  * Linux only, since only Linux lets a process adopt another's leftovers.
  */

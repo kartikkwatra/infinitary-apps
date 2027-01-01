@@ -20,7 +20,7 @@ export const ISSUES_PER_JUDGE = 5;
 export function issuesToJudge({ digest, drafts, verdicts, releases, strategyFile }) {
   const issues = (digest?.items ?? []).filter((item) => item.kind === "issue");
   // The gate reads GitHub's own facts later; here each issue counts as open and owed its reply.
-  const metas = Object.fromEntries(issues.map((item) => [item.number, { kind: "issue", state: "open", author: item.author, labels: item.labels, createdAt: item.actAt, comments: [] }]));
+  const metas = Object.fromEntries(issues.map((item) => [item.number, { kind: "issue", state: "open", author: item.author, ...(item.fromDiscord ? { fromDiscord: true } : {}), labels: item.labels, createdAt: item.actAt, comments: [] }]));
   const decisions = gateBatch({ batch: issues.map((item) => item.number), digest: { items: issues }, drafts, answers: null, verdicts, metas, releases, strategyFile });
   const waiting = new Set(decisions.filter((d) => mayReply(d) && d.reasons.length === 1 && d.reasons[0] === AWAITS_JUDGE).map((d) => d.number));
   const picked = issues.filter((item) => waiting.has(item.number));

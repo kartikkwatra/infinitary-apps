@@ -21,6 +21,8 @@ const HEADER_MAX_BYTES = 4096;
 const HEADER_TIMEOUT_MS = 5_000;
 const READY_TIMEOUT_MS = 10_000;
 const CERT_TIMEOUT_MS = 30_000;
+/** Past the helper's own 10 seconds for it. */
+const PERMISSION_TIMEOUT_MS = 12_000;
 
 /**
  * The waits before a helper that ended, or did not start, is started again,
@@ -149,6 +151,7 @@ type HelperEvent = {
   domain?: string;
   certPem?: string;
   keyPem?: string;
+  url?: string;
   ok?: boolean;
   message?: string;
   error?: string;
@@ -307,7 +310,13 @@ export async function dialTailscaleProxy(
   }
 }
 
-/** A listen on this device's tailnet that lasts until `close`. */
+/**
+ * This Tailscale network does not allow its devices to be opened to any device
+ * (Tailscale's Funnel), which only the person can allow, on Tailscale's own page.
+ */
+export class AnyDeviceNotAllowed extends Error {}
+
+/** A listen on this device's tailnet, or for any device, that lasts until `close`. */
 export type TailscaleListen = {
   /** This device's `host:port` targets at the port it listens on, as `TailscaleService.targets` reads them. */
   readonly addresses: string[];
@@ -315,6 +324,17 @@ export type TailscaleListen = {
   /** Settles once the listen ends, by `close` or on its own: the helper restarting, another process taking the device, or Tailscale turning off. */
   readonly ended: Promise<void>;
 };
+
+export type TailscaleListenOptions = {
+  timeoutMs?: number;
+  /** For any device on the internet, through Tailscale's Funnel, and none of the device's own network. */
+  anyDevice?: boolean;
+  /** Gives up a listen still being opened. */
+  signal?: AbortSignal;
+};
+
+/** Past the helper's own wait for the listen before it (5 seconds) and its asks of Tailscale (10). */
+const ANY_DEVICE_TIMEOUT_MS = 20_000;
 
 /**
  * Listens on `port` of this computer's built-in Tailscale device through a
@@ -330,8 +350,9 @@ export async function listenTailscaleProxy(
   token: string,
   port: number,
   accept: (socket: Socket, caller: TailscaleCaller) => void,
-  timeoutMs = 10_000,
+  { timeoutMs = 10_000, anyDevice = false, signal }: TailscaleListenOptions = {},
 ): Promise<TailscaleListen> {
+  signal?.throwIfAborted();
   const forward = createServer((socket) => {
     void acceptForwarded(socket, token, () => accept);
   });
@@ -351,6 +372,9 @@ export async function listenTailscaleProxy(
     control?.destroy();
     forward.close();
   };
+  // Destroying the ask is what has the helper drop a listen it has not answered yet.
+  const giveUp = () => control?.destroy(new Error("The listen is no longer wanted."));
+  signal?.addEventListener("abort", giveUp, { once: true });
   try {
     control = await new Promise<Socket>((resolve, reject) => {
       const conn = createConnection({ host, port: Number(portStr) });
@@ -367,16 +391,22 @@ export async function listenTailscaleProxy(
         reject(err);
       });
     });
-    control.write(`${JSON.stringify({ token, listen: port, forwardAddr })}\n`);
+    control.on("error", () => {});
+    signal?.throwIfAborted();
+    control.write(
+      `${JSON.stringify({ token, listen: port, forwardAddr, ...(anyDevice ? { funnel: true } : {}) })}\n`,
+    );
     const resp = JSON.parse(await readHeaderLine(control, timeoutMs)) as {
       ok?: boolean;
       error?: string;
+      notAllowed?: boolean;
       tailscaleIPs?: unknown;
       dnsName?: unknown;
     };
+    if (resp.notAllowed) throw new AnyDeviceNotAllowed(resp.error);
     if (!resp.ok) throw new Error(resp.error ?? "Tailscale listen failed.");
+    signal?.throwIfAborted();
     // The helper ends the listen when this connection closes, from either side.
-    control.on("error", () => {});
     const live = control;
     const ended = new Promise<void>((resolve) => {
       live.once("close", () => {
@@ -393,6 +423,8 @@ export async function listenTailscaleProxy(
   } catch (err) {
     close();
     throw err;
+  } finally {
+    signal?.removeEventListener("abort", giveUp);
   }
 }
 
@@ -604,6 +636,21 @@ export class TailscaleService {
   }
 
   /**
+   * The page of Tailscale's own that turns on HTTPS certificates for this
+   * device's network (`serve`), or lets any device open it (`funnel`), or null
+   * when Tailscale names none, such as with it allowed already.
+   */
+  async permissionPage(feature: "serve" | "funnel" = "serve"): Promise<string | null> {
+    if (!this.child?.stdin?.writable || this.current.state !== "running") {
+      throw new Error("Built-in Tailscale is not running.");
+    }
+    const ev = await this.sendRequest({ cmd: "permission", feature }, PERMISSION_TIMEOUT_MS);
+    if (ev.event !== "permission" || ev.error)
+      throw new Error(ev.error ?? "Tailscale named no page.");
+    return ev.url || null;
+  }
+
+  /**
    * Dials a remote `host:port` through this computer's built-in Tailscale device,
    * returning a raw TCP socket for `pinnedSocket` TLS 1.3 handshake.
    */
@@ -619,13 +666,16 @@ export class TailscaleService {
   async listen(
     port: number,
     accept: (socket: Socket, caller: TailscaleCaller) => void,
-    timeoutMs = 10_000,
+    options: TailscaleListenOptions = {},
   ): Promise<TailscaleListen> {
     if (this.options.remoteAccessDisabled?.()) throw new Error(REMOTE_ACCESS_DISABLED);
     if (!this.dialAddr || !this.token || !this.current.enabled) {
       throw new Error("Built-in Tailscale is not running.");
     }
-    return listenTailscaleProxy(this.dialAddr, this.token, port, accept, timeoutMs);
+    return listenTailscaleProxy(this.dialAddr, this.token, port, accept, {
+      ...(options.anyDevice ? { timeoutMs: ANY_DEVICE_TIMEOUT_MS } : {}),
+      ...options,
+    });
   }
 
   async policyChanged(): Promise<void> {

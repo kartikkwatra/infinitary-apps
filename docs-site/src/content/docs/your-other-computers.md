@@ -114,18 +114,29 @@ A computer that only controls your first mate needs a new link to come back.
 A browser you pair shows the same window as Infinitary does, with your cards, tasks and conversation.
 It controls your first mate as another computer does.
 
-1. On the computer where your first mate lives, open Settings → **Devices**.
+1. In Infinitary, open Settings → **Devices**.
 2. Under **Browsers**, press **Control from a web browser**.
-3. On that computer, press **Open**, or copy the link into a current Chrome, Edge, Firefox or Safari there.
-   On another device in your Tailscale network, scan the code or open the second link.
+3. If it asks you to, press **Sign in to Tailscale**, then sign in or create an account on the page that opens.
+   Tailscale gives the computer where your first mate lives a web address that only your own devices can open.
+4. If it asks you to, press **Open Tailscale** and allow secure web addresses there.
+   You do this once.
+5. When your address appears, scan its code with your phone, or open it in a current Chrome, Edge, Firefox or Safari on any of your devices.
 
-Each link works once, for ten minutes.
-The browser keeps a key that never leaves it, so it needs no link again.
+Where the Tailscale app already runs on that computer, press **Get my address** instead of signing in.
+A phone or computer that cannot open the address needs the Tailscale app too, signed in with the same account.
 
-To open it from another device, turn on **Built-in Tailscale** in Settings → **Devices** on the computer where your first mate lives, or run the Tailscale app there, and turn on MagicDNS and HTTPS in Tailscale's DNS settings.
-Then press **Get the certificate**.
-Tailscale's certificate puts that computer's name in public certificate logs, which anyone can read.
-While built-in Tailscale is on, the second link uses its own name, which starts with `infinitary-`.
+To open the address on a device without Tailscale, turn on **Let any device open your web address** beside it.
+While it is on, strangers can reach your first mate's page too, but only a browser you connect with a one-use code gets in.
+The first time, it can take up to ten minutes to work.
+Turn it off in the same place, or under **Browsers** once the panel is closed.
+If the address came from the Tailscale app, a browser you connected while it was on needs a new link after you turn it off.
+
+To use a browser on the computer where your first mate lives, press **Open** at the bottom of the same panel there.
+That needs no Tailscale.
+
+Each address works once, for ten minutes.
+The browser keeps a key that never leaves it, so it needs no new address.
+Anyone can find the name in your address in public lists, but it opens nothing without a link from you.
 
 On a phone, or in any browser window narrower than 960 pixels, you get the screens of Infinitary on iPhone: **Home**, **Tasks**, **Activity** and **Panels**, with Settings at the top.
 Swipe a card to see the next one.
@@ -216,6 +227,7 @@ Sign it in to a subscription in Settings → **Intelligence**, where each comput
 Then give it a project.
 
 In Settings → **Projects**, open a project and set **Runs on**: **Automatic**, **This computer**, which is the computer where your first mate lives, or one of **Your computers**.
+It can also be a **Cloud sandbox** at a provider you connected (see [Cloud sandboxes](/projects/#cloud-sandboxes)).
 While that computer is out of reach, the project's tasks wait, and never run on the computer where your first mate lives instead.
 
 A project that lives only on the computer where your first mate lives can run on your other computers too.
@@ -273,13 +285,15 @@ Runs already going keep going either way.
 After the update that added it, a computer whose crew had runs waiting or running kept it on; the others start with it off.
 
 When another computer can take that work now, it does not wait for hours.
-After a run has waited 30 minutes, the app moves its task to a computer that takes work, is inside its hours, runs no heavy run and has room for it, unless you chose or kept the task's computer or your directions say otherwise.
+After a run has waited 30 minutes, the app moves its task to a computer that takes work, has more than 30 minutes left in its hours, has no heavy run waiting and has room for it, unless you chose or kept the task's computer or your directions say otherwise.
+That computer can already be running something, as long as its own **System resource scheduler** is on; with it off, only a computer with no heavy run takes the task.
 It moves when its turn ends, its run keeps its place in line, and the task's **Activity** says how long it waited and where it went.
 
 ## Disk space on a computer that runs work
 
 Activity warns once when a disk is filling fast enough to run out within two hours or has less than 20 GiB free, even while the crew is idle.
 Your first mate contacts the crewmate whose task is writing the file, or asks you when the crew cannot handle it.
+Before it offers you a cleanup, it also asks the crewmates whose open tasks hold the most of that disk to delete their own files that they can make again; Infinitary deletes nothing by itself.
 A warning does not prevent new tasks from starting.
 While the disk holding a task's work has less than 10 GiB free, a computer whose System resource scheduler is on runs one heavy run at a time on that disk, such as an install, build or check, so a small disk still gets its work done; runs already going keep going.
 The task record shows a run waiting its turn as waiting for disk space, with the free space, and it starts by itself once the run ahead ends or the disk has more.
@@ -305,6 +319,7 @@ When the other computer is back, it stops working on the task and saves its unme
 
 A crewmate can copy a file from another of your computers into its task, to read it.
 It only reads: nothing is written onto another computer.
+A crewmate that runs as another user on the computer where your first mate lives copies files only from that computer, and asks your first mate for one on any other.
 Each copy adds one line to the task's Activity, naming the file and the computer it came from.
 
 ## Move your first mate
@@ -330,6 +345,11 @@ What that computer already ran for you becomes your first mate's own: its subscr
 If your first mate moved there on an earlier version, it does the same the first time it starts after an update, and Activity says so once; if it cannot, that computer's row in Settings → **Devices** says so, its work keeps running as before, and your first mate tries again after its next update.
 When the list says a computer lacks the disk space the move needs, **Look for space to free** under that line asks your first mate to look there; its card lists what can go, and nothing is deleted unless you pick it.
 
+While the move finishes there, Infinitary on the new computer opens only a window that says your first mate is moving in; open it again in a few minutes.
+If the move cannot finish, the new computer takes back what the move changed, and your first mate starts again where it was.
+When a program there has a file open that this needs, both computers name the file: close that program, and the new computer goes on by itself.
+Anything your first mate wrote there before that is kept, never deleted, and the computer it left names the folder.
+
 ## Keep a copy on another computer
 
 A computer that runs work can keep a live copy of your first mate's record.
@@ -339,7 +359,7 @@ If the computer where your first mate lives is then lost, or out of reach for lo
 2. Turn on **Can run your first mate** on its row.
 
 It takes one full copy, then each change your first mate saves.
-Under that switch, its row says where the copy stands, such as **Copy in sync** or **Copy catching up · 3 changes**, and while it is out of reach, **Copy from** a time.
+Under that switch, its row says where the copy stands, such as **Copy in sync** or **Copy catching up 3 changes**, and while it is out of reach, **Copy from** a time.
 You can keep a copy on more than one computer.
 
 The copy holds your first mate's tasks, cards, conversation, knowledge and automations.
@@ -372,7 +392,7 @@ If a newer copy is in reach, the computer you are using brings it in first.
 
 1. Press **Take over**.
 2. Press **Take over** again to confirm, or **Stay** to keep things as they are.
-3. On a Mac, confirm with Touch ID or your password; on a Windows PC, with Windows Hello or your Windows password.
+3. On a Mac, confirm with Touch ID or your password; on a Windows PC, with Windows Hello or your Windows password; on Linux, with your password.
 
 Your first mate then starts on the computer you are using, which now runs your first mate.
 Your other computers and your phone find it there by themselves, with no new link.
@@ -396,7 +416,8 @@ Merges, pushes and uses of a secret wait until you choose, and the one you do no
 ## How computers find each other
 
 On the computer where your first mate lives, Settings → **Devices** shows **How other devices find this computer**: **On this network** and **On your private network**.
-**Over the internet** reads "Never. Infinitary does not open this computer to the internet."
+**Over the internet** says that Infinitary opens this computer to the internet only while **Let any device open your web address** is on.
+It is off until you turn it on; while it is on, strangers can reach that page, but only a browser you connect with a one-use code gets in.
 To control your first mate from somewhere else, put both computers on the same private network.
 
 ### Reach your first mate at another address

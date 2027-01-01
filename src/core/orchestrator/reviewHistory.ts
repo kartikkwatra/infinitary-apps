@@ -2,6 +2,7 @@ import { cardAnswerLines } from "@shared/cardAnswerLines";
 import { withdrawsAsk } from "@shared/cardLeave";
 import { type CardAnswer, choiceCarriedRecordSchema } from "@shared/cards";
 import { gapPermission, type LiveValidation } from "@shared/liveValidation";
+import { fencedListReminder } from "@shared/outsideData";
 import { isHostAssessment } from "@shared/planCritique";
 import { type RoundLines, roundLinesSchema } from "@shared/provenance";
 import { renderFinding } from "@shared/rigor";
@@ -11,7 +12,9 @@ import { BRIEF_CARRIED_LEAD } from "../prompts/choiceCarried";
 import type { KeptKeyOf } from "../storage/keptLines";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
-import { carriedLines } from "./captainWakes";
+import { cardEmitter } from "./cardIds";
+import { answersWithAuthorWordsMarked, holdsReaderData, READER_DATA_LABEL } from "./readerData";
+import { carriedLines, type QuotedCard, quotedCard, quotedWords } from "./readerReplies";
 
 /**
  * One decided fact of a reviewed change, as the record holds it (INF-993,
@@ -78,6 +81,17 @@ export type ReviewHistoryReader = {
  */
 const NOT_AN_ANSWER_BEFORE_HOW = new Set(["dismissed", "closed"]);
 
+/**
+ * A task's events as every other task reads them: without the captain's
+ * answers to a permission its own crewmate asked, or their replies under such
+ * a card (`asksPermission`), since that yes is no one else's (#3264). A
+ * builder's history keeps its own, because a no or a condition can decide
+ * something about the change. An event saved before the mark carries none.
+ */
+export function besidesPermissions(events: readonly TaskEvent[]): TaskEvent[] {
+  return events.filter((event) => event.data?.permission !== true);
+}
+
 export function isCaptainAnswer(event: TaskEvent): boolean {
   const action = event.data?.action;
   const how = event.data?.how;
@@ -103,14 +117,50 @@ export function isCaptainWord(event: TaskEvent): boolean {
   );
 }
 
-function answerCarried(event: TaskEvent): string[] {
+function answerCarried(card: QuotedCard, event: TaskEvent): string[] {
   const parsed = choiceCarriedRecordSchema.safeParse(event.data?.carried);
   if (!parsed.success) return [];
   const sent = parsed.data;
-  return carriedLines({
+  return carriedLines(card, {
     ...sent,
     ...(sent.files ? { files: withoutFirstmateHint(sent.files) } : {}),
   });
+}
+
+type HistoryTask = Pick<TaskRecord, "id" | "shape">;
+
+/** A card on the task as its history quotes it. */
+function quotedOn(task: HistoryTask, card: string): QuotedCard {
+  return quotedCard(
+    { get: () => task },
+    // The events name no author; the card's id says who emitted it.
+    { id: card, author: cardEmitter(card, task.id), taskId: task.id },
+  );
+}
+
+/** The captain's answer on a card of the task, with a reader card's own words in it marked. */
+function answerEntry(
+  task: HistoryTask,
+  event: TaskEvent,
+  titles: ReadonlyMap<string, string>,
+): Extract<ReviewHistoryEntry, { kind: "answer" }> | undefined {
+  const card = event.data?.cardId;
+  if (!isCaptainAnswer(event) || typeof card !== "string") return undefined;
+  const quoted = quotedOn(task, card);
+  const words = quotedWords(quoted);
+  const title = /^card "(.*)": /.exec(event.text)?.[1] ?? titles.get(card);
+  return {
+    kind: "answer",
+    at: event.at,
+    card,
+    title: title === undefined ? card : words(title),
+    action: event.data?.action as string,
+    answers: answersWithAuthorWordsMarked(
+      (event.data?.answers as CardAnswer[] | undefined) ?? [],
+      words,
+    ),
+    carried: answerCarried(quoted, event),
+  };
 }
 
 /**
@@ -162,25 +212,16 @@ export function reviewHistory(
   const titles = new Map<string, string>();
   // A reviewer's own Review finding card sits on its review (INF-4338's
   // direction D), so its answers and replies are on the review's timeline.
-  for (const event of [...own, ...reviews.flatMap((review) => reader.timeline(review.id))]) {
+  const onReviews = reviews.flatMap((review) =>
+    besidesPermissions(reader.timeline(review.id)).map((event) => ({ task: review, event })),
+  );
+  for (const { task, event } of [...own.map((event) => ({ task: builder, event })), ...onReviews]) {
     if (event.kind === "card_raised" && event.ref) {
       const title = /card "(.*)"/.exec(event.text)?.[1];
       if (title) titles.set(event.ref, title);
     }
-    if (isCaptainAnswer(event)) {
-      const action = event.data?.action as string;
-      const card = event.data?.cardId;
-      if (typeof card !== "string") continue;
-      entries.push({
-        kind: "answer",
-        at: event.at,
-        card,
-        title: /^card "(.*)": /.exec(event.text)?.[1] ?? titles.get(card) ?? card,
-        action,
-        answers: (event.data?.answers as CardAnswer[] | undefined) ?? [],
-        carried: answerCarried(event),
-      });
-    }
+    const answer = answerEntry(task, event, titles);
+    if (answer) entries.push(answer);
     if (event.kind === "steered" && event.data?.via === "thread") {
       const span = event.data.words as { from: number; to: number } | undefined;
       const card = event.data.cardId;
@@ -188,7 +229,13 @@ export function reviewHistory(
       const words = event.text.slice(span.from, span.to).trim();
       if (!words) continue;
       const title = titles.get(card);
-      entries.push({ kind: "reply", at: event.at, card, ...(title ? { title } : {}), words });
+      entries.push({
+        kind: "reply",
+        at: event.at,
+        card,
+        ...(title ? { title: quotedWords(quotedOn(task, card))(title) } : {}),
+        words,
+      });
     }
   }
   entries.push(...basisAnswers(reader, builder));
@@ -290,7 +337,7 @@ function answersOn(
   task: TaskRecord,
 ): (Extract<ReviewHistoryEntry, { kind: "answer" }> & { on: string })[] {
   const key = task.key || task.id;
-  const events = reader.timeline(task.id);
+  const events = besidesPermissions(reader.timeline(task.id));
   const titles = new Map(
     events.flatMap((event) => {
       const title = event.kind === "card_raised" && /card "(.*)"/.exec(event.text)?.[1];
@@ -298,20 +345,8 @@ function answersOn(
     }),
   );
   return events.flatMap((event) => {
-    const card = event.data?.cardId;
-    if (!isCaptainAnswer(event) || typeof card !== "string") return [];
-    return [
-      {
-        kind: "answer" as const,
-        at: event.at,
-        card,
-        title: /^card "(.*)": /.exec(event.text)?.[1] ?? titles.get(card) ?? card,
-        action: event.data?.action as string,
-        answers: (event.data?.answers as CardAnswer[] | undefined) ?? [],
-        carried: answerCarried(event),
-        on: key,
-      },
-    ];
+    const answer = answerEntry(task, event, titles);
+    return answer ? [{ ...answer, on: key }] : [];
   });
 }
 
@@ -365,9 +400,10 @@ export function renderReviewHistory(entries: readonly ReviewHistoryEntry[]): str
   ].join("\n");
 }
 
-/** Each entry's line as the history section serves it. */
+/** Each entry's line as the history section serves it, then the one reminder when any holds a reader's words. */
 export function historyLines(entries: readonly ReviewHistoryEntry[]): string[] {
-  return entries.map(historyLine);
+  const lines = entries.map(historyLine);
+  return lines.some(holdsReaderData) ? [...lines, fencedListReminder(READER_DATA_LABEL)] : lines;
 }
 
 function historyLine(entry: ReviewHistoryEntry): string {

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "tasks-batches",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Ask the first mate what is in your batches",
+      "body": "The first mate can now answer what is in line to merge, what the open batch holds and who is repairing it, which changes were left out and why, and what merged in the last day. It reads the same facts the Batches panel shows, and your crewmates can read them too.",
+      "noPicture": "The change is in what the first mate and crewmates can read, so their answers change but no screen does.",
+      "noDocsSite": "The pages say what the Batches panel shows and does, which stays true, and none says what the first mate can read of it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

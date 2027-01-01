@@ -1,4 +1,6 @@
+import { setImmediate } from "node:timers";
 import type { Card } from "@shared/cards";
+import { atOnce, inTurns, type Parts, type TurnOptions } from "../turnParts";
 import type { CardServiceHost } from "./cardStackTypes";
 import type { CardStage } from "./cardStage";
 import { openReviewQuestions, reviewedTaskOf } from "./reviewCard";
@@ -18,6 +20,7 @@ import { withMergeLine } from "./settleWords";
 export class CardFactsRefresh {
   /** The reading each merge card behind its change was last handed on at (`mergeFellBehind`). */
   private readonly toldBehind = new Map<string, string>();
+  private stopped = false;
   constructor(
     private readonly host: CardServiceHost,
     private readonly cards: Map<string, Card>,
@@ -29,10 +32,29 @@ export class CardFactsRefresh {
   ) {}
 
   refresh(taskIds?: readonly string[]): void {
-    this.host.tasks.readProjection(() => this.inProjection(taskIds));
+    this.host.tasks.readProjection(() => atOnce(this.parts(taskIds)));
   }
 
-  private inProjection(taskIds?: readonly string[]): void {
+  /**
+   * Every open card, over turns of the main thread: in one stretch the
+   * minute's pass froze the app once some 65 cards were open (INF-23491).
+   * Each turn reads in a projection of its own, since the record may change
+   * between them, and `turn` runs each one.
+   */
+  refreshInTurns(turn: NonNullable<TurnOptions["turn"]>): Promise<void> {
+    return inTurns(this.parts(), {
+      turn: (run) => turn(() => this.host.tasks.readProjection(run)),
+      // Node's own, which a test's fake timers leave.
+      nextTurn: setImmediate,
+    });
+  }
+
+  /** Ends a pass that rests between turns: the record may close before its next one. */
+  stop(): void {
+    this.stopped = true;
+  }
+
+  private *parts(taskIds?: readonly string[]): Parts<void> {
     const ownerFor = settleFactsOwners();
     let changed = false;
     const fellBehind = new Map<string, MergeBehind>();
@@ -58,6 +80,7 @@ export class CardFactsRefresh {
         mergeLabel: (shown) => this.host.mergeLabel?.(shown),
         sendOnlyRound: (shown) => this.host.sendOnlyRound?.(shown),
         mergeAnyway: (shown) => this.host.mergeAnyway?.(shown),
+        mergeWithoutApproval: (shown) => this.host.mergeWithoutApproval?.(shown),
         ...(this.host.mergeBehind
           ? {
               behind: (shown: Card) => {
@@ -89,19 +112,30 @@ export class CardFactsRefresh {
           changed = true;
         }
       }
+      // Before the rest: after it, a newer reading may already be told.
+      this.tellBehind(fellBehind);
+      fellBehind.clear();
+      yield;
+      if (this.stopped) return;
     }
     if (changed) this.seams.scheduleBroadcast();
-    // The redraw or wake writes, so it runs once this read is over, and once
-    // per card and reading: what it writes runs this pass again.
+  }
+
+  /**
+   * Hands on the cards behind their change. The redraw or wake writes, so it
+   * runs once this read is over, and once per card and reading: what it
+   * writes runs this pass again.
+   */
+  private tellBehind(fellBehind: ReadonlyMap<string, MergeBehind>): void {
     const tell = this.host.mergeFellBehind;
     for (const [id, behind] of fellBehind) {
       const reading = `${behind.why}:${behind.shown}:${behind.current}:${behind.newest}:${behind.published}`;
-      if (this.toldBehind.get(id) === reading) fellBehind.delete(id);
-      else this.toldBehind.set(id, reading);
+      if (this.toldBehind.get(id) === reading) continue;
+      this.toldBehind.set(id, reading);
+      if (tell)
+        queueMicrotask(() => {
+          if (this.cards.has(id)) tell(id, behind);
+        });
     }
-    if (tell && fellBehind.size > 0)
-      queueMicrotask(() => {
-        for (const [id, behind] of fellBehind) if (this.cards.has(id)) tell(id, behind);
-      });
   }
 }

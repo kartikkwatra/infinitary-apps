@@ -191,6 +191,8 @@ describe("Nova Sonic", () => {
           wake();
         })();
         return (async function* () {
+          // The stream says nothing: it only ends once the sent events have.
+          yield* [];
           while (!ended)
             await new Promise<void>((resolve) => {
               wake = resolve;

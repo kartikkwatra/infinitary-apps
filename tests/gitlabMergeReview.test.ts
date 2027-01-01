@@ -138,7 +138,7 @@ describe("a GitLab job its project allows to fail (INF-4557)", () => {
     if (!delivery?.checks) throw new Error("the checks were not recorded");
     expect(checkSnapshotSummary(delivery.checks)).toMatchObject({
       overall: "green",
-      words: "2 passed · 1 allowed to fail",
+      words: "2 passed\u20031 allowed to fail",
     });
     expect(await service.checks.readForOffer(task.id)).toEqual({
       overall: "green",

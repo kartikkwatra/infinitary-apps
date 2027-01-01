@@ -97,11 +97,12 @@ describe("where the captain's words for a direction were heard", () => {
         )
       ).ok,
     ).toBe(true);
+    const tabAt = Date.now();
+    vi.advanceTimersByTime(1_000);
+    const turnAt = Date.now();
     await h.agent.converse("From now on, squash-merge every pull request.");
-    const releases = card(h, "Ask before each release?");
-    h.supervisor.cardActions.replyToCard(releases, "Yes, ask me before every release.");
-    await tick();
-
+    vi.advanceTimersByTime(1_000);
+    // Before the reply below, which becomes the turn's latest message.
     expect(
       await direction(
         h,
@@ -109,6 +110,12 @@ describe("where the captain's words for a direction were heard", () => {
         "The captain said it in this turn.",
       ),
     ).not.toContain(DIRECTION_REFUSED);
+    const cardAt = Date.now();
+    const releases = card(h, "Ask before each release?");
+    h.supervisor.cardActions.replyToCard(releases, "Yes, ask me before every release.");
+    await tick();
+    vi.advanceTimersByTime(1_000);
+
     await direction(
       h,
       { op: "add", id: "releases", text: "Ask before every release.", from: releases },
@@ -136,6 +143,15 @@ describe("where the captain's words for a direction were heard", () => {
     });
     expect(readDirection(knowledge, "journeys")).toMatchObject({
       heard: { from: "crewmate-tab", task: key },
+    });
+    // Outside request #3225: a yes counts from when the captain said it, not from its save.
+    const given = knowledge.directions
+      .standing({ kind: "firstmate", origin: "agent", canCreate: false })
+      .map(({ id, heardAt }) => [id, heardAt]);
+    expect(Object.fromEntries(given)).toEqual({
+      squash: turnAt,
+      releases: cardAt,
+      journeys: tabAt,
     });
   });
 
@@ -438,6 +454,48 @@ describe("only a heard current revision is a yes", () => {
     ]);
     expect(yeses()).toEqual([]);
   });
+
+  // Outside request #3225: words given before a question are no answer to it, however late they were saved.
+  it("counts a yes from when its words were given, and one saved before that was kept from its save", () => {
+    const dir = scratchDir("infinitary-words-time-");
+    const open = () =>
+      new KnowledgeService({
+        dir,
+        projects: { get: (id) => (id === HARBOR.id ? HARBOR : undefined), list: () => [HARBOR] },
+      });
+    const tasks = new TaskService({ db: openInMemoryDatabase(), strict: true });
+    seedTask(tasks, { id: "t-check", title: "Check harbor", status: "running", repoId: HARBOR.id });
+    const record = tasks.get("t-check");
+    if (!record) throw new Error("No task.");
+    const saidAt = Date.now();
+    vi.advanceTimersByTime(60_000);
+    const savedAt = Date.now();
+    const knowledge = open();
+    knowledge.directions.change(
+      {
+        op: "add",
+        id: "staging",
+        scope: HARBOR.id,
+        text: "Run the staging check without asking.",
+        reason: "The captain said so.",
+        heard: { from: "turn" },
+      },
+      saidAt,
+    );
+    const yes = (service: KnowledgeService) =>
+      keptYeses(tasks, record, undefined, service.directions)[0];
+    expect(yes(knowledge)).toMatchObject({ at: savedAt, heardAt: saidAt });
+    knowledge.close();
+    // The collection as a build before the words' time left it.
+    const older = new Database(join(dir, "knowledge.db"));
+    older.exec(
+      "ALTER TABLE direction_heard DROP COLUMN heard_at; DELETE FROM schema_migrations WHERE version = 7;",
+    );
+    older.close();
+    const reopened = open();
+    expect(yes(reopened)).toMatchObject({ at: savedAt, heardAt: savedAt });
+    reopened.close();
+  });
 });
 
 describe("confirming the directions saved before heard marks", () => {
@@ -455,7 +513,7 @@ describe("confirming the directions saved before heard marks", () => {
       earlier.directions.change({ op: "add", id, scope: "captain", text, reason: "Kept." });
     earlier.close();
     const db = new Database(join(dir, "knowledge.db"));
-    db.exec("DROP TABLE direction_heard; DELETE FROM schema_migrations WHERE version = 5;");
+    db.exec("DROP TABLE direction_heard; DELETE FROM schema_migrations WHERE version IN (5, 7);");
     db.close();
     return new KnowledgeService({ dir, projects });
   }

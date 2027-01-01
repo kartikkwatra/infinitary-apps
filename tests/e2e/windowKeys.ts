@@ -299,16 +299,19 @@ export function keyboardSettings(page: Page): {
  * Picks a closed native select's option by typing its label's first
  * character, which works on every system: a Mac's popup lives outside
  * Chromium's key driver, so arrows there open the menu instead. Tab first
- * clears the previous search, so each pick starts a new one. The caller
- * owns the value assertion, and the option's first character must be unique.
+ * clears the previous search, so each pick starts a new one. A letter that
+ * matches no option does nothing, so the option is waited for first: an
+ * automation's When choice lists "When something happens" only once the
+ * integrations have answered, after its sheet opened. The caller owns the
+ * value assertion, and the option's first character must be unique.
  */
 export async function typeToOption(select: Locator, value: string): Promise<void> {
+  const option = select.locator(`option[value=${JSON.stringify(value)}]`);
+  await expect(option, `the choice lists ${value} before its letter is typed`).toBeAttached();
+  const initial = await option.evaluate((node) =>
+    (node as HTMLOptionElement).label.trim().charAt(0).toLowerCase(),
+  );
   await pressKey(select, "Tab");
-  const initial = await select.evaluate((node, wanted) => {
-    const option = [...(node as HTMLSelectElement).options].find((item) => item.value === wanted);
-    if (!option) throw new Error(`Missing option: ${wanted}`);
-    return option.label.trim().charAt(0).toLowerCase();
-  }, value);
   await pressKey(select, initial);
 }
 

@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { removeFolder } from "./removeFolder.ts";
 import { recordScratchFolder } from "./runScratchFolders.ts";
 
 /**
@@ -37,7 +38,7 @@ function install(): Registry {
 function removeAll(dirs: Set<string>): void {
   for (const dir of dirs) {
     try {
-      rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+      removeFolder(dir);
     } catch {
       // Left for the run's leak report to name.
     }

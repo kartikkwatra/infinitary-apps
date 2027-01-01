@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import {
   createReadStream,
-  createWriteStream,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -12,13 +11,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { Readable, Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { Readable } from "node:stream";
 import type { DeviceChip } from "@shared/devices";
 import type { SystemPackageKind } from "@shared/workUpdate";
 import { BUILDS_FILE, BUILDS_URL, parseBuilds } from "../update/releaseBuilds";
 import { PUBLIC_RELEASE_NAMES, publicBuildsUrl } from "../update/releaseSource";
 import { buildDownloadUrl, INFINITARY_TAP, publicTagFor, TAP_REPO } from "../update/updateChannels";
+import { downloadUpdate, UpdateChecksumProblem } from "../update/updateDownload";
 import { LINUX_APP_FILE } from "./farSystems";
 
 /**
@@ -178,7 +177,7 @@ export class PublishedBuilds {
       return { path, sha256: published.sha256 };
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     rmSync(recorded, { force: true });
-    await this.download(published.url, `${path}.part`, published.sha256);
+    await this.download(published, `${path}.part`);
     renameSync(`${path}.part`, path);
     writeFileSync(recorded, `${published.sha256}\n`, { mode: 0o600 });
     this.forgetOtherVersions();
@@ -266,47 +265,24 @@ export class PublishedBuilds {
     return response.text();
   }
 
-  /** Downloads `url` to `file`, refusing bytes whose SHA-256 is not `sha256`. */
-  private async download(url: string, file: string, sha256: string): Promise<void> {
-    let response: Response;
+  /**
+   * Downloads the build to `file`, from our host or GitHub's copy of it
+   * (`downloadUpdate`), refusing bytes whose SHA-256 is not the published one.
+   */
+  private async download(published: { url: string; sha256: string }, file: string): Promise<void> {
     try {
-      response = await this.fetchImpl(url, { headers: HEADERS, redirect: "follow" });
-    } catch {
-      throw new PublishedBuildError("unreachable", "The download could not be reached.");
-    }
-    if (response.status === 404 || !response.body)
-      throw new PublishedBuildError("none", `The release has no ${url.split("/").at(-1)}.`);
-    if (!response.ok)
-      throw new PublishedBuildError("unreachable", `The download answered ${response.status}.`);
-    const hash = createHash("sha256");
-    const max = this.options.maxBytes ?? MAX_BYTES;
-    let size = 0;
-    const counting = new Transform({
-      transform(chunk: Buffer, _encoding, done) {
-        size += chunk.length;
-        if (size > max) {
-          done(new Error("The download is larger than any build."));
-          return;
-        }
-        hash.update(chunk);
-        done(null, chunk);
-      },
-    });
-    try {
-      await pipeline(
-        Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]),
-        counting,
-        createWriteStream(file, { mode: 0o600 }),
-      );
-    } catch {
-      rmSync(file, { force: true });
-      throw new PublishedBuildError("unreachable", "The download stopped before it finished.");
-    }
-    if (hash.digest("hex") !== sha256) {
-      rmSync(file, { force: true });
+      await downloadUpdate(this.fetchImpl, published, file, {
+        maxBytes: this.options.maxBytes ?? MAX_BYTES,
+      });
+    } catch (error) {
+      if (error instanceof UpdateChecksumProblem)
+        throw new PublishedBuildError(
+          "mismatch",
+          "The download did not match its published checksum.",
+        );
       throw new PublishedBuildError(
-        "mismatch",
-        "The download did not match its published checksum.",
+        "unreachable",
+        `The download did not finish: ${(error as Error).message}`,
       );
     }
   }

@@ -56,6 +56,7 @@ function homeSide(
     choice: () => over.choice ?? {},
     signIns: (machineId) =>
       machineId === deviceId ? { accounts: over.accounts ?? [GROK_ACCOUNT] } : null,
+    allows: () => true,
     workComputers: () => [deviceId],
     bindAccount: async () => {
       throw new Error("the home binds no account for a video made on another computer");

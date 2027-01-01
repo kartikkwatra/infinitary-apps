@@ -18,11 +18,13 @@ import {
   remoteLoginSaid,
   wordedRemoteLoginLine,
 } from "@shared/remoteLogin";
+import { appPathsFor } from "../paths";
 import { hostPlatform } from "../platform";
 import { readStandIns } from "../standIns";
 import { readHostKey, resolveDestination, signInUser } from "./hostKey";
 import { sameHostKey } from "./hostTrust";
 import { writePrivate } from "./identity";
+import { type OwnKey, readOwnKey } from "./ownKey";
 import { PairingHostTrust } from "./pairingHostTrust";
 import { runSsh, SSH_FAILED, SSH_OPTIONS, type SshProgram, systemSsh } from "./ssh";
 import { type PasswordMethod, passwordMethods, placeOwnKey } from "./sshPassword";
@@ -76,6 +78,8 @@ export type SignInStep = {
 };
 
 const LOOK_TIMEOUT_MS = 90_000;
+/** Where a computer with no first mate of its own keeps its yeses and own key, in its data folder. */
+const SIGN_IN_FOLDER = "sign-in";
 
 /**
  * Join by its address on a computer with no first mate of its own
@@ -97,12 +101,23 @@ export function shellSignIn(
         ...(standIn ? { program: standIn, args: [] } : systemSsh()),
         ...(remoteAccessSignal ? { remoteAccessSignal } : {}),
       },
-      trust: shellSignInTrust(join(dataDir, "sign-in"), (text) =>
+      trust: shellSignInTrust(join(dataDir, SIGN_IN_FOLDER), (text) =>
         console.warn(`[sign-in] ${text}`),
       ),
     });
     return made;
   };
+}
+
+/**
+ * Each key of Infinitary's own this computer holds. A computer that had a
+ * first mate of its own before it joined another keeps the devices folder's
+ * key, which the other computer may already let in, beside a later `sign-in/` one.
+ */
+export function ownKeysHere(dataDir: string): OwnKey[] {
+  return [join(dataDir, SIGN_IN_FOLDER), appPathsFor(dataDir).devicesDir].flatMap(
+    (dir) => readOwnKey(dir) ?? [],
+  );
 }
 
 /**

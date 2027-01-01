@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "trim-agent-memory-push-proof",
+      "reason": "Repo rule: the agent instructions point to the testing guide for push proof and conflict-repair details. App behavior is unchanged."
+    }
+  ]
+}

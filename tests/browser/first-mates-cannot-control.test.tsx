@@ -10,7 +10,7 @@ import { openSize, openWindow } from "./window";
  * A kept first mate that turned off this computer's Can control your first
  * mate (docs/view.md, "Whether each answers"). The approved plan for outside
  * request #341: "With several first mates, the list shows 'MacBook Pro ·
- * this computer takes work for it · cannot control it', with no way to
+ * this computer takes work for it cannot control it', with no way to
  * switch to it." The switcher and Settings -> Devices say so, and neither
  * offers the switch; its row still offers Leave, as every other computer's
  * does (outside report #886).
@@ -64,7 +64,7 @@ test("a first mate that cut this computer's control reads Cannot control it, wit
   await openDevices();
   const row = await shown('[data-first-mate-row="pro"]');
   expect(row.querySelector(".fm-devices-detail")?.textContent).toBe(
-    `${m.devicesFirstMatesCannotControl()} · ${m.settingsFirstMatesRunsWork()}`,
+    `${m.devicesFirstMatesCannotControl()}\u2003${m.settingsFirstMatesRunsWork()}`,
   );
   expect(
     [...row.querySelectorAll("button")].map((each) => each.getAttribute("aria-label")),

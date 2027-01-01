@@ -114,18 +114,29 @@ Una computadora que solo controla a tu primer oficial necesita un enlace nuevo p
 Un navegador que vinculas muestra la misma ventana que Infinitary, con tus tarjetas, tareas y conversación.
 Controla a tu primer oficial como lo hace otra computadora.
 
-1. En la computadora donde vive tu primer oficial, abre Configuración → **Dispositivos**.
+1. En Infinitary, abre Configuración → **Dispositivos**.
 2. En **Navegadores**, presiona **Controlar desde un navegador web**.
-3. En esa computadora, presiona **Abrir**, o copia el enlace en una versión actual de Chrome, Edge, Firefox o Safari ahí.
-   En otro dispositivo de tu red de Tailscale, escanea el código o abre el segundo enlace.
+3. Si te lo pide, presiona **Iniciar sesión en Tailscale** e inicia sesión o crea una cuenta en la página que se abre.
+   Tailscale le da a la computadora donde vive tu primer oficial una dirección web que solo tus propios dispositivos pueden abrir.
+4. Si te lo pide, presiona **Abrir Tailscale** y permite ahí las direcciones web seguras.
+   Esto se hace una sola vez.
+5. Cuando aparezca tu dirección, escanea su código con tu teléfono o ábrela en una versión actual de Chrome, Edge, Firefox o Safari en cualquiera de tus dispositivos.
 
-Cada enlace funciona una vez, durante diez minutos.
-El navegador guarda una clave que nunca sale de él, así que no vuelve a necesitar un enlace.
+Si la app de Tailscale ya está en marcha en esa computadora, presiona **Obtener mi dirección** en lugar de iniciar sesión.
+Un teléfono o una computadora que no pueda abrir la dirección también necesita la app de Tailscale, con la misma cuenta.
 
-Para abrirlo desde otro dispositivo, activa **Tailscale integrado** en Configuración → **Dispositivos** en la computadora donde vive tu primer oficial, o ejecuta allí la app de Tailscale, y activa MagicDNS y HTTPS en los ajustes de DNS de Tailscale.
-Luego presiona **Obtener el certificado**.
-El certificado de Tailscale pone el nombre de esa computadora en registros públicos de certificados, que cualquiera puede leer.
-Mientras Tailscale integrado está activado, el segundo enlace usa su propio nombre, que empieza por `infinitary-`.
+Para abrir la dirección en un dispositivo sin Tailscale, activa **Permitir que cualquier dispositivo abra tu dirección web** junto a ella.
+Mientras esté activado, también pueden llegar desconocidos a la página de tu primer oficial, pero solo entra un navegador que conectes con un código de un solo uso.
+La primera vez puede tardar hasta diez minutos en funcionar.
+Desactívalo en el mismo lugar, o en **Navegadores** cuando el panel esté cerrado.
+Si la dirección viene de la app de Tailscale, un navegador que conectaste mientras estaba activado necesita un enlace nuevo después de desactivarlo.
+
+Para usar un navegador en la computadora donde vive tu primer oficial, presiona ahí **Abrir**, al final del mismo panel.
+Para eso no hace falta Tailscale.
+
+Cada dirección funciona una vez, durante diez minutos.
+El navegador guarda una clave que nunca sale de él, así que no necesita una dirección nueva.
+Cualquiera puede encontrar el nombre de tu dirección en listas públicas, pero no abre nada sin un enlace tuyo.
 
 En un teléfono, o en cualquier ventana de navegador de menos de 960 píxeles de ancho, ves las pantallas de Infinitary en el iPhone: **Inicio**, **Tareas**, **Actividad** y **Paneles**, con Configuración arriba.
 Desliza una tarjeta para ver la siguiente.
@@ -216,6 +227,7 @@ Inicia su sesión en una suscripción en Configuración → **Inteligencia**, do
 Luego dale un proyecto.
 
 En Configuración → **Proyectos**, abre un proyecto y define **Se ejecuta en**: **Automático**, **Esta computadora**, que es la computadora donde vive tu primer oficial, o una de **Tus computadoras**.
+También puede ser un **Sandbox en la nube** de un proveedor que conectaste (consulta [Sandboxes en la nube](/es/projects/#cloud-sandboxes)).
 Mientras esa computadora está fuera de alcance, las tareas del proyecto esperan, y nunca se ejecutan en la computadora donde vive tu primer oficial en su lugar.
 
 Un proyecto que vive solo en la computadora donde vive tu primer oficial también puede ejecutarse en tus otras computadoras.
@@ -273,13 +285,15 @@ Las ejecuciones que ya están en marcha siguen en marcha en ambos casos.
 Tras la actualización que lo añadió, una computadora cuya tripulación tenía ejecuciones en espera o en marcha lo mantuvo activado; las demás empiezan con él desactivado.
 
 Cuando otra computadora puede tomar ese trabajo ahora, no espera durante horas.
-Cuando una ejecución lleva 30 minutos esperando, la app pasa su tarea a una computadora que acepta trabajo, está dentro de su horario, no tiene ninguna ejecución pesada y tiene espacio para ella, salvo que hayas elegido o mantenido la computadora de la tarea o que tus directrices digan otra cosa.
+Cuando una ejecución lleva 30 minutos esperando, la app pasa su tarea a una computadora que acepta trabajo, le quedan más de 30 minutos de su horario, no tiene ninguna ejecución pesada en espera y tiene espacio para ella, salvo que hayas elegido o mantenido la computadora de la tarea o que tus directrices digan otra cosa.
+Esa computadora ya puede tener algo en marcha, siempre que su propio **Programador de recursos del sistema** esté activado; si está desactivado, solo toma la tarea una computadora sin ninguna ejecución pesada.
 Se muda al final de su turno, su ejecución conserva su lugar en la cola, y la **Actividad** de la tarea dice cuánto esperó y adónde fue.
 
 ## Espacio en disco en un equipo que ejecuta tareas {#disk-space-on-a-computer-that-runs-work}
 
 Actividad avisa una vez si un disco se va a llenar en dos horas o tiene menos de 20 GiB libres, incluso cuando la tripulación no está trabajando.
 Tu primer oficial avisa al tripulante cuya tarea escribe el archivo o te pregunta si la tripulación no puede intervenir.
+Antes de ofrecerte una limpieza, también pide a los tripulantes cuyas tareas abiertas ocupan más espacio en ese disco que eliminen sus propios archivos que puedan volver a crear; Infinitary no elimina nada por su cuenta.
 Una advertencia no impide que se inicien tareas nuevas.
 Mientras el disco que guarda el trabajo de una tarea tenga menos de 10 GiB libres, su computadora, si tiene activado el Programador de recursos del sistema, ejecuta una sola ejecución pesada a la vez en ese disco, como una instalación, una compilación o una comprobación, para que un disco pequeño también termine su trabajo; las que ya están en marcha siguen.
 El registro de la tarea muestra una ejecución que espera su turno como en espera de espacio en disco, con el espacio libre, y empieza sola en cuanto termina la ejecución anterior o el disco tiene más.
@@ -305,6 +319,7 @@ Cuando la otra computadora vuelve, deja de trabajar en la tarea y guarda su trab
 
 Un tripulante puede copiar un archivo de otra de tus computadoras a su tarea, para leerlo.
 Solo lee: no se escribe nada en otra computadora.
+Un tripulante que trabaja como otro usuario en la computadora donde vive tu primer oficial solo copia archivos de esa computadora, y le pide a tu primer oficial los de cualquier otra.
 Cada copia agrega una línea a la Actividad de la tarea, que nombra el archivo y la computadora de la que vino.
 
 ## Mudar a tu primer oficial {#move-your-first-mate}
@@ -330,6 +345,11 @@ Lo que esa computadora ya ejecutaba para ti pasa a ser de tu primer oficial: sus
 Si tu primer oficial se mudó ahí con una versión anterior, hace lo mismo la primera vez que se inicia después de una actualización, y Actividad lo dice una vez; si no puede, la fila de esa computadora en Configuración → **Dispositivos** lo dice, su trabajo sigue funcionando como antes y tu primer oficial lo vuelve a intentar después de su próxima actualización.
 Cuando a una computadora le falta el espacio en disco que necesita la mudanza, **Buscar espacio para liberar** bajo esa línea le pide a tu primer oficial que revise ahí; su tarjeta lista lo que se puede quitar, y no se borra nada que no elijas.
 
+Mientras la mudanza termina ahí, Infinitary en la computadora nueva abre solo una ventana que dice que tu primer oficial se está mudando a ella; vuelve a abrirlo en unos minutos.
+Si la mudanza no puede terminar, la computadora nueva deshace lo que cambió la mudanza, y tu primer oficial vuelve a iniciarse donde estaba.
+Cuando un programa de ahí tiene abierto un archivo que hace falta para eso, las dos computadoras nombran el archivo: cierra ese programa y la computadora nueva sigue por sí sola.
+Todo lo que tu primer oficial escribió ahí antes de eso se conserva y nunca se borra, y la computadora que dejó nombra la carpeta.
+
 ## Guardar una copia en otra computadora {#keep-a-copy-on-another-computer}
 
 Una computadora que hace trabajo puede guardar una copia en vivo del registro de tu primer oficial.
@@ -339,7 +359,7 @@ Si luego se pierde la computadora donde vive tu primer oficial, o queda fuera de
 2. Activa **Puede ejecutar a tu primer oficial** en su fila.
 
 Hace una copia completa, y luego cada cambio que guarda tu primer oficial.
-Bajo ese interruptor, su fila dice en qué punto está la copia, como **Copia al día** o **Copia poniéndose al día · 3 cambios**, y mientras está fuera de alcance, **Copia de** una hora.
+Bajo ese interruptor, su fila dice en qué punto está la copia, como **Copia al día** o **Copia poniéndose al día 3 cambios**, y mientras está fuera de alcance, **Copia de** una hora.
 Puedes guardar una copia en más de una computadora.
 
 La copia contiene las tareas, tarjetas, conversación, conocimiento y automatizaciones de tu primer oficial.
@@ -372,7 +392,7 @@ Si hay una copia más reciente al alcance, la computadora que estás usando la t
 
 1. Presiona **Tomar el relevo**.
 2. Presiona **Tomar el relevo** otra vez para confirmar, o **Quedarse** para dejar las cosas como están.
-3. En una Mac, confirma con Touch ID o tu contraseña; en una PC con Windows, con Windows Hello o tu contraseña de Windows.
+3. En una Mac, confirma con Touch ID o tu contraseña; en una PC con Windows, con Windows Hello o tu contraseña de Windows; en Linux, con tu contraseña.
 
 Tu primer oficial empieza entonces en la computadora que estás usando, que ahora ejecuta a tu primer oficial.
 Tus otras computadoras y tu teléfono la encuentran ahí por sí solos, sin un enlace nuevo.
@@ -396,7 +416,8 @@ Las fusiones, las inserciones y los usos de un secreto esperan hasta que elijas,
 ## Cómo se encuentran las computadoras {#how-computers-find-each-other}
 
 En la computadora donde vive tu primer oficial, Configuración → **Dispositivos** muestra **Cómo encuentran esta computadora otros dispositivos**: **En esta red** y **En tu red privada**.
-**Por internet** dice «Nunca. Infinitary no abre esta computadora a internet».
+**Por internet** dice que Infinitary abre esta computadora a internet solo mientras **Permitir que cualquier dispositivo abra tu dirección web** está activado.
+Está desactivado hasta que lo actives; mientras está activado, los desconocidos pueden llegar a esa página, pero solo entra un navegador que conectes con un código de un solo uso.
 Para controlar a tu primer oficial desde otro lugar, pon las dos computadoras en la misma red privada.
 
 ### Llegar a tu primer oficial en otra dirección {#reach-your-first-mate-at-another-address}

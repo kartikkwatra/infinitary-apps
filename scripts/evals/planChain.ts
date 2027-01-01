@@ -76,6 +76,7 @@ function bindAutomation(host: Host): void {
         integration: GITHUB_STAND_IN,
         connection: GITHUB_STAND_IN,
         name: "GitHub",
+        kind: GITHUB_STAND_IN,
         event: spec.name,
         label: spec.label,
         every: spec.every,

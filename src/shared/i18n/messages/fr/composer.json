@@ -5,7 +5,7 @@
   "composerFolderNotProject": "Impossible d’ajouter ce dossier comme projet.",
   "composerFolderProject": "Ce dossier fait déjà partie de vos projets.",
   "composerHintFeedback": "{command} : signalez un problème ou une idée au créateur d’Infinitary",
-  "composerHintReplaces": "remplace ·",
+  "composerHintReplaces": "remplace",
   "composerHintSendsAsNew": "envoie comme nouveau",
   "composerLines": {
     "plural": "count",

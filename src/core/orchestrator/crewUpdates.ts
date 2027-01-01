@@ -1,4 +1,4 @@
-import { said } from "@shared/i18n/said";
+import { type SaidPart, said, saidPart } from "@shared/i18n/said";
 import { UPDATE_SAVE_LIMIT_MS } from "@shared/workUpdate";
 import type { ComputerBehindError } from "../connection/contractChanges";
 import { LOCAL_MACHINE_ID } from "../session/session";
@@ -97,11 +97,11 @@ export const HELD_ASK_AGAIN_MS = 10_000;
 const UPDATE_PAUSE_NOTE = said("recordNoteCrewPausedForUpdate");
 
 /** Why a task this computer's own update stopped has not carried on (`stopForUpdate`). */
-const LOCAL_UPDATE_WAIT = "Infinitary is being updated";
+const LOCAL_UPDATE_WAIT = saidPart("restartWhyUpdating");
 
 /** Why a task its computer's update paused has not carried on (`notePaused`). */
-function remoteUpdateWait({ computer, restart }: RemoteUpdate): string {
-  return `Infinitary on ${computer} is being ${restart ? "restarted" : "updated"}`;
+function remoteUpdateWait({ computer, restart }: RemoteUpdate): SaidPart {
+  return saidPart(restart ? "restartWhyRestartingOn" : "restartWhyUpdatingOn", { computer });
 }
 
 /**
@@ -205,7 +205,7 @@ export class CrewUpdates {
    * meanwhile records the same words, so it never replaces that pause's
    * record with another reason (INF-11644).
    */
-  updateWait(taskId: string): string | undefined {
+  updateWait(taskId: string): SaidPart | undefined {
     if (this.heldForUpdate(taskId)) return LOCAL_UPDATE_WAIT;
     const update = this.updating.get(this.host.machineOf(taskId));
     return update ? remoteUpdateWait(update) : undefined;
@@ -367,7 +367,7 @@ export class CrewUpdates {
     this.host.restarts.recordRestartOutcome(
       taskId,
       "waiting",
-      `Infinitary on ${computer} must be updated first`,
+      saidPart("restartWhyMustUpdateOn", { computer }),
     );
     if (waiting) return;
     this.options.tasks.note(taskId, said("recordNoteCrewWaitsForUpdateOn", { computer }), {

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { USAGE_WRAPPED_PERIODS, type UsageWrapped, type UsageWrappedQuery } from "./usageWrapped";
+import { USAGE_WRAPPED_PERIODS, type UsageWrappedQuery } from "./usageReadArgs";
+import type { UsageWrapped } from "./usageWrapped";
 
 /**
  * The Wrapped picture's rules (docs/usage.md, "Wrapped"; INF-8916's

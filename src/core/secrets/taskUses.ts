@@ -96,8 +96,43 @@ export class TaskUses {
     return this.allowances.has(id);
   }
 
+  /** The secrets among these that the task's allowance on that computer does not name. */
+  lacks(task: string, computer: string | undefined, refs: readonly string[]): string[] {
+    const kept = this.kept(task, computer);
+    return refs.filter((ref) => !kept?.secrets.some((one) => one.ref === ref));
+  }
+
+  /**
+   * Which of the task's allowances comes near a use it does not cover, for the
+   * card's Why it asks: the same secrets at a record since replaced, these
+   * exact ones for a run it cannot cover (its computer now runs a build
+   * without in-place runs), other secrets on that computer, or the same
+   * secrets on another one.
+   */
+  misses(
+    task: string,
+    computer: string | undefined,
+    secrets: readonly TaskUseSecret[],
+  ): "replaced" | "other-request" | "other-secret" | "other-computer" | undefined {
+    const refs = secrets.map((one) => one.ref);
+    if (this.find(task, computer, secrets)) return "other-request";
+    if (this.holds(task, refs, computer)) return "replaced";
+    if (this.kept(task, computer)) return "other-secret";
+    const elsewhere = [...this.allowances.values()].some(
+      (kept) => kept.task === task && refs.every((ref) => kept.secrets.some((o) => o.ref === ref)),
+    );
+    return elsewhere ? "other-computer" : undefined;
+  }
+
   list(): TaskUse[] {
     return [...this.allowances.values()].map((kept) => structuredClone(kept));
+  }
+
+  /** The tasks whose allowances name this secret, on any computer. */
+  naming(ref: string): string[] {
+    return [...this.allowances.values()]
+      .filter((kept) => kept.secrets.some((one) => one.ref === ref))
+      .map((kept) => kept.task);
   }
 
   /**

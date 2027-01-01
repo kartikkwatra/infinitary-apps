@@ -126,7 +126,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       await threeHours(h);
       expect(h.crewmate.promptCalls).toHaveLength(prompts);
       expect(h.ops).toEqual([
-        `[fm-op] task ${h.taskId} "Job" has waited in the backlog for 3h, and news from the app reached it there; its crewmate hears it only once it starts again. If the news means it can move, start it with update_task start_now; otherwise leave it parked. If it waits on another task's close, link it with link_tasks blocks from that task to ${h.taskId}, so that close reaches you. You are told this once per stay in the backlog. The news: [job] background job j1 finished: "make" exited 0`,
+        `[fm-op] task ${h.taskId} "Job" has waited in the backlog for 3h, and news from the app reached it there; its crewmate hears it only once it starts again. If the news means it can move, start it with infinitary-task-axi update start_now; otherwise leave it parked. If it waits on another task's close, link it with infinitary-task-axi link blocks from that task to ${h.taskId}, so that close reaches you. You are told this once per stay in the backlog. The news: [job] background job j1 finished: "make" exited 0`,
       ]);
 
       expect(h.supervisor.hostOps.runTaskOp(h.taskId, "start-task")).toBeUndefined();
@@ -432,9 +432,9 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       // The app stops unexpectedly twice under the lane's turn.
       for (let end = 0; end < 2; end += 1) {
         inbox.markDelivered(inbox.allFor(taskId).map((row) => row.id));
-        inbox.resetInFlight([], { unexpected: true });
+        inbox.holds.resetInFlight([], { unexpected: true });
       }
-      expect(inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+      expect(inbox.holds.stuck(taskId)).toMatchObject({ crashes: 2 });
       const prompts = crewmate.promptCalls.length;
 
       login.clear();
@@ -447,7 +447,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       expect(backWakes(ops)[0]).toContain("no crewmate is left waiting on it");
       expect(sorts.filter((sort) => sort.rule === "provider-back")).toEqual([]);
       expect(crewmate.promptCalls).toHaveLength(prompts);
-      expect(inbox.stuck(taskId)).toMatchObject({ crashes: 2 });
+      expect(inbox.holds.stuck(taskId)).toMatchObject({ crashes: 2 });
     });
 
     // INF-759: the spark flies when the crewmate reads the message, not when it is kept.
@@ -1087,7 +1087,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       // INF-990 friction 4: the reminders name the card the captain wrote
       // under, so its crewmate answers that card and not another of its own.
       expect(crewmate.promptCalls.at(-1)).toBe(
-        `The captain wrote under your card "Pick a course" (${card.id}) and you have not answered: answer in that card's thread with reply, naming its card_id, or pass your answer as the reply of that card's emit_card revision under the same id, naming their message in answers_message.`,
+        `The captain wrote under your card "Pick a course" (${card.id}) and you have not answered: answer in that card's thread with infinitary-card-axi reply, naming its card_id, or pass your answer as the reply of that card's infinitary-card-axi emit revision under the same id, naming their message in answers_message.`,
       );
       await endTurn(crewmate, taskId);
       await at(minutes(21));
@@ -1280,16 +1280,16 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     }
 
     function newOutage(inbox: InboxStore, taskId: string) {
-      inbox.endOutage(taskId);
+      inbox.holds.endOutage(taskId);
       const ids = inbox.allFor(taskId).map((row) => row.id);
       inbox.markDelivered(ids);
-      inbox.releaseAfterProviderFailure(ids);
+      inbox.holds.releaseAfterProviderFailure(ids);
     }
 
     it.each(DISTURBANCES)("still down goes out once per outage, past %s", async (how) => {
       const harness = await failing(2);
       const { supervisor, inbox, ops, taskId } = harness;
-      const since = inbox.outage(taskId).since ?? 0;
+      const since = inbox.holds.outage(taskId).since ?? 0;
       clock.now = since + STILL_DOWN_MS;
       supervisor.watch.reconcileIdle(clock.now);
       await settle();
@@ -1300,7 +1300,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       after.supervisor.watch.reconcileIdle(clock.now);
       await settle();
       await ticks(after.supervisor);
-      expect(inbox.outage(taskId).since).toBe(since);
+      expect(inbox.holds.outage(taskId).since).toBe(since);
       expect(stillDownWakes(after.ops.slice(after.before))).toEqual([]);
 
       newOutage(inbox, taskId);
@@ -1374,8 +1374,8 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
         taskId,
         "The Mac mini quit before this turn finished, so its messages go again.",
       );
-      const since = inbox.outage(taskId).since ?? 0;
-      expect(inbox.outage(taskId).failures).toBe(1);
+      const since = inbox.holds.outage(taskId).since ?? 0;
+      expect(inbox.holds.outage(taskId).failures).toBe(1);
       // The computer is back: the retry goes, and its model answers.
       await sweepWhenDue(harness, taskId);
       expect(crewmate.promptCalls.at(-1)).toBe(steer);
@@ -1385,10 +1385,10 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       clock.now = since + STILL_DOWN_MS + minutes(1);
       supervisor.watch.reconcileIdle(clock.now);
       await settle();
-      expect(inbox.outage(taskId).failures).toBe(1);
+      expect(inbox.holds.outage(taskId).failures).toBe(1);
       expect(stillDownWakes(ops)).toEqual([]);
       await endTurn(crewmate, taskId, "Done.");
-      expect(inbox.outage(taskId).failures).toBe(0);
+      expect(inbox.holds.outage(taskId).failures).toBe(0);
       expect(stillDownWakes(ops)).toEqual([]);
     });
 
@@ -1405,7 +1405,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       await supervisor.steer.steerCrewmate(taskId, "use the other library");
       await settle();
       await failTurn(crewmate, taskId);
-      const since = inbox.outage(taskId).since ?? 0;
+      const since = inbox.holds.outage(taskId).since ?? 0;
       await sweepWhenDue(harness, taskId);
       await failTurn(crewmate, taskId);
       clock.now = since + STILL_DOWN_MS;

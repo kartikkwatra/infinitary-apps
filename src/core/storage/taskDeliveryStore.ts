@@ -88,6 +88,27 @@ export const UNFILED_CHAIN = `CASE WHEN json_valid(required_action_offer_json)
     AND json_type(required_action_offer_json, '$.chain.filed') IS NULL
     AND json_type(required_action_offer_json, '$.chain.remindedAt') IS NULL END`;
 
+/**
+ * A press on an approval card whose asker was not told what came of it
+ * (`WriteAsk.untold`). The first mate's and a panel's row closes with the
+ * press, so the partial index `task_permissions_untold_press`
+ * (queryIndexes.ts) holds these rows alone and a start reads no finished
+ * task. An index takes no subquery over the list, so it reads the saved
+ * text: inside a saved string the key's quotes are escaped, so no call's own
+ * words match.
+ */
+// i18n-exempt: SQL, never shown to a person
+export const UNTOLD_PRESS = `instr(write_asks_json, '"untold":') > 0`;
+
+/**
+ * A share kept for the person's click (`WriteAsk.share`). A start reads every
+ * one, closed tasks' included, so the partial index `task_permissions_share`
+ * (queryIndexes.ts) holds these rows alone; it reads the saved text for
+ * `UNTOLD_PRESS`'s reason.
+ */
+// i18n-exempt: SQL, never shown to a person
+export const SHARE_ASK = `instr(write_asks_json, '"share":') > 0`;
+
 export const EVIDENCE_OF_TASKS =
   "SELECT * FROM task_delivery_evidence WHERE task_id IN (SELECT value FROM json_each(?))";
 export const PERMISSIONS_OF_TASKS =
@@ -135,6 +156,28 @@ export class TaskDeliveryStore {
       // i18n-exempt: SQL, never shown to a person
       `SELECT task_id FROM task_permissions
       WHERE (${UNRESOLVED_SEND}) = 1`,
+    ).all() as { task_id: string }[];
+    return rows.map((row) => row.task_id);
+  }
+
+  /** The tasks that ever kept a share for the captain's click (docs/listing-share.md). */
+  shareAskTaskIds(): string[] {
+    if (!this.exists()) return [];
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT task_id FROM task_permissions WHERE (${SHARE_ASK}) = 1`,
+    ).all() as { task_id: string }[];
+    return rows.map((row) => row.task_id);
+  }
+
+  untoldPressTaskIds(): string[] {
+    if (!this.exists()) return [];
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT task_id FROM task_permissions
+      WHERE (${UNTOLD_PRESS}) = 1`,
     ).all() as { task_id: string }[];
     return rows.map((row) => row.task_id);
   }

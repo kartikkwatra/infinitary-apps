@@ -65,28 +65,28 @@ class PhoneCardStepsTest {
         val asked = line("text" to JsonPrimitive(message))
         assertEquals("did something change about how we order the cards in the stack? keep minimize as it is.", asked.words(open = false))
         assertEquals(message, asked.words(open = true))
-        assertTrue(asked.label(now = at, zone = utc).startsWith("You asked · "))
+        assertTrue(asked.label(now = at, zone = utc).startsWith("You asked\u2003"))
         assertTrue(asked.label(now = at + 3 * 86_400_000, zone = utc).contains(","))
         assertEquals("A picture", PhoneAsked(at, " ").words(open = false))
         assertNull(card().asked)
 
         val automation = line("text" to JsonPrimitive("Nightly product audit"), "kind" to JsonPrimitive("automation"))
-        assertTrue(automation.label(now = at, zone = utc).startsWith("Run by an automation · "))
+        assertTrue(automation.label(now = at, zone = utc).startsWith("Run by an automation\u2003"))
         assertFalse(automation.inBubble)
         val click = line(
             "text" to JsonPrimitive("start them later"), "kind" to JsonPrimitive("chose"),
             "choice" to JsonPrimitive("File the picked improvements"), "through" to JsonPrimitive(2),
         )
-        assertTrue(click.label(now = at, zone = utc).endsWith(" · through 2 tasks"))
-        assertEquals("File the picked improvements · start them later", click.words(open = false))
+        assertTrue(click.label(now = at, zone = utc).endsWith("\u2003through 2 tasks"))
+        assertEquals("File the picked improvements\u2003start them later", click.words(open = false))
         val onCard = line(
             "text" to JsonPrimitive(""), "kind" to JsonPrimitive("chose"), "choice" to JsonPrimitive("Merge the pull request"),
             "card" to JsonPrimitive("Merge the meter fix"), "cardId" to JsonPrimitive("card-meter-fix"),
         )
-        assertTrue(onCard.label(now = at, zone = utc).startsWith("You chose on “Merge the meter fix” · "))
+        assertTrue(onCard.label(now = at, zone = utc).startsWith("You chose on “Merge the meter fix”\u2003"))
         assertEquals("card-meter-fix", onCard.cardId)
         val replied = line("text" to JsonPrimitive("update this"), "kind" to JsonPrimitive("replied"), "card" to JsonPrimitive("Release notes draft is ready"))
-        assertTrue(replied.label(now = at, zone = utc).startsWith("You replied on “Release notes draft is ready” · "))
+        assertTrue(replied.label(now = at, zone = utc).startsWith("You replied on “Release notes draft is ready”\u2003"))
         assertTrue(replied.inBubble)
         val from = line("text" to JsonPrimitive("Cut tonight's alpha"), "kind" to JsonPrimitive("from"), "key" to JsonPrimitive("INF-2081"))
         assertEquals("From INF-2081", from.label(now = at, zone = utc))

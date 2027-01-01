@@ -40,7 +40,7 @@ The state it aims for is high velocity: the captain says what they want and deci
 Their part is one click wherever one click can carry it, and every option offered is one they would seriously consider.
 A choice arrives unpicked: the app marks what it recommends and never picks for them, unless they turned that on for a project; a consent always waits for them.
 Nothing merges, spends past a limit, uses a secret, moves the first mate or submits the final step on a web page without the captain's yes.
-A standing yes - autonomy for a project, choosing for a project, an action always allowed, a key always allowed - is a grant the captain makes; it is never a default and never widens by itself.
+A standing yes - autonomy for a project, choosing for a project, an action always allowed, a key always allowed, a key allowed in one project - is a grant the captain makes; it is never a default and never widens by itself.
 A grant names the action it allows: nothing grants a project or a crew trust in general, because that would be trust in whichever model runs there.
 The first mate starts no work the captain did not ask for unless they turned that on: unasked work spends their allowance, and that trade is theirs alone.
 A yes is kept and served to the same work, so the captain is asked once.
@@ -58,7 +58,7 @@ The record is durable and the captain's to read; only their own act deletes it.
 
 The first mate lives on a computer the captain chooses: one they own, or one run for them.
 Either way it stays theirs: their own computers can keep a copy of everything, and the first mate moves to any computer they own whenever they choose.
-On the captain's own computers the app needs no account of ours, and no feature there waits on sending us anything, except a card the captain chooses to share as a link: it leaves only on their press, sealed so we cannot read it, and ending the link deletes it.
+On the captain's own computers the app needs no account of ours, and no feature there waits on sending us anything, except a card the captain chooses to share as a link: it leaves only on their press, sealed so we cannot read it, with a preview they saw first, which we can open only while answering a request for the link, and ending the link deletes both.
 Model use runs on the captain's own account with the provider they chose and goes straight there; the app never sits between, meters or resells it.
 The captain's other computers and phone join the first mate's computer directly, and between the captain's own devices a service of ours carries only what it cannot read.
 What a build reports about itself is anonymous and never the captain's words, is told at first launch and in Settings, and a build made from this source reports nothing.

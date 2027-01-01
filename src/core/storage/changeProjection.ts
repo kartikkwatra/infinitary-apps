@@ -10,12 +10,18 @@ import type {
   ChangeVersion,
 } from "@shared/change";
 import type { ChangePresentationRecord } from "@shared/changePresentation";
-import { type ForgeKind, forgeOf, hasChangeRequests, sameRequestLink } from "@shared/forge";
+import {
+  type ForgeKind,
+  forgeOf,
+  hasChangeRequests,
+  requestNumberOf,
+  sameRequestLink,
+} from "@shared/forge";
 import { changeHostOf, changePageUrl } from "@shared/forgeKinds";
 import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import type { RepoKind } from "@shared/repos";
 import type { TaskPullRequest } from "@shared/tasks";
-import type { MergeAuthorization, TaskDelivery, TaskRecord } from "./taskRecords";
+import type { CompletionOffer, MergeAuthorization, TaskDelivery, TaskRecord } from "./taskRecords";
 
 /**
  * What a task's delivery slot says about its changes, read as the change
@@ -60,6 +66,37 @@ const MERGED_CLOSES = new Set<string>(["merged", "landed", "released"]);
 
 export function mergingClose(reason: string | null | undefined): boolean {
   return MERGED_CLOSES.has(reason ?? "");
+}
+
+/**
+ * The number of the pull request a saved number, page and name are of
+ * (#3599): the one the page names, else the name, else the number itself.
+ * Records saved before the three were written together can hold an earlier
+ * pull request's number beside the page and name of the one the task is on,
+ * so a delivery (`oneRequest`) and a change row are read through here.
+ */
+export function savedNumber(saved: {
+  number: number | undefined;
+  url?: string | null;
+  label?: string | null;
+}): number | undefined {
+  if (saved.number === undefined || saved.url?.endsWith(`/${saved.number}`)) return saved.number;
+  const labeled = /^[#!](\d+)$/.exec(saved.label ?? "")?.[1];
+  return requestNumberOf(saved.url) ?? (labeled ? Number(labeled) : saved.number);
+}
+
+/**
+ * A delivery as every record is read (`composed`, `taskRecordRows.ts`): its
+ * number, page and name are one pull request's (`savedNumber`), so no reader
+ * checks them, and the next write saves them so.
+ */
+export function oneRequest(delivery: TaskDelivery | null): TaskDelivery | null {
+  const number = savedNumber({
+    number: delivery?.prNumber,
+    url: delivery?.prUrl,
+    label: delivery?.changeLabel,
+  });
+  return delivery && number !== delivery.prNumber ? { ...delivery, prNumber: number } : delivery;
 }
 
 /**
@@ -227,15 +264,23 @@ type SlotOverride = ChangeOverride & { prNumber?: number; prUrl?: string };
  * that version belonged to. A fact that names a referenced pull request is
  * not this change's, whatever the current selection, and neither is an
  * approval of another pull request of this branch than the one it names
- * now. The task's own number is read from the facts that never follow a
- * selection - its owned reviews and completion offers - because a reading
- * never transfers branch ownership. A
+ * now. While the slot follows a referenced pull request, this change's
+ * number, page and name are the ones its record already keeps together
+ * (`saved`). A branch with none saved takes the number alone from the facts
+ * that never follow a selection and name this branch - its owned reviews and
+ * newest completion offer - because a reading never transfers branch
+ * ownership; with neither it has no number, as after a rebuild that has
+ * opened nothing yet. A
  * reading or a version override saved before its writer stamped it is this
  * change's only in a slot that records no referenced pull request; in one
  * that does, the host cannot tell whose it was, so it is nobody's and the
  * record leaves it out.
  */
-function ownFacts(delivery: TaskDelivery, branch: string): TaskDelivery {
+function ownFacts(
+  delivery: TaskDelivery,
+  branch: string,
+  saved?: ChangeHandle | null,
+): TaskDelivery {
   const referenced = referencedNumbers(delivery, branch);
   const own: TaskDelivery = { ...delivery };
   const numberReferenced = delivery.prNumber !== undefined && referenced.has(delivery.prNumber);
@@ -250,11 +295,23 @@ function ownFacts(delivery: TaskDelivery, branch: string): TaskDelivery {
     delete own.prUrl;
     delete own.changeLabel;
     delete own.prBase;
-    const number =
-      (delivery.mergeReviews ?? []).find(
-        (review) => review.branch === branch && !isForkReview(review),
-      )?.number ?? own.completionOffers?.find((offer) => offer.prNumber !== undefined)?.prNumber;
-    if (number !== undefined) own.prNumber = number;
+    if (saved && !referenced.has(saved.number)) {
+      own.prNumber = saved.number;
+      if (saved.url) own.prUrl = saved.url;
+      if (saved.label) own.changeLabel = saved.label;
+    } else {
+      const number =
+        (delivery.mergeReviews ?? []).find(
+          (review) => review.branch === branch && !isForkReview(review),
+        )?.number ??
+        own.completionOffers
+          ?.filter((offer) => offer.prNumber !== undefined && offer.destination?.branch === branch)
+          .reduce<CompletionOffer | undefined>(
+            (newest, offer) => (newest && newest.at >= offer.at ? newest : offer),
+            undefined,
+          )?.prNumber;
+      if (number !== undefined) own.prNumber = number;
+    }
   }
   // An approval is of the pull request its target names: a spent one of an
   // earlier pull request on this branch, which a merge that kept the task
@@ -703,8 +760,9 @@ export function projectChange(
   repo: ChangeRepo,
   recorded: readonly string[] = [],
   importing = false,
+  saved?: ChangeHandle | null,
 ): ProjectedChange {
-  const delivery = record.delivery ? ownFacts(record.delivery, record.branch) : null;
+  const delivery = record.delivery ? ownFacts(record.delivery, record.branch, saved) : null;
   return projected(record, repo, delivery, record.branch, recorded, ownPlace(record), importing);
 }
 

@@ -224,3 +224,137 @@ describe("a task's stay (INF-15979)", () => {
     expect(new PlacedTasks(at.dataDir).state(TASK).stay).toBeUndefined();
   });
 });
+
+// Intent: #2789, as INF-19477 reproduced it. A started task that moves to another repository
+// of its project and starts again on the same computer opens a new conversation there, which
+// counts from its first event, while the home kept the old conversation's place and took the
+// new one's events as already heard: its turn never ended here.
+describe("a task that starts again in another repository on the same computer (#2789)", () => {
+  const FIRST_CALLS = 3;
+  const reading = (words: string): Step => ({
+    tools: [{ name: "bash", args: { command: `echo ${words}`, description: "Read the project" } }],
+  });
+
+  /** A project of two repositories, whose task ended its first turn in the first one there. */
+  async function firstTurnThere(changes?: readonly string[]) {
+    const app = await gitProject();
+    const relay = await gitProject();
+    const at = await world(
+      (repo) => (repo?.path === relay.home ? relay : app).forge(Buffer.from("")),
+      changes ? { changes } : {},
+    );
+    const home = at.home();
+    const { repo: appRepo } = await home.repos.setup({
+      kind: "adopt",
+      path: app.home,
+      name: "harbor-app",
+    });
+    const { repo: relayRepo } = await home.repos.setup({
+      kind: "adopt",
+      path: relay.home,
+      name: "harbor-relay",
+      project: home.tasks.projects.forRepo(appRepo.id)?.key,
+    });
+    for (const repo of [appRepo, relayRepo]) home.repos.setRunsOn(repo.id, at.deviceId);
+    model([
+      ...Array.from({ length: FIRST_CALLS }, () => reading("app")),
+      { text: "The app needs nothing." },
+    ]);
+    await at.start(TASK, "Send card pushes to the new phone app.", appRepo.id);
+    await expect
+      .poll(() => home.tasks.get(TASK)?.outcome, { timeout: 20_000 })
+      .toBe("The app needs nothing.");
+    const mark = (await savedPlaceAtHome(home, at.deviceId, TASK)).kept;
+    return { at, home, mark };
+  }
+
+  /** Moves the task and waits until its restarted turn, scripted by `steps`, is over there. */
+  async function restartedIn(
+    { at, home }: Awaited<ReturnType<typeof firstTurnThere>>,
+    repository: string,
+    steps: Step[],
+  ): Promise<number> {
+    const requests = steps.length;
+    let asked = 0;
+    model((_request, index) => {
+      asked = index + 1;
+      return steps[index] ?? { text: "Done." };
+    });
+    expect(await home.supervisor.repositoryMoves.move(TASK, repository, "firstmate")).toMatchObject(
+      { ok: true },
+    );
+    const there = () => new PlacedTasks(at.dataDir).state(TASK);
+    await expect
+      .poll(() => asked >= requests && there().turn > 0 && there().running === undefined, {
+        timeout: 20_000,
+      })
+      .toBe(true);
+    return there().seq;
+  }
+
+  const callsHeard = (home: PlacedHome) =>
+    home.events.filter((event) => event.type === "tool_start" && event.taskId === TASK).length;
+
+  it.each([
+    { turn: "shorter", calls: 0, build: "this build" },
+    { turn: "longer", calls: 6, build: "this build" },
+    { turn: "shorter", calls: 0, build: "a build before stays" },
+    { turn: "longer", calls: 6, build: "a build before stays" },
+  ])(
+    "hears a restarted turn $turn than the old mark from its first event to its end, on $build",
+    async ({ turn: length, calls, build }) => {
+      const started = await firstTurnThere(
+        build === "this build" ? undefined : (changesWithout("stay-numbers") ?? []),
+      );
+      const { home, mark } = started;
+      const counted = await restartedIn(started, "harbor-relay", [
+        ...Array.from({ length: calls }, () => reading("relay")),
+        { text: "Sent the pushes from the relay." },
+      ]);
+      // The case is the one it names: the new count ends on that side of the old mark.
+      expect(counted > mark).toBe(length === "longer");
+      await expect
+        .poll(() => home.tasks.get(TASK), { timeout: 5_000 })
+        .toMatchObject({ outcome: "Sent the pushes from the relay.", activity: "idle" });
+      expect(callsHeard(home)).toBe(FIRST_CALLS + calls);
+      expect(home.tasks.placement.stayOf(TASK)).toEqual({ stay: 2, on: started.at.deviceId });
+    },
+  );
+
+  it("takes the report of the restarted turn as the task's result, hears the next message's turn, and hears the turn after a move back", async () => {
+    const started = await firstTurnThere();
+    const { at, home } = started;
+    await restartedIn(started, "harbor-relay", [
+      { tools: [{ name: "report", args: { text: "The relay sends the pushes." } }] },
+      { text: "Reported." },
+    ]);
+    await expect
+      .poll(() => home.tasks.get(TASK), { timeout: 5_000 })
+      .toMatchObject({ outcome: "The relay sends the pushes.", activity: "idle" });
+
+    model([{ text: "Checked the header." }]);
+    await turn(home, "Check the header.", "Checked the header.");
+
+    // What the ended stay sends late is dropped, and an order still naming it is refused.
+    await expect(
+      home.placed.answer(at.deviceId, "inf:work:events", {
+        task: TASK,
+        stay: 1,
+        events: [{ seq: 98_371, at: Date.now(), event: { type: "background_work_changed" } }],
+      }),
+    ).resolves.toEqual({ through: 98_371, kept: 98_371 });
+    await expect(
+      home.devices.ask(at.deviceId, "inf:session:close", [
+        { orderId: "stale-close", task: TASK, stay: 1 },
+      ]),
+    ).rejects.toThrow(
+      `Refused: this is stay 1 of task ${TASK}, which ended; the task is in stay 2 now.`,
+    );
+
+    await restartedIn(started, "harbor-app", [{ text: "The app shows them." }]);
+    await expect
+      .poll(() => home.tasks.get(TASK)?.outcome, { timeout: 5_000 })
+      .toBe("The app shows them.");
+    expect(home.tasks.placement.stayOf(TASK)).toEqual({ stay: 3, on: at.deviceId });
+  });
+});

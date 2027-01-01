@@ -1,12 +1,21 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { POWERSHELL_7_MODULE_PATH } from "../../../tests/fixtures/powershell7ModulePath";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { Systemctl } from "../helper/serviceLifecycle";
 import { setWorkDisplay } from "../helper/workDisplay";
-import { runInTerminal } from "./opener";
+import { hostEnv } from "../hostEnv";
+import { onPath, runInTerminal } from "./opener";
 
 // The #399 plan's opener (docs/required-actions.md, "Opening it"): the
 // wrapper goes into a fresh private folder, the system's opener gets its
@@ -95,6 +104,31 @@ const RUN = {
   title: "Rebuild this Mac's system",
   command: "printf 'switched\\n'; exit 3",
 };
+
+// cmd.exe answers 0 once `start` has launched PowerShell, which can exit before the wrapper
+// writes its pid (a stricter execution policy, say). Wait a bounded time for the wrapper's
+// pid or status, then say no terminal opened so the card comes back.
+describe("a Windows terminal that never opens", () => {
+  it("says no terminal opened when the opener exits 0 and writes nothing", async () => {
+    const root = scratchDir("infinitary-terminal-opener-");
+    let program: string;
+    if (process.platform === "win32") {
+      // sort.exe exits 0 after reading the argument file and writes nothing into its folder.
+      program = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "sort.exe");
+    } else {
+      program = join(root, "open");
+      writeFileSync(program, "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+    }
+    expect(
+      await runInTerminal(RUN, {
+        platform: "win32",
+        standIn: program,
+        pollMs: 50,
+        openWaitMs: 200,
+      }),
+    ).toEqual({ status: "no-terminal" });
+  });
+});
 
 describe.skipIf(process.platform === "win32")("opening a step in a terminal", () => {
   it("hears the exit status and output, then removes the private folder", async () => {
@@ -256,5 +290,87 @@ describe.skipIf(process.platform === "win32")("a run that started with no screen
       { ok: true, output: "DISPLAY=:99" },
     ])
       expect(await press({}, manager)).toMatchObject({ result: "no-terminal", opened: 0 });
+  });
+});
+
+function onThePath(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe.runIf(process.platform === "win32")("opening a step on a Windows PC", () => {
+  it("counts an App Execution Alias as a program on the search path", () => {
+    const root = scratchDir("infinitary-terminal-opener-");
+    const alias = join(root, "wt.exe");
+    // Windows Terminal's App Execution Alias is a reparse point whose target
+    // Windows refuses to stat; a junction to a missing target splits existsSync
+    // and lstatSync the same way under a standard account.
+    symlinkSync(join(root, "missing"), alias, "junction");
+    expect(existsSync(alias)).toBe(false);
+    expect(onPath({ PATH: root })("wt.exe")).toBe(alias);
+  });
+
+  it("runs the Windows PowerShell fallback and writes the wrapper's pid", {
+    timeout: 60_000,
+  }, async () => {
+    const root = scratchDir("infinitary-terminal-opener-");
+    const temp = join(root, "R&D");
+    mkdirSync(temp);
+    const base = hostEnv();
+    const env: NodeJS.ProcessEnv = {};
+    for (const [name, value] of Object.entries(base))
+      if (name.toLowerCase() !== "path") env[name] = value;
+    env.PATH = (base.PATH ?? base.Path ?? "")
+      .split(delimiter)
+      .filter((folder) => folder && !onThePath(join(folder, "wt.exe")))
+      .join(delimiter);
+    env.TEMP = temp;
+    env.TMP = temp;
+    vi.stubEnv("TEMP", temp);
+    vi.stubEnv("TMP", temp);
+    let pid = 0;
+    const endWrapper = () => {
+      if (pid > 0) {
+        try {
+          process.kill(pid);
+        } catch {
+          // The wrapper already closed its window.
+        }
+      }
+    };
+    try {
+      const result = runInTerminal(RUN, {
+        platform: "win32",
+        env,
+        pollMs: 50,
+        openWaitMs: 15_000,
+        waitMs: 15_000,
+      });
+      let wrapper: string | undefined;
+      const deadline = Date.now() + 15_000;
+      while (Date.now() < deadline && pid === 0) {
+        const folder = readdirSync(temp).find((name) => name.startsWith("infinitary-step-"));
+        if (folder) {
+          const pidFile = join(temp, folder, "pid");
+          if (existsSync(pidFile)) {
+            pid = Number(readFileSync(pidFile, "utf8").trim());
+            wrapper = join(temp, folder, "step.ps1");
+          }
+        }
+        if (pid === 0) await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      expect(pid).toBeGreaterThan(0);
+      expect(wrapper !== undefined && existsSync(wrapper)).toBe(true);
+      endWrapper();
+      expect(await result).toEqual({ status: "not-run", reason: "closed" });
+      expect(wrapper !== undefined && existsSync(dirname(wrapper))).toBe(false);
+    } finally {
+      endWrapper();
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "use-readings-rest-unseen",
+      "reason": "Internal: a window that cannot be seen stops asking for the computers' readings and asks again as it shows; nothing a person sees or can do changes."
+    }
+  ]
+}

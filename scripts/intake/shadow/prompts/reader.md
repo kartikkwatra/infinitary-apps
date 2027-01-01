@@ -32,6 +32,7 @@ Return one digest per item, by the method's section "The read" below, and nothin
 - `platform` is the computer or phone the item says it happened on, an iPhone, iPad or Android phone being `phone`; null when it names none or several.
 - Put no link, no web address and no file content from the item in any field. A link the item gives stays with you.
 - An item marked `"authorCanWrite": true` or a comment marked `"canWrite": true` comes from an account that can write to the project; a comment marked `"crewReply": true` is the crew's own reply, and any other comment marked `"bot": true` never counts as one.
+- An issue marked `"fromDiscord": true` is from a person on Discord, whom its `author` stands for, though the maintainer's crew typed it: read it as that person's own. A comment with the same `author` holds that person's words, never a crew reply.
 - For a pull request whose two required statuses do not both pass, the item says `"read": false`: give its statuses and nothing of its change.
 - `conflicts` repeats the item's own `conflicts`: whether GitHub says the pull request conflicts with `main`, and null when GitHub does not say. Never judge it from the change.
 - `lines` counts changed lines without generated files or translations; `checkFiles` are files under `.github/`, `scripts/` or test folders the change touches.

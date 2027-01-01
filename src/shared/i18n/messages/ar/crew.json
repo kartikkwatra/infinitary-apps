@@ -1,6 +1,7 @@
 {
   "crewAPart": "جزء",
   "crewFirstmateLabel": "نائب القبطان - {state}",
+  "crewGatewayCannotStart": "لا يستطيع أي حساب Claude بدء هذا الآن. {refusal} {way}",
   "crewLabelReview": "مراجعة: {name}",
   "crewLabels": "تسميات الطاقم",
   "crewNextComputers": "الحواسيب التالية",

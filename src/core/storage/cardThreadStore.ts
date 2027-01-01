@@ -229,6 +229,17 @@ export class CardThreadStore {
     return new Map(rows.map(({ cardId, ...stat }) => [cardId, stat]));
   }
 
+  /** Those of `cardIds` whose thread holds a line. */
+  cardsWithThread(cardIds: readonly string[]): Set<string> {
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT asked.value AS id FROM json_each(?) AS asked
+       WHERE EXISTS (SELECT 1 FROM card_messages WHERE card_id = asked.value)`,
+    ).all(JSON.stringify(cardIds)) as { id: string }[];
+    return new Set(rows.map(({ id }) => id));
+  }
+
   threadStat(cardId: string): ThreadSummary | undefined {
     const row = this.db
       .prepare("SELECT COUNT(*) AS count, MAX(id) AS last_id FROM card_messages WHERE card_id = ?")
@@ -271,6 +282,18 @@ export class CardThreadStore {
          WHERE m.card_id IN (SELECT id FROM cards WHERE task_id = ?) AND m.id <= ? ORDER BY m.id`,
     ).all(taskId, upTo) as MessageRow[];
     return rows.map(messageOf);
+  }
+
+  /** Whether the captain had replied by `by` on any card of a task's own, open or closed. */
+  captainRepliedOn(taskId: string, by: number): boolean {
+    return (
+      prepared(
+        this.db,
+        // i18n-exempt: SQL, never shown to a person
+        `SELECT 1 FROM cards c CROSS JOIN card_messages m ON m.card_id = c.id
+         WHERE c.task_id = ? AND m.who = 'captain' AND m.at <= ? LIMIT 1`,
+      ).get(taskId, by) !== undefined
+    );
   }
 
   /** One thread line by its id; undefined once its card is gone. */

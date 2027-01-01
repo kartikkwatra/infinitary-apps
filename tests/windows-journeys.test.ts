@@ -12,6 +12,7 @@ type Step = {
   id?: string;
   if?: string;
   run?: string;
+  shell?: string;
   uses?: string;
   env?: Record<string, string>;
   with?: Record<string, string>;
@@ -57,8 +58,8 @@ describe("the journeys a Windows check request names", () => {
 
 describe("windows.yml's check job", () => {
   const known = checkJourneys();
-  // Each journey is a job of its own, so the PC's two Windows 11 places run
-  // them side by side; a step runs in the job whose matrix names its journey.
+  // Each journey is a job of its own, so they run side by side; a step runs in
+  // the job whose matrix names its journey.
   const ran = (journey: string, guard: string | undefined) =>
     guard === undefined ? true : workflowValue(guard, { matrix: { journey, round: 1 } });
 
@@ -80,6 +81,15 @@ describe("windows.yml's check job", () => {
         expect(ran(other, s.if)).toBe(false);
       expect(ran(`${journey}-longer`, s.if)).toBe(false);
     }
+  });
+
+  // docs/windows.md, "The checks": a standard person installs and runs the app, never the hosted machine's administrator.
+  it("runs the project's code and the app in the shell that proved its person is not an administrator", () => {
+    const shell = check.steps.find((s) => s.run?.endsWith("read-machine.ps1"))?.shell;
+    expect(shell).toContain("person-step.ps1");
+    const running = check.steps.filter((s) => /\b(pnpm|node|installer)\b|\/S\b/.test(s.run ?? ""));
+    expect(running.length).toBeGreaterThanOrEqual(6);
+    for (const s of running) expect(s.shell, s.name ?? s.run).toBe(shell);
   });
 
   it("puts Git for Windows in place in the card overlay's job, whose machine never ran the installer journey", () => {

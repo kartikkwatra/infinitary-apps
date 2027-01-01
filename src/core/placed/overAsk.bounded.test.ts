@@ -147,7 +147,7 @@ describe("a run over its memory ask", () => {
   /** One entry a reading: the bytes held, "missing", or "restart" before the stretch's first reading. */
   const readings = (order: readonly Kind[]) =>
     order.flatMap((kind): (number | "missing" | "restart")[] =>
-      kind === "restart" ? ["restart"] : Array(4).fill(kind === "missing" ? kind : HELD[kind]),
+      kind === "restart" ? ["restart"] : new Array(4).fill(kind === "missing" ? kind : HELD[kind]),
     );
 
   /** The rule worked out by looking back from each reading, never by the code's running count. */

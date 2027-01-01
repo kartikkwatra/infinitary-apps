@@ -1,10 +1,10 @@
-import { standingCutOff } from "@shared/accounts";
-import type { CutOffClass } from "@shared/authFailure";
+import { type AccountView, standingCutOff } from "@shared/accounts";
 import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import { catalogEntry } from "@shared/providers";
 import type { ComputerSignIns, signInPlace } from "@shared/signIns";
 import type { AccountSelectors } from "../computers/accountChoice";
-import { choiceThere, heldBySignIn } from "../computers/accountChoice";
+import { choiceThere, choiceWhateverUseOn, heldBySignIn } from "../computers/accountChoice";
+import { type AccountStop, crewAccountStop } from "../quota/accountStops";
 import type { QuotaCatalogModel } from "../quota/auth";
 import {
   actualComputerPool,
@@ -13,6 +13,7 @@ import {
   computerPool,
   type PoolChoice,
   type ServedPool,
+  withLeftOut,
 } from "../routing/computerPool";
 import type { ModelSession } from "../session/session";
 import { accountKey, parseAccountKey } from "./accountKeys";
@@ -25,7 +26,7 @@ export { accountKey, accountKeyOn, accountOnKey, parseAccountKey } from "./accou
  * What the crew reads of a computer's own sign-ins and accounts (docs/helper.md,
  * "Its own sign-ins"), from what that computer last said of them: the models
  * a task there is routed among, the account a conversation there is bound to,
- * and a cut-off standing on it. Never one of this Mac's own accounts.
+ * and what holds its crew work. Never one of this Mac's own accounts.
  */
 
 export type PlacedAccountsOptions = {
@@ -67,6 +68,7 @@ export class PlacedAccounts
       | "servingAccount"
       | "cutOffOf"
       | "modelHeldOf"
+      | "stopOf"
       | "knows"
       | "accountPlace"
       | "signInWait"
@@ -91,21 +93,14 @@ export class PlacedAccounts
       );
     const said = (await this.options.signIns?.(machine)) ?? null;
     const selector = this.options.selectors().over(machine, () => said);
-    const pool = this.poolOf(machine, said, taskId);
-    // What Use on alone keeps from the task there, for its wait's words
-    // (`RouteResult.useOnOnly`): the models of accounts that serve but whose
-    // Use on leaves the task's project out. Work tied to no task reads only
-    // the accounts on All projects.
-    const kept = new Set(pool.available.map((model) => `${model.provider}/${model.id}`));
-    const leftOut = this.poolOf(machine, said, taskId, undefined, {
-      serves: (account) => selector.serving(account.id),
-      account: () => undefined,
-    }).available.filter((model) => !kept.has(`${model.provider}/${model.id}`));
+    // What Use on alone keeps from the task there, for its levels and its
+    // wait's words (`RouteResult.useOnOnly`). Work tied to no task reads
+    // only the accounts on All projects.
+    const whole = this.poolOf(machine, said, taskId, undefined, choiceWhateverUseOn(selector));
     const project = selector.projectOf(taskId);
     return {
-      ...pool,
-      ...(leftOut.length > 0 ? { leftOut } : {}),
-      passingOver: (passing) => this.poolOf(machine, said, taskId, passing),
+      ...withLeftOut(this.poolOf(machine, said, taskId), whole),
+      passingOver: (passing) => withLeftOut(this.poolOf(machine, said, taskId, passing), whole),
       servesNow: (account, model) =>
         account !== undefined && selector.servesNow(account, model, project),
     };
@@ -152,7 +147,7 @@ export class PlacedAccounts
     return session instanceof PlacedSession ? session.servingAccount() : undefined;
   }
 
-  cutOffOf(account: string): { class: CutOffClass; since: number; resetsAt?: number } | undefined {
+  cutOffOf(account: string): AccountView["cutOff"] {
     const row = this.accountRow(account);
     return row ? standingCutOff(row, this.options.now()) : undefined;
   }
@@ -183,6 +178,12 @@ export class PlacedAccounts
       : undefined;
   }
 
+  stopOf(account: string, model?: string): AccountStop | undefined {
+    const row = this.accountRow(account);
+    const allowance = this.options.saidSignIns?.(parseAccountKey(account)?.deviceId ?? "")?.quota;
+    return crewAccountStop(row, allowance, this.options.now(), model);
+  }
+
   knows(account: string): boolean {
     const key = parseAccountKey(account);
     if (!key || !this.options.saidSignIns) return true;
@@ -199,9 +200,7 @@ export class PlacedAccounts
     };
   }
 
-  signInWait(
-    machine: string,
-  ): { account: string; provider: string; class: CutOffClass; resetsAt?: number } | undefined {
+  signInWait(machine: string): ReturnType<CrewMachines["signInWait"]> {
     const now = this.options.now();
     const held = heldBySignIn(this.options.saidSignIns?.(machine), now);
     const cutOff = held ? standingCutOff(held, now) : undefined;
@@ -211,6 +210,8 @@ export class PlacedAccounts
           provider: providerWord(held.providerId),
           class: cutOff.class,
           ...(cutOff.resetsAt !== undefined ? { resetsAt: cutOff.resetsAt } : {}),
+          ...(cutOff.budget ? { budget: cutOff.budget } : {}),
+          ...(cutOff.spendingLimit ? { spendingLimit: true as const } : {}),
         }
       : undefined;
   }

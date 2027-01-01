@@ -1,8 +1,9 @@
+import { TASK_KEYS_PER_READ } from "@shared/boardDelta";
 import type { FrameTaskPoint } from "@shared/plugins/bridge";
 import { taskKeysIn } from "@shared/taskKeys";
 import type { TaskBoard, TaskView } from "@shared/tasks";
-import { TASK_KEYS_PER_READ } from "@shared/tasks";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import type { Box } from "../character/crew/hover";
 import { useLitTaskId } from "../plugins/point/litTask";
 import { openTaskFromKey } from "../plugins/point/openTask";
 import { taskPeek } from "../plugins/point/taskPeek";
@@ -261,11 +262,18 @@ export function taskKeyGesture(
     return;
   }
   if (gesture !== "rest" || !box) return;
-  const at = frame.getBoundingClientRect();
-  const card = (frame.closest(CARD_SURFACE) ?? frame).getBoundingClientRect();
   taskPeek.set({
     ...(part === "project" ? { taskId: null, projectId: task.projectId } : { taskId: task.id }),
     frame,
+    ...framedKeyBoxes(frame, box),
+  });
+}
+
+/** A link in a body's frame and the card it is in, in window coordinates: what its summary sits beside. */
+export function framedKeyBoxes(frame: HTMLIFrameElement, box: Box): { key: Box; card: Box } {
+  const at = frame.getBoundingClientRect();
+  const card = (frame.closest(CARD_SURFACE) ?? frame).getBoundingClientRect();
+  return {
     key: {
       left: box.left + at.left,
       top: box.top + at.top,
@@ -273,5 +281,5 @@ export function taskKeyGesture(
       bottom: box.bottom + at.top,
     },
     card: { left: card.left, top: card.top, right: card.right, bottom: card.bottom },
-  });
+  };
 }

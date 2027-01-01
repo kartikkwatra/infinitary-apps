@@ -8,6 +8,7 @@ import {
   reading,
   world,
 } from "../../../tests/helpers/automaticPlacementWorld";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";
 import type { ComputerChoiceComputer, ComputerPick } from "./computerChoice";
@@ -222,6 +223,7 @@ describe("Automatic places a part that starts on an approved version", () => {
               const inReach = (computerId: Computer) =>
                 computerId === null || state.reach.has(computerId);
               const { answer, offered } = await placePart(state);
+              await freeSpentMemory();
               cases += 1;
               for (const computers of offered)
                 for (const computer of computers)

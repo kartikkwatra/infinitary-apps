@@ -42,6 +42,7 @@ export const PLACEMENT_FIELDS = [
   "home_copy",
   "away_copies",
   "start_at_approval",
+  "start_after",
   "needs_merge",
   "side_effect",
   "side_effect_moment",
@@ -130,26 +131,6 @@ export class TaskOwnedShapeStore {
   readerTasks(): string[] {
     if (!this.exists()) return [];
     return prepared(this.db, READER_TASKS_SQL).pluck().all() as string[];
-  }
-
-  /**
-   * The tasks with a copy of their folder still on a computer they left while
-   * it was out of reach, open or closed, through the sparse
-   * `task_placement_requests_away_copies` index and composing no record: the
-   * pass over words from outside asks each minute.
-   */
-  withLeftCopies(): string[] {
-    if (!this.exists()) return [];
-    return prepared(
-      this.db,
-      // i18n-exempt: SQL, never shown to a person
-      `SELECT task_id FROM task_placement_requests
-       WHERE json_type(value_json, '$.away_copies') = 'array'
-         AND EXISTS (SELECT 1 FROM json_each(value_json, '$.away_copies')
-           WHERE json_type(value, '$.kept.removed') IS NULL)`,
-    )
-      .pluck()
-      .all() as string[];
   }
 
   /**

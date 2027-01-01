@@ -14,6 +14,7 @@ import {
   cardAnswersBytes,
   cardAnswersSchema,
   cardTakesReplies,
+  questionAnswers,
   type TurnImage,
 } from "@shared/cards";
 import { isFeedbackRequest } from "@shared/feedback";
@@ -26,6 +27,7 @@ import { chromeValue, type NotePress, placedNotes } from "./cardSubmissionValue"
 import type { CrewCore } from "./crewCore";
 import { pictureSetRefusal, filesRefusal as taskFilesRefusal } from "./messageHandover";
 import type { ProjectFilter } from "./projectFilter";
+import { readerWroteCard } from "./readerData";
 import { askedUnderCardLine } from "./threadWords";
 import type { TypedWake } from "./wakes";
 
@@ -60,7 +62,7 @@ export class CardReplies {
     rawText: string,
     images?: TurnImage[],
     submission?: unknown,
-    answers?: CardAnswer[],
+    givenAnswers?: CardAnswer[],
     files?: { text: string; name?: string }[],
     sentNotes?: CardNote[],
     /**
@@ -98,6 +100,7 @@ export class CardReplies {
     const typed = rawText.trim();
     const hasImages = Boolean(images?.length);
     const notes = sentNotes && placedNotes(this.core.cards.shown(id) ?? card, sentNotes);
+    const answers = givenAnswers && questionAnswers(givenAnswers);
     const bare = !typed && !hasImages && !files?.length && !attachedFiles?.length;
     // Answers alone are a reply: the send key from a card's question sends them.
     if (bare && !notes?.length && !answers?.length) throw new Error("A reply needs some words.");
@@ -171,6 +174,7 @@ export class CardReplies {
         ...(feedback ? { owesNoAnswer: true as const } : {}),
       },
     );
+    this.core.cards.ended.replied(id);
     if (toFirstmate) {
       // The message keeps the line it was typed as (INF-6115 piece 3), and
       // its receipt the captain's own words whenever the text the first mate
@@ -217,6 +221,7 @@ export class CardReplies {
           words: typed,
           answers,
           notes,
+          ...(readerWroteCard(this.core.options.tasks, card) ? { readerCard: true as const } : {}),
           ...this.around.captainFrom(),
           ...(this.around.browserHeldFor(card) ? { browserHeld: true as const } : {}),
           ...(card.author === "host" ? { appCard: true as const } : {}),
@@ -324,6 +329,7 @@ export class CardReplies {
       undefined,
       carried?.attachedFiles,
     );
+    this.core.cards.putOffs.sent(cardId, [], true);
   }
 
   /**

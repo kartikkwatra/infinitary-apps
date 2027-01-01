@@ -1,0 +1,608 @@
+name: outside-review
+
+# Reviews outside pull requests before their checks run (docs/outside-intake.md,
+# "Reviewed on GitHub"; docs/public-ci.md, "Intake"). A list with no model
+# picks versions and writes each change as text; per version, main's own checks
+# run over it with no key, a reviewer reads it, three readers each look for one
+# kind of fault, and a last one checks every finding, all with Claude Code
+# signed in by a dedicated Claude plan's token; a script with no model keeps
+# only what the last one confirms and decides. While GITHUB_REVIEWS in
+# scripts/intake/sending.mjs is false, nothing is written on GitHub, every
+# decision is a run artifact, and it starts by hand alone. A run started with
+# `versions` is a trial over past versions: it never posts and never counts as
+# having read them.
+#
+# Fences, held by tests/outside-review-workflow.test.ts: it never starts on a
+# pull request event and never checks out a pull request's code; the list reads
+# it from git as text, and the checks job lays it over main's files as data,
+# where scripts/intake/review/load-guard.mjs refuses to load any of it as code;
+# every job runs on GitHub's hosted Ubuntu, and the checks job alone uses a
+# cache, for pnpm and before it fetches the change; only the post job can write,
+# on main alone, with no agent and no plan token; that token is a secret of the
+# intake-agents environment, which admits only main, and only the three agent
+# steps read it; the agents run with no shell, no web tool and no write tool
+# (scripts/intake/shadow/agent.mjs).
+
+on:
+  workflow_dispatch:
+    inputs:
+      items:
+        description: Pull request numbers to read in place of the whole list, such as 12,34
+        required: false
+        default: ""
+      versions:
+        description: A trial, which posts nothing. Past versions as number@commit@first|update|reply@moment, such as 12@<commit>@first@2026-12-28T09:00:00Z, at most 15
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# One run at a time: 3 reviews at once and the day's ledger both assume it.
+concurrency:
+  group: outside-review
+  cancel-in-progress: false
+
+env:
+  CLAUDE_CODE_VERSION: 2.1.353
+
+jobs:
+  list:
+    name: Manual request · List reviews
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      picks: ${{ steps.list.outputs.picks }}
+      any: ${{ steps.list.outputs.any }}
+      # The attempt whose ledger counts these reviews. Starting only a run's
+      # failed jobs again reuses these outputs and never runs this job, so
+      # agent.mjs starts no agent in an attempt other than this one.
+      attempt: ${{ github.run_attempt }}
+    steps:
+      # A change is compared with where it left main, so git needs main's whole
+      # history; file contents are fetched as they are read.
+      #
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &list-checkout
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *list-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      # owed-items.mjs reads saved answers with this one package. It installs in
+      # a folder of its own: beside the checkout's package.json, npm resolves
+      # the whole project and stops with ERESOLVE.
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/toon" --no-save --no-package-lock --ignore-scripts @toon-format/toon@4.1.1
+          mkdir -p node_modules/@toon-format
+          cp -R "$RUNNER_TEMP/toon/node_modules/@toon-format/toon" node_modules/@toon-format/
+      # Any run of the repository may upload an artifact by these names, an
+      # outside pull request's included, so newest-artifact.mjs takes only one
+      # that a run of the named workflow on main made.
+      - name: Fetch the newest ledger, record and missing basics
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          fetch() {
+            id="$(node scripts/intake/shadow/newest-artifact.mjs --name "$1" --workflow "$2")"
+            if [ -n "$id" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$1.zip"
+              unzip -q "$RUNNER_TEMP/$1.zip" -d "$RUNNER_TEMP/$1"
+            fi
+          }
+          fetch outside-review-ledger outside-review.yml
+          fetch outside-review-read outside-review.yml
+          fetch missing-basics missing-basics.yml
+      - if: ${{ !inputs.versions }}
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          # GitHub answers a large query with a server error now and then.
+          retries: 3
+          script: |
+            const {writeFileSync} = require('node:fs');
+            const {pathToFileURL} = require('node:url');
+            const {savePulls} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/intake/review/post.mjs`).href);
+            writeFileSync(`${process.env.RUNNER_TEMP}/pulls.json`, JSON.stringify(await savePulls({github, context, core})));
+      - name: List, with no model
+        id: list
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ITEMS: ${{ inputs.items }}
+          VERSIONS: ${{ inputs.versions }}
+        run: |
+          node scripts/intake/review/list.ts --pulls "$RUNNER_TEMP/pulls.json" --basics "$RUNNER_TEMP/missing-basics/basics.json" \
+            --ledger "$RUNNER_TEMP/outside-review-ledger/ledger.json" --read "$RUNNER_TEMP/outside-review-read/read.json" \
+            --items "$ITEMS" --versions "$VERSIONS" --out "$RUNNER_TEMP/list"
+      # Before the ledger counts the reviews: a Claude Code that cannot start
+      # fails here once, with no token, and leaves the day's cap unspent.
+      - if: ${{ steps.list.outputs.picks != '[]' }}
+        run: bash scripts/intake/shadow/install-claude.sh "$RUNNER_TEMP/claude-code"
+      - name: Check that Claude Code starts, with no token
+        if: ${{ steps.list.outputs.picks != '[]' }}
+        run: |
+          node scripts/intake/shadow/start-check.mjs --claude "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" \
+            --cwd "$RUNNER_TEMP/start-cwd" --home "$RUNNER_TEMP/start-home"
+      # Kept before any review starts, so a run stopped partway still counts what it started.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-ledger
+          path: ${{ runner.temp }}/list/ledger.json
+          retention-days: 3
+      - if: ${{ steps.list.outputs.any == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-list
+          path: ${{ runner.temp }}/list
+          retention-days: 14
+
+  checks:
+    needs: list
+    if: ${{ needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
+    name: Manual request · Main's checks ${{ matrix.pick.index }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        pick: ${{ fromJSON(needs.list.outputs.picks) }}
+    env:
+      INDEX: ${{ matrix.pick.index }}
+      HEAD: ${{ matrix.pick.head }}
+      VERSIONS: ${{ inputs.versions }}
+      MAIN_THEN: ${{ matrix.pick.main }}
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &checks-checkout
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *checks-checkout
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      # Main's own packages, from main's own lockfile and with no install script,
+      # before any file of the change is on this machine. A trial compares with
+      # main as it was, in a folder of its own beside the checkout that runs it.
+      - name: Lay out main with its packages
+        run: |
+          if [ -n "$VERSIONS$MAIN_THEN" ] && [ -z "$MAIN_THEN" ]; then
+            echo "::error::This trial's pick names no commit of main, and today's main may hold the answer."
+            exit 1
+          fi
+          git worktree add --detach "$RUNNER_TEMP/tree" "${MAIN_THEN:-HEAD}"
+          pnpm --dir "$RUNNER_TEMP/tree" install --frozen-lockfile --ignore-scripts
+      - name: Fetch the version as git objects
+        run: git fetch origin --no-tags --no-write-fetch-head "$HEAD"
+      - name: Run main's checks over it, loading none of it as code
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          node scripts/intake/review/checks.ts --tree "$RUNNER_TEMP/tree" --head "$HEAD" --out "$RUNNER_TEMP/out/checks-$INDEX.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-checks-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  review:
+    needs: [list, checks]
+    # A version whose checks did not end is not read, and keeps no other from its reading.
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
+    name: Manual request · Review ${{ matrix.pick.index }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    environment: intake-agents
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        pick: ${{ fromJSON(needs.list.outputs.picks) }}
+    env:
+      INDEX: ${{ matrix.pick.index }}
+      NUMBER: ${{ matrix.pick.number }}
+      VERSIONS: ${{ inputs.versions }}
+      MAIN_THEN: ${{ matrix.pick.main }}
+      LIST_ATTEMPT: ${{ needs.list.outputs.attempt }}
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &review-checkout
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *review-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: outside-review-list
+          path: ${{ runner.temp }}/list
+      # A job before that failed may have left no artifact; the next step then finds no answer to build on.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: outside-review-checks-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/before
+          merge-multiple: true
+      - name: Write what this reader gets, with no model
+        id: input
+        run: |
+          mkdir -p "$RUNNER_TEMP/before" "$RUNNER_TEMP/out"
+          node scripts/intake/review/gate.ts input --role reviewer --index "$INDEX" --material "$RUNNER_TEMP/list/material" \
+            --answers "$RUNNER_TEMP/before" --out "$RUNNER_TEMP/input.txt"
+      - if: ${{ steps.input.outputs.wanted == 'true' }}
+        run: bash scripts/intake/shadow/install-claude.sh "$RUNNER_TEMP/claude-code"
+      # A trial's reader gets main's files as they were at its version's moment,
+      # outside the checkout: today's main may hold the change itself. The
+      # agent's fence closes every folder but the one named here.
+      - name: Name the files of main the reader may open
+        if: ${{ steps.input.outputs.wanted == 'true' }}
+        run: &reader-files |
+          files="$GITHUB_WORKSPACE"
+          if [ -n "$VERSIONS$MAIN_THEN" ]; then
+            if [ -z "$MAIN_THEN" ]; then
+              echo "::error::This trial's pick names no commit of main, and today's main may hold the answer."
+              exit 1
+            fi
+            files="$RUNNER_TEMP/main-then"
+            git fetch --no-tags --depth 1 origin "$MAIN_THEN"
+            mkdir "$files"
+            git archive "$MAIN_THEN" | tar -x -C "$files"
+          fi
+          echo "READER_FILES=$files" >> "$GITHUB_ENV"
+      - name: Reviewer, with file reads of main alone
+        if: ${{ steps.input.outputs.wanted == 'true' }}
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          node scripts/intake/shadow/agent.mjs --role reviewer --batch "$NUMBER" \
+            --input "$RUNNER_TEMP/input.txt" --cwd "$READER_FILES" --home "$RUNNER_TEMP/reader-home" \
+            --claude "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" \
+            --out "$RUNNER_TEMP/out/review-$INDEX.json" --usage "$RUNNER_TEMP/out/usage-reviewer-$INDEX.json"
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-first-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  look:
+    needs: [list, checks, review]
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
+    name: Manual request · Look at ${{ matrix.role }} ${{ matrix.pick.index }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    environment: intake-agents
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        pick: ${{ fromJSON(needs.list.outputs.picks) }}
+        role: [states, callers, rules]
+    env:
+      INDEX: ${{ matrix.pick.index }}
+      NUMBER: ${{ matrix.pick.number }}
+      ROLE: ${{ matrix.role }}
+      VERSIONS: ${{ inputs.versions }}
+      MAIN_THEN: ${{ matrix.pick.main }}
+      LIST_ATTEMPT: ${{ needs.list.outputs.attempt }}
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &look-checkout
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *look-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: outside-review-list
+          path: ${{ runner.temp }}/list
+      # A job before that failed may have left no artifact; the next step then finds no answer to build on.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: outside-review-{checks,first}-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/before
+          merge-multiple: true
+      - name: Write what this reader gets, with no model
+        id: input
+        run: |
+          mkdir -p "$RUNNER_TEMP/before" "$RUNNER_TEMP/out"
+          node scripts/intake/review/gate.ts input --role "$ROLE" --index "$INDEX" --material "$RUNNER_TEMP/list/material" \
+            --answers "$RUNNER_TEMP/before" --out "$RUNNER_TEMP/input.txt"
+      - if: ${{ steps.input.outputs.wanted == 'true' }}
+        run: bash scripts/intake/shadow/install-claude.sh "$RUNNER_TEMP/claude-code"
+      - name: Name the files of main the reader may open
+        if: ${{ steps.input.outputs.wanted == 'true' }}
+        run: *reader-files
+      - name: One focused reader, with file reads of main alone
+        if: ${{ steps.input.outputs.wanted == 'true' }}
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          node scripts/intake/shadow/agent.mjs --role "$ROLE" --batch "$NUMBER" \
+            --input "$RUNNER_TEMP/input.txt" --cwd "$READER_FILES" --home "$RUNNER_TEMP/reader-home" \
+            --claude "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" \
+            --out "$RUNNER_TEMP/out/look-$ROLE-$INDEX.json" --usage "$RUNNER_TEMP/out/usage-$ROLE-$INDEX.json"
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-look-${{ matrix.pick.index }}-${{ matrix.role }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  second:
+    needs: [list, checks, review, look]
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.picks != '' && needs.list.outputs.picks != '[]' }}
+    name: Manual request · Second reading ${{ matrix.pick.index }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    environment: intake-agents
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        pick: ${{ fromJSON(needs.list.outputs.picks) }}
+    env:
+      INDEX: ${{ matrix.pick.index }}
+      NUMBER: ${{ matrix.pick.number }}
+      VERSIONS: ${{ inputs.versions }}
+      MAIN_THEN: ${{ matrix.pick.main }}
+      LIST_ATTEMPT: ${{ needs.list.outputs.attempt }}
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &second-checkout
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *second-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: outside-review-list
+          path: ${{ runner.temp }}/list
+      # A job before that failed may have left no artifact; the next step then finds no answer to build on.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: outside-review-{checks-${{ matrix.pick.index }},first-${{ matrix.pick.index }},look-${{ matrix.pick.index }}-*}
+          path: ${{ runner.temp }}/before
+          merge-multiple: true
+      - name: Write what this reader gets, with no model
+        id: input
+        run: |
+          mkdir -p "$RUNNER_TEMP/before" "$RUNNER_TEMP/out"
+          node scripts/intake/review/gate.ts input --role confirmer --index "$INDEX" --material "$RUNNER_TEMP/list/material" \
+            --answers "$RUNNER_TEMP/before" --out "$RUNNER_TEMP/input.txt"
+      - if: ${{ steps.input.outputs.wanted == 'true' }}
+        run: bash scripts/intake/shadow/install-claude.sh "$RUNNER_TEMP/claude-code"
+      - name: Name the files of main the reader may open
+        if: ${{ steps.input.outputs.wanted == 'true' }}
+        run: *reader-files
+      - name: Second reader, with file reads of main alone
+        if: ${{ steps.input.outputs.wanted == 'true' }}
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          node scripts/intake/shadow/agent.mjs --role confirmer --batch "$NUMBER" \
+            --input "$RUNNER_TEMP/input.txt" --cwd "$READER_FILES" --home "$RUNNER_TEMP/reader-home" \
+            --claude "$RUNNER_TEMP/claude-code/node_modules/.bin/claude" \
+            --out "$RUNNER_TEMP/out/second-$INDEX.json" --usage "$RUNNER_TEMP/out/usage-confirmer-$INDEX.json"
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-second-${{ matrix.pick.index }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  decide:
+    needs: [list, checks, review, look, second]
+    # A list this attempt did not run was decided in its own attempt already.
+    if: ${{ !cancelled() && needs.list.result == 'success' && needs.list.outputs.any == 'true' && needs.list.outputs.attempt == github.run_attempt }}
+    name: Manual request · Decide with no model
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      posts: ${{ steps.decide.outputs.posts }}
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &decide-checkout
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *decide-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: outside-review-list
+          path: ${{ runner.temp }}/list
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: outside-review-{checks,first,look,second}-*
+          path: ${{ runner.temp }}/answers
+          merge-multiple: true
+      - id: decide
+        run: |
+          mkdir -p "$RUNNER_TEMP/answers"
+          node scripts/intake/review/gate.ts decide --list "$RUNNER_TEMP/list/list.json" --material "$RUNNER_TEMP/list/material" \
+            --answers "$RUNNER_TEMP/answers" --out "$RUNNER_TEMP/decided"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-decisions
+          path: ${{ runner.temp }}/decided/decisions.json
+          retention-days: 14
+      # What each pull request was when it was read, so the next list leaves it out until something happens on it.
+      - if: ${{ !inputs.versions }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-review-read
+          path: ${{ runner.temp }}/decided/read.json
+          retention-days: 90
+
+  post:
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.result == 'success' && needs.decide.outputs.posts == 'true' && !inputs.versions && github.ref == 'refs/heads/main' }}
+    name: Manual request · Post reviews
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # GitHub refuses a comment or a label on a pull request to a token
+    # without pull request writes, even with issue writes.
+    permissions:
+      checks: read
+      contents: read
+      issues: write
+      pull-requests: write
+      statuses: read
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &post-checkout
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *post-checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: outside-review-decisions
+          path: ${{ runner.temp }}/decided
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          script: |
+            const {pathToFileURL} = require('node:url');
+            const {postRun} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/intake/review/post.mjs`).href);
+            await postRun({github, context, core, file: `${process.env.RUNNER_TEMP}/decided/decisions.json`, out: `${process.env.RUNNER_TEMP}/posted.json`});

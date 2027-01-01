@@ -139,7 +139,7 @@ test("Firstmate proposes a project with work, and opening Suggested settings cha
     await expect(
       fold
         .locator("summary")
-        .getByText("Suggested settings · Pull requests · Asks first · Default"),
+        .getByText("Suggested settings\u2003Pull requests\u2003Asks first\u2003Default"),
     ).toBeVisible();
     await fold.locator("summary").evaluate((summary: HTMLElement) => summary.click());
     await expect(fold).toHaveAttribute("open", "");
@@ -262,7 +262,9 @@ test("work-first setup card Start adds with suggested settings without opening t
   const fold = frame.locator("details[data-setup-settings]");
   await expect(fold).not.toHaveAttribute("open", "");
   await expect(
-    fold.locator("summary").getByText("Suggested settings · Local merge · Asks first · Default"),
+    fold
+      .locator("summary")
+      .getByText("Suggested settings\u2003Local merge\u2003Asks first\u2003Default"),
   ).toBeVisible();
 
   await page

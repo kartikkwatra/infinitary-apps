@@ -1,9 +1,9 @@
+import { applyTaskBoardDelta } from "@shared/boardDelta";
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import { speakLanguage } from "@shared/i18n/load";
 import * as m from "@shared/i18n/messages.generated";
 import { UNCOMPARED_WAIT } from "@shared/placement";
-import { applyTaskBoardDelta } from "@shared/tasks";
 import { afterEach, describe, expect, it } from "vitest";
 import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
 
@@ -24,7 +24,7 @@ describe("the board after a language change", () => {
       await f.settle();
       const [english] = f.boards();
       const englishLine = english?.tasks.find((row) => row.id === "queued")?.queueWait?.line;
-      expect(englishLine?.startsWith(`${UNCOMPARED_WAIT.words} · since Jan `)).toBe(true);
+      expect(englishLine?.startsWith(`${UNCOMPARED_WAIT.words}\u2003since Jan `)).toBe(true);
       const seq = f.tasks.boardSeq();
 
       await speakLanguage("de");
@@ -33,7 +33,7 @@ describe("the board after a language change", () => {
       const [delta] = f.deltas();
       expect(f.tasks.boardSeq()).toBeGreaterThan(seq);
       const line = delta?.upserts.find((row) => row.id === "queued")?.queueWait?.line;
-      expect(line?.startsWith(`${m.placeUncomparedWait()} · seit `)).toBe(true);
+      expect(line?.startsWith(`${m.placeUncomparedWait()}\u2003seit `)).toBe(true);
       expect(line).toMatch(/ Jan\., /);
       expect(line).not.toContain(UNCOMPARED_WAIT.words);
       // The pushed rows equal a board built from nothing in German, and a

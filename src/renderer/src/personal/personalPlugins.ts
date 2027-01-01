@@ -1,11 +1,10 @@
 import {
-  INSTALLED_PLUGIN_PREFIX,
   PERSONAL_ATTRIBUTION,
-  PERSONAL_PLUGIN_PREFIX,
   type PersonalExtensionView,
   type PersonalSnapshot,
 } from "@shared/personal/manifest";
 import { mountKindOf, type PanelMountKind } from "@shared/personal/mounts";
+import { INSTALLED_PLUGIN_PREFIX, PERSONAL_PLUGIN_PREFIX } from "@shared/personal/storeRequest";
 import { parsePluginManifest } from "@shared/plugins/manifest";
 import { useShellStore } from "../app/store";
 import { sidePanelBinding } from "../plugins/contributions";

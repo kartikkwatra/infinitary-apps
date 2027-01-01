@@ -1,0 +1,11 @@
+reviewed ar/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7
+reviewed de/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7
+reviewed es/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7
+reviewed fr/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7
+reviewed ja/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7
+reviewed ko/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7
+reviewed pt-br/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7
+reviewed ru/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7
+reviewed vi/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7
+reviewed zh-hans/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7
+reviewed zh-hant/settings.md #community read=a224efae41f774c5 lines=54a86751,2fad0f52,36134c04,4ed446b7

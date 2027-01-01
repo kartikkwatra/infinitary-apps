@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SECRET_CHECKED_WORDS } from "../../shared/secrets";
+import { windowsProgram } from "../programFile";
 import { checkedFacts } from "./approvalCard";
 import {
   gitBashSearchPath,
@@ -9,7 +10,6 @@ import {
   recipientBase,
   recipientVariables,
   windowsInterpreter,
-  windowsProgram,
   windowsProgramNames,
 } from "./recipient";
 

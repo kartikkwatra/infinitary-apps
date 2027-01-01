@@ -7,5 +7,5 @@ The `queued-started` wake for work whose wait ended now follows the rule INF-512
 Any other start raises no wake; the next context block's crew rows show the task running and the model it runs on.
 The wake's words are unchanged, as are `queued-start-failed`, `asked-start-waits` and `queued-started` with `asked`.
 
-Its home: the wake (`src/core/orchestrator/starts.ts`, `namedModelDiffers` in `namedModel.ts`).
+Its home: the wake (`src/core/orchestrator/queuedStarts.ts`, `namedModelDiffers` in `namedModel.ts`).
 The fixed context does not change.

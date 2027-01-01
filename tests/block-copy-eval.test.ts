@@ -27,7 +27,7 @@ async function served(arm: "old" | "new", author: "firstmate" | "crewmate") {
     [],
   );
   try {
-    return { text: servedText(host), prompt: host.prompt };
+    return { text: await servedText(host), prompt: host.prompt };
   } finally {
     await host.close();
   }

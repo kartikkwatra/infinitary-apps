@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { STANDBY_LOCK_ORDER, type StandbyLock } from "@shared/standby";
+import type { StandbyLockEntry } from "../secrets/authority";
 import type { StandbyFiles } from "../secrets/carriedApprovers";
-import type { SecretCustody } from "../secrets/custody";
+import { sealLocks } from "../secrets/carriedLocks";
+import { canonical, type SecretCustody } from "../secrets/custody";
 import type { RecoveryFiles } from "../secrets/recoveryArchive";
 import { readStandbyHalf, readStandbyLock } from "./lock";
 import {
@@ -13,7 +15,6 @@ import {
   readStandbyLocks,
   readTakenFile,
   type SealedSecrets,
-  type StandbyLocks,
   sealedFileId,
   sealedFor,
   sealKeyTo,
@@ -34,9 +35,22 @@ const ASKING_POLL_MS = 2_000;
 export type StandbySecretsOwner = {
   /** What the values are now; undefined while Secrets are not open on this home. */
   sealedState: () => Promise<{ home: string; revisions: string[] } | undefined>;
+  /** Seals to the locks the owner's protected record holds, which it hands to `seal`. */
   sealForStandbys: <T>(
-    seal: (files: RecoveryFiles, home: string) => T,
+    seal: (files: RecoveryFiles, home: string, locks: StandbyLockEntry[]) => T,
   ) => Promise<T | "unavailable">;
+  /**
+   * The confirmed locks (`Authority.standbyLocks`): `unset` while the owner's
+   * record holds no list, undefined while Secrets are not open.
+   */
+  standbyLocks: () => Promise<StandbyLockEntry[] | "unset" | undefined>;
+  /**
+   * For a record that holds no list: which of the lock file's locks count,
+   * once the owner saved them; undefined when it could not.
+   */
+  trustStandbyLocks: (file: readonly StandbyLockEntry[]) => Promise<StandbyLockEntry[] | undefined>;
+  /** The confirmed locks replaced; true once the owner saved them. */
+  saveStandbyLocks: (locks: readonly StandbyLockEntry[]) => Promise<boolean>;
   /** Takes the copy's values; `replaceOwn` only on the captain's word over values of this computer's own. */
   adoptStandby: (files: StandbyFiles, replaceOwn?: boolean) => Promise<string>;
   /** One question on a card, each answer run here when the captain picks it. */
@@ -84,6 +98,12 @@ export type StandbySecretsState = "none" | "asking" | "kept";
  * file of the record that the stream carries like any other change. A first
  * mate that starts from a copy opens it with its own lock and takes the
  * values as a restore would.
+ *
+ * The locks live in the Secrets owner's protected record, never only in a
+ * file a program running as the captain could write: the home seals to the
+ * locks that record holds. `STANDBY_LOCKS_FILE` is written beside it for
+ * versions from before, and read only while the record holds no list: before
+ * its first, and after an older version saved the record without it.
  */
 export class StandbySecrets {
   private readonly asking = new Map<string, { request: string; timer?: NodeJS.Timeout }>();
@@ -207,13 +227,13 @@ export class StandbySecrets {
     if (!key || !isLockKey(key)) return Promise.resolve("unavailable");
     return this.inTurn(async () => {
       if (!this.options.listed().includes(deviceId)) return "unavailable";
-      const locks = readStandbyLocks(this.options.userData);
-      writeStandbyLocks(this.options.userData, {
-        locks: [
-          ...locks.locks.filter((each) => each.device !== deviceId),
-          { device: deviceId, key, ...this.halfOf(deviceId, answer), at: this.now() },
-        ],
-      });
+      const locks = await this.confirmedLocks();
+      if (!locks) return "unavailable";
+      const saved = await this.saveLocks([
+        ...locks.filter((each) => each.device !== deviceId),
+        { device: deviceId, key, ...this.halfOf(deviceId, answer), at: this.now() },
+      ]);
+      if (!saved) return "unavailable";
       await this.sealNow();
       this.options.changed();
       return "kept";
@@ -232,17 +252,18 @@ export class StandbySecrets {
         this.asking.delete(deviceId);
       }
     const swept = this.inTurn(async () => {
-      const locks = readStandbyLocks(this.options.userData);
+      const locks = await this.confirmedLocks();
+      if (!locks) return [];
       // A computer that no longer lists the change, as after a downgrade, is sealed X25519 again.
-      const kept = locks.locks
+      const kept = locks
         .filter((each) => listed.has(each.device))
         .map((lock) => {
           if (!lock.pq || this.options.hybrid?.(lock.device) !== false) return lock;
           const { pq: _dropped, ...each } = lock;
           return each;
         });
-      if (JSON.stringify(kept) !== JSON.stringify(locks.locks))
-        writeStandbyLocks(this.options.userData, { locks: kept });
+      if (JSON.stringify(kept) !== JSON.stringify(locks) && !(await this.saveLocks(kept)))
+        return locks;
       await this.sealNow();
       return kept;
     });
@@ -255,7 +276,7 @@ export class StandbySecrets {
    * post-quantum half"). No confirmation is shown: the computer answers only
    * for the lock the person already confirmed there.
    */
-  private async askHalves(locks: StandbyLocks["locks"]): Promise<void> {
+  private async askHalves(locks: readonly StandbyLockEntry[]): Promise<void> {
     if (!this.options.secrets || this.disposed) return;
     for (const lock of locks) {
       const hybrid = this.options.hybrid?.(lock.device);
@@ -279,14 +300,15 @@ export class StandbySecrets {
       return Promise.resolve();
     }
     return this.inTurn(async () => {
-      const locks = readStandbyLocks(this.options.userData);
+      const locks = await this.confirmedLocks();
       // Only the very lock that was asked about takes the half.
-      if (!locks.locks.some((each) => each.device === deviceId && each.key === confirmed)) return;
-      writeStandbyLocks(this.options.userData, {
-        locks: locks.locks.map((each) =>
+      if (!locks?.some((each) => each.device === deviceId && each.key === confirmed)) return;
+      const saved = await this.saveLocks(
+        locks.map((each) =>
           each.device === deviceId && each.key === confirmed ? { ...each, ...half } : each,
         ),
-      });
+      );
+      if (!saved) return;
       await this.sealNow();
       this.options.changed();
     });
@@ -302,44 +324,73 @@ export class StandbySecrets {
     });
   }
 
+  /**
+   * The locks the owner's protected record holds; undefined while Secrets
+   * are not open here or the list cannot be saved. Where the record holds
+   * none, the owner says which locks of the record's lock file count: only
+   * those it held before, or all of them where it keeps no marks of a list
+   * (`ConfirmedLocks`).
+   */
+  private async confirmedLocks(): Promise<StandbyLockEntry[] | undefined> {
+    const secrets = this.options.secrets;
+    if (!secrets) return undefined;
+    const held = await secrets.standbyLocks();
+    if (held !== "unset") return held;
+    const byDevice = new Map<string, StandbyLockEntry>();
+    for (const lock of readStandbyLocks(this.options.userData).locks)
+      if (isLockKey(lock.key) && (lock.pq === undefined || isHalfKey(lock.pq)))
+        byDevice.set(lock.device, lock);
+    const trusted = await secrets.trustStandbyLocks([...byDevice.values()]);
+    if (trusted)
+      // i18n-exempt: a developer log line.
+      this.options.log(`kept ${trusted.length} of ${byDevice.size} lock(s) in Secrets`);
+    return trusted;
+  }
+
+  /** The owner saves the list first; the record's file follows it, for versions from before. */
+  private async saveLocks(locks: StandbyLockEntry[]): Promise<boolean> {
+    if (!(await this.options.secrets?.saveStandbyLocks(locks))) return false;
+    writeStandbyLocks(this.options.userData, { locks });
+    return true;
+  }
+
   private async sealNow(): Promise<void> {
     const secrets = this.options.secrets;
     if (!secrets || this.disposed || this.holding !== null) return;
     const userData = this.options.userData;
-    const locks = readStandbyLocks(userData).locks;
+    const held = await this.confirmedLocks();
+    // Secrets not open here now: the copies keep what was sealed last.
+    if (!held) return;
+    // A computer that keeps no copy now leaves the list before anything is
+    // sealed again, so no newer value reaches it after a save that failed.
+    const listed = new Set(this.options.listed());
+    const locks = held.filter((each) => listed.has(each.device));
+    if (locks.length !== held.length && !(await this.saveLocks(locks))) return;
+    // The record's file says what the owner holds, whatever was written there.
+    if (canonical(readStandbyLocks(userData).locks) !== canonical(locks))
+      writeStandbyLocks(userData, { locks });
     if (locks.length === 0) {
       if (readSealedSecrets(userData)) writeSealedSecrets(userData, null);
       return;
     }
     const state = await secrets.sealedState();
-    // Secrets not open here now: the copies keep what was sealed last.
     if (!state) return;
-    const made = createHash("sha256")
-      .update(
-        JSON.stringify({
-          home: state.home,
-          revisions: state.revisions,
-          locks: locks
-            .map(({ device, key, pq }) => (pq ? `${device}:${key}:${pq}` : `${device}:${key}`))
-            .sort(),
-        }),
-      )
-      .digest("hex");
     const current = readSealedSecrets(userData);
-    if (current?.made === made && current.source === state.home) {
+    if (current?.made === madeOf(state, locks) && current.source === state.home) {
       // A file sealed before the marker existed has none beside it, though it is this home's own.
       writeSealedHere(userData, current);
       return;
     }
     const at = this.now();
     const sealed = await secrets.sealForStandbys(
-      (files, home): SealedSecrets => ({
+      (files, home, held): SealedSecrets => ({
         format: 1,
         source: home,
-        made,
+        made: madeOf(state, held),
         at,
         archive: files.archive.toString("base64"),
-        keys: locks.map((lock) => sealKeyTo(lock, files.archive, files.key)),
+        keys: held.map((lock) => sealKeyTo(lock, files.archive, files.key)),
+        locks: sealLocks(files, held),
       }),
     );
     if (sealed === "unavailable") {
@@ -398,7 +449,13 @@ export class StandbySecrets {
       // A move's approving devices, which only the lock it was sealed for takes.
       const carried = sealed.approvers && { approvers: sealed.approvers, lock: held.publicKey };
       result = await secrets.adoptStandby(
-        { archive, key, ...(carried ? { carried } : {}) },
+        {
+          archive,
+          key,
+          ...(carried ? { carried } : {}),
+          // The confirmed locks the earlier home sealed beside the values.
+          ...(sealed.locks ? { locks: sealed.locks } : {}),
+        },
         replaceOwn,
       );
       this.options.log(`taking the copy's secrets: ${result}`);
@@ -427,6 +484,8 @@ export class StandbySecrets {
     }
     // The taking replaced the home of Secrets here, which took the card down.
     this.waiting = false;
+    // A taking saved the carried locks with the values; values kept over the
+    // file, as the taken file says, keep only the locks they held.
     await this.becomeHome(held.publicKey);
   }
 
@@ -453,10 +512,10 @@ export class StandbySecrets {
 
   /** This computer is the home now and keeps no copy of its own: its lock leaves the list, and the values are sealed for the others. */
   private async becomeHome(ownKey: string): Promise<void> {
-    const userData = this.options.userData;
-    const locks = readStandbyLocks(userData);
-    const others = locks.locks.filter((each) => each.key !== ownKey);
-    if (others.length !== locks.locks.length) writeStandbyLocks(userData, { locks: others });
+    const locks = await this.confirmedLocks();
+    if (!locks) return;
+    const others = locks.filter((each) => each.key !== ownKey);
+    if (others.length !== locks.length) await this.saveLocks(others);
     await this.sealNow();
   }
 
@@ -496,6 +555,9 @@ export class StandbySecrets {
             this.holding = "retry";
             if (!held || held === "unavailable") return;
             this.holding = null;
+            // Only the locks this computer's own Secrets hold: the copy's
+            // file, which anyone who knows this computer's public lock can
+            // make, adds none.
             await this.becomeHome(held.publicKey);
           }),
       },
@@ -515,6 +577,29 @@ export class StandbySecrets {
     for (const entry of this.asking.values()) clearTimeout(entry.timer);
     this.asking.clear();
   }
+}
+
+/**
+ * What a sealed file is made of, so the home writes it again only when that
+ * changed. `carried` marks files that carry their locks (`sealLocks`): one
+ * sealed before does not, and is written again once.
+ */
+function madeOf(
+  state: { home: string; revisions: string[] },
+  locks: readonly StandbyLockEntry[],
+): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        home: state.home,
+        revisions: state.revisions,
+        locks: locks
+          .map(({ device, key, pq }) => (pq ? `${device}:${key}:${pq}` : `${device}:${key}`))
+          .sort(),
+        carried: 1,
+      }),
+    )
+    .digest("hex");
 }
 
 function messageOf(error: unknown): string {

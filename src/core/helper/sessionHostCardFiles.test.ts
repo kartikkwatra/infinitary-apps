@@ -23,6 +23,7 @@ import {
   sessionHostHooks,
   TASK,
 } from "../../../tests/helpers/sessionHostWorld";
+import { APP_COMMAND_TOOL_NAME } from "../axi/names";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 
 sessionHostHooks();
@@ -73,7 +74,8 @@ describe("a conversation held on a computer that runs work", () => {
       `${picture?.request.id}.png`,
     );
     const toolEnd = at.home.events.find(
-      (record) => record.event.type === "tool_end" && record.event.toolName === "emit_card",
+      (record) =>
+        record.event.type === "tool_end" && record.event.toolName === APP_COMMAND_TOOL_NAME,
     );
     expect(toolEnd?.event).toMatchObject({ isError: false });
   });
@@ -252,7 +254,8 @@ describe("a conversation held on a computer that runs work", () => {
 
     expect(at.home.effects.map((effect) => effect.channel)).toEqual([]);
     const toolEnd = at.home.events.find(
-      (record) => record.event.type === "tool_end" && record.event.toolName === "emit_card",
+      (record) =>
+        record.event.type === "tool_end" && record.event.toolName === APP_COMMAND_TOOL_NAME,
     );
     expect(toolEnd?.event).toMatchObject({ isError: true });
     // The crewmate reads why, and what to do instead, in the tool's answer.
@@ -402,7 +405,14 @@ describe("a conversation held on a computer that runs work", () => {
               args: {
                 title: "Build it in pieces",
                 body: "<p>Each piece builds one part of the plan.</p>",
-                actions: [{ id: "build", label: "Approve and build", default: true }],
+                actions: [
+                  {
+                    id: "build",
+                    label: "Approve and build",
+                    follows: "Its author takes it from here.",
+                    default: true,
+                  },
+                ],
                 parts,
               },
             },
@@ -456,7 +466,14 @@ describe("a conversation held on a computer that runs work", () => {
               args: {
                 title: "Check the API first",
                 body: "<p>One read-only check of the API.</p>",
-                actions: [{ id: "build", label: "Approve and build", default: true }],
+                actions: [
+                  {
+                    id: "build",
+                    label: "Approve and build",
+                    follows: "Its author takes it from here.",
+                    default: true,
+                  },
+                ],
                 parts,
               },
             },
@@ -482,6 +499,67 @@ describe("a conversation held on a computer that runs work", () => {
     },
   );
 
+  // Outside issue #2427: a plan part that names a branch goes only to a home that reads it; an
+  // older home drops the branch and files the part into its project's own.
+  it.each([
+    { homeChanges: ["plan-part-into"], sent: true },
+    { homeChanges: [], sent: false },
+  ])(
+    "sends a plan part's branch only to a home that reads it ($homeChanges)",
+    async ({ homeChanges, sent }) => {
+      const at = await placed({ homeChanges });
+      await at.open();
+      const parts = [
+        {
+          id: "read-meter",
+          title: "Read the meter on release",
+          goal: "Read the meter on the release line.",
+          kind: "implement",
+          needs: [],
+          into: "release",
+        },
+      ];
+      model([
+        {
+          tools: [
+            {
+              name: "emit_card",
+              args: {
+                title: "Fix the release line",
+                body: "<p>One fix, into release.</p>",
+                actions: [
+                  {
+                    id: "build",
+                    label: "Approve and build",
+                    follows: "Its author takes it from here.",
+                    default: true,
+                  },
+                ],
+                parts,
+              },
+            },
+          ],
+        },
+        { text: "Shown." },
+      ]);
+      await at.order("inf:session:prompt", [
+        { orderId: `rows:into-${homeChanges.length}`, task: TASK, text: "Show the plan." },
+      ]);
+      await at.ended(1);
+
+      const cards = at.home.effects.map(
+        (effect) => effect.request.card as { planParts?: { into?: string }[] },
+      );
+      expect(cards.map((card) => card.planParts?.map((part) => part.into))).toEqual(
+        sent ? [["release"]] : [],
+      );
+      if (!sent)
+        expect(JSON.stringify(api.requests.at(-1)?.body?.messages)).toContain(
+          "cannot keep a plan part's branch, so part read-meter would go into its project's own branch instead of release",
+        );
+    },
+  );
+
   // INF-13003, finding 3: a step marked now goes only to a home that files it
   // at once; an older home drops the mark and would keep the step for an
   // approval that may never come (docs/required-actions.md, "A step the
@@ -503,8 +581,13 @@ describe("a conversation held on a computer that runs work", () => {
                 title: "Run the disk report to find the rest",
                 body: "<p>A read-only report sizes every large folder.</p>",
                 actions: [
-                  { id: "ran", label: "I ran it", default: true },
-                  { id: "stop", label: "Stop here" },
+                  {
+                    id: "ran",
+                    label: "I ran it",
+                    follows: "Its author takes it from here.",
+                    default: true,
+                  },
+                  { id: "stop", label: "Stop here", follows: "Its author takes it from here." },
                 ],
                 required_actions: [
                   {
@@ -587,7 +670,8 @@ describe("a conversation held on a computer that runs work", () => {
       await at.ended(1);
 
       const toolEnd = at.home.events.find(
-        (record) => record.event.type === "tool_end" && record.event.toolName === "emit_card",
+        (record) =>
+          record.event.type === "tool_end" && record.event.toolName === APP_COMMAND_TOOL_NAME,
       );
       expect(toolEnd?.event).toMatchObject({ isError: false });
       expect(at.home.effects.map((effect) => effect.channel)).toEqual([

@@ -11,7 +11,7 @@ import { launchApp } from "./launch";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { projectLine, projectSettings } from "./projects";
 import { readSavedData } from "./savedData";
-import { settingRow } from "./settings";
+import { settingRow, settingsSection } from "./settings";
 import { focusOn, pressKey } from "./windowKeys";
 
 /**
@@ -142,9 +142,12 @@ test("batched pull requests appear in a project's settings only once their runbo
     const again = settingRow(page, "runbook-batches").getByRole("switch");
     await focusOn(again);
     await pressKey(again, "Space");
-    await expect(page.locator('[data-settings-error="runbooks"]')).toContainText(
-      offerInUse(BATCHED_PULL_REQUESTS_OFFER, [PROJECT]),
-    );
+    // Found by role, never by the page foot's hook: the page may say a refusal at its foot or in
+    // the runbook's own row, and must say it once.
+    const refusal = settingsSection(page, "runbooks").getByRole("alert");
+    await expect(refusal).toHaveCount(1);
+    await expect(refusal).toBeVisible();
+    await expect(refusal).toContainText(offerInUse(BATCHED_PULL_REQUESTS_OFFER, [PROJECT]));
     await expect(again).toHaveAttribute("aria-checked", "true");
     const saved = await page.evaluate(() => window.infinitary.settings.getRunbooks());
     expect(saved.find((book) => book.id === "batches")?.enabled).toBe(true);

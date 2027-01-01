@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { endTurn, fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
 import { idleLadderHarness, settle } from "../../../tests/helpers/idleLadderHarness";
 import { ClientStartShortage } from "../session/session";
-import { inboxBackoffMs } from "../storage/inboxStore";
+import { inboxBackoffMs } from "../storage/laneHolds";
 
 fakeCrewTimersEachTest();
 

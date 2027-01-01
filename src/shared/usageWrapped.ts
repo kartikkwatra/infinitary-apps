@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { CardAnswer } from "./cards";
+import { type UsageWrappedQuery, usageWrappedQuerySchema } from "./usageReadArgs.ts";
 
 /**
  * Usage's Wrapped numbers (docs/usage.md, "Wrapped"; INF-8916's plan): what a
@@ -7,12 +8,6 @@ import type { CardAnswer } from "./cards";
  * answers counts and measures only: never a project name, a task title or a
  * card's words. A number nothing in the record feeds is absent, never 0.
  */
-
-export const USAGE_WRAPPED_PERIODS = ["year", "30d", "all"] as const;
-export const usageWrappedQuerySchema = z.strictObject({
-  period: z.enum(USAGE_WRAPPED_PERIODS),
-});
-export type UsageWrappedQuery = z.infer<typeof usageWrappedQuerySchema>;
 
 /** What Wrapped opens on: this calendar year. */
 export const DEFAULT_USAGE_WRAPPED_QUERY: UsageWrappedQuery = { period: "year" };
@@ -23,9 +18,6 @@ export const DEFAULT_USAGE_WRAPPED_QUERY: UsageWrappedQuery = { period: "year" }
  * response arrived, never how long the crew worked before it.
  */
 export const CREW_GAP_MS = 5 * 60_000;
-
-/** How often an open Wrapped reads its numbers again. */
-export const WRAPPED_POLL_MS = 10 * 60_000;
 
 /** The window Peak crew counts the tasks with a model response in. */
 export const PEAK_CREW_WINDOW_MS = 5 * 60_000;
@@ -88,6 +80,18 @@ export const usageWrappedSchema = z.object({
   days: z.array(z.object({ date: z.string(), finished: z.number().int().nonnegative() })),
 });
 export type UsageWrapped = z.infer<typeof usageWrappedSchema>;
+
+/**
+ * Why the record process answered no numbers: a read went past its time
+ * limit, the process stopped while reading, it could not open the record, or
+ * the read met an error.
+ */
+export const recordRefusalSchema = z.enum(["slow", "stopped", "unopened", "failed"]);
+export type RecordRefusal = z.infer<typeof recordRefusalSchema>;
+
+/** Why this home's last Wrapped read of a period answered nothing; null once one was read since, or when none failed. */
+export const usageWrappedRefusalSchema = z.object({ reason: recordRefusalSchema.nullable() });
+export type UsageWrappedRefusal = z.infer<typeof usageWrappedRefusalSchema>;
 
 /**
  * Whole percents of `values` that add up to 100: each takes its floor, and

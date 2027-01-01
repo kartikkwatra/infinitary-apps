@@ -16,10 +16,59 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &build-checkout
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *build-checkout
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
@@ -52,7 +101,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   capture:
-    name: ${{ inputs.trigger }} · Capture ${{ matrix.profile }} Play pictures
+    name: ${{ inputs.trigger }} · Capture ${{ matrix.profile }} Play pictures (${{ matrix.share }}/3)
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -60,11 +109,26 @@ jobs:
       fail-fast: false
       matrix:
         profile: [medium_phone, medium_tablet, foldable_1_1, foldable_4_3]
+        # A phone's language takes about five minutes, so each job captures a third of the languages.
+        share: [1, 2, 3]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &capture-checkout
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *capture-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -87,16 +151,26 @@ jobs:
           dpkg-deb -x "$package" "$RUNNER_TEMP/play-cli"
           echo "$RUNNER_TEMP/play-cli/usr/bin" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - name: Capture and export the localized sample
+      # Every language joins a disposable test home, which runs the desktop's real core (scripts/phone-test-home.ts).
+      - uses: ./.github/actions/pnpm
+      - uses: ./.github/actions/electron-download
+      - name: Install the test home's packages
+        run: |
+          home="$RUNNER_TEMP/android-install-home"
+          mkdir -p "$home"
+          HOME="$home" pnpm install --frozen-lockfile --store-dir "$(pnpm store path --silent)"
+          HOME="$home" node scripts/phone-files.ts
+      - name: Capture the app beside its test home
         env:
           PROFILE: ${{ matrix.profile }}
+          SHARE: ${{ matrix.share }}/3
         run: |
           android --version
           android sdk update emulator
-          node scripts/android-play-capture.ts "$PROFILE" "$RUNNER_TEMP/play-pictures"
+          node scripts/android-play-capture.ts "$PROFILE" "$RUNNER_TEMP/play-pictures" "$SHARE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: play-sample-${{ matrix.profile }}
+          name: play-sample-${{ matrix.profile }}-${{ matrix.share }}
           path: ${{ runner.temp }}/play-pictures
           retention-days: 3
           if-no-files-found: warn
@@ -105,7 +179,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ failure() }}
         with:
-          name: play-partial-${{ matrix.profile }}-attempt-${{ github.run_attempt }}
+          name: play-partial-${{ matrix.profile }}-${{ matrix.share }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/play-pictures
           retention-days: 3
           if-no-files-found: warn
@@ -113,12 +187,25 @@ jobs:
     name: ${{ inputs.trigger }} · Check and keep the Play listing
     needs: capture
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &listing-checkout
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *listing-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -127,7 +214,22 @@ jobs:
           pattern: play-sample-*
           merge-multiple: true
           path: packaging/play-store
-      - name: Check the localized words and all 180 pictures
+      - uses: ./.github/actions/pnpm
+      - uses: ./.github/actions/electron-download
+      - name: Install the packages the pictures are drawn with
+        run: |
+          home="$RUNNER_TEMP/android-install-home"
+          mkdir -p "$home"
+          HOME="$home" pnpm install --frozen-lockfile --store-dir "$(pnpm store path --silent)"
+      - uses: ./.github/actions/browser-chromium
+      # The headlines' Chinese, Japanese, Korean, Arabic and Cyrillic letters, which Space Grotesk does not draw.
+      - name: Install the other scripts' typefaces
+        run: bash scripts/apt-install.sh fonts-noto-cjk fonts-noto-core
+      - name: Draw the phone pictures' headlines above their screens
+        run: |
+          node scripts/play-store-pictures.ts packaging/play-store
+          rm -r packaging/play-store/screens
+      - name: Check the localized words and every picture
         run: node scripts/android-release.ts check-listing packaging/play-store --move
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

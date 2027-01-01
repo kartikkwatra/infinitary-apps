@@ -1,5 +1,5 @@
 {
-  "noticeAskInProject": "{ask} · {project}",
+  "noticeAskInProject": "{ask}\u2003{project}",
   "noticeReadyToMerge": "جاهز للدمج",
   "noticeReply": "رد"
 }

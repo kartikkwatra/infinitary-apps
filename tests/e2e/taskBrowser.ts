@@ -184,6 +184,12 @@ export const SIZE = /^(\d+)x(\d+)$/;
  * measured one frame and clicked the next lands beside the element. The
  * picture is clicked through its locator, which waits until it is stable
  * and nothing covers the point, at the element's place on it.
+ *
+ * A page that has just opened may show first in its window's own shape,
+ * under a label that already reads the page's size. The view centres each
+ * picture by its shape, so one replaced during the click moves its left edge
+ * and the press misses a narrow link: the click waits for a picture whose
+ * pixels are the page's size.
  */
 export async function clickOnPage(
   app: ElectronApplication,
@@ -201,10 +207,19 @@ export async function clickOnPage(
       `(() => { const node = document.getElementById(${JSON.stringify(id)}); if (!node) return null; const r = node.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
     ) as Promise<{ x: number; y: number } | null>;
   await expect.poll(where, { message: `no ${id} on the page` }).not.toBeNull();
+  await expect
+    .poll(
+      async () => {
+        const laidOut = await pageLaidOutAt(app, siteUrl);
+        const { bitmap } = await canvasReading(page);
+        return bitmap === laidOut ? laidOut : `${bitmap} of ${laidOut}`;
+      },
+      { message: "no picture at the page's size" },
+    )
+    .toMatch(SIZE);
   const box = (await where()) as { x: number; y: number };
   const canvas = browserView(page, taskId).locator("[data-browser-canvas]");
   await atRest(canvas);
-  // The picture's own size is the page's, whatever room the view gives it.
   const size = await canvas.evaluate((node: HTMLCanvasElement) => {
     const drawn = node.getBoundingClientRect();
     return {

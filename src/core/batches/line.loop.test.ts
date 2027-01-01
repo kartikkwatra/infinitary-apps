@@ -429,7 +429,7 @@ type WaitChoice = { members: { on: number; matched: boolean }[]; after?: number 
 function choices(count: number): WaitChoice[][] {
   const perIndex: WaitChoice[][] = [];
   for (let index = 0; index < count; index++) {
-    const others = [...Array(count).keys()].filter((on) => on !== index);
+    const others = [...new Array(count).keys()].filter((on) => on !== index);
     let memberSets: WaitChoice["members"][] = [[]];
     for (const on of others)
       memberSets = memberSets.flatMap((set) => [

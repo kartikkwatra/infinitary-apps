@@ -7,6 +7,7 @@ import type { PushChannel } from "./ipc";
  */
 export const VIEW_PUSHES: ReadonlySet<PushChannel> = new Set<PushChannel>([
   "inf:event",
+  "inf:firstmate:turn",
   "inf:cards",
   "inf:cards:thread",
   "inf:quota",
@@ -19,6 +20,8 @@ export const VIEW_PUSHES: ReadonlySet<PushChannel> = new Set<PushChannel>([
   "inf:integrations",
   "inf:settings:focus-mode",
   "inf:sharing",
+  // Every device that controls the first mate shows a call that is on, and can end it.
+  "inf:call:now",
   // Settings -> Sharing lists the first mate's card links.
   "inf:card-links",
   "inf:browser:private-sites",

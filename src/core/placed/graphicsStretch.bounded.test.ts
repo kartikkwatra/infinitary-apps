@@ -38,7 +38,7 @@ function orders<T>(kinds: readonly T[], length: number): T[][] {
 }
 
 const readings = (order: readonly Step[]): Step[] =>
-  order.flatMap((kind) => (kind === "restart" ? [kind] : Array<Step>(4).fill(kind)));
+  order.flatMap((kind) => (kind === "restart" ? [kind] : new Array<Step>(4).fill(kind)));
 
 /**
  * The reading a run is told at, counted from 1, looked for by going back from each reading over

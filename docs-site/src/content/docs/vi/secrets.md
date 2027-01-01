@@ -21,8 +21,9 @@ Khi thuyền phó của bạn sống trên một máy Mac, dòng bên dưới da
 Trên máy tính điều khiển thuyền phó, dòng này nêu tên máy Mac đó, chẳng hạn “Lưu trên Mac mini, nơi thuyền phó của bạn ở. Thủy thủ đoàn dùng chúng nhưng không bao giờ thấy nội dung.”
 Trên Linux và Windows, dòng này cho biết thủy thủ đoàn của bạn chỉ dùng chúng khi bạn duyệt, nhưng bất kỳ chương trình nào bạn chạy cũng có thể truy cập chúng khi kho bí mật của hệ thống đang mở khóa.
 
-Trên máy Linux không có màn hình hoặc sau khi khởi động với chuỗi khóa bị khóa, Infinitary dùng TPM của máy nếu có thể ngay khi bạn mở chuỗi khóa.
-Máy tính dùng TPM mà không có kho bí mật sẽ không giữ bản sao trong chuỗi khóa.
+Trên máy Linux không có màn hình hoặc sau khi khởi động với chuỗi khóa bị khóa, Infinitary dùng TPM của máy nếu có thể.
+Nếu chuỗi khóa đang bị khóa, hãy mở khóa một lần trước.
+Máy tính dùng TPM mà không có kho bí mật hoặc không có chuỗi khóa sẽ không giữ bản sao trong chuỗi khóa.
 TPM mở Bí mật khi khởi động.
 Từ lúc đó, các chương trình chạy bằng tài khoản của bạn có thể đọc chúng.
 Hãy mã hóa ổ đĩa để bảo vệ chúng nếu máy tính bị lấy cắp.
@@ -93,11 +94,15 @@ Nếu bạn nhờ nó lấy một giá trị, nó sẽ mang đến cho bạn m�
 
 ## Cho phép một lần dùng {#allow-a-use}
 
-Khi một thủy thủ muốn dùng một bí mật, Infinitary đưa ra một thẻ, chẳng hạn “Cấp khóa App Store Connect cho python3?”, với tác vụ đã yêu cầu ở phía trên tiêu đề.
+Khi một thủy thủ muốn dùng một bí mật, Infinitary đưa ra một thẻ có tiêu đề nêu tác vụ yêu cầu, chẳng hạn “Cho phép ‘Phát hành bản dựng’ dùng khóa App Store Connect?”.
 Thẻ cho biết chính xác cái gì sẽ nhận được bí mật:
 
+- **Vì sao hỏi**: vì sao bạn được hỏi lúc này, chẳng hạn đây là lần đầu tác vụ này dùng bí mật đó.
 - **Bí mật**: từng bí mật, và tên mà chương trình nhận nó.
 - **Chạy**: lệnh chính xác.
+- **Chạy trong**: container hoặc máy ảo riêng của tác vụ, khi các lệnh của tác vụ [chạy trong đó](/vi/projects/#working-copies).
+  Chương trình khởi động ở đó, và trong lúc nó chạy, bí mật không được che khỏi các chương trình khác trong đó.
+  Trong một [sandbox đám mây](/vi/projects/#cloud-sandboxes), bí mật rời khỏi các máy tính của bạn, nên Infinitary hỏi mỗi lần, dù trước đó bạn đã cho phép điều gì.
 - **Lý do của thủy thủ**: lý do của thủy thủ, bằng lời của chính nó.
 
 **Mọi thứ đã được kiểm tra** liệt kê những gì Infinitary đã kiểm tra về chương trình, và những gì nó không thể kiểm tra.
@@ -109,11 +114,15 @@ Sau đó hãy chọn:
   Lựa chọn này chỉ có cho tác vụ của một thủy thủ, và không bao giờ có với một bí mật được đặt để hỏi mỗi lần.
   Bạn cũng có thể chọn nó trên một điện thoại, máy Mac hoặc PC Windows duyệt việc dùng bí mật, để một loạt lần chạy trong một tác vụ chỉ hỏi bạn một lần.
   Khi chương trình chạy trên một máy tính khác đang chạy công việc, quyền này chỉ áp dụng cho các lần chạy của tác vụ đó trên máy tính đó, và dòng bên cạnh nút ghi tên máy tính.
-- **Luôn cho phép** cấp bí mật cho lần chạy này và đặt mọi bí mật trên thẻ thành [Luôn cho phép](#always-allowed): mọi chương trình, mọi tác vụ, mọi máy tính của bạn, cho đến khi bạn tắt trong Cài đặt.
+- **Cho phép trong dự án này** cấp bí mật cho lần chạy này, và cho phép mọi chương trình trong mọi tác vụ của dự án đó dùng lại cùng các bí mật, trên mọi máy tính của bạn.
+  Lựa chọn này hợp với bí mật mà mọi tác vụ mới của một dự án đều xin, và kéo dài cho đến khi bạn kết thúc nó ([Được cho phép trong một dự án](#allowed-for-a-project)).
+  Nút này có cho tác vụ thuộc một dự án, trong Infinitary trên máy tính nơi thuyền phó của bạn ở hoặc trên máy Mac hay PC Windows dùng để duyệt việc dùng bí mật.
+- **Luôn cho phép** cấp bí mật cho lần chạy này và đặt mọi bí mật trên thẻ thành [Luôn cho phép](#always-allowed): mọi tác vụ trong mọi dự án, cho đến khi bạn tắt trong Cài đặt.
   Nút này chỉ có trong Infinitary trên máy tính nơi thuyền phó của bạn ở.
 - **Để sau** từ chối, và lần chạy tiếp theo sẽ hỏi lại.
 
-Một dòng phía trên các nút cho biết mỗi nút có phạm vi đến đâu.
+Các lựa chọn cho phép nằm chung trong một nút **Cho phép**, bắt đầu ở **Cho phép trong tác vụ này** khi thẻ có lựa chọn đó; mũi tên của nút mở các lựa chọn khác ([Chọn kiểu cho phép](/vi/cards-and-decisions/#choose-which-yes)).
+Dòng phía trên nút cho biết lựa chọn đang ghi trên nút có phạm vi đến đâu.
 
 Mỗi lần cho phép đều yêu cầu bạn xác nhận trước: trên Mac bằng Touch ID hoặc mật khẩu của bạn, trên Linux bằng mật khẩu của bạn, và trên Windows bằng Windows Hello hoặc mật khẩu Windows của bạn.
 Ở nơi đã thiết lập Windows Hello, Windows hỏi khuôn mặt, vân tay hoặc mã PIN của bạn thay cho mật khẩu.
@@ -133,7 +142,7 @@ Trong khi một yêu cầu đang chờ, Cài đặt → Bí mật hiển thị n
 Khi các thủy thủ cùng lúc xin nhiều lần chạy, từ một tác vụ hay từ nhiều tác vụ, một thẻ duy nhất liệt kê mỗi lần chạy thành một hàng, kèm tác vụ đã xin.
 Mọi hàng đều được đánh dấu sẵn, và con số phía trên các nút cho biết bạn đang cho phép bao nhiêu lần chạy; bỏ dấu lần chạy bạn không muốn.
 Một lần xác nhận cho phép mọi lần chạy được đánh dấu, mỗi lần đúng như hàng của nó hiển thị, còn lần chạy bị bỏ dấu sẽ bị từ chối, và thủy thủ của nó được báo.
-**Cho phép trong từng tác vụ** và **Luôn cho phép** chỉ xuất hiện khi mọi lần chạy trên thẻ đều có thể nhận chúng.
+**Cho phép trong từng tác vụ**, **Cho phép trong từng dự án** và **Luôn cho phép** chỉ xuất hiện khi mọi lần chạy trên thẻ đều có thể nhận chúng.
 **Luôn cho phép** đặt mọi bí mật mà các lần chạy được đánh dấu nêu tên thành Luôn cho phép.
 Một lần chạy xin trong lúc thẻ đang hiện sẽ được thêm vào thẻ, và bấm vào thẻ như nó trước đó sẽ không làm gì cả, nên hãy đọc lại rồi chọn.
 Một yêu cầu Infinitary tự đưa ra cho chính nó, không phải cho một thủy thủ, vẫn có thẻ riêng.
@@ -153,7 +162,7 @@ Kết nối giữ bản sao riêng: **Thay thế** cũng cập nhật bản sao 
 
 Thuyền phó cũng có thể cấp một bí mật đã giữ cho mọi mục khác trong Cài đặt cần khóa, nên bạn không bao giờ phải dán khóa vào đó:
 
-- một dịch vụ **Tìm kiếm trên web**, Gemini trong **Giọng nói trực tiếp**, một mô hình quyết định và **Báo cáo sử dụng**
+- một dịch vụ **Tìm kiếm trên web**, Gemini hoặc OpenAI trong **Giọng nói trực tiếp**, một mô hình quyết định và **Báo cáo sử dụng**
 - bot Discord, ứng dụng khách Google của riêng bạn và ứng dụng của riêng bạn cho một máy chủ MCP
 - một máy chủ mã nguồn, như GitLab, và một API tùy chỉnh
 
@@ -190,6 +199,22 @@ Luôn cho phép là sự đồng ý của bạn để thủy thủ đoàn dùng 
 Thay thế bí mật giữ nguyên cài đặt, còn quên bí mật thì bỏ cài đặt.
 Tổ chức của bạn có thể tắt Luôn cho phép; khi đó mọi bí mật lại hỏi, và cài đặt quay lại khi chính sách được gỡ ([Quản lý Infinitary trong tổ chức của bạn](/vi/manage-in-your-organization/)).
 
+## Được cho phép trong một dự án {#allowed-for-a-project}
+
+**Cho phép trong dự án này** trên thẻ của một bí mật là sự đồng ý cho một dự án: mọi chương trình trong mọi tác vụ của dự án đó có thể dùng bí mật ấy mà không cần thẻ.
+Tác vụ trong dự án khác vẫn hỏi, và tác vụ bạn chuyển sang dự án khác sẽ theo dự án mới.
+Thứ nhận bí mật có thể giữ hoặc gửi nó đi, như với mọi lần cho phép.
+
+Mở dòng của bí mật trong Cài đặt → **Bí mật** để xem từng dự án mà nó được cho phép, bên dưới **Quyền dùng của thủy thủ đoàn**, cùng ngày dùng gần nhất.
+**Kết thúc quyền truy cập** kết thúc ngay, từ bất kỳ máy tính nào điều khiển thuyền phó của bạn, và lần chạy tiếp theo lại hỏi.
+Quyền này cũng kết thúc khi bạn thay thế hoặc quên bí mật, khi bạn gỡ dự án và khi thuyền phó của bạn chuyển sang máy tính khác.
+Quyền này không bao giờ tự hết hạn theo thời gian.
+
+Một lần dùng có nhiều bí mật chạy không cần thẻ khi mỗi bí mật được cho phép cho tác vụ của nó, được cho phép cho dự án của nó hoặc ở Luôn cho phép.
+Đây là sự đồng ý của bạn để thủy thủ đoàn dùng bí mật trong dự án đó và cho khoản chi từ việc ấy; gửi đi, triển khai hoặc xuất bản vẫn hỏi.
+**Lịch sử dùng** đánh dấu mỗi lần dùng như vậy là “Được cho phép cho dự án của nó”.
+Tổ chức của bạn có thể tắt lựa chọn này cùng với Luôn cho phép; nó quay lại khi chính sách được gỡ.
+
 ## Duyệt từ điện thoại của bạn {#approve-from-your-phone}
 
 Bạn có thể cho phép một lần dùng từ iPhone hoặc iPad khi bạn không ở cạnh máy tính.
@@ -201,7 +226,7 @@ Bạn có thể cho phép một lần dùng từ iPhone hoặc iPad khi bạn kh
 
 Từ đó trở đi, thẻ của một yêu cầu trên điện thoại sẽ có **Chỉ lần này** và **Để sau**, và **Cho phép trong tác vụ này** khi thẻ có lựa chọn đó.
 Mỗi lần Cho phép đều yêu cầu Face ID, Touch ID hoặc mật mã của điện thoại.
-Bạn có thể luôn cho phép hoặc cho phép trong 10 phút và xác nhận trên máy Mac hoặc PC Windows dùng để duyệt, ngay cả khi máy tính của thuyền phó không có màn hình.
+Trên máy Mac hoặc PC Windows dùng để duyệt, hãy chọn **Cho phép trong dự án này**, **Luôn cho phép** hoặc **Cho phép trong 10 phút** rồi xác nhận tại đó, ngay cả khi máy tính của thuyền phó không có màn hình.
 Một máy Mac điều khiển thuyền phó của bạn từ nơi khác cũng có thể duyệt các lần dùng, được thiết lập theo cùng cách từ hàng của nó.
 Một PC Windows cũng vậy, với Windows Hello cho mỗi lần Cho phép.
 Nếu Windows Hello chưa được thiết lập trên PC đó, hàng của nó sẽ bảo bạn thiết lập ở đó trước; mật khẩu Windows của bạn không bao giờ duyệt thay cho nó.
@@ -274,9 +299,10 @@ Trên máy tính Linux cài gói .deb, .rpm hoặc gói Arch mà không có màn
 Trên máy tính Windows như vậy, thông báo hướng dẫn đặt mật khẩu trong Cài đặt Windows, mục Tài khoản → Tùy chọn đăng nhập; tại đó bạn cũng có thể thiết lập Windows Hello.
 Sau mỗi lần khởi động Infinitary, thông báo xuất hiện khi bạn bấm OK trong Bảo mật Windows mà không nhập mật khẩu.
 **Thêm bí mật** và **Chuyển từ công cụ khác** bị tắt, cũng như **Duyệt việc dùng bí mật** trong Cài đặt → **Thiết bị** trên máy tính đó, **Gỡ bỏ** trong **Quyết định đã lưu** và **Dừng duyệt**.
-Một lần dùng được một quyết định đã lưu bao gồm, hoặc có mọi bí mật đều ở Luôn cho phép, vẫn chạy.
+**Lưu bản sao lưu đã mã hóa** và **Khôi phục từ bản sao lưu** cũng bị tắt, vì cả hai đều cần máy tính đó xác nhận đó là bạn.
+Một lần dùng được một quyết định đã lưu hoặc sự đồng ý cho một dự án bao gồm, hoặc có mọi bí mật đều ở Luôn cho phép, vẫn chạy.
 Nếu một điện thoại, máy Mac hoặc PC Windows đã duyệt việc dùng bí mật, mục này và từng lần dùng đang chờ đều nêu tên thiết bị đó: hãy cho phép từng lần dùng từ đó, một lần hoặc cho tác vụ của nó, và **Thêm bí mật** cùng **Chuyển từ công cụ khác** vẫn bật.
-Trên máy Mac hoặc PC Windows đã thiết lập để duyệt, bạn cũng có thể chọn **Luôn cho phép** hoặc **Cho phép trong 10 phút** khi thẻ có các lựa chọn đó, hoặc bật hay tắt **Luôn cho phép** cho từng khóa.
+Trên máy Mac hoặc PC Windows đã thiết lập để duyệt, bạn cũng có thể chọn **Cho phép trong dự án này**, **Luôn cho phép** hoặc **Cho phép trong 10 phút** khi thẻ có các lựa chọn đó, hoặc bật hay tắt **Luôn cho phép** cho từng khóa.
 Nếu một cửa sổ Mac hoặc PC Windows đã liên kết đã được thiết lập để duyệt, **Gỡ bỏ** và **Dừng duyệt** lại dùng được trong phần cài đặt **Bí mật** của thuyền phó.
 Sau khi trả lời câu hỏi ở đó, hãy mở **Bí mật** trên máy tính được nêu tên và xác nhận bằng Touch ID, mật khẩu hoặc Windows Hello của chính máy đó.
 
@@ -318,6 +344,7 @@ Nếu thuyền phó của bạn ở trên một máy tính Linux không có màn
 Nếu kho đó là GNOME Keyring, hãy mở **Cài đặt**, rồi **Bí mật** trên máy tính bạn dùng để điều khiển thuyền phó: **Thiết lập chuỗi khóa** hỏi mật khẩu chuỗi khóa mới hai lần, và **Mở khóa** hỏi mật khẩu chuỗi khóa.
 Mật khẩu được gửi đến máy tính không có màn hình một lần và không được lưu ở đâu cả.
 Với một kho bí mật khác, Bí mật cho biết chỉ màn hình của chính máy tính đó mới mở được nó.
+Nếu máy tính đó có TPM hoạt động và chưa có chuỗi khóa, Infinitary dùng TPM và không có chuỗi khóa nào cần thiết lập.
 
 Nếu Infinitary không còn đọc được những gì nó đã giữ, Bí mật hiển thị **Cần khôi phục** và không cho phép lần dùng nào.
 **Tùy chọn khôi phục** mở **Sao lưu và khôi phục**, để khôi phục từ một bản sao lưu.
@@ -339,7 +366,7 @@ Bạn vẫn có thể chuyển thuyền phó từ một cửa sổ khác không 
 Khi bạn xác nhận, các bí mật được chuyển đi ở dạng niêm phong để chỉ máy tính mới mở được.
 Nếu chuỗi khóa của máy tính đó đang khóa khi thuyền phó của bạn khởi động ở đó, một thẻ ở đó sẽ yêu cầu bạn mở khóa và nhấn **Thử lại**.
 Các thiết bị duyệt của bạn cũng đi cùng, và máy Mac mà thuyền phó rời đi sẽ trở thành một trong số đó.
-Các lựa chọn đã lưu bắt đầu trống trên máy tính mới, và mọi bí mật lại hỏi cho đến khi bạn đặt nó thành Luôn cho phép ở đó.
+Các lựa chọn đã lưu bắt đầu trống trên máy tính mới, và mọi bí mật lại hỏi cho đến khi bạn cho phép nó trong một dự án hoặc đặt nó thành Luôn cho phép ở đó.
 Nếu bạn không xác nhận, thuyền phó của bạn ở lại chỗ cũ.
 Một máy tính cũ hơn, hoặc một máy không thể giữ chúng, sẽ không nhận được gì: khi đó các bí mật của bạn ở lại trên máy tính mà thuyền phó rời đi, và bạn thêm lại chúng trên máy mới.
 

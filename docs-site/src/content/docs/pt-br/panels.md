@@ -116,6 +116,19 @@ Em um campo de uma linha, pressione Enter.
 Em uma caixa de várias linhas, Enter adiciona uma linha, e ⌘Enter (Ctrl+Enter no Linux e no Windows) envia.
 Se um painel feito antes não envia assim, peça ao seu imediato que o atualize.
 
+## Deixe sua tripulação usar um painel {#let-your-crew-use-a-panel}
+
+Um painel que você pediu pode oferecer algumas de suas ações ao seu imediato, à sua tripulação e às suas automações, como adicionar uma refeição ao plano da semana.
+Peça com suas próprias palavras, como “Deixe a tripulação adicionar refeições ao meu painel de refeições”.
+Eles só podem usar as ações que o painel oferece.
+O próprio painel faz cada mudança, então mostra o novo estado na hora.
+
+Cada ação pergunta a você em um cartão antes de ser executada, até você escolher **Sempre permitir** para ela.
+Para ver ou mudar o que cada uma pode fazer, abra **Ajustes**, depois **Integrações**, e abra a linha do painel.
+
+Enquanto o painel está desativado, pausado, parado ou sendo alterado, nada é executado, e seu imediato fica sabendo o motivo.
+Um painel que você adicionou de outro lugar não pode oferecer ações.
+
 ## Adicionar um painel da sua própria pasta {#add-a-panel-from-your-own-folder}
 
 Você pode adicionar um painel cujos arquivos estão em uma pasta no computador onde seu imediato trabalha, como um que você mesmo escreveu.

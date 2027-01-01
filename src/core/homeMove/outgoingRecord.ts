@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { closeSync, constants, mkdirSync, openSync, rmSync, writeSync } from "node:fs";
+import { closeSync, constants, mkdirSync, openSync, writeSync } from "node:fs";
 import { copyFile, open, readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
@@ -15,6 +15,7 @@ import {
 } from "@shared/homeMove";
 import Database from "better-sqlite3";
 import { DeviceOutOfReachError } from "../connection/connection";
+import { removeTreeSync } from "../removeWhole";
 import { Cancelled, type Running } from "./outgoingRun";
 import { Inflight, type ListedFile, type MoveList, PACK_BYTES, packBytes, sha256Of } from "./packs";
 import { crossesInMove, hashFile, walkRecordInTurns } from "./record";
@@ -255,7 +256,7 @@ export class OutgoingRecord {
   private copyOf(running: Running, path: string): string {
     const copy = join(this.host.stagingDir, running.move, "copies", ...path.split("/"));
     mkdirSync(dirname(copy), { recursive: true, mode: 0o700 });
-    rmSync(copy, { force: true });
+    removeTreeSync(copy);
     return copy;
   }
 
@@ -271,7 +272,7 @@ export class OutgoingRecord {
     } finally {
       db.close();
     }
-    return { abs: copy, done: () => rmSync(copy, { force: true }) };
+    return { abs: copy, done: () => removeTreeSync(copy) };
   }
 
   /**
@@ -285,7 +286,7 @@ export class OutgoingRecord {
   ): Promise<{ abs: string; done: () => void }> {
     const copy = this.copyOf(running, file.path);
     await copyFile(file.abs, copy, constants.COPYFILE_FICLONE);
-    return { abs: copy, done: () => rmSync(copy, { force: true }) };
+    return { abs: copy, done: () => removeTreeSync(copy) };
   }
 
   /** Bytes already read, kept as a file of the move's own while they cross in pieces. */
@@ -301,7 +302,7 @@ export class OutgoingRecord {
     } finally {
       closeSync(fd);
     }
-    return { abs: copy, done: () => rmSync(copy, { force: true }) };
+    return { abs: copy, done: () => removeTreeSync(copy) };
   }
 
   /**

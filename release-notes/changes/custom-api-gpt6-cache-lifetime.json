@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "custom-api-gpt6-cache-lifetime",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A custom model set to Long cache now keeps its cache for 12 hours",
+      "body": "A custom connection line set to Long cache on GPT-5.6 or GPT-6 now asks for a 12-hour cache lifetime once it is saved again. Before, Long and Short both kept the cache for 30 minutes. A 12-hour cache write costs 2.5 times the input price, and the usage cost now counts it at that rate. Lines set to None or Short are unchanged.",
+      "noPicture": "No screen changes: the request a custom connection sends differs.",
+      "noDocsSite": "The docs site does not describe the cache lifetime a custom connection sends; docs/custom-api.md does and is updated.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

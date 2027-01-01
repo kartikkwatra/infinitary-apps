@@ -23,10 +23,10 @@
 <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>UISupportedInterfaceOrientations~ipad</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>NSLocalNetworkUsageDescription</key><string>Infinitary finds your computer and reads its cards and Activity on your network, and lists the computers here that accept SSH sign-ins when you join by an address.</string>
-<key>NSMicrophoneUsageDescription</key><string>While you are on a call with your first mate, Infinitary sends what you say to your computer, and on to the live voice model you picked.</string>
+<key>NSMicrophoneUsageDescription</key><string>While you are on a call with your first mate, Infinitary sends what you say to your computer, and on to the live voice model you picked. After you press Allow on a card, that card uses the microphone while it is open.</string>
 <key>NSFaceIDUsageDescription</key><string>Infinitary asks for Face ID before each use of your secrets you allow from this device.</string>
 <key>NSPhotoLibraryAddUsageDescription</key><string>Infinitary saves a picture or video from a card’s file to your photos when you choose to.</string>
-<key>NSCameraUsageDescription</key><string>Infinitary scans the code you open in Devices on your computer so this phone can join it, and takes the photos you add to a reply.</string>
+<key>NSCameraUsageDescription</key><string>Infinitary scans the code you open in Devices on your computer so this phone can join it, and takes the photos you add to a reply. After you press Allow on a card, that card uses the camera while it is open.</string>
 <key>NSBonjourServices</key><array><string>_infinitary._tcp</string><string>_ssh._tcp</string></array>
 <!-- INF-1903: iOS counts a Tailscale address (100.64.0.0/10) as not local and fails the Mac's self-signed certificate there; PinnedTransport checks the Mac's pin itself (docs/ios.md). -->
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>

@@ -74,7 +74,7 @@ describe("generateVideo", () => {
     expect(answer.text).toBe(
       'generate_video made "waves.mp4" with Grok: 3.0 seconds, 480 x 270 MP4; it cost $0.48. The pictures are its start, middle and end: look at them before you use it. The middle one is saved as "waves-poster.jpg", to be the poster when a card shows the video.',
     );
-    expect(answer.images?.map((image) => image.mimeType)).toEqual(Array(3).fill("image/jpeg"));
+    expect(answer.images?.map((image) => image.mimeType)).toEqual(new Array(3).fill("image/jpeg"));
     expect(readFileSync(join(at.cwd, "waves.mp4")).equals(CLIP)).toBe(true);
     expect(readFileSync(join(at.cwd, "waves-poster.jpg")).equals(readFileSync(STILL))).toBe(true);
     expect(at.booked).toEqual([
@@ -277,6 +277,25 @@ describe("generateVideo", () => {
     made = true;
     options.choice = () => ({ grok: false });
     expect((await at.call({ request: "req-1" })).text).toMatch(/^generate_video made "waves.mp4"/);
+    expect(at.posts).toHaveLength(1);
+  });
+
+  // docs/subscriptions-tab.md, "Use on": Use on changed after the request left, so nothing of
+  // this project is asked on that sign-in any more.
+  it("neither collects nor asks about an earlier video on a sign-in that now leaves the project out", async () => {
+    const options: Partial<VideoServiceOptions> = {};
+    const at = computer({ made: () => false }, options);
+    await at.call({});
+    const asked = at.readings.length;
+    options.accounts = () => [{ id: "acct-a", enabled: true, leftOut: true }];
+    expect(await at.call({ request: "req-1" })).toEqual({
+      text: "generate_video made nothing: Use on in Settings > Intelligence now leaves this project out of the Grok subscription this video was made on, so it was not collected.",
+      isError: true,
+    });
+    expect((await at.call({ path: "next.mp4" })).text).toBe(
+      "generate_video made nothing: Use on in Settings > Intelligence leaves this project out of every Grok subscription here.",
+    );
+    expect(at.readings).toHaveLength(asked);
     expect(at.posts).toHaveLength(1);
   });
 

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "own-main-0-8-25",
+      "reason": "The fork's own copy takes in the 0.8.24 and 0.8.25 releases, whose own notes tell their changes, and repairs the fork's changes where they met it; nobody using a published release sees it."
+    }
+  ]
+}

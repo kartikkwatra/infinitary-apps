@@ -1,4 +1,4 @@
-Quiet pill summarizing the crew: live crewmate glyphs + "n working · n idle".
+Quiet pill summarizing the crew: live crewmate glyphs + "n working n idle".
 ```jsx
 <CrewStrip working={3} idle={5}/>
 ```

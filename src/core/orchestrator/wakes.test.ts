@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { inSeatCommands } from "../axi/appToolWords";
 import { ORDINARY_NOTE_READ_GUIDANCE } from "../prompts/cardContract";
 import { openInMemoryDatabase } from "../storage/db";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
@@ -70,10 +71,10 @@ describe("renderWake", () => {
     const combined = renderWake({ facts });
     expect(combined).toContain("Typed stall:");
     expect(combined).toContain("Recovery ways");
-    expect(combined.split(STALL_RECOVERY_GUIDANCE)).toHaveLength(2);
+    expect(combined.split(inSeatCommands(STALL_RECOVERY_GUIDANCE))).toHaveLength(2);
     const empty = renderWake({ facts: { ...facts, stall: undefined, recoveryWays: [] } });
     expect(empty).not.toContain("Recovery ways");
-    expect(empty).not.toContain(STALL_RECOVERY_GUIDANCE);
+    expect(empty).not.toContain(inSeatCommands(STALL_RECOVERY_GUIDANCE));
   });
 
   // Source: the captain's fix-and-rerun choice on INF-1641, after a live first mate
@@ -91,7 +92,7 @@ describe("renderWake", () => {
       },
     });
     expect(wake).toContain(
-      "record it with update_task verdict, then in the same turn read the result through tasks/crew_status or its owner.",
+      "record it with infinitary-task-axi update verdict, then in the same turn read the result through infinitary-task-axi tasks/infinitary-crew-axi status or its owner.",
     );
   });
 
@@ -287,7 +288,7 @@ describe("renderWake", () => {
     // words say how a wait on this report alone ends, and that the rest end
     // at the close.
     expect(held).toContain(
-      "Every wait holds that work until this task closes, except that on batched pull requests work built on this task stops waiting once this task is approved to merge, and merges after it. The app itself tells work built on this task's approved version when a newer version is approved, so pass no version move on to that work. If this report carries what such work needs, such as a finding or an answer, pass it on now with steer_crewmate; then, when this task is a step whose report was all that work needed, close it with settle_task done, why answered, which ends the wait, and when only this finding was needed of a task that goes on, remove the wait with link_tasks remove. Any other wait ends when this task closes.",
+      "Every wait holds that work until this task closes, except that on batched pull requests work built on this task stops waiting once this task is approved to merge, and merges after it. The app itself tells work built on this task's approved version when a newer version is approved, so pass no version move on to that work. If this report carries what such work needs, such as a finding or an answer, pass it on now with infinitary-crew-axi steer; then, when this task is a step whose report was all that work needed, close it with infinitary-task-axi settle done, why answered, which ends the wait, and when only this finding was needed of a task that goes on, remove the wait with infinitary-task-axi link remove. Any other wait ends when this task closes.",
     );
     expect(
       report([
@@ -397,6 +398,28 @@ describe("renderWake", () => {
     expect(
       providerCutOffWake(account, { class: "refused", since: 5, resetsAt: 9 }, tasks).facts,
     ).not.toHaveProperty("resetsAt");
+  });
+
+  // Outside issue #3155: the first mate told the person their plan ran out when their own budget had.
+  it("names a spent budget, its amount and both ways back, never the plan's allowance", () => {
+    const spent = renderWake(
+      providerCutOffWake(
+        { id: "acct_openrouter", provider: "OpenRouter" },
+        {
+          class: "no_headroom",
+          since: 5,
+          resetsAt: Date.parse("2026-09-28T07:00:00Z"),
+          budget: { usd: 4, period: "day" },
+        },
+        [{ id: "t1", title: "Fix the pin" }],
+      ),
+      { timeZone: "America/Los_Angeles" },
+    );
+    expect(spent).toContain("The captain's spending budget on OpenRouter, $4 a day, is spent");
+    expect(spent).toContain(
+      "until the captain raises or removes that budget, or it resets at Mon, Sep 28, 12:00 AM PDT;",
+    );
+    expect(spent).not.toContain("this plan's allowance");
   });
 
   it("words an account's return, with or without crewmates left waiting, once per cut-off", () => {
@@ -925,7 +948,7 @@ describe("the answer-delivery wake", () => {
     // Shared cards (INF-2214): the retry names the card that owns the work. A
     // message typed in the main input is not answered by a line on it (#505).
     expect(text).toContain(
-      "the crewmate's card card-t58-1 is already on screen for that work. They typed this to you, so a line on that card does not answer it: send your card again with emit_card and answering true.",
+      "the crewmate's card card-t58-1 is already on screen for that work. They typed this to you, so a line on that card does not answer it: send your card again with infinitary-card-axi emit and answering true.",
     );
     expect(text).toContain("refused this turn");
   });

@@ -64,6 +64,27 @@ extension PhoneJourney {
         XCTAssertEqual(unasked["pages"] as? Int, 0)
         XCTAssertEqual(unasked["kept"] as? Bool, true)
         picture("google-notice")
+
+        // Issue 2439: before the account connects, the notice takes another client file in place of the kept one.
+        let replace = app.buttons["google-replace-client"]
+        waitForSteadyTarget(replace)
+        tapOnPhone(replace, repeatDiscarded: false)
+        XCTAssertTrue(file.waitForPresence(timeout: 10), app.debugDescription)
+        focusForPhoneTyping(file, in: app)
+        file.typeText(clientFile)
+        tapOnPhone(keep, repeatDiscarded: false)
+        XCTAssertTrue(accept.waitForPresence(timeout: 10), app.debugDescription)
+        // And it removes the file: the computer keeps none, and the setup opens for another.
+        let remove = app.buttons["google-remove-client"]
+        waitForSteadyTarget(remove)
+        tapOnPhone(remove, repeatDiscarded: false)
+        XCTAssertTrue(file.waitForPresence(timeout: 20), app.debugDescription)
+        let removed = try await home("google-state", method: "GET")
+        XCTAssertEqual(removed["kept"] as? Bool, false)
+        focusForPhoneTyping(file, in: app)
+        file.typeText(clientFile)
+        tapOnPhone(keep, repeatDiscarded: false)
+        XCTAssertTrue(accept.waitForPresence(timeout: 10), app.debugDescription)
         // INF-7009, the captain's answer 2a ("Keep Gmail and Calendar; Drive waits for a new sign-in"): this first
         // sign-in leaves Drive unticked on Google's page.
         _ = try await home("google-without-drive")

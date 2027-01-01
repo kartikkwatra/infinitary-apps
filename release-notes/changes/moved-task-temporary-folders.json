@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "moved-task-temporary-folders",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A task that moved between computers frees its space on both when it closes",
+      "body": "When a task worked on two of your computers, closing it cleared its temporary folder only on the computer it ended on. The other copy, sometimes gigabytes, stayed for about a week. Now both go at the close, or both are kept if you chose to keep working files longer.",
+      "noPicture": "Files are removed in the background; no screen changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "gitlab-merge-train-and-commit-writes",
+      "reason": "The gateway applies the merge card and default-branch limits to a crewmate's GitLab merge train, submodule and changelog writes; no view, wording or merge from a card changes."
+    }
+  ]
+}

@@ -2,9 +2,14 @@ import {
   Badge,
   BucketBadge,
   Button,
+  CheckList,
+  ChecksCounts,
+  ChecksLead,
+  checksCountList,
   Disclosure,
   Empty,
   FeedLine,
+  Fold,
   GroupedChecks,
   GroupedPills,
   IconButton,
@@ -12,6 +17,10 @@ import {
   KeyCap,
   MenuPanel,
   MicroLabel,
+  NamedLines,
+  NameRows,
+  NamesFold,
+  namedLine,
   PanelExpandChevron,
   PanelTaskKeyText,
   PinGlyph,
@@ -19,7 +28,9 @@ import {
   QuotaMicroMeter,
   Row,
   RowMenu,
+  redChecks,
   SecretField,
+  ShowMore,
   SlotBadge,
   StatusDot,
   Switch,
@@ -29,6 +40,7 @@ import {
   TaskPriorityMark,
   TaskStatusMark,
   TextArea,
+  WorkingMark,
 } from "../index";
 
 /**
@@ -68,6 +80,7 @@ export const STAGE_ONLY_EXPORTS: readonly string[] = [
  * The blocked-by and wait projections and the shared minute clock draw nothing themselves.
  * The pin button's Pin and Unpin words, and which pinned work is past the board's week, draw nothing.
  * The keys that walk a menu and a popover's open-and-close motion draw nothing either.
+ * How a list of checks reads, and its counts in words, are what the checks' own parts are handed.
  */
 export const HELPER_EXPORTS: readonly string[] = [
   "AUTOMATION_STATE_TONES",
@@ -77,19 +90,28 @@ export const HELPER_EXPORTS: readonly string[] = [
   "automationNextWords",
   "automationRuleTitle",
   "automationWhenWords",
+  "checksCount",
+  "checksCountList",
   "DEPENDENCY_VISUAL",
   "DROP_TASK_LABEL",
   "DROP_WORDS",
   "dropConfirmLead",
   "dropOpenCardsLine",
   "dropPartsLine",
+  "dropQuestionOf",
   "dropReviewKeys",
   "dropUnderwayLine",
   "dropWaitingLine",
   "feedRelativeAge",
+  "fewNames",
+  "namedLine",
+  "namedLinesText",
   "foldForSearch",
   "listEdges",
+  "startAnywayAsk",
+  "REOPEN_PLAN_WORDS",
   "NOW_GROUPS",
+  "FACT_GAP",
   "NOW_GROUP_LABELS",
   "NOW_GROUP_TITLES",
   "focusWithRing",
@@ -124,6 +146,7 @@ export const HELPER_EXPORTS: readonly string[] = [
   "UNPIN_LABEL",
   "pinActionLabel",
   "pinnedPastWeek",
+  "redChecks",
   "closedPastWeek",
   "stepMenuFocus",
   "usePopoverPresence",
@@ -131,6 +154,12 @@ export const HELPER_EXPORTS: readonly string[] = [
 
 /** A gallery's pointing goes nowhere: it has no tasks to point at. */
 const NO_POINT = { peekTask: () => {}, openRecord: () => Promise.resolve(false) };
+
+const RED = redChecks(
+  ["Unit tests (Linux; part 2)", "Browser tests (Linux; part 1)"],
+  ["Browser tests (Linux; part 1)"],
+  "Unit tests (Linux; part 2)",
+);
 
 const check = (
   <svg
@@ -212,6 +241,38 @@ export function UiKitGallery() {
       <Item name="Disclosure">
         <Disclosure label="Landed" count={7} defaultOpen={false} />
       </Item>
+      <Item name="Fold">
+        <Fold label="Changes" trailing="3" />
+      </Item>
+      <Item name="ShowMore">
+        <ShowMore more={7} open={false} onToggle={() => {}} />
+      </Item>
+      <Item name="NamedLines">
+        <NamedLines
+          lines={[
+            namedLine(["FM3K-3", "FM3K-4", "FM3K-5", "FM3K-6"], (keys) => `Waits on ${keys}`),
+          ]}
+        />
+      </Item>
+      <Item name="NameRows">
+        <NameRows names={["FM3K-3", "FM3K-4"]} />
+      </Item>
+      <Item name="NamesFold">
+        <NamesFold
+          label="Files"
+          names={["cart.png", "totals.csv", "receipt.pdf", "menu.png"]}
+          mono
+        />
+      </Item>
+      <Item name="ChecksLead">
+        <ChecksLead red={RED} running={false} />
+      </Item>
+      <Item name="ChecksCounts">
+        <ChecksCounts counts={checksCountList({ failed: 1, cancelled: 1, passed: 24 })} />
+      </Item>
+      <Item name="CheckList">
+        <CheckList red={RED} />
+      </Item>
       <Item name="PinGlyph">
         <PinGlyph pinned={false} />
         <PinGlyph pinned />
@@ -235,6 +296,9 @@ export function UiKitGallery() {
       </Item>
       <Item name="Switch">
         <Switch checked label="Compact rows" />
+      </Item>
+      <Item name="WorkingMark">
+        <WorkingMark />
       </Item>
       <Item name="GroupedPills">
         <GroupedPills

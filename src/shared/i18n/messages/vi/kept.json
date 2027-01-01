@@ -53,6 +53,8 @@
   "keptReview": "Đang chờ rà soát: lệnh gộp đang chờ {who} phê duyệt. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi họ phê duyệt.",
   "keptReviewChanges": "Có yêu cầu chỉnh sửa: {who} đã yêu cầu chỉnh sửa và lệnh gộp đang chờ họ rà soát lại. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi họ phê duyệt.",
   "keptReviewChangesUnnamed": "Có yêu cầu chỉnh sửa: một người rà soát đã yêu cầu chỉnh sửa và lệnh gộp đang chờ họ rà soát lại. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi được phê duyệt.",
+  "keptReviewProject": "Đang chờ rà soát: lệnh gộp của dự án này cần được rà soát, và chưa có ai phê duyệt lệnh này. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi có người phê duyệt.",
+  "keptReviewProjectUnread": "Đang chờ rà soát: lệnh gộp của dự án này cần được rà soát, và {place} không cho biết ai đã phê duyệt lệnh này. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi ứng dụng đọc được một phê duyệt.",
   "keptReviewUnnamed": "Đang chờ rà soát: {place} đang giữ lệnh gộp để chờ phê duyệt bắt buộc. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi được phê duyệt.",
   "keptSignIn": "Chưa thể gộp: cần đăng nhập {place} của ứng dụng. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi bạn đăng nhập lại.",
   "keptUnclear": "Chưa thể gộp: {place} không đưa ra phản hồi rõ ràng. Lệnh gộp của bạn được giữ lại và ứng dụng sẽ thử lại trong giây lát."

@@ -88,7 +88,10 @@ describe("the shared task facts", () => {
       }),
       names,
     );
-    expect(facts.delivery?.checks).toMatchObject({ dot: "failed", words: "1 failed · 1 running" });
+    expect(facts.delivery?.checks).toMatchObject({
+      dot: "failed",
+      words: "1 failed\u20031 running",
+    });
     expect(facts.delivery).not.toHaveProperty("crewVerdict");
   });
 
@@ -520,7 +523,7 @@ describe("the shared task facts", () => {
       ]),
     ).toMatchObject({
       dot: "running",
-      words: "1 skipped · 1 passed · 1 running",
+      words: "1 skipped\u20031 passed\u20031 running",
       state: "running",
     });
     expect(
@@ -570,7 +573,7 @@ describe("the shared task facts", () => {
     );
     expect(facts.delivery?.checks).toMatchObject({
       dot: "idle",
-      words: "waiting for its batch · 2 passed",
+      words: "waiting for its batch\u20032 passed",
       state: "waiting for its batch",
       span: null,
     });
@@ -599,7 +602,7 @@ describe("the shared task facts", () => {
     );
     expect(facts.delivery?.checks).toMatchObject({
       dot: "running",
-      words: "waiting for its batch · 1 passed · 1 running",
+      words: "waiting for its batch\u20031 passed\u20031 running",
       state: "running",
     });
   });
@@ -615,7 +618,7 @@ describe("the shared task facts", () => {
     expect(taskFactsOf(detail({ delivery }), names).delivery).toEqual({
       change: { noun: "Pull request", label: "#84", url: null },
       checks: { dot: "failed", words: "failed", state: "failed", at: null, span: null },
-      review: { dot: "warn", words: "findings · risk high" },
+      review: { dot: "warn", words: "findings, risk high" },
     });
     // A closed task names its change once, on its closing line.
     expect(
@@ -623,7 +626,7 @@ describe("the shared task facts", () => {
     ).toEqual({
       change: null,
       checks: null,
-      review: { dot: "warn", words: "findings · risk high" },
+      review: { dot: "warn", words: "findings, risk high" },
     });
   });
 
@@ -638,7 +641,7 @@ describe("the shared task facts", () => {
     };
     expect(taskFactsOf(detail({ delivery }), names).delivery?.review).toEqual({
       dot: "ok",
-      words: "passed in INF-6468 4f1c2b9 · risk low",
+      words: "passed in INF-6468 4f1c2b9, risk low",
     });
   });
 
@@ -657,11 +660,11 @@ describe("the shared task facts", () => {
     expect(
       taskFactsOf(detail({ delivery: { ...delivery, reviewCovers: true } }), names).delivery
         ?.review,
-    ).toEqual({ dot: "ok", words: `${REVIEW_WORDS.pass} 0123456 · risk low` });
+    ).toEqual({ dot: "ok", words: `${REVIEW_WORDS.pass} 0123456, risk low` });
     expect(
       taskFactsOf(detail({ delivery: { ...delivery, reviewCovers: false } }), names).delivery
         ?.review,
-    ).toEqual({ dot: "warn", words: `${REVIEW_EARLIER_WORDS} 0123456 · risk low` });
+    ).toEqual({ dot: "warn", words: `${REVIEW_EARLIER_WORDS} 0123456, risk low` });
   });
 
   it("reads the task's own browser: the crewmate drives while its turn runs, then nobody does", () => {

@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "id": "android-panels-follow-filter",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Panels on your Android phone follow Filter",
+      "body": "When your Android phone or tablet is focused on a project, the Panels tab leaves out each panel you set to other projects in Settings, Panels, and keeps those set to All projects. Showing every project again brings each panel back in its place, folded as you left it. If no panel is left for that project, a phone shows Home and a tablet's sidebar shows Tasks.",
+      "noPicture": "The change takes panels off the Panels tab, so a picture would show only what is left, which looks as it did before.",
+      "noDocsSite": "The docs site describes the phone's Filter and Panels only on the iPhone and iPad page, and no page covers the Android app's tabs.",
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "android-panels-keep-up-after-reopening",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Panels on your Android phone keep up after you reopen the app",
+      "body": "If you opened the Android app again while its last window was still closing, the Panels tab could stop following your computer until you next opened the app. It now keeps following it.",
+      "noPicture": "The panels look the same; they keep changing with the computer.",
+      "noDocsSite": "No docs site page describes the app closing and opening, and no page covers the Android app's tabs.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

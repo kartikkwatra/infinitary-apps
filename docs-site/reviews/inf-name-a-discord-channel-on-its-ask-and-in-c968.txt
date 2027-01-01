@@ -1,0 +1,11 @@
+reviewed ar/integrations.md #discord read=55c6d75914bd6afd lines=76841d50
+reviewed de/integrations.md #discord read=55c6d75914bd6afd lines=76841d50
+reviewed es/integrations.md #discord read=55c6d75914bd6afd lines=76841d50
+reviewed fr/integrations.md #discord read=55c6d75914bd6afd lines=76841d50
+reviewed ja/integrations.md #discord read=55c6d75914bd6afd lines=76841d50
+reviewed ko/integrations.md #discord read=55c6d75914bd6afd lines=76841d50
+reviewed pt-br/integrations.md #discord read=55c6d75914bd6afd lines=76841d50
+reviewed ru/integrations.md #discord read=55c6d75914bd6afd lines=76841d50
+reviewed vi/integrations.md #discord read=55c6d75914bd6afd lines=76841d50
+reviewed zh-hans/integrations.md #discord read=55c6d75914bd6afd lines=76841d50
+reviewed zh-hant/integrations.md #discord read=55c6d75914bd6afd lines=76841d50

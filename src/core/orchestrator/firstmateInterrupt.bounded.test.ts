@@ -1,5 +1,6 @@
 import { parseServedInput } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
+import { heldTools } from "../../../tests/helpers/fakeSession";
 import {
   type FakeSession,
   fakeClockEachTest,
@@ -8,6 +9,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/firstmateHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { BoundsWatcher } from "../session/bounds";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { INTERRUPTED_CALL_REFUSAL } from "./firstmateInterrupt";
@@ -117,7 +119,7 @@ async function run(c: Case) {
     return { outcome: "started" } as never;
   });
   const call = (params: unknown) => {
-    const tool = f.specs[0]?.tools.find(({ name }) => name === "app_change");
+    const tool = heldTools(f.specs[0]).find(({ name }) => name === "app_change");
     if (!tool) throw new Error("the first mate holds no app_change");
     return tool.run(params, undefined);
   };
@@ -225,6 +227,7 @@ describe("every order of a turn's interrupt, its late return, its command and Tr
       };
       const got = await run(c).catch((caught: unknown) => ({ threw: String(caught) }));
       if (JSON.stringify(got) !== JSON.stringify(expected)) wrong.push({ c, got, expected });
+      await freeSpentMemory();
     }
     expect(CASES).toHaveLength(264);
     expect(wrong.slice(0, 5)).toEqual([]);

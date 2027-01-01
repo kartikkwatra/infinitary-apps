@@ -41,29 +41,31 @@ import type { ModelCheckLine } from "./modelChecks";
 import { OneActiveConfirm } from "./OneActiveStop";
 import { oneActiveSeats, railUnder } from "./oneActiveGroup";
 import { SettingError } from "./settingRows";
+import { allSaid } from "./settingSave";
 
 /**
  * What one computer does with its own accounts, for its group: this
  * computer's through its own requests, a computer's that runs work through
  * the home, which carries each to it (docs/helper.md, "Its own sign-ins").
- * An edit or a start resolves once that computer saved or began it, and
- * rejects with its words when it refused, which its group says under the
- * row.
+ * An edit is drawn at its press and resolves whether it was made; why it was
+ * not is in the group's `errors`. A start resolves once that computer began
+ * it, and rejects with its words, which its group says under the row.
  */
 export type AccountActions = {
   signIn: (account: AccountView, options?: { another: true }) => Promise<unknown>;
   add: (provider: ProviderView, type: "oauth" | "api_key") => Promise<unknown>;
-  answer: (flow: SignInView, value: string) => void;
-  cancel: (flow: SignInView) => void;
+  answer: (flow: SignInView, value: string) => unknown;
+  cancel: (flow: SignInView) => unknown;
   /** Leaves an ended step. */
-  close: (flow: SignInView) => void;
+  close: (flow: SignInView) => unknown;
   /** Starts a sign-in whose code ran out again, for a new code. */
   newCode: (flow: SignInView) => Promise<unknown>;
-  rename: (account: AccountView, label: string) => Promise<unknown>;
-  setEnabled: (account: AccountView, enabled: boolean) => Promise<unknown>;
-  pin: (account: AccountView) => Promise<unknown>;
-  keepGoing: (account: AccountView) => Promise<unknown>;
-  remove: (account: AccountView) => Promise<unknown>;
+  rename: (account: AccountView, label: string) => Promise<boolean>;
+  setEnabled: (account: AccountView, enabled: boolean) => Promise<boolean>;
+  pin: (account: AccountView) => Promise<boolean>;
+  tryAgain: (account: AccountView) => Promise<boolean>;
+  keepGoing: (account: AccountView) => Promise<boolean>;
+  remove: (account: AccountView) => Promise<boolean>;
   savedReset: (account: AccountView) => void;
   savedResets: (account: AccountView) => void;
   /** Its Use on, saved on the computer the account is on (docs/subscriptions-tab.md, "Use on"). */
@@ -83,10 +85,8 @@ export type AccountActions = {
 };
 
 export const LABEL_STYLE = {
-  fontSize: "var(--text-xs)",
+  fontSize: "var(--text-sm)",
   fontWeight: 500,
-  letterSpacing: "var(--tracking-label)",
-  textTransform: "uppercase",
   color: "var(--fg-3)",
 } as const;
 
@@ -137,6 +137,7 @@ export function AccountGroup({
   busyProviderId,
   busyAccountId = null,
   actions,
+  errors,
   place,
   reach = "in-reach",
   off = {},
@@ -157,6 +158,8 @@ export function AccountGroup({
   /** The account whose sign-in is starting, before its step has anything to show. */
   busyAccountId?: string | null;
   actions: AccountActions;
+  /** Why an edit was not made, by its account's id. */
+  errors?: Readonly<Record<string, string>> | undefined;
   /** A computer that runs work, by its words; absent for the first mate's own computer. */
   place?: Pick<SignInPlace, "where" | "who"> & { onThisMac?: boolean };
   /** Where its computer stands now; a landed sign-in waits for in reach. */
@@ -231,12 +234,9 @@ export function AccountGroup({
       accountId,
       error: caught instanceof Error ? caught.message : String(caught),
     });
-  const edit = (account: AccountView, change: () => Promise<unknown>) => {
+  const edit = (change: Promise<boolean>) => {
     setRefusal(null);
-    return change().then(
-      () => {},
-      (caught: unknown) => refused(account.id, caught),
-    );
+    return change;
   };
   const signIn = (account: AccountView, options?: { another: true }) => {
     setRefusal(null);
@@ -258,11 +258,8 @@ export function AccountGroup({
   };
   const rename = (account: AccountView, label: string) => {
     const trimmed = label.trim();
-    if (!trimmed) {
-      setRenaming(null);
-      return;
-    }
-    void edit(account, () => actions.rename(account, trimmed)).then(() => setRenaming(null));
+    setRenaming(null);
+    if (trimmed) void edit(actions.rename(account, trimmed));
   };
 
   const landing = useLanding({
@@ -285,13 +282,11 @@ export function AccountGroup({
       flow={flow}
       providerName={providerName(flow.providerId)}
       {...(place ? { place } : {})}
-      onAnswer={(value) => {
-        if (value !== null) actions.answer(flow, value);
-      }}
+      onAnswer={(value) => (value === null ? undefined : actions.answer(flow, value))}
       onCancel={() => actions.cancel(flow)}
       onNewCode={() => {
         setRefusal(null);
-        void actions
+        return actions
           .newCode(flow)
           .catch((caught: unknown) => refused(flow.accountId ?? flow.providerId, caught));
       }}
@@ -299,12 +294,16 @@ export function AccountGroup({
       {...(actions.enterprise?.(flow) ? { enterprise: actions.enterprise(flow) } : {})}
     />
   );
-  const refusalUnder = (id: string) =>
-    refusal?.accountId === id ? (
+  const refusalOf = (id: string) =>
+    allSaid(refusal?.accountId === id ? refusal.error : null, errors?.[id]);
+  const refusalUnder = (id: string) => {
+    const said = refusalOf(id);
+    return said === undefined ? null : (
       <div className="fm-connect-aside" data-account-error={id}>
-        <SettingError error={refusal.error} />
+        <SettingError error={said} />
       </div>
-    ) : null;
+    );
+  };
 
   return (
     <div
@@ -347,7 +346,7 @@ export function AccountGroup({
               onTogglePin={
                 isOneActiveProvider(account.providerId)
                   ? () => setSwitchTo(account.id)
-                  : () => void edit(account, () => actions.pin(account))
+                  : () => void edit(actions.pin(account))
               }
               {...(seats.get(account.id) ? { seat: seats.get(account.id) } : {})}
               {...(seats.get(account.id) &&
@@ -358,7 +357,7 @@ export function AccountGroup({
                 ? { onArmSwitch: () => setSwitchTo(account.id) }
                 : {})}
               {...(offersKeepGoing(account)
-                ? { onKeepGoing: () => void edit(account, () => actions.keepGoing(account)) }
+                ? { onKeepGoing: () => void edit(actions.keepGoing(account)) }
                 : {})}
               {...(allowanceProviderOf(account.providerId) === "codex"
                 ? {
@@ -366,11 +365,10 @@ export function AccountGroup({
                     onUseSavedResets: () => actions.savedResets(account),
                   }
                 : {})}
-              onSetEnabled={(enabled) =>
-                void edit(account, () => actions.setEnabled(account, enabled))
-              }
-              onDisconnect={() => void edit(account, () => actions.remove(account))}
+              onSetEnabled={(enabled) => void edit(actions.setEnabled(account, enabled))}
+              onDisconnect={() => void edit(actions.remove(account))}
               onSignIn={() => signIn(account)}
+              onTryAgain={() => void edit(actions.tryAgain(account))}
               {...(account.providerId === ANTIGRAVITY_PROVIDER_ID && !oneAccount
                 ? { onSignInAnother: () => signIn(account, { another: true }) }
                 : {})}
@@ -410,7 +408,7 @@ export function AccountGroup({
               off={more.keepGoingOff ? { ...off, keepGoing: more.keepGoingOff } : off}
               {...(place ? { place: place.who } : {})}
             />
-            {refusal?.accountId === account.id ||
+            {refusalOf(account.id) !== undefined ||
             flows.some((flow) => flow.accountId === account.id) ? (
               <div
                 className="fm-subs-panel"
@@ -432,13 +430,10 @@ export function AccountGroup({
                   const to = switching;
                   setSwitchTo(null);
                   litNext.current = to.id;
-                  void edit(to, () =>
-                    actions.pin(to).catch((caught: unknown) => {
-                      // A refused switch lights nothing, now or on a later pin by any hand.
-                      if (litNext.current === to.id) litNext.current = null;
-                      throw caught;
-                    }),
-                  );
+                  void edit(actions.pin(to)).then((made) => {
+                    // A refused switch lights nothing, now or on a later pin by any hand.
+                    if (!made && litNext.current === to.id) litNext.current = null;
+                  });
                 }}
                 onCancel={() => {
                   const to = switching.id;

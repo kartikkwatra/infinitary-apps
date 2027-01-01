@@ -38,13 +38,15 @@ const QUESTION_ROLES = new Set(["group", "radiogroup"]);
 
 /**
  * The host's own fragments: a settle card's (`SettleFacts.strip`,
- * `SettleFacts.followupNotice`), a plan card's Critique line (`critiqueLine`)
- * and a Review finding card's Advice line and block (`reviewAdviceDraw.ts`).
+ * `SettleFacts.followupNotice`), a plan card's Critique block (`planCritiqueDraw.ts`)
+ * and a Review finding card's Advice block (`reviewAdviceDraw.ts`), with the Critique or Advice
+ * line a kept card may still carry.
  */
 const HOST_FRAGMENTS = [
   "data-facts",
   "data-followups",
   "data-inf-plan-critique",
+  "data-inf-plan-critique-block",
   "data-inf-review-advice",
   "data-inf-review-advice-block",
 ];

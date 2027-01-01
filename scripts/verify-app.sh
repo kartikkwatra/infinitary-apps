@@ -88,6 +88,11 @@ FSEVENTSD_HELPER="$APP_DIR/Contents/Resources/load-bin/infinitary-fseventsd-rest
 FOLDER_WATCH="$APP_DIR/Contents/Resources/load-bin/infinitary-folder-watch"
 [[ -x "$FOLDER_WATCH" ]] \
   || fail "the folder watch program (Contents/Resources/load-bin/infinitary-folder-watch) is missing or not executable"
+# A Mac's graphics chip is read through this program (docs/helper/graphics-use.md); without it no
+# reading carries graphics figures, and a run that fills the chip goes unnoticed.
+GRAPHICS_USE="$APP_DIR/Contents/Resources/load-bin/infinitary-graphics-use"
+[[ -x "$GRAPHICS_USE" ]] \
+  || fail "the graphics use program (Contents/Resources/load-bin/infinitary-graphics-use) is missing or not executable"
 # The app's own git (docs/forge.md): scripts/check-bundled-git.sh, the one
 # check the package smoke (verify.yml) runs on the dev bundle too.
 BUNDLED_GIT_VERSION="$("$SCRIPT_DIR/check-bundled-git.sh" "$APP_DIR")" || exit 1

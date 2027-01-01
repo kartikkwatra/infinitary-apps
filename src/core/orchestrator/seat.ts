@@ -1,11 +1,17 @@
 import type { CutOffClass } from "@shared/authFailure";
+import type { AccountBudget } from "@shared/budget";
+import { budgetWords } from "@shared/budgetWords";
+import type { GatewayRefusal } from "@shared/claudeAccess";
 import { HERE } from "@shared/deviceNames";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
+import { gatewayRefusalText } from "@shared/gatewayRefusal";
+import { formatDateTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { englishOf, type Said, said } from "@shared/i18n/said";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
 import { commandWaitedOn } from "@shared/plainProblem";
-import { appToolTextTokens } from "../axi/appToolSwitch";
+import { clockTime } from "@shared/quota";
 import { seatCommandsNote } from "../axi/seatCommands";
+import { appToolTextTokens, unservedToolTokens } from "../axi/servedAppCommands";
 import type { AppPaths } from "../paths";
 import {
   buildFirstmateSystemPrompt,
@@ -15,7 +21,6 @@ import {
   toolsFingerprint,
 } from "../pi/piResources";
 import { FIRSTMATE_SUMMARY_INSTRUCTIONS } from "../prompts/firstmateSummary";
-import { estimateTokens } from "../routing/capability";
 import { requestTimeoutErrorMessage, turnTimeoutErrorMessage } from "../session/bounds";
 import { automaticCompaction } from "../session/compaction";
 import {
@@ -154,9 +159,26 @@ export type SeatPauseClass = CutOffClass | "client" | "unavailable";
 /**
  * A paused seat's class, with a spent allowance's reset when it is known,
  * and `model` when the allowance is held on the seat's model alone
- * (`AccountVault.modelHolds`).
+ * (`AccountVault.modelHolds`). `budget` is the person's own spending budget
+ * when that, never their provider's allowance, is what is spent, and
+ * `spendingLimit` a limit set at the provider (`CutOff.spendingLimit`).
  */
-export type SeatPause = { class: SeatPauseClass; resetsAt?: number; model?: string };
+export type SeatPause = {
+  class: SeatPauseClass;
+  resetsAt?: number;
+  model?: string;
+  budget?: AccountBudget;
+  spendingLimit?: true;
+};
+
+/**
+ * Whether a turn may try a spent allowance again: no provider refuses one on
+ * the person's own budget, and the recheck of a limit set at the provider asks
+ * the very key a turn would spend on, so the attempt could only be refused.
+ */
+export function takesAttempt(pause: SeatPause): boolean {
+  return pause.class === "no_headroom" && !pause.budget && !pause.spendingLimit;
+}
 
 /**
  * The saved line for a captain message a paused seat keeps (FI3-592;
@@ -169,10 +191,15 @@ export type SeatPause = { class: SeatPauseClass; resetsAt?: number; model?: stri
  */
 export function keptMessageWords(
   sentence: string,
-  pause: SeatPauseClass,
+  pause: SeatPauseClass | "spending_limit",
   provider: string,
   access?: boolean,
+  gateway?: GatewayRefusal,
+  budget = false,
 ): string {
+  if (gateway) return m.cardGatewayKept({ refusal: gatewayRefusalText(gateway) });
+  if (budget) return m.cardBudgetSpentKept({ sentence });
+  if (pause === "spending_limit") return m.cardSpendingLimitKept({ sentence });
   const wayBack: Record<SeatPauseClass, string> = {
     no_headroom: "Your first mate answers it when the allowance resets",
     signed_out: access
@@ -198,6 +225,42 @@ export function allowanceSpentWords(label: string): string {
   return `${label} has used up its allowance`;
 }
 
+/** A spent spending budget, in `Flagship.pauseSentence`'s words: its amount and when it resets. */
+export function budgetSpentSentence(
+  account: string,
+  budget: AccountBudget,
+  resetsAt: number,
+): string {
+  return m.cardBudgetSpentSentence({
+    account,
+    budget: budgetWords(budget),
+    when: formatDateTime(resetsAt, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }),
+  });
+}
+
+/** The pause card on a spent budget: `sentence`, what waits, and the move when another account can serve. */
+export function budgetSpentBody(sentence: string, moveTo: string | undefined): string {
+  const move = moveTo ? [m.cardBudgetSpentMove({ provider: moveTo })] : [];
+  return [sentence, m.cardBudgetSpentWaits(), ...move].join(" ");
+}
+
+/** The pause card on a limit spent at the provider: `sentence`, what waits, the recheck running and the move. */
+export function spendingLimitBody(
+  sentence: string,
+  provider: string,
+  moveTo: string | undefined,
+  checking: boolean,
+): string {
+  const check = checking ? [ALLOWANCE_CHECKING_WORDS] : [];
+  const move = moveTo ? [m.cardModelCreditsMove({ model: moveTo })] : [];
+  return [sentence, m.cardSpendingLimitWaits({ provider }), ...check, ...move].join(" ");
+}
+
 /** A credits-only model's spent allowance: its account serves other models. */
 export function modelCreditsSpentWords(model: string, label: string): string {
   return m.cardModelCreditsSpent({ model, account: label });
@@ -207,18 +270,20 @@ export function modelCreditsSpentWords(model: string, label: string): string {
 export const ALLOWANCE_CHECKING_WORDS = "Checking its allowance now.";
 
 /**
- * The spent-allowance card's line on its last reading: when it was taken
- * and who the account's client says is signed in, or that it could not be
- * taken - never that the allowance is still spent.
+ * The spent-allowance card's line on `check`, its last reading, with a leading
+ * space: when it was taken and who the account's client says is signed in, or
+ * that it could not be taken - never that the allowance is still spent.
  */
-export function allowanceCheckedWords(
-  reading: { read: true; time: string; identity?: string } | { read: false; time?: string },
+export function allowanceCheckLine(
+  check: { at: number; read: true; identity?: string } | { at?: number; read: false } | undefined,
+  checking: boolean,
 ): string {
-  if (!reading.read)
-    return `Its allowance could not be read just now${
-      reading.time ? `; last read at ${reading.time}` : ""
-    }.`;
-  return `Checked at ${reading.time}${reading.identity ? `, signed in as ${reading.identity}` : ""}.`;
+  if (checking) return ` ${ALLOWANCE_CHECKING_WORDS}`;
+  if (!check) return "";
+  const time = check.at !== undefined ? clockTime(check.at) : undefined;
+  if (!check.read)
+    return ` Its allowance could not be read just now${time ? `; last read at ${time}` : ""}.`;
+  return ` Checked at ${time}${check.identity ? `, signed in as ${check.identity}` : ""}.`;
 }
 
 /**
@@ -284,7 +349,8 @@ export type ServedState = {
          * was actually sent, not a rebuild of the file. System prompt and
          * tools are fingerprinted by the contract instead. Null when the
          * backend's record does not hold the prompt yet (a Claude client
-         * writes its transcript on its own schedule).
+         * writes its transcript on its own schedule), or when the app cannot
+         * read its saved copy of that record.
          */
         prefix: { messageCount: number; sha256: string } | null;
       })
@@ -304,14 +370,14 @@ export type ServedState = {
  */
 export function firstmateContractStamp(
   tools: readonly BoundTool[],
+  commands: readonly BoundTool[],
   backend: SeatBackend = "pi",
-  commands?: readonly BoundTool[],
 ): ContractStamp {
   // A command's help is its tool's own words, so the tools behind the commands are stamped too.
-  const contract = [...tools, ...(commands ?? [])];
+  const contract = [...tools, ...commands];
   return {
     version: FIRSTMATE_CONTRACT_VERSION,
-    promptSha: firstmatePromptSha(backend, commands && seatCommandsNote(commands)),
+    promptSha: firstmatePromptSha(backend, seatCommandsNote(commands)),
     toolsSha: toolsFingerprint(contract),
     tools: toolFingerprints(contract),
   };
@@ -324,18 +390,15 @@ export type SeatSessionInput = {
   /** The fixed orchestrator model (captain decision Q2). */
   model: { provider: string; id: string };
   /**
-   * The closed tool surface: cards, crew operations, and typed lookups, as
-   * the one tool spec's bound tools. Each backend's factory generates its
-   * own tools from them.
+   * What the model is served (`SeatServing`): the command tool and
+   * `read_more`. Each backend's factory generates its own tools from them.
    */
   tools: readonly BoundTool[];
-  /** The typed tools `tools`' command tool runs (`SeatServing`); absent serves no commands. */
-  commands?: readonly BoundTool[];
   /**
-   * Beside `commands`, the tools the same seat served tools would carry:
-   * Automatic's point comes sooner by what serving commands saves.
+   * The closed surface the command tool runs: cards, crew operations and
+   * typed lookups, as the one tool spec's bound tools.
    */
-  typed?: readonly BoundTool[];
+  commands: readonly BoundTool[];
   /** The captain-owned instructions served after the prompt (docs/sequences.md); absent serves none. */
   instructions?: ServedInstructions;
   resume?: SessionResume;
@@ -353,25 +416,18 @@ export type SeatSessionInput = {
 };
 
 /**
- * The tokens a seat served `commands` through its command tool `tools`
- * carries fewer than the same seat served `typed`, its tools as tools: their
- * text and the tools seat's prompt, less the command tool's text and the
- * prompt that lists the commands (`seatCommandsNote`). `typed` is read from
- * the tools a seat served tools is built with, never the commands' own: those
- * add the project reads a tools seat lacks and leave out its `read_more`, so
- * counting them would put the point below where a tools seat summarizes.
+ * The tokens a seat is spared by running `commands` through its command tool:
+ * their text, less the lines that list them and the served `tools`' own text,
+ * as a crewmate's session counts them (`unservedToolTokens`).
  */
 export function seatUnservedToolTokens(
-  backend: SeatBackend,
   tools: readonly BoundTool[],
   commands: readonly BoundTool[],
-  typed: readonly BoundTool[],
 ): number {
-  const typedSeat = estimateTokens(buildFirstmateSystemPrompt(backend)) + appToolTextTokens(typed);
-  const commandSeat =
-    estimateTokens(buildFirstmateSystemPrompt(backend, seatCommandsNote(commands))) +
-    appToolTextTokens(tools);
-  return Math.max(0, typedSeat - commandSeat);
+  return Math.max(
+    0,
+    unservedToolTokens(commands, seatCommandsNote(commands)) - appToolTextTokens(tools),
+  );
 }
 
 /**
@@ -387,12 +443,9 @@ export function seatUnservedToolTokens(
  * queued, so it needs a backend that steers natively.
  */
 export function seatSessionSpec(input: SeatSessionInput): SessionSpec {
-  const { paths, binding, tools, commands, typed, summaryRule } = input;
-  // Automatic's point for what this seat is served: one served commands
-  // summarizes after the same work as one served tools.
-  const automatic = automaticCompaction(
-    commands && typed ? seatUnservedToolTokens(binding.backend, tools, commands, typed) : 0,
-  );
+  const { paths, binding, tools, commands, summaryRule } = input;
+  // Automatic's point comes sooner by the schemas this seat is spared.
+  const automatic = automaticCompaction(seatUnservedToolTokens(tools, commands));
   return {
     machine: LOCAL_MACHINE_ID,
     owner: FIRSTMATE_SESSION_ID,
@@ -401,17 +454,19 @@ export function seatSessionSpec(input: SeatSessionInput): SessionSpec {
     model: input.model,
     thinking: { level: FIRSTMATE_OPERATIONAL_THINKING_LEVEL, perTurn: true },
     instructions: {
-      base: buildFirstmateSystemPrompt(binding.backend, commands && seatCommandsNote(commands)),
+      base: buildFirstmateSystemPrompt(binding.backend, seatCommandsNote(commands)),
       ...(input.instructions ? { served: input.instructions } : {}),
     },
     builtins: "none",
     tools,
+    appCommands: commands,
+    appCommandTool: true,
     shape: {
       turns: "rolling",
       record: {
         dir: binding.backend === "claude" ? paths.firstmateClaudeDir : paths.firstmateSessionsDir,
         ...(input.resume ? { resume: input.resume } : {}),
-        stamp: firstmateContractStamp(tools, binding.backend, commands),
+        stamp: firstmateContractStamp(tools, commands, binding.backend),
       },
     },
     bounds: {

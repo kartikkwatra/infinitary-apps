@@ -119,6 +119,24 @@ export class ConnectionUseOnGate {
     return refusalUnderUseOn(this.options.rowName(row), who, useOn === "unread");
   }
 
+  /**
+   * A connection as what runs through it outside of any call reads it, such
+   * as a task's cloud sandbox: its name, its pause, and whether its Use on
+   * serves work of `project`.
+   */
+  standing(
+    id: string,
+    project: string | null,
+  ): { name: string; paused: boolean; served: boolean } | undefined {
+    const row = this.options.rows().find((entry) => entry.connection.id === id);
+    if (!row) return undefined;
+    return {
+      name: this.options.rowName(row),
+      paused: row.settings.paused === true,
+      served: servedUnderUseOn(row.binding.kind, this.of(row), project),
+    };
+  }
+
   /** What a row's view carries of its Use on. */
   view(row: Row): Pick<IntegrationView, "takesUseOn" | "useOn" | "useOnUnread"> {
     if (!integrationTakesUseOn(row.binding.kind)) return {};
@@ -162,10 +180,10 @@ export class ConnectionUseOnGate {
   }
 
   /** A removed connection's Use on goes with it; one added later is on All projects until set. */
-  forget(row: Row): void {
+  forget(id: string): void {
     const useOn = this.options.store.readUseOn();
-    if (!useOn?.[row.connection.id]) return;
-    delete useOn[row.connection.id];
+    if (!useOn?.[id]) return;
+    delete useOn[id];
     this.options.store.writeUseOn(useOn);
   }
 }

@@ -73,7 +73,7 @@ test("a panel shows the PDF and video its server kept in the app's viewer, only 
     await pressKey(show("Boiler service.pdf"), "Enter");
     await expect(viewer(page)).toBeVisible();
     await expect(viewer(page).locator("[data-file-viewer-name]")).toHaveText("Boiler service.pdf");
-    await expect(meta(page)).toContainText(`1 / ${REPORT_PAGES} · `);
+    await expect(meta(page)).toContainText(`1 / ${REPORT_PAGES}\u2003`);
     await expect(viewer(page).locator("[data-file-viewer-page]")).toHaveText(
       m.uiFileViewerPage({ page: "1", pages: String(REPORT_PAGES) }),
     );

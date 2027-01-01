@@ -1,13 +1,17 @@
 package com.getinfinitary.app
 
 import android.graphics.Rect
+import android.net.Uri
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.webkit.JavaScriptExecutionException
 import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import androidx.webkit.WebViewOutcomeReceiver
+import com.getinfinitary.kit.PhoneCardPage
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
@@ -65,6 +69,18 @@ class StandInFeatures {
         fun isFeatureSupported(feature: String): Boolean = feature == WebViewFeature.WEB_MESSAGE_LISTENER
     }
 }
+
+/** Every card's page drawn in this window, a merge card's status line included. */
+fun cardPages(view: View): List<CardBody> = when (view) {
+    is CardBody -> listOf(view)
+    is ViewGroup -> (0 until view.childCount).flatMap { cardPages(view.getChildAt(it)) }
+    else -> emptyList()
+}
+
+/** Hands the app `message`, a page's own JSON, as the page in this view would post it. */
+fun WebView.posts(message: String) = Shadow.extract<StandInWebView>(this).listener.onPostMessage(
+    this, WebMessageCompat("""{"id":1,"message":$message}"""), Uri.parse(PhoneCardPage.ORIGIN), true, NoReply,
+)
 
 /** The page's end of a message, for a test that reads no answer. */
 object NoReply : JavaScriptReplyProxy() {

@@ -8,13 +8,21 @@ import {
   SECRETS_WORDS,
   type SecretEntryInput,
 } from "@shared/secrets";
-import { describe, expect, it, vi } from "vitest";
+import { type PlacedSecretUseInput, placedSecretUseInputSchema } from "@shared/workSecrets";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { closeHere, openEnvironmentHere } from "../../../tests/helpers/containersHere";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { earlierAllow } from "../../../tests/helpers/earlierDecision";
+import { waitCap } from "../../../tests/helpers/loadClock";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { stalledReads } from "../../../tests/helpers/stalledReads";
+import { CONTRACT_CHANGES } from "../connection/contractChanges";
+import type { TaskEnvironments } from "../environments/taskEnvironments";
 import { SecretUsesThere } from "../helper/secretUses";
+import { SessionHostSecrets } from "../helper/sessionHostSecrets";
 import { decisionMessage } from "./approvals";
 import { ProtectedSecrets } from "./protected";
+import type { RunsInside } from "./recipient";
 import type { EndedUseReceipt } from "./requests";
 import { SecretsSettings } from "./settings";
 
@@ -24,12 +32,13 @@ import { SecretsSettings } from "./settings";
 // program there receives the value (decision 7). The captain's checks include
 // "two approvals at once running the program once". The home and the work
 // computer's command are the real owners, joined by the two work requests
-// they would send over the work route; custody and the home's confirmation
+// they would send over the work route, read there by the shape the home reads
+// them with; custody and the home's confirmation
 // are stand-ins, and each program is a real /bin/sh run.
 //
 // Integration budget (docs/test-cohorts.md): each case starts one or two
-// /bin/sh programs through the recipient's private copies; a case took under
-// 0.5 s on an Apple silicon Mac.
+// /bin/sh programs through the recipient's private copies, and the one inside
+// an environment about 30 more; a case took under 1 s on an Apple silicon Mac.
 const BUDGET = { timeout: 10_000 };
 const TOKEN = "ghp_invented-elsewhere-token";
 const INPUT = {
@@ -81,7 +90,7 @@ function home() {
       throw new Error("No trusted action with that label.");
     await settings.decide(effect.arg);
   };
-  return { settings, cards, ended, told, click };
+  return { settings, custody, cards, ended, told, click };
 }
 
 /**
@@ -100,7 +109,7 @@ function workComputer(
   return new SecretUsesThere({
     home: {
       list: async () => [],
-      use: (input) => settings.elsewhere(context, structuredClone(input)),
+      use: (input) => settings.elsewhere(context, placedSecretUseInputSchema.parse(input)),
       take: (request) => {
         calls += 1;
         const call = `take-${calls}`;
@@ -133,7 +142,75 @@ async function program() {
   };
 }
 
+const opened: TaskEnvironments[] = [];
+afterEach(() => closeHere(opened));
+
+/**
+ * The same command for a task in an environment on that computer, as its
+ * session host builds it for a home that lists `homeChanges`, and every
+ * variable name a command took into the environment. `as` names another kind
+ * of environment than the container these commands run in.
+ */
+async function insideThere(
+  settings: SecretsSettings,
+  homeChanges: readonly string[],
+  as: Partial<RunsInside> = {},
+) {
+  const context = { task: TASK, computer: BUILD_MAC };
+  const root = scratchDir("secrets-elsewhere-inside-");
+  const environments = await openEnvironmentHere(root, TASK);
+  opened.push(environments);
+  const secrets = new SessionHostSecrets(
+    {
+      environments: {
+        insideOf: async (task: string) => ({ ...(await environments.insideOf(task)), ...as }),
+      },
+      homeChanges: () => homeChanges,
+      tasks: { secretReceipts: () => [], keepSecretReceipts: () => {} },
+    } as unknown as ConstructorParameters<typeof SessionHostSecrets>[0],
+    {
+      home: {
+        asks: () => ({}),
+        call: async (
+          _held: unknown,
+          channel: string,
+          asked: { callId: string; input: PlacedSecretUseInput; request: string },
+        ) =>
+          channel === "inf:work:secret-take"
+            ? settings.take(context, asked.request, asked.callId)
+            : settings.elsewhere(context, placedSecretUseInputSchema.parse(asked.input)),
+      },
+      log: () => {},
+    } as unknown as ConstructorParameters<typeof SessionHostSecrets>[1],
+  );
+  return {
+    there: secrets.usesOf(
+      { task: TASK } as Parameters<typeof secrets.usesOf>[0],
+      scratchDir("secrets-elsewhere-runs-"),
+      {} as Parameters<typeof secrets.usesOf>[2],
+    ),
+    crossed: async () =>
+      (await readFile(join(root, "state/docker.crossed"), "utf8")).split(/\s+/).filter(Boolean),
+  };
+}
+
 describe("Secrets used from a computer that runs work", () => {
+  // Intent: issue #3433: a pre-check whose command is over leaves the line of work on a stalled keyring.
+  it("drops a pre-check asked there once a command's whole time has passed", async () => {
+    const h = home();
+    await h.settings.put(INPUT);
+    const there = workComputer(h.settings, BUILD_MAC);
+    const run = await program();
+    const k = stalledReads(h.custody);
+    const checked = there.check(run.use("check"));
+    await vi.waitFor(() => expect(k.waiting()).toBe(1));
+    expect(k.limits).toEqual([60_000]);
+    k.over();
+    expect(await checked).toEqual({ problem: "unavailable" });
+    await k.wake();
+    expect(k.served()).toBe(0);
+  });
+
   it(
     "the home's card names the computer, and the approved program there receives the value once",
     BUDGET,
@@ -272,7 +349,17 @@ describe("Secrets used from a computer that runs work", () => {
       const stop = join(cwd, "stop");
       const started = join(cwd, "started");
       const script = join(cwd, "wait.sh");
-      await writeFile(script, `: > '${started}'; while [ ! -f '${stop}' ]; do sleep 0.05; done\n`);
+      // Only this test's last lines write `stop`. After a failed test the folder is removed, which
+      // ends the loop. Nothing removes it once a run's worker is killed too, so the loop also
+      // counts down, for longer than the load clock ever lets this test run.
+      const polls = waitCap(BUDGET.timeout) / 50;
+      await writeFile(
+        script,
+        `: > '${started}'
+left=${polls}
+while [ ! -f '${stop}' ] && [ -d '${cwd}' ] && [ $left -gt 0 ]; do sleep 0.05; left=$((left - 1)); done
+`,
+      );
       const asked = await there.inject({
         id: "deploy-gone",
         reason: "Deploy the site",
@@ -394,4 +481,51 @@ describe("Secrets used from a computer that runs work", () => {
       (await h.settings.view()).history.filter((one) => one.request === asked.request),
     ).toHaveLength(1);
   });
+
+  // INF-18983's goal: the run "starts inside that environment", and otherwise
+  // Secrets "refuses such a run by name and never starts it on the computer instead".
+  // INF-18978 adds the virtual machine, and docs/worker-environments.md promises secrets inside one.
+  it.each<[RunsInside, string]>([
+    [{ name: "Docker" }, "The task’s own Docker container"],
+    [{ name: "Tart (Linux)", guest: true }, "The task’s own Tart (Linux) virtual machine"],
+  ])(
+    "a run of a task in $name there starts inside it, on a card that says so",
+    BUDGET,
+    async (as, says) => {
+      const h = home();
+      await h.settings.put(INPUT);
+      const { there, crossed } = await insideThere(h.settings, CONTRACT_CHANGES.names, as);
+      const run = await program();
+
+      const asked = await there.inject(run.use("deploy-inside"));
+      expect(asked.state).toBe("waiting");
+      expect(h.cards.at(-1)?.body).toContain(says);
+      await h.click(SECRETS_WORDS.once);
+      await vi.waitFor(() => expect(h.ended).toHaveLength(1));
+      expect(h.ended[0]?.receipt).toMatchObject({ state: "completed", exitCode: 0 });
+      expect(await run.lines()).toEqual([TOKEN]);
+      expect(await crossed()).toContain("DEPLOY_TOKEN");
+    },
+  );
+
+  it(
+    "a run of a task in an environment there starts nowhere for a home that does not take one",
+    BUDGET,
+    async () => {
+      const h = home();
+      await h.settings.put(INPUT);
+      const { there } = await insideThere(
+        h.settings,
+        CONTRACT_CHANGES.names.filter((name) => name !== "secret-runs-inside"),
+      );
+      const run = await program();
+
+      const { cwd, argv, env } = run.use("check");
+      expect(await there.check({ cwd, argv, env })).toEqual({ problem: "unavailable" });
+      const cards = h.cards.length;
+      expect((await there.inject(run.use("deploy-older-home"))).state).toBe("unavailable");
+      expect(h.cards).toHaveLength(cards);
+      expect(await run.lines()).toEqual([]);
+    },
+  );
 });

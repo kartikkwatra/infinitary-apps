@@ -225,13 +225,15 @@ test("a connection's block says its month and Add prices opens the model's Name 
         m.settingsSpendNoPrice({ count: local.unpriced }),
         m.settingsSpendModelNoPrice({ model: "operator-model" }),
         m.settingsSpendAddPrices(),
-      ].join(" · "),
+      ].join("\u2003"),
     );
     const lab = await spend("Lab server");
     expect(lab).toMatchObject({ cost: null, unpriced: 0 });
     expect(lab.uncounted).toBeGreaterThan(0);
     await expect(block("Lab server")).toHaveText(
-      [m.settingsSpendNoEstimate(), m.settingsSpendNoCounts({ count: lab.uncounted })].join(" · "),
+      [m.settingsSpendNoEstimate(), m.settingsSpendNoCounts({ count: lab.uncounted })].join(
+        "\u2003",
+      ),
     );
     await pressKey(
       block("Local model").getByRole("button", { name: m.settingsSpendAddPrices() }),

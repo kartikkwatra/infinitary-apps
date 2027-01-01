@@ -493,7 +493,7 @@ describe("the failure reader's steps when GitHub does not answer", () => {
 describe("the failures job beside the Windows installer check", () => {
   const sweepJob = `Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 1/${DESKTOP_GROUPS.length})`;
   const mac = `${BATCH_PULL_CHECKS}${sweepJob}`;
-  const installed = `${BATCH_PULL_CHECKS}Merge batch · Windows installer / Merge batch · Install and run the Windows app (fresh Windows 11)`;
+  const installed = `${BATCH_PULL_CHECKS}Merge batch · Windows installer / Merge batch · Install and run the Windows app (fresh Windows)`;
   const notes = `${BATCH_PULL_CHECKS}Merge batch · Release notes and phone contract flag`;
   // Each failed job's closing lines in batch #135's run.
   const logs = {

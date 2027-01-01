@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "low-disk-names-largest-tasks",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "A low disk's biggest tasks are asked to tidy up first",
+      "body": "When a computer runs low on disk space, your first mate now hears which open tasks hold the most of it, counting only space no other file shares, and asks their crewmates to clear files they can make again before it offers you a cleanup. The app deletes nothing itself.",
+      "noPicture": "Nothing on screen changes: the names go to the first mate.",
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

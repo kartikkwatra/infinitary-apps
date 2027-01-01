@@ -571,7 +571,7 @@ export const FRAME_VISUAL_SCRIPT = `
     }
     if (to < 0) to = 0;
     var group = list[to];
-    form.current = group.name;
+    useQuestion(group.name);
     var control = landing(group);
     for (var ancestor = control.parentElement; ancestor; ancestor = ancestor.parentElement) if (ancestor.tagName === "DETAILS") ancestor.open = true;
     resize();
@@ -607,6 +607,8 @@ export const FRAME_VISUAL_SCRIPT = `
   // A cursor key sent by the window while focus stays on the card or its body.
   function cursorKey(data) {
     if (visual.mode !== "cursor") return;
+    // The captain's own key, which the presses made for it below do not say.
+    form.acted = true;
     if (Number(data.page) > 0) visual.page = Number(data.page);
     var words = visualWords(), c = visualIndexOf(words, visual.c);
     if (c === null || !visualHas(words, c)) { visualEnd(false, true); return; }

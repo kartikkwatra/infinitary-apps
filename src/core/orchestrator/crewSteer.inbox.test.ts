@@ -12,6 +12,7 @@ import {
   fakeQueuedSteerCrewmate,
   intentOf,
   reboot,
+  saysStoppedAsItGoes,
   served,
 } from "../../../tests/helpers/crewHarness";
 import { idleLadderHarness, settle } from "../../../tests/helpers/idleLadderHarness";
@@ -20,29 +21,6 @@ import { JobStore } from "../storage/jobStore";
 import { RESTART_REPLAY_NOTE, renderWake, type WakeFacts } from "./wakes";
 
 fakeCrewTimersEachTest();
-
-/** A Claude client stops its background tasks as its session is let go, and says so (`ClaudeRollingSession.close`). */
-function saysStoppedAsItGoes(
-  crewmate: ReturnType<typeof fakeCrewmate>,
-  tasks: { id: string; description: string }[],
-): void {
-  const goes = crewmate.dispose.getMockImplementation();
-  crewmate.dispose.mockImplementation(() => {
-    crewmate.emit({
-      type: "background_work_changed",
-      count: 0,
-      tasks: tasks.map((task) => ({
-        ...task,
-        ended: {
-          status: "stopped",
-          by: "close",
-          output: { path: `/private/tmp/claude-501/tasks/${task.id}.output` },
-        },
-      })),
-    });
-    goes?.();
-  });
-}
 
 describe("the durable inbox (design A)", () => {
   const { clock, hostClock, clockedSetup } = idleLadderHarness();
@@ -76,7 +54,7 @@ describe("the durable inbox (design A)", () => {
       vi.fn(async () => bootCrewmate),
       { now: hostClock, cardStore },
     );
-    new InboxStore(db, { now: hostClock }).resetInFlight();
+    new InboxStore(db, { now: hostClock }).holds.resetInFlight();
     await fresh.watch.sweepInbox(clock.now);
     await settle();
 
@@ -111,7 +89,7 @@ describe("the durable inbox (design A)", () => {
       vi.fn(async () => bootCrewmate),
       { now: hostClock, cardStore, inbox },
     );
-    inbox.resetInFlight();
+    inbox.holds.resetInFlight();
     // Boot tells each job end the quit left before its sweep (`recoverAtBoot`).
     fresh.jobEnds.recover();
     await fresh.watch.sweepInbox(clock.now);
@@ -163,7 +141,7 @@ describe("the durable inbox (design A)", () => {
       vi.fn(async () => bootCrewmate),
       { now: hostClock, cardStore, inbox },
     );
-    inbox.resetInFlight();
+    inbox.holds.resetInFlight();
     // As `recoverAtBoot` does, one end a page, with time between pages for a
     // conversation the first page asked for to open and begin its turn.
     const deliver = fresh.watch.holdJobDeliveries();
@@ -374,7 +352,7 @@ describe("the durable inbox (design A)", () => {
       vi.fn(async () => bootCrewmate),
       { now: hostClock, cardStore, inbox },
     );
-    inbox.resetInFlight();
+    inbox.holds.resetInFlight();
     await fresh.watch.sweepInbox(clock.now);
     await settle();
 
@@ -426,7 +404,7 @@ describe("the durable inbox (design A)", () => {
         retryConverse: vi.fn(),
       });
       // The boot: the quit left the brief in flight.
-      expect(new InboxStore(db, { now: hostClock }).resetInFlight()).toBe(1);
+      expect(new InboxStore(db, { now: hostClock }).holds.resetInFlight()).toBe(1);
       passGrace();
       await fresh.watch.sweepInbox(clock.now);
       await settle();

@@ -21,8 +21,9 @@ When your first mate lives on a Mac, the line under the list there reads "Kept o
 On a computer that controls it, the line names that Mac instead, such as "Kept on Mac mini, where your first mate lives. Your crew uses them but never sees them."
 On Linux and Windows, it says your crew uses them only with your approval, but any program you run can reach them while your system's secret store is unlocked.
 
-On Linux without a screen, or after a locked start, Infinitary uses the computer’s TPM if it can, once you unlock the keyring.
-Without a secret store, a computer that uses the TPM keeps no keyring copy.
+On Linux without a screen, or after a locked start, Infinitary uses the computer’s TPM if it can.
+If the keyring is locked, unlock it once first.
+Without a secret store or a keyring, a computer that uses the TPM keeps no keyring copy.
 The TPM opens Secrets at startup.
 Programs running as you can read them from then on.
 Encrypt the disk to protect them if someone takes the computer.
@@ -93,11 +94,15 @@ Ask it for one, and it brings you a card, such as "Open Website deployment in Se
 
 ## Allow a use
 
-When a crewmate wants to use a secret, Infinitary puts up a card, such as "Give the App Store Connect key to python3?", with the task that asked above the title.
+When a crewmate wants to use a secret, Infinitary puts up a card titled with the task that asks, such as "Let “Ship the build” use the App Store Connect key?".
 The card says exactly what would receive it:
 
+- **Why it asks**: why you are asked now, such as this task's first use of the secret.
 - **Secret**: each secret, and the name the program gets it under.
 - **Runs**: the exact command.
+- **Runs inside**: the task's own container or virtual machine, when its commands [run in one](/projects/#working-copies).
+  The program starts there, and other programs in it are not kept from the secret while it runs.
+  In a [cloud sandbox](/projects/#cloud-sandboxes) the secret leaves your computers, so Infinitary asks every time, whatever you allowed before.
 - **Crewmate's reason**: the crewmate's reason, in its own words.
 
 **Everything that was checked** lists what Infinitary checked about the program, and what it could not check.
@@ -109,11 +114,15 @@ Then choose:
   It is offered only for a crewmate's task, and never for a secret set to ask every time.
   You can also choose it on a phone, Mac or Windows PC that approves secret uses, so a task's series of runs asks you once.
   When the program runs on another computer that runs work, it covers that task's runs on that computer only, and the line beside the button names the computer.
-- **Always allow** gives it to this run and sets every secret on the card to [Always allowed](#always-allowed): any program, any task, any of your computers, until you switch it off in Settings.
+- **Allow for this project** gives it to this run, and lets any program in any task of that project use the same secrets again, on any of your computers.
+  It suits a secret that every new task of one project asks for, and lasts until you end it ([Allowed for a project](#allowed-for-a-project)).
+  It is offered for a task in a project, in Infinitary on the computer where your first mate lives or on a Mac or Windows PC that approves secret uses.
+- **Always allow** gives it to this run and sets every secret on the card to [Always allowed](#always-allowed): any task in any project, until you switch it off in Settings.
   It is offered only in Infinitary on the computer where your first mate lives.
 - **Not now** refuses, and the next run asks again.
 
-A line above the buttons says how far each one reaches.
+The choices that allow share one **Allow** button, which starts on **Allow for this task** when the card offers it; its arrow opens the others ([Choose which yes](/cards-and-decisions/#choose-which-yes)).
+The line above the button says how far the one it names reaches.
 
 Each allow asks you to confirm first: on a Mac with Touch ID or your password, on Linux with your password, and on Windows with Windows Hello or your Windows password.
 Where Windows Hello is set up, Windows asks for your face, fingerprint or PIN in place of your password.
@@ -133,7 +142,7 @@ While a request waits, Settings → Secrets shows it at the top, with **Review r
 When crewmates ask for several runs at the same time, from one task or from many, one card lists each run as a row, with the task that asked.
 Every row comes ticked, and the count above the buttons says how many you are allowing; untick a run you do not want.
 One confirmation allows every ticked run, each exactly as its row shows it, and an unticked run is refused, which its crewmate hears.
-**Allow for each task** and **Always allow** appear only when every run on the card could have them.
+**Allow for each task**, **Allow for each project** and **Always allow** appear only when every run on the card could have them.
 **Always allow** sets every secret the ticked runs name to Always allowed.
 A run that asks while the card is up joins it, and a press on the card as it was before does nothing, so read it again and choose.
 A request Infinitary makes for itself, not for a crewmate, keeps a card of its own.
@@ -153,7 +162,7 @@ The connection keeps its own copy: **Replace** updates it there too, while **For
 
 Your first mate can also give a kept secret to anything else in Settings that takes a key, so you never paste it there:
 
-- a **Web search** service, Gemini under **Live voice**, a decision model and **Usage reporting**
+- a **Web search** service, Gemini or OpenAI under **Live voice**, a decision model and **Usage reporting**
 - the Discord bot, your own Google client and your own app for an MCP server
 - a code host, such as GitLab, and a custom API
 
@@ -190,6 +199,22 @@ A secret's Always allowed is your yes to the crew using it and what that spends;
 **Replace** keeps the setting, and **Forget** drops it.
 Your organization can turn Always allowed off; then every secret asks again, and the setting comes back when the policy is lifted ([Manage Infinitary in your organization](/manage-in-your-organization/)).
 
+## Allowed for a project
+
+**Allow for this project** on a secret's card is a yes for one project: any program in any of its tasks can use that secret with no card.
+A task in another project still asks, and a task you move to another project follows its new one.
+What receives the secret can keep or send it, as with every allow.
+
+Open the secret's row in Settings → **Secrets** to see each project it is allowed in, under **Crew use**, with the last day it was used.
+**End access** ends it at once, from any computer that controls your first mate, and the next run asks again.
+It also ends when you replace or forget the secret, when you remove the project, and when your first mate moves to another computer.
+Nothing ends it by time.
+
+A use with several secrets runs with no card when each one is allowed for its task, allowed for its project or Always allowed.
+This is your yes to the crew using the secret in that project and what that spends; sending, deploying or publishing still asks.
+**Use history** marks each such use "Allowed for its project".
+Your organization can turn this off together with Always allowed; it comes back when the policy is lifted.
+
 ## Approve from your phone
 
 You can allow a use from your iPhone or iPad while you are away from your computer.
@@ -201,7 +226,7 @@ You can allow a use from your iPhone or iPad while you are away from your comput
 
 From then on, a request's card on the phone offers **Only this time** and **Not now**, and **Allow for this task** when the card offers it.
 Each Allow asks for Face ID, Touch ID or the phone's passcode.
-On an approving Mac or Windows PC, choose **Always allow** or **Allow for 10 minutes** and confirm there, even if the computer where your first mate lives has no screen.
+On an approving Mac or Windows PC, choose **Allow for this project**, **Always allow** or **Allow for 10 minutes** and confirm there, even if the computer where your first mate lives has no screen.
 A Mac that controls your first mate from elsewhere can approve uses too, set up the same way from its row.
 So can a Windows PC, with Windows Hello for each Allow.
 If Windows Hello is not set up on that PC, its row says to set it up there first; your Windows password never approves in its place.
@@ -274,9 +299,10 @@ On a Linux computer with the .deb, .rpm or Arch package that has no desktop at i
 On such a Windows PC, the notice names setting a password in Windows Settings, under Accounts → Sign-in options, where you can set up Windows Hello too.
 After each start of Infinitary, it appears once you press OK in Windows Security without typing a password.
 **Add secret** and **Move from another tool** are off, and so are **Approves secret uses** in Settings → **Devices** on that computer, **Remove** in **Saved decisions** and **Stop approvals**.
-A use a saved decision covers, or whose secrets are all Always allowed, still runs.
+**Save encrypted backup** and **Restore from backup** are off too, since each needs that computer to confirm it is you.
+A use a saved decision or a project's yes covers, or whose secrets are all Always allowed, still runs.
 If a phone, Mac or Windows PC already approves secret uses, the section names it, and so does each waiting use: allow each use from there, once or for its task, and **Add secret** and **Move from another tool** stay on.
-On an approving Mac or Windows PC, you can also choose **Always allow** or **Allow for 10 minutes** when offered, or turn **Always allowed** on or off for a key.
+On an approving Mac or Windows PC, you can also choose **Allow for this project**, **Always allow** or **Allow for 10 minutes** when offered, or turn **Always allowed** on or off for a key.
 If a linked Mac or Windows PC window is already set up to approve, **Remove** and **Stop approvals** are available again in the first mate’s **Secrets** settings.
 After answering the question there, open **Secrets** on the named computer and confirm with its own Touch ID, password or Windows Hello.
 
@@ -318,6 +344,7 @@ If your first mate lives on a Linux computer with no screen, the secret store's 
 Where that store is GNOME Keyring, open **Settings**, then **Secrets** on the computer you control your first mate from: **Set up keyring** asks for a new keyring password twice, and **Unlock** asks for the keyring password.
 The password goes to the computer with no screen once and is kept nowhere.
 With another secret store, Secrets says that only that computer's own screen opens it.
+If that computer has a working TPM and no keyring yet, Infinitary uses the TPM, and there is no keyring to set up.
 
 If Infinitary can no longer read what it kept, Secrets shows **Recovery needed** and allows no use.
 **Recovery options** opens **Backup and restore**, to restore from a backup.
@@ -339,7 +366,7 @@ From another window without approval, you can still move your first mate. Your S
 When you confirm, your Secrets travel sealed so only the new computer can open them.
 If that computer's keychain is locked when your first mate starts there, a card there asks you to unlock it and press **Try again**.
 Your approving devices go along too, and a Mac your first mate leaves becomes one of them.
-Saved choices start empty on the new computer, and every secret asks again until you set it to Always allowed there.
+Saved choices start empty on the new computer, and every secret asks again until you allow it for a project or set it to Always allowed there.
 If you do not confirm, your first mate stays where it is.
 An older computer, or one that cannot keep them, gets none: your secrets then stay on the computer your first mate leaves, and you add them again on the new one.
 

@@ -65,8 +65,18 @@ export type AdminOffer = z.infer<typeof adminOfferSchema>;
 export const adminResultSchema = z.enum([
   "done",
   "changed",
-  "unreachable",
+  /** SSH let none of this computer's keys in, and no password was tried. */
+  "refused",
+  /** The sign-in or sudo did not take the password. */
   "password",
+  /** Every key was refused, and a password alone does not sign in there. */
+  "no-passwords",
+  /** Nothing answered at the address. */
+  "offline",
+  /** Another host key than the first mate's answered. */
+  "host-key",
+  /** That computer answered, but the sign-in did not finish. */
+  "timeout",
   "failed",
   "unknown",
 ]);

@@ -14,6 +14,6 @@ It runs the same move the first mate's move card applies (`ChangeCard.prompt.md`
 A refusal, such as an open task and its open part that would end up in different projects, shows in danger text under the line and nothing moves.
 
 When done the page shows the project the repository joined, with its tab chosen and “Moved {name} into {project}.” in the panel.
-The feed says “Captain · Moved {name} into {project}”.
+The feed says “Captain Moved {name} into {project}”.
 
 Every control is reached with Tab and draws the focus ring; a letter typed on the select chooses the project it starts.

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { hostOfSignInKey } from "@shared/forgeAccounts";
 import * as m from "@shared/i18n/messages.generated";
+import { noteStep, outsideRequest } from "../session/requestLimit";
 import {
   intoOf,
   isoOf,
@@ -35,6 +36,25 @@ import {
 /** A token in memory only, for the kept value it came from (`keptKey`). */
 type Held = { from: string; token: string; expiresAt?: number };
 
+/**
+ * How long a request holds back while a renewal starts, and again while the
+ * host is asked, although the token in hand has time: a host retires that
+ * token as it issues the next, so in the usual quick renewal no request
+ * leaves with one about to be refused.
+ */
+const RENEWAL_GRACE_MS = 3_000;
+/** A token with less than this left could end while a request carrying it is on its way. */
+const LAST_USE_MS = 30_000;
+
+/** One renewal under way, as a request that needs a token waits on it. */
+type Running = {
+  done: Promise<Renewal>;
+  /** Settles once the host's new token is in memory, before any store has taken it. */
+  issued: Promise<void>;
+  issue: () => void;
+  grace: Promise<void>;
+};
+
 /** What custody reads and calls on `ForgeSignIns`. */
 export type SignInCustodyReach = {
   options: Pick<ForgeSignInsOptions, "store" | "values" | "onRenewed">;
@@ -55,7 +75,9 @@ export type SignInCustodyReach = {
  * out of a file, the seal before a first mate leaves, and forgetting.
  */
 export class SignInCustody {
-  private readonly renewing = new Map<string, Promise<Renewal>>();
+  private readonly renewing = new Map<string, Running>();
+  /** Renewals asked during a move, which start once it ends. */
+  private readonly afterMove = new Map<string, Running>();
   /** Each kept sign-in's token, in memory only: a renewal's, or a token read once from its custody. */
   private readonly held = new Map<string, Held>();
   /** Kept values this computer answered it can never open, by `keptKey`: those sign-ins need making again. */
@@ -138,7 +160,7 @@ export class SignInCustody {
 
   private async runSeal(host: string, home: ForgeSignInValues, sealed: ForgeSignInValues) {
     // A renewal already running keeps its new value in the entry before it is read.
-    await this.renewing.get(host);
+    await this.renewing.get(host)?.done;
     const record = this.reach.usable(host);
     const kept = record ? keptOf(record) : undefined;
     if (!record || !kept || !("secret" in kept)) return;
@@ -181,7 +203,33 @@ export class SignInCustody {
    * time per host: a refresh token works once, so two racing would spend it
    * twice and the second would read as a refusal.
    */
-  renew(host: string, record: ForgeSignInRecord, inMove = false): Promise<Renewal> {
+  renew(host: string, record: ForgeSignInRecord): Promise<Renewal> {
+    return this.renewal(host, record).done;
+  }
+
+  /**
+   * Renews a sign-in behind the requests that need it: one whose token still
+   * has time gets a moment for the usual quick renewal and then goes on with
+   * that token; one with none waits until the host issued the new token.
+   */
+  async renewBehind(host: string, record: ForgeSignInRecord): Promise<void> {
+    const running = outsideRequest(() => this.renewal(host, record));
+    const settled = Promise.race([running.done, running.issued]);
+    const ends = keptOf(record) ? this.heldFor(host, record)?.expiresAt : record.expiresAt;
+    if (ends === undefined || this.reach.now() >= ends - LAST_USE_MS) {
+      // i18n-exempt: a step name in the text served to a crewmate's tool
+      noteStep("waiting for the renewed sign-in");
+      await settled;
+      return;
+    }
+    let grace: Promise<void>;
+    do {
+      grace = running.grace;
+      await Promise.race([settled, grace]);
+    } while (grace !== running.grace);
+  }
+
+  private renewal(host: string, record: ForgeSignInRecord, inMove = false): Running {
     const running = this.renewing.get(host);
     if (running) return running;
     // A renewal answered after a move rewrote the file would read as
@@ -191,18 +239,44 @@ export class SignInCustody {
     // Secrets or the seal refused) leaves the renewal to be run here.
     const moving = inMove ? undefined : this.moving.get(host);
     if (moving)
-      return moving.then(() => {
+      return this.track(this.afterMove, host, async (waiting) => {
+        await moving;
         const now = this.reach.usable(host);
-        return now && sameLasting(now, record)
-          ? this.renew(host, now)
-          : ({ outcome: "superseded" } as const);
+        if (!now || !sameLasting(now, record)) return { outcome: "superseded" };
+        const next = this.renewal(host, now);
+        void next.issued.then(waiting.issue);
+        return next.done;
       });
-    const renewal = this.runRenewal(host, record).finally(() => this.renewing.delete(host));
-    this.renewing.set(host, renewal);
-    return renewal;
+    return this.track(this.renewing, host, (own) => this.runRenewal(host, record, own));
   }
 
-  private async runRenewal(host: string, record: ForgeSignInRecord): Promise<Renewal> {
+  private track(
+    under: Map<string, Running>,
+    host: string,
+    work: (running: Running) => Promise<Renewal>,
+  ): Running {
+    const already = under.get(host);
+    if (already) return already;
+    let issue: () => void = () => {};
+    const issued = new Promise<void>((resolve) => {
+      issue = resolve;
+    });
+    const running: Running = {
+      done: Promise.resolve({ outcome: "superseded" }),
+      issued,
+      issue,
+      grace: graceFrom(),
+    };
+    under.set(host, running);
+    running.done = work(running).finally(() => under.delete(host));
+    return running;
+  }
+
+  private async runRenewal(
+    host: string,
+    record: ForgeSignInRecord,
+    running: Running,
+  ): Promise<Renewal> {
     // A new, unfinished registration may be cached for Retry; it never renews the saved sign-in.
     const provider =
       record.applicationId && record.kind
@@ -213,18 +287,28 @@ export class SignInCustody {
     if (!renewWith || !renews(record)) {
       return { outcome: "unavailable", reason: "nothing renews this sign-in" };
     }
-    const asked = (refresh: string) =>
-      renewWith(refresh).catch(
+    // The host's own answer, kept apart from the store's: a refresh token works
+    // once, so what it bought must outlive a store that fails after the host answered.
+    let given: ForgeRenewal | undefined;
+    const asked = async (refresh: string) => {
+      running.grace = graceFrom();
+      given = await renewWith(refresh).catch(
         (caught): ForgeRenewal => ({ outcome: "unavailable", reason: messageOf(caught) }),
       );
+      if (kept && given.outcome === "renewed" && this.holdIssued(host, record, given))
+        running.issue();
+      return given;
+    };
     let answer: ForgeRenewal;
     if (kept) {
       const used = await this.spendKept(host, record, kept, "renew", asked);
       answer =
-        "value" in used ? used.value : { outcome: "unavailable", reason: keptReason(used.problem) };
+        given ??
+        ("problem" in used
+          ? { outcome: "unavailable", reason: keptReason(used.problem) }
+          : used.value);
       // Each attempt is a Secrets use in Use history: an outage waits for the tick, not each request.
       if (answer.outcome === "unavailable") this.renewPaused.add(keptKey(record));
-      if (!("value" in used)) return answer;
     } else answer = await asked(record.refreshToken as string);
     // Signed out, or signed in afresh, while the host answered: the file is
     // no longer this sign-in's, and nothing here may overwrite it.
@@ -257,6 +341,19 @@ export class SignInCustody {
     return answer;
   }
 
+  /** The host retired the earlier token already, so requests take the new one before any store has it. */
+  private holdIssued(host: string, record: ForgeSignInRecord, issued: ForgeIssued): boolean {
+    const now = this.reach.usable(host);
+    if (!now || !sameLasting(now, record)) return false;
+    const { expiresAt } = lifetimeOf(issued, this.reach.now());
+    this.held.set(host, {
+      from: keptKey(now),
+      token: issued.token,
+      ...(expiresAt !== undefined ? { expiresAt } : {}),
+    });
+    return true;
+  }
+
   /**
    * A kept sign-in's renewal: the new lasting value replaces the old one in
    * its custody (in place, under the same Secrets reference), the new token
@@ -282,11 +379,13 @@ export class SignInCustody {
     } = record;
     const values = this.values;
     const stored = values
-      ? await values.keep(
-          answer.refreshToken ?? answer.token,
-          this.labelOf(host, record),
-          intoOf(record, kept),
-        )
+      ? await values
+          .keep(
+            answer.refreshToken ?? answer.token,
+            this.labelOf(host, record),
+            intoOf(record, kept),
+          )
+          .catch(() => undefined)
       : undefined;
     const now = this.reach.usable(host);
     if (!now || !sameLasting(now, record)) {
@@ -546,7 +645,7 @@ export class SignInCustody {
 
   private async runMove(host: string): Promise<void> {
     // A renewal already running finishes on the file it read before the move reads it.
-    await this.renewing.get(host);
+    await this.renewing.get(host)?.done;
     const values = this.values;
     let record = this.reach.usable(host);
     if (!values || !record || record.way === "cli") return;
@@ -598,7 +697,7 @@ export class SignInCustody {
       if (token) this.held.set(host, { from: keptKey(next), token });
       return;
     }
-    await this.renew(host, next, true);
+    await this.renewal(host, next, true).done;
   }
 
   /** The Secrets entry's name: the host's and the account's, kept with the entry. */
@@ -621,4 +720,10 @@ export class SignInCustody {
     }
     return record.expiresAt !== undefined && this.reach.now() >= record.expiresAt - RENEW_LEAD_MS;
   }
+}
+
+function graceFrom(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, RENEWAL_GRACE_MS).unref();
+  });
 }

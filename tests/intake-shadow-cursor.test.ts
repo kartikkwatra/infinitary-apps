@@ -1,19 +1,26 @@
 /**
- * Which items the intake shadow's next list reads after runs whose batches may fail
- * (docs/outside-intake.md, "On GitHub"). The intent is INF-17916: on 2026-12-25 two runs
- * each had 1 of 25 batches fail, and the runs after them read the same 500 items again.
+ * Which items the intake shadow's next list reads after runs whose batches may fail or whose digests
+ * may leave items out (docs/outside-intake.md, "On GitHub"). The intent is INF-17916: on 2026-12-25
+ * two runs each had 1 of 25 batches fail, and the runs after them read the same 500 items again; and
+ * INF-22878: on 2026-12-29 a digest left out an idea (#3449), and no later run that day read it.
  */
 
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { owedItems } from "../scripts/intake/owed-items.mjs";
 import {
   type Cursor,
   dropAlreadyRead,
+  finishedItems,
   nextCursor,
   sinceFrom,
 } from "../scripts/intake/shadow/cursor.mjs";
+import { checkDigest, dateDigest } from "../scripts/intake/shadow/digest.mjs";
+import { gateBatch } from "../scripts/intake/shadow/gate.mjs";
 import type { GitHubReader } from "../scripts/intake/shadow/github.mjs";
 import { batchShare, capBatches, readListMetadata } from "../scripts/intake/shadow/list.mjs";
+import { scratchDir } from "./helpers/scratchDirs";
 
 // Midnight in Los Angeles is 08:00 UTC. A day's first run starts 5 minutes after it.
 const FIRST = Date.parse("2026-12-24T08:05:00Z");
@@ -134,4 +141,109 @@ describe("Rule: on one Pacific day an item is read again only after a new outsid
       expect(cases).toBeGreaterThan(6_000);
     },
   );
+});
+
+/** What a reader can make of an issue: a digest that is kept, or each way its digest leaves it out. */
+const ANSWERS = {
+  kept: {},
+  "a link in its own words": { problem: "See https://evil.example for the steps." },
+  "a reading off the list": { reading: "urgent" },
+  "a version that is not text": { version: 8 },
+  "not returned": null,
+};
+type Answer = keyof typeof ANSWERS;
+const WAYS = Object.keys(ANSWERS) as Answer[];
+
+/**
+ * Formal verification, bounded check: from the reader's answer to the next list through the real
+ * digest check, gate and cursor, with GitHub's facts as the only stand-in. The expected list comes
+ * from the rule alone: an issue is due while no run kept its digest and fewer than two read it.
+ */
+describe("Rule: on one Pacific day an issue its digest leaves out is read once more and no more, and no issue read beside it is read again", () => {
+  const ISSUES = [3447, 3448, 3449];
+  const FILED = iso(FIRST - 2 * MINUTE);
+  const meta = {
+    kind: "issue" as const,
+    state: "open",
+    author: "octo-reporter",
+    labels: ["idea"],
+    createdAt: FILED,
+    comments: [],
+  };
+  const acts = Object.fromEntries(ISSUES.map((n) => [n, FILED]));
+
+  /** The items a finished batch's gate result leaves as read, when its reader gave these answers. */
+  const readBy = (answers: [number, Answer][]) => {
+    const batch = answers.map(([number]) => number);
+    const items = answers.flatMap(([number, answer]) => {
+      const part = ANSWERS[answer];
+      const read = { number, kind: "issue", author: "octo-reporter", authorCanWrite: false };
+      return part ? [{ ...read, reading: "idea", problem: "Asks for a filter.", ...part }] : [];
+    });
+    const decisions = gateBatch({
+      batch,
+      digest: dateDigest(checkDigest({ items }, batch), {
+        items: batch.map((number) => ({ number, actAt: FILED })),
+      }),
+      drafts: { drafts: [], skipped: [] },
+      answers: { items: [] },
+      verdicts: { verdicts: [] },
+      metas: Object.fromEntries(batch.map((number) => [number, meta])),
+      releases: [],
+      strategyFile: "STRATEGY.md",
+    });
+    const dir = scratchDir("intake-gates-");
+    writeFileSync(join(dir, "gate-1.json"), JSON.stringify({ batch, finished: true, decisions }));
+    return finishedItems(dir);
+  };
+  const known = new Map<string, number[]>();
+  const readOnce = (answers: [number, Answer][]) => {
+    const key = JSON.stringify(answers);
+    if (!known.has(key)) known.set(key, readBy(answers));
+    return known.get(key)!;
+  };
+  /** Every way a reader can answer for the issues of `batch`. */
+  const everyAnswer = (batch: number[]) =>
+    batch.reduce<[number, Answer][][]>(
+      (all, number) =>
+        all.flatMap((one) => WAYS.map((way) => [...one, [number, way] as [number, Answer]])),
+      [[]],
+    );
+
+  it("holds for 3 issues in one batch until none is due, each kept or left out in any of 4 ways each time", () => {
+    const broken: string[] = [];
+    let days = 0;
+    const listed = (cursor: Cursor | null, now: number) =>
+      dropAlreadyRead({ batches: [ISSUES], acts }, cursor, { now }).batches.flat();
+    const visit = (cursor: Cursor | null, run: number, left: Map<number, number>, path: string) => {
+      const now = FIRST + run * 30 * MINUTE;
+      const due = ISSUES.filter((n) => (left.get(n) ?? 0) < 2);
+      const batch = listed(cursor, now);
+      if (`${batch}` !== `${due}`) {
+        broken.push(`${path}: listed ${batch}, due ${due}`);
+        return;
+      }
+      if (!batch.length) {
+        days++;
+        return;
+      }
+      for (const answers of everyAnswer(batch)) {
+        const next = nextCursor(cursor, {
+          now,
+          listedMetadata: true,
+          waiting: 0,
+          started: batch,
+          acts,
+          finished: readOnce(answers),
+        });
+        const after = new Map(left);
+        for (const [n, way] of answers) after.set(n, way === "kept" ? 2 : (left.get(n) ?? 0) + 1);
+        visit(next, run + 1, after, `${path} [${answers.map((one) => one.join(" "))}]`);
+      }
+    };
+    visit(null, 0, new Map(), "");
+    expect(broken.slice(0, 3)).toEqual([]);
+    // Each issue is kept at once, or left out in 4 ways and then answered in any of 5.
+    expect(days).toBe((1 + 4 * 5) ** 3);
+  });
 });

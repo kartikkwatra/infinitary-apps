@@ -19,6 +19,7 @@ the FTS5 table `task_search` with its shadow tables,
 The file is made from the record and can be deleted while the app is closed:
 the next start makes it and fills it again in steps, and a task not yet filled is found only by its title and goal.
 The next start makes a file of any other `user_version` again, so its tables change with no migration, and a read or write that meets damage sets it to 0.
+A start that takes a sign-in out of the record sets it to 0 too, so the file keeps no word of it (`docs/saved-data/project-addresses.md`).
 A home move and the copies on other computers do not carry it (`RECORD_ROOTS`).
 
 An older build refuses the profile, because its migration history names a migration it does not know (`docs/saved-data-compatibility.md`, "Before services start").

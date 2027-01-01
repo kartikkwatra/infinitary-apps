@@ -111,6 +111,23 @@ describe("the approval card that asks the person's question", () => {
     );
   });
 
+  // INF-18978 offers virtual machines beside containers, and the card names which one the run starts in.
+  it.each([
+    [{ name: "Docker" }, "The task’s own Docker container"],
+    [{ name: "Tart (macOS)", guest: true }, "The task’s own Tart (macOS) virtual machine"],
+  ] as const)("says a run inside %o starts in: %s", (inside, says) => {
+    if (ask.run.kind !== "program") throw new Error("not a program");
+    const body = secretApprovalBody(
+      request,
+      { ...ask, run: { ...ask.run, inside } },
+      request.secrets,
+    );
+    expect(rows(body, SECRET_APPROVAL_CARD_WORDS.listRequest)).toContainEqual([
+      "Runs inside",
+      says,
+    ]);
+  });
+
   it("shows a command the way a shell reads it, in single quotes without backslashes", () => {
     const run = (argv: string[]) =>
       runWords({ kind: "program", program: "/bin/sh", argv: ["sh", ...argv], cwd: "/workspace" });
@@ -133,7 +150,7 @@ describe("the approval card that asks the person's question", () => {
     expect(deeper).toContain(SECRET_APPROVAL_CARD_WORDS.checked);
     for (const secret of request.secrets) {
       expect(deeper).toContain(`Website deployment (${secret.environment})`);
-      expect(deeper).toContain(`${secret.ref} · version ${secret.version}`);
+      expect(deeper).toContain(`${secret.ref}\u2003version ${secret.version}`);
     }
     for (const fact of request.facts) expect(deeper).toContain(fact.value);
     // The captain's answer 4: what was not checked stays in the folded list.

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "own-push-runs-count",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A pull request's own push runs count as its checks on GitHub",
+      "body": "In a GitHub project whose checks run when a branch is pushed, a pull request could show no checks and refuse to merge, or read as passed while one of those checks was still running or had failed. The runs a push to the pull request's own branch started now count, so the merge waits for them and a failed one shows. When the pull request's own run replaced a push run, the newer run decides. Runs started by hand, on a schedule or by another branch still don't count.",
+      "noPicture": "The merge card and the checks look as before; only which runs they count changes.",
+      "docsSite": ["projects"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

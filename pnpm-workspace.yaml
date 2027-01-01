@@ -14,7 +14,10 @@ supportedArchitectures:
 allowBuilds:
   electron: true
   esbuild: true
-  better-sqlite3: true
+  # Its binding.gyp makes pnpm run node-gyp, which compiles nothing beside the
+  # Node-API builds the package carries but fails without usable Node headers,
+  # and pnpm patches packages in the pass that failure ends.
+  better-sqlite3: false
   # koffi is a direct dep for the host Keychain FFI (CD-5=B) and also arrives
   # transitively via pi-tui. It must be allowed to install its prebuilds.
   koffi: true
@@ -62,7 +65,8 @@ minimumReleaseAge: 0
 #   docs/alpha.md "Update channels"). Re-make it on an upgrade;
 #   src/main/host/macUpdateFeed.test.ts fails while it is missing.
 # - @earendil-works/pi-ai: ours, kept across upgrades (1.10.0 still reads the
-#   process's AWS variables and neither reads nor sends `thinking_blocks`).
+#   process's AWS variables and neither reads nor sends `thinking_blocks` or
+#   Google's `extra_content.google.thought_signature`).
 #   A Bedrock stream started with AWS_BEDROCK_SCOPED_AUTH=1 in its options'
 #   env uses only the account's own credentials, address and connection,
 #   never a bearer key, profile, proxy or skip-auth flag from the process, and
@@ -70,10 +74,13 @@ minimumReleaseAge: 0
 #   (src/core/pi/bedrock.ts, src/core/pi/bedrockConnection.ts). Its Chat
 #   adapter also reads the
 #   `thinking_blocks` a LiteLLM gateway sends for Claude and sends them back
-#   unchanged on that assistant message, only to a server that sent them
-#   (docs/custom-api.md, "Protocol and storage profile"). Re-make it on an
-#   upgrade; src/core/pi/bedrockConnection.integration.test.ts and
-#   src/core/pi/chatThinkingBlocks.test.ts fail while it is missing.
+#   unchanged on that assistant message, and the thought signature Google's
+#   own address puts on a Gemini tool call, which goes back on that call, each
+#   only to a server that sent it (docs/custom-api.md, "Protocol and storage
+#   profile"). Re-make it on an upgrade;
+#   src/core/pi/bedrockConnection.integration.test.ts,
+#   src/core/pi/chatThinkingBlocks.test.ts and
+#   src/core/pi/chatToolCallSignatures.test.ts fail while it is missing.
 # - @earendil-works/pi-coding-agent: ours, kept across upgrades (1.10.0 still
 #   widens). Rebuilding the model list - a registered provider, a catalog
 #   refresh, a credential change - keeps a provider that narrows its own list
@@ -117,6 +124,7 @@ patchedDependencies:
   '@electron/osx-sign@1.3.3': patches/@electron__osx-sign@1.3.3.patch
   '@electron/universal@2.0.3': patches/@electron__universal@2.0.3.patch
   '@grpc/grpc-js@1.14.7': patches/@grpc__grpc-js@1.14.7.patch
+  '@modelcontextprotocol/client@2.3.1': patches/@modelcontextprotocol__client@2.3.1.patch
   '@vitest/runner@4.1.12': patches/@vitest__runner@4.1.12.patch
   '@vitest/spy@4.1.12': patches/@vitest__spy@4.1.12.patch
   electron-updater@6.8.9: patches/electron-updater@6.8.9.patch
@@ -138,10 +146,10 @@ patchedDependencies:
 #   @eslint/config-array and @typescript-eslint/typescript-estree ask for ^11
 #   themselves, and @electron/universal 3 drops minimatch.
 #   @earendil-works/pi-coding-agent pins 11.0.9 exactly (1.10.0).
-#   11.0.10 is the first release its maintainer lists as fixing every
-#   advisory against 11.x, up to the one against 11.0.6 to 11.0.9.
+#   11.0.31 is the first release its maintainer lists as fixing every
+#   advisory against 11.x, up to the one against 11.0.0 to 11.0.30.
 # - tar: app-builder-lib 26.15.3 asks for ^7.5.x, and the alerts are fixed only
-#   in 8 (development scope; tar 8 needs Node 22). 8.1.7 is the first release
+#   in 8 (development scope; tar 8 needs Node 22). 8.2.2 is the first release
 #   free of every advisory published against tar. node-gyp 12.4.0 pipes the
 #   Electron headers into tar.extract() with no file, which tar 8 refuses, so
 #   @electron/rebuild gets node-gyp 13.2.0, the first release that asks for
@@ -159,7 +167,7 @@ patchedDependencies:
 #   and @earendil-works/pi-coding-agent 1.10.0 pins 7.8.5 exactly; 7.8.6 is
 #   the first 7.x release that fixes its alert.
 overrides:
-  app-builder-lib>tar: 8.1.7
+  app-builder-lib>tar: 8.2.2
   '@electron/rebuild>node-gyp': 13.2.0
   app-builder-lib>@electron/asar: 4.3.4
   '@electron/universal>@electron/asar': 4.3.4
@@ -169,12 +177,12 @@ overrides:
   'twitter-text@3.1.0>@babel/runtime': 7.29.15
   onnxruntime-node>adm-zip: 0.6.1
   '@huggingface/transformers>sharp': 0.35.5
-  '@earendil-works/pi-coding-agent>minimatch': 11.0.10
-  '@electron/universal>minimatch': 11.0.10
-  '@eslint/config-array>minimatch': 11.0.10
-  '@typescript-eslint/typescript-estree>minimatch': 11.0.10
-  app-builder-lib>minimatch: 11.0.10
-  eslint>minimatch: 11.0.10
+  '@earendil-works/pi-coding-agent>minimatch': 11.0.31
+  '@electron/universal>minimatch': 11.0.31
+  '@eslint/config-array>minimatch': 11.0.31
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.31
+  app-builder-lib>minimatch: 11.0.31
+  eslint>minimatch: 11.0.31
   app-builder-lib>semver: 7.8.6
   electron-updater>semver: 7.8.6
   '@earendil-works/pi-coding-agent>semver': 7.8.6

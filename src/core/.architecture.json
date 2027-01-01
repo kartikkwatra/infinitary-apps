@@ -201,7 +201,7 @@
     {
       "name": "environments",
       "path": "src/core/environments",
-      "about": "The containers of this computer's tasks, each opened through a driver held to the standard's rules",
+      "about": "The containers, virtual machines and cloud machines of this computer's tasks, each opened through a driver held to the standard's rules",
       "group": "A crewmate's reach"
     },
     {
@@ -219,7 +219,7 @@
     {
       "name": "browsers",
       "path": "src/core/browsers",
-      "about": "The browsers paired at the browser door, the cards sealed and posted to them, and the Tailscale names and certificates it serves",
+      "about": "The browsers paired at the browser door, the cards sealed and posted to them, the Tailscale names and certificates it serves, and the switch that lets any device open its address",
       "group": "Other computers"
     },
     {
@@ -315,7 +315,7 @@
     {
       "name": "listings",
       "path": "src/core/listings",
-      "about": "Shares a person's own panel or runbook with everyone: checks it, keeps it for the click and publishes it",
+      "about": "Shares a person's own panel or runbook with everyone: draws a panel's pictures from made-up answers, checks the item, keeps it for the click, publishes it, says which of the two copies changed since, offers a new version on the card of the work that changed it, starts one from the shared copy as it is now, and brings the shared one's changes into the person's own on their yes",
       "group": "Panels and plugins"
     },
     {
@@ -339,7 +339,7 @@
     {
       "name": "silence",
       "path": "src/core/silence",
-      "about": "The guard outside a server that wakes one the system paused, and restarts it only when nothing in it runs",
+      "about": "The guard outside a server that wakes one the system paused, restarts it only when nothing in it runs, and stops the largest crew program it may when a Mac is about to run out of memory",
       "group": "The app's upkeep"
     },
     {
@@ -369,13 +369,13 @@
     {
       "name": "sharing",
       "path": "src/core/sharing",
-      "about": "Diagnostics, contribution and a phone's report of a model's words: what leaves the computer",
+      "about": "Diagnostics, contribution, the add count and a phone's report of a model's words: what leaves the computer",
       "group": "The app's upkeep"
     },
     {
       "name": "cardLinks",
       "path": "src/core/cardLinks",
-      "about": "Cards shared as links: the Share panel's copy, sealing, the first mate's fingerprint and the open links"
+      "about": "Cards shared as links: the Share panel's copy, sealing, each link's own preview, the first mate's fingerprint and the open links"
     },
     {
       "name": "usageReport",
@@ -478,12 +478,16 @@
     },
     {
       "name": "share service",
-      "about": "Infinitary's service that keeps sealed shared cards and relays their votes and notes"
+      "about": "Infinitary's service that keeps sealed shared cards, shows a link's preview, relays votes and notes, and counts adds from Community"
     },
     {
       "name": "worker environments",
       "path": "worker-environments",
-      "about": "The draft standard, its container driver and its check kit"
+      "about": "The draft standard, its container, Tart and cloud drivers and its check kit"
+    },
+    {
+      "name": "cloud sandbox providers",
+      "about": "E2B, boat.dev and Agent37, whose machines run a task's commands on the person's own account"
     }
   ],
   "links": [
@@ -553,6 +557,11 @@
       "why": "names the first mate's tools in a project refusal"
     },
     {
+      "from": "workspace",
+      "to": "helper",
+      "why": "tells whether a cleanup's lock was left by a process that is gone"
+    },
+    {
       "from": "computers",
       "to": "tasks",
       "why": "keeps a closed copy's record in step"
@@ -605,7 +614,7 @@
     {
       "from": "orchestrator",
       "to": "axi",
-      "why": "grants a session's bound app tools to the task channel, serves the first mate its command tool, reads each runtime's commands switch and names app tools through the words helper"
+      "why": "grants a session's bound app tools to the task channel, serves the first mate and a crewmate with no task channel their command tool, and names each app tool as its command"
     },
     {
       "from": "storage",
@@ -793,6 +802,11 @@
       "why": "reads another computer's path by that computer's own rules"
     },
     {
+      "from": "files",
+      "to": "devices",
+      "why": "leaves the folder that tells whether a computer reads this one's disk"
+    },
+    {
       "from": "tasks",
       "to": "folderMove",
       "why": "reads a kept job's folder name by its own computer's path rules"
@@ -840,12 +854,12 @@
     {
       "from": "helper",
       "to": "axi",
-      "why": "runs the task channel there and serves a crewmate its bridged app tools as commands when the home asks"
+      "why": "runs the task channel there and serves a crewmate its app tools as commands"
     },
     {
       "from": "placed",
       "to": "axi",
-      "why": "names bridged app tools in the words of the task whose call it answers"
+      "why": "sends a crewmate's app tools as commands, and knows its command tool by name"
     },
     {
       "from": "helper",
@@ -945,12 +959,17 @@
     {
       "from": "helper",
       "to": "update",
-      "why": "reads how Linux installed it"
+      "why": "reads how Linux installed it and downloads a Windows PC's own copy"
     },
     {
       "from": "helper",
       "to": "workspace",
       "why": "keeps working copies and git bundles"
+    },
+    {
+      "from": "integrations",
+      "to": "environments",
+      "why": "shows each cloud account as a row, and passes on its limit, its order, the person's yes and its removal"
     },
     {
       "from": "integrations",
@@ -1090,7 +1109,7 @@
     {
       "from": "orchestrator",
       "to": "integrations",
-      "why": "carries integration outcomes and watches a read's answer"
+      "why": "carries integration outcomes, watches a read's answer and cleans due hand-over files before a move reuses them"
     },
     {
       "from": "orchestrator",
@@ -1305,7 +1324,7 @@
     {
       "from": "placed",
       "to": "integrations",
-      "why": "rewrites outside data for conversations there"
+      "why": "rewrites outside data for live conversations and cleans incoming history before it rejoins the live record"
     },
     {
       "from": "placed",
@@ -1360,7 +1379,7 @@
     {
       "from": "placed",
       "to": "workspace",
-      "why": "copies working copies in git bundles"
+      "why": "copies working copies in git bundles, and reads what each folder alone holds on a Mac disk"
     },
     {
       "from": "plugins",
@@ -1380,7 +1399,7 @@
     {
       "from": "plugins",
       "to": "GitHub, GitLab and Bitbucket",
-      "why": "reads the public list of shared panels and runbooks"
+      "why": "reads the public list of shared panels and runbooks, its add totals, what each runbook holds, the panels' pictures and what each version brings"
     },
     {
       "from": "program",
@@ -1466,6 +1485,16 @@
       "from": "runbooks",
       "to": "pi",
       "why": "reads a skill's own line as a crew session reads it"
+    },
+    {
+      "from": "secrets",
+      "to": "environments",
+      "why": "finds the environment a task's protected run starts in"
+    },
+    {
+      "from": "secrets",
+      "to": "worker environments",
+      "why": "starts a protected run through an environment's driver"
     },
     {
       "from": "secrets",
@@ -1803,6 +1832,11 @@
       "why": "reads what each computer speaks"
     },
     {
+      "from": "placed",
+      "to": "silence",
+      "why": "reads when each crew program on a Mac started"
+    },
+    {
       "from": "plugins",
       "to": "shared",
       "why": "reads manifests and capabilities"
@@ -1914,6 +1948,11 @@
     },
     {
       "from": "sharing",
+      "to": "share service",
+      "why": "tells the add counter a finished add's item id, while Diagnostics is on"
+    },
+    {
+      "from": "sharing",
       "to": "shared",
       "why": "reads the diagnostic events, data terms and provider catalog"
     },
@@ -1945,7 +1984,7 @@
     {
       "from": "tasks",
       "to": "files",
-      "why": "writes evidence pieces"
+      "why": "writes evidence pieces and checks whether the home hand-over folder has gone"
     },
     {
       "from": "tasks",
@@ -1975,7 +2014,7 @@
     {
       "from": "update",
       "to": "orchestrator",
-      "why": "reads the Pacific day for the active mark"
+      "why": "reads the Pacific day for the active mark and keeps the host's clock"
     },
     {
       "from": "update",
@@ -2115,12 +2154,17 @@
     {
       "from": "batches",
       "to": "orchestrator",
-      "why": "reads standing merge approvals"
+      "why": "reads standing merge approvals, and fences outside words in what an agent reads"
     },
     {
       "from": "batches",
       "to": "tasks",
       "why": "reads tasks and their reviewers"
+    },
+    {
+      "from": "batches",
+      "to": "prompts",
+      "why": "words the line, the open batch and the last day's batches for an agent"
     },
     {
       "from": "update",
@@ -2238,6 +2282,16 @@
       "why": "asks the action gate before each tool call"
     },
     {
+      "from": "claude",
+      "to": "jobs",
+      "why": "runs a Claude crewmate's commands inside its environment"
+    },
+    {
+      "from": "claude",
+      "to": "worker environments",
+      "why": "reads and writes files where a crewmate's working copy is"
+    },
+    {
       "from": "codex",
       "to": "claude",
       "why": "compares client versions"
@@ -2279,6 +2333,11 @@
     },
     {
       "from": "update",
+      "to": "GitHub, GitLab and Bitbucket",
+      "why": "finishes an update from GitHub's copy when the download host crawls or fails"
+    },
+    {
+      "from": "update",
       "to": "devices",
       "why": "reads published builds and quotes PowerShell words"
     },
@@ -2291,6 +2350,11 @@
       "from": "devices",
       "to": "release feeds",
       "why": "reads published builds for other computers"
+    },
+    {
+      "from": "devices",
+      "to": "GitHub, GitLab and Bitbucket",
+      "why": "has a Mac finish its download of Infinitary from GitHub's copy when the download host crawls or fails"
     },
     {
       "from": "devices",
@@ -2320,7 +2384,7 @@
     {
       "from": "placed",
       "to": "antigravity",
-      "why": "reads Antigravity's control profile and its contract change"
+      "why": "reads Antigravity's control profile and contract change, and leaves earlier workers' stores out of returning history"
     },
     {
       "from": "placed",
@@ -2331,6 +2395,11 @@
       "from": "placed",
       "to": "files",
       "why": "writes a copy's pieces"
+    },
+    {
+      "from": "placed",
+      "to": "forge",
+      "why": "asks whether a computer's own sign-in opens a project, and which organization stops it"
     },
     {
       "from": "placed",
@@ -2645,7 +2714,7 @@
     {
       "from": "accounts",
       "to": "claude",
-      "why": "reads a Claude login’s store, clears its Keychain lock and checks Claude Code for setup"
+      "why": "reads a Claude login’s store, clears its Keychain lock, checks Claude Code for setup and gives its installer the person’s proxy and privacy choices"
     },
     {
       "from": "accounts",
@@ -2935,7 +3004,7 @@
     {
       "from": "homeMove",
       "to": "integrations",
-      "why": "finds the programs of MCP servers and the integrations a host's sign-in serves, and replaces words from outside in what was set aside"
+      "why": "finds the programs of MCP servers and the integrations a host's sign-in serves, and cleans set-aside words only under the legacy work order"
     },
     {
       "from": "homeMove",
@@ -2960,12 +3029,12 @@
     {
       "from": "homeMove",
       "to": "storage",
-      "why": "opens the record it hands over, and replaces words from outside in one set aside"
+      "why": "opens the record it hands over and, under the legacy work order, replaces outside words in a set-aside record"
     },
     {
       "from": "homeMove",
       "to": "personal",
-      "why": "tells which entries panels saved in a record set aside are due to go, and removes the files they kept"
+      "why": "finds due panel entries and removes their kept files from a set-aside record under the legacy work order"
     },
     {
       "from": "homeMove",
@@ -2985,7 +3054,7 @@
     {
       "from": "dispatcher",
       "to": "batches",
-      "why": "answers the Batches panel's read"
+      "why": "answers the Batches panel's read, and reads which files name a batch branch before another name is saved"
     },
     {
       "from": "dispatcher",
@@ -3105,7 +3174,7 @@
     {
       "from": "cardLinks",
       "to": "share service",
-      "why": "sends a sealed card on Create link and Update link, closes voting and ends links"
+      "why": "sends a sealed card and the preview the panel showed on Create link and Update link, closes voting and ends links"
     },
     {
       "from": "cardLinks",
@@ -3265,17 +3334,17 @@
     {
       "from": "silence",
       "to": "placed",
-      "why": "reads, resumes and ends a program on Windows"
+      "why": "reads, resumes and ends a program on Windows, and follows the crew programs the memory limit may stop"
     },
     {
       "from": "silence",
       "to": "the system",
-      "why": "reads processor time and wakes or ends the server"
+      "why": "reads processor time and wakes or ends the server, and on a Mac reads memory and ends a runaway crew program"
     },
     {
       "from": "silence",
       "to": "connection",
-      "why": "tells a home that knows the request"
+      "why": "tells a home that knows the request, of a restart or a stopped program"
     },
     {
       "from": "helper",
@@ -3290,7 +3359,7 @@
     {
       "from": "main",
       "to": "silence",
-      "why": "starts the guard beside the first mate's run"
+      "why": "starts the guard beside the first mate's run, and on a Mac beside its window"
     },
     {
       "from": "connection",
@@ -3315,7 +3384,7 @@
     {
       "from": "browsers",
       "to": "the system",
-      "why": "asks the Tailscale app for its name and the door's certificate"
+      "why": "asks the Tailscale app for its name and the door's certificate, and to let any device open that name"
     },
     {
       "from": "browsers",
@@ -3340,17 +3409,22 @@
     {
       "from": "listings",
       "to": "plugins",
-      "why": "judges a folder as the installer does and copies its files"
+      "why": "judges a folder as the installer does, compiles a panel's copy and copies its files"
+    },
+    {
+      "from": "listings",
+      "to": "runbooks",
+      "why": "lists the person's own runbooks, and reads one as it becomes before anything is brought in"
     },
     {
       "from": "listings",
       "to": "personal",
-      "why": "lists the person's own panels"
+      "why": "lists the person's own panels, reads a copied panel's compiled files, and writes and commits what the person brings into their own"
     },
     {
       "from": "listings",
       "to": "workspace",
-      "why": "keeps the shared files in a commit and pushes it with git"
+      "why": "keeps the shared files in a commit, pushes it with git, reads what changed in each copy and merges it into the other"
     },
     {
       "from": "listings",
@@ -3360,12 +3434,12 @@
     {
       "from": "listings",
       "to": "orchestrator",
-      "why": "words the share's strip on a card"
+      "why": "words the share's strip on a card, starts a share and has cards drawn again when an offer changes"
     },
     {
       "from": "listings",
       "to": "tasks",
-      "why": "finds an item's open share task by its marker"
+      "why": "finds an item's open share task by its marker, the report behind each change to the person's own copy, and whose turn saved it"
     },
     {
       "from": "listings",
@@ -3375,22 +3449,27 @@
     {
       "from": "listings",
       "to": "GitHub, GitLab and Bitbucket",
-      "why": "makes the author's repository, the fork and the listing pull request"
+      "why": "makes the author's repository, the fork and the listing pull request, and reads what changed in a shared copy"
+    },
+    {
+      "from": "listings",
+      "to": "storage",
+      "why": "keeps each item's link to its shared copy"
     },
     {
       "from": "orchestrator",
       "to": "listings",
-      "why": "serves the share command, draws the share on its card and publishes it on the click"
+      "why": "serves the share command, draws the share on its card, publishes it on the click and asks which card offers a new version"
     },
     {
       "from": "environments",
       "to": "worker environments",
-      "why": "speaks its protocol and starts its driver"
+      "why": "speaks its protocol and starts its drivers"
     },
     {
       "from": "browsers",
       "to": "tailscale",
-      "why": "takes the built-in device's name, certificate and port 443 for the browser door"
+      "why": "takes the built-in device's name, certificate and port 443 for the browser door, open to any device while the switch is on"
     },
     {
       "from": "connection",
@@ -3490,7 +3569,47 @@
     {
       "from": "environments",
       "to": "workspace",
-      "why": "brings a clone's commits home before an app command"
+      "why": "brings a clone's commits home, and lays a clone down inside a container that shares no folder"
+    },
+    {
+      "from": "environments",
+      "to": "files",
+      "why": "keeps a link out of what crosses between a container and the task's folders"
+    },
+    {
+      "from": "environments",
+      "to": "cloud sandbox providers",
+      "why": "rents a task's machine within its account's limit and lease, lists what runs there, and destroys it"
+    },
+    {
+      "from": "environments",
+      "to": "integrations",
+      "why": "takes the way the app keeps its own services' keys"
+    },
+    {
+      "from": "environments",
+      "to": "secrets",
+      "why": "keeps each account's key, and reads it only for its provider's requests"
+    },
+    {
+      "from": "environments",
+      "to": "storage",
+      "why": "keeps each account at a provider with its limit and the projects allowed there, and what each machine costs"
+    },
+    {
+      "from": "pi",
+      "to": "worker environments",
+      "why": "runs a crewmate's file tools where its working copy is"
+    },
+    {
+      "from": "session",
+      "to": "worker environments",
+      "why": "names how a session's tools start a command inside"
+    },
+    {
+      "from": "workspace",
+      "to": "worker environments",
+      "why": "carries a copy's work in and out over the exec stream"
     },
     {
       "from": "helper",
@@ -3500,7 +3619,7 @@
     {
       "from": "orchestrator",
       "to": "environments",
-      "why": "opens a task's container, and refuses a start without one"
+      "why": "opens a task's container or cloud machine, refuses a start without one, and takes a started task off its cloud machine"
     },
     {
       "from": "placed",
@@ -3509,6 +3628,62 @@
     }
   ],
   "machines": [
+    {
+      "name": "a cloud machine",
+      "in": "environments",
+      "about": "One task's machine at E2B, boat.dev or Agent37",
+      "states": ["running", "work home", "stopped", "destroyed"],
+      "moves": [
+        {
+          "from": "running",
+          "to": "work home",
+          "why": "nothing worked in it for almost a lease, so its commits and files come home",
+          "by": "environments"
+        },
+        {
+          "from": "work home",
+          "to": "running",
+          "why": "a command of the crewmate's works in it again",
+          "by": "environments"
+        },
+        {
+          "from": "work home",
+          "to": "stopped",
+          "why": "its lease ends by the provider's own clock",
+          "by": "cloud sandbox providers"
+        },
+        {
+          "from": "running",
+          "to": "stopped",
+          "why": "its lease ends while the app is closed or the limit has no room",
+          "by": "cloud sandbox providers"
+        },
+        {
+          "from": "stopped",
+          "to": "running",
+          "why": "a command starts it again, within the limit",
+          "by": "environments"
+        },
+        {
+          "from": "running",
+          "to": "destroyed",
+          "why": "its task closes or leaves it for a computer, once what only it holds is home",
+          "by": "environments"
+        },
+        {
+          "from": "work home",
+          "to": "destroyed",
+          "why": "its task closes",
+          "by": "environments"
+        },
+        {
+          "from": "stopped",
+          "to": "destroyed",
+          "why": "its task closes, or the app's next start finds the close did not reach it",
+          "by": "environments"
+        }
+      ]
+    },
     {
       "name": "Mac file change service restart offer",
       "in": "placed",
@@ -3788,7 +3963,7 @@
         {
           "from": "held",
           "to": "shown",
-          "why": "its author's turn closes out or is already over, its new version's checks end, or its critique or advice is in",
+          "why": "its author's turn closes out or is already over, its new version can be decided, or its critique or advice is in",
           "by": "orchestrator"
         },
         {
@@ -3812,7 +3987,7 @@
         {
           "from": "awaiting answer",
           "to": "held",
-          "why": "a merge card is answered while its crewmate works on it or its new version is checked",
+          "why": "a merge card is answered while its crewmate works on it or its new version cannot be decided yet",
           "by": "orchestrator"
         },
         {
@@ -3848,13 +4023,13 @@
         {
           "from": "shown",
           "to": "put off",
-          "why": "the captain picks a Not until choice",
+          "why": "the captain picks a Not until choice, or saves a plan, whose task goes back to the backlog",
           "by": "orchestrator"
         },
         {
           "from": "put off",
           "to": "shown",
-          "why": "its Automation rule runs, or the captain asks",
+          "why": "its Automation rule runs, the captain asks, or a saved plan's task is started",
           "by": "orchestrator"
         },
         {
@@ -4172,6 +4347,88 @@
       ]
     },
     {
+      "name": "a batch branch name",
+      "in": "batches",
+      "about": "What a project's next batch branch starts with, while the project's check files learn it",
+      "states": [
+        "asked for",
+        "waiting for the checks",
+        "closed without its change",
+        "in use",
+        "leaving",
+        "out of the rules",
+        "given up"
+      ],
+      "moves": [
+        {
+          "from": "asked for",
+          "to": "in use",
+          "why": "no file names the one in use, or the person said to use it now",
+          "by": "batches"
+        },
+        {
+          "from": "asked for",
+          "to": "waiting for the checks",
+          "why": "check files name only the one in use, so a task adds the new name beside it",
+          "by": "batches"
+        },
+        {
+          "from": "waiting for the checks",
+          "to": "in use",
+          "why": "a new batch forms on a base whose check files all hold both names, or the person says to use it now",
+          "by": "batches"
+        },
+        {
+          "from": "waiting for the checks",
+          "to": "closed without its change",
+          "why": "its task closed unmerged, so batches keep the old name until the person chooses",
+          "by": "batches"
+        },
+        {
+          "from": "closed without its change",
+          "to": "waiting for the checks",
+          "why": "the person asks again",
+          "by": "batches"
+        },
+        {
+          "from": "closed without its change",
+          "to": "in use",
+          "why": "the person says to use it now, or the check files hold both names",
+          "by": "batches"
+        },
+        {
+          "from": "waiting for the checks",
+          "to": "given up",
+          "why": "the person keeps the name in use or saves another one",
+          "by": "batches"
+        },
+        {
+          "from": "closed without its change",
+          "to": "given up",
+          "why": "the person keeps the name in use or saves another one",
+          "by": "batches"
+        },
+        {
+          "from": "in use",
+          "to": "leaving",
+          "why": "a batch or the person takes another name, and files still hold this one",
+          "by": "batches"
+        },
+        {
+          "from": "leaving",
+          "to": "in use",
+          "why": "the person chooses it again",
+          "by": "batches"
+        },
+        {
+          "from": "leaving",
+          "to": "out of the rules",
+          "why": "a batch of the new name merged with its checks and no batch or branch has this one, so a task takes it out",
+          "by": "batches"
+        }
+      ]
+    },
+    {
       "name": "a batch of your own",
       "in": "batches",
       "about": "One project's approved changes, combined into one pull request",
@@ -4237,7 +4494,7 @@
         {
           "from": "checking",
           "to": "held",
-          "why": "a check fails or a rule where it lives blocks it",
+          "why": "a check fails, a rule where it lives blocks it, or a workflow or check of the last batch does not run on the first one under another branch name",
           "by": "batches"
         },
         {
@@ -4613,6 +4870,62 @@
           "to": "ended",
           "why": "End link, a reset, a purge of its card, or its days pass",
           "by": "cardLinks"
+        }
+      ]
+    },
+    {
+      "name": "a linked copy",
+      "in": "listings",
+      "about": "A person's own panel or runbook beside the copy they shared, compared with both as last shared",
+      "states": ["in step", "yours changed", "shared copy changed", "both changed"],
+      "moves": [
+        {
+          "from": "in step",
+          "to": "yours changed",
+          "why": "the person changes their own",
+          "by": "personal"
+        },
+        {
+          "from": "in step",
+          "to": "shared copy changed",
+          "why": "a commit lands in the shared repository",
+          "by": "GitHub, GitLab and Bitbucket"
+        },
+        {
+          "from": "yours changed",
+          "to": "in step",
+          "why": "a new version goes live, or the person presses Keep to myself",
+          "by": "listings"
+        },
+        {
+          "from": "yours changed",
+          "to": "both changed",
+          "why": "a commit lands in the shared repository",
+          "by": "GitHub, GitLab and Bitbucket"
+        },
+        {
+          "from": "shared copy changed",
+          "to": "both changed",
+          "why": "the person changes their own",
+          "by": "personal"
+        },
+        {
+          "from": "both changed",
+          "to": "in step",
+          "why": "a new version that keeps both goes live",
+          "by": "listings"
+        },
+        {
+          "from": "shared copy changed",
+          "to": "in step",
+          "why": "the person brings the shared copy's changes into their own",
+          "by": "listings"
+        },
+        {
+          "from": "both changed",
+          "to": "yours changed",
+          "why": "the person brings the shared copy's changes into their own and shares nothing",
+          "by": "listings"
         }
       ]
     },

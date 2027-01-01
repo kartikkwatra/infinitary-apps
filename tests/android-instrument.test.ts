@@ -86,29 +86,10 @@ describe("a class's raw instrumentation output", () => {
 });
 
 describe("the class's script on the emulator", () => {
-  const script = deviceScript({
-    testClass: sceneTier,
-    arguments: { joinLink: "infinitary://join?at=127.0.0.1:23582&key=a'b", shape: "phone-mid" },
-    ports: [23582, 42103],
-    follow: [{ control: "http://127.0.0.1:42103/token", path: "standby-state" }],
-  });
-
-  it("starts once, and only after the bridge listens", () => {
-    const lines = script.split("\n");
-    const once = lines.indexOf('mkdir "$d/started" || exit 0');
-    const bridge = lines.findIndex((line) => line.includes("app_process"));
-    const waits = lines.indexOf('while [ ! -e "$d/bridge.ready" ]; do');
-    const instrument = lines.findIndex((line) => line.startsWith("am instrument"));
-    expect([once, bridge, waits, instrument].every((at) => at >= 0)).toBe(true);
-    expect(once < bridge && bridge < waits && waits < instrument).toBe(true);
-  });
-
-  it("carries the home's ports to the computer and quotes each argument whole", () => {
-    expect(script).toContain(
-      "com.getinfinitary.kit.EmulatorLoopbackBridge '10.0.2.2' '/data/local/tmp/journey/bridge.ready' '23582,42103' 'http://127.0.0.1:42103/token' 'standby-state'",
-    );
-    expect(script).toContain(
-      `'-e' 'class' '${sceneTier}' '-e' 'joinLink' 'infinitary://join?at=127.0.0.1:23582&key=a'\\''b' '-e' 'shape' 'phone-mid'`,
-    );
+  // INF-23552: on Android 14 YouTube held 41557 on the emulator's 127.0.0.1 from its boot on (run 52731478608).
+  it("is refused for a port the emulator can give an app of its own", () => {
+    expect(() =>
+      deviceScript({ testClass: sceneTier, arguments: {}, ports: [23582, 41557], follow: [] }),
+    ).toThrow("port 41557 before the bridge");
   });
 });

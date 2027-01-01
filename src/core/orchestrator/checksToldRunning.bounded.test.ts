@@ -210,7 +210,7 @@ it.each(KINDS.flatMap((kind) => EVENTS.map((first) => [kind, first] as const)))(
           // A pull request's news goes out as it is read; a pushed branch's starts a watch.
           const after = run.heard.slice(1);
           if (kind === "pull request") {
-            expect(after, why).toEqual(Array(news).fill("observed"));
+            expect(after, why).toEqual(new Array(news).fill("observed"));
             expect(run.watched(), why).toBe(false);
           } else {
             expect(after, why).toEqual(failed ? ["first-failure"] : []);

@@ -12,9 +12,22 @@
  * The action's own kill afterwards finds no emulator, and the action logs that error and goes on.
  */
 import { spawnSync } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { type ProcessRow, processTable } from "../tests/helpers/processTable.ts";
+
+/**
+ * Where a Mac keeps the tools its tasks share (scripts/android-tools.ts). sdkmanager's and avdmanager's start scripts
+ * break on a space in their path. It is named here since the Android check runs this script and never that one.
+ */
+export const SHARED_TOOLS = join(homedir(), "Library", "Caches", "infinitary", "android-tools");
+
+/** Whether an SDK folder is a copy several tasks use at once. */
+function isSharedSdk(sdk: string): boolean {
+  return existsSync(sdk) && existsSync(SHARED_TOOLS) && realpathSync(sdk).startsWith(`${realpathSync(SHARED_TOOLS)}/`);
+}
 
 /**
  * How long the emulator has to exit after its kill: a passing job's emulator exits within three seconds, and the emulator
@@ -107,5 +120,9 @@ export async function stopEmulator(options: {
 if (process.argv[1] === import.meta.filename) {
   const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT;
   if (!sdk) console.log("ANDROID_HOME names no Android SDK, so no emulator is stopped");
-  else await stopEmulator({ folder: join(sdk, "emulator") });
+  // The folder's emulators are every task's on a Mac, and this kills all of them.
+  else if (isSharedSdk(sdk)) {
+    console.error('Other tasks run emulators from this SDK too, so none is stopped: stop your own with adb -s "$ANDROID_SERIAL" emu kill');
+    process.exitCode = 1;
+  } else await stopEmulator({ folder: join(sdk, "emulator") });
 }

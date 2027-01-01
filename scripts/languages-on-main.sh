@@ -5,7 +5,9 @@
 # run again on the branch merged onto main's current version, as the batch
 # will read them. A language main gained after the branch left it then
 # refuses the branch's missing words or out-of-step pages here rather than
-# in its batch.
+# in its batch. On a branch built on a batch's or practice version, a stale
+# generated file that version holds gives the checks one more try
+# (docs/testing/stale-generated-files.md).
 #
 #   bash scripts/languages-on-main.sh <main>
 #
@@ -30,5 +32,4 @@ merged_onto_main "$main" "Languages on main"
 [[ -n $MERGED ]] || exit 0
 ln -s "$PWD/node_modules" "$MERGED/node_modules"
 echo "Reading the branch merged onto $main: a failure below is a word or page main's languages need."
-# A subshell, so the removal on exit runs from the working copy, not the checkout it removes.
-(cd "$MERGED" && bash "$here/languages-check.sh")
+node "$here/stale-version.ts" --in "$MERGED" bash "$here/languages-check.sh"

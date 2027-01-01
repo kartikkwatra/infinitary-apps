@@ -537,7 +537,7 @@ describe("hero pictures", () => {
       expect(image).toContain('width="1200" height="600"');
     }
     // The pictures follow the lead's words, under its area-named label.
-    expect(body.indexOf("01 / Added · Cards")).toBeLessThan(body.indexOf(images[0] ?? "<img"));
+    expect(body.indexOf("01 / Added\u2003Cards")).toBeLessThan(body.indexOf(images[0] ?? "<img"));
     expect(note?.pictures).toEqual([
       expect.objectContaining({ alt: PAIR.alt, width: 1200, height: 600, group: 0 }),
       expect.objectContaining({ alt: PAIR.alt, width: 1200, height: 600, group: 1 }),
@@ -557,7 +557,7 @@ describe("hero pictures", () => {
     expect(f.launch("0.1.27")).toBe("delivered");
 
     expect(f.top()?.body).not.toContain("<img");
-    expect(f.top()?.body).toContain("01 / Added · Cards");
+    expect(f.top()?.body).toContain("01 / Added\u2003Cards");
     expect(f.top()?.pictures).toBeUndefined();
     expect(existsSync(f.keptDir) ? readdirSync(f.keptDir) : []).toEqual([]);
   });

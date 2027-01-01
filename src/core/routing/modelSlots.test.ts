@@ -564,19 +564,48 @@ describe("ModelSlots.routable - the fallback ladder", () => {
     expect(routable.note).toBe("2 of 3 available models have a slot");
   });
 
-  it("falls back to the starter map when NOTHING is slotted", () => {
+  // The captain: people who never placed a model keep the fallback.
+  it("falls back to the starter map when NOTHING is slotted and no level was ever changed", () => {
     const { slots } = build([codex]);
-    slots.reconcile();
-    slots.setSlotMembership("openai-codex/gpt-6.1-sol", "high", false);
-    slots.setSlotMembership("openai-codex/gpt-6.1-terra", "medium", false);
-    slots.setSlotMembership("openai-codex/gpt-6-astra", "premium", false);
-    slots.setSlotMembership("openai-codex/gpt-6-luna", "low", false);
     const routable = slots.routable(available);
     expect(routable.models).toEqual([
       { provider: "openai-codex", id: "gpt-6.1-sol", slot: "high" },
       { provider: "openai-codex", id: "gpt-6.1-terra", slot: "medium" },
     ]);
     expect(routable.note).toMatch(/using the starter map/);
+  });
+
+  // The captain: once a person placed models themselves, one Not in use is never picked on its own.
+  it("offers nothing in place of a person's own levels while none of their models is available", () => {
+    const { slots, setAccounts } = build([codex, grok]);
+    slots.reconcile();
+    slots.setSlotMembership("xai/grok-4.7", "medium", false);
+    setAccounts([grok]);
+    expect(slots.routable(grok.models)).toMatchObject({
+      models: [],
+      rung: "waiting",
+      placed: true,
+    });
+    expect(slots.view().usingDefaults).toBe(false);
+    // The first mate still answers, so it can say why the work waits.
+    expect(slots.firstmateRoutable(grok.models).models).toEqual([
+      { provider: "xai", id: "grok-4.7", slot: "medium" },
+    ]);
+    setAccounts([codex, grok]);
+    expect(slots.routable([...codex.models, ...grok.models]).rung).toBe("placed");
+  });
+
+  it("takes the levels as the starting ones again only after a full reset", () => {
+    const { slots, settings } = build([codex, grok]);
+    slots.reconcile();
+    // Switching on a level the model already has changes nothing.
+    slots.setSlotMembership("xai/grok-4.7", "medium", true);
+    expect(settings.getModelSlots().own).toBeUndefined();
+    slots.setSlotMembership("xai/grok-4.7", "low", true);
+    slots.reset("xai");
+    expect(settings.getModelSlots().own).toBe(true);
+    slots.reset();
+    expect(settings.getModelSlots().own).toBeUndefined();
   });
 
   it("falls back to the listed models, not a catalog's first id", () => {

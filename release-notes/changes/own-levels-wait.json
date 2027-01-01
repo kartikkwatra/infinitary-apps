@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "own-levels-wait",
+      "kind": "improvement",
+      "area": "subscriptions",
+      "title": "Work waits for the models you placed instead of using one under Not in use",
+      "body": "Once you move a model on the Models board yourself, one under Not in use is never picked on its own. Before, when every account serving your levels was paused, disconnected or signed out, crew work could go to a model you had set aside. Now crew work and reviews wait and say why until one is back, and decision questions go unanswered. A model you name for a task still runs, and a spent allowance keeps its own card. If you never moved a model, nothing changes. If Infinitary can't tell that you moved one before this update, this starts with your next move.",
+      "noPicture": "The change is what runs while an account is away; on screen it is one waiting line on the task and one in Decisions.",
+      "docsSite": [
+        "subscriptions-and-quota"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

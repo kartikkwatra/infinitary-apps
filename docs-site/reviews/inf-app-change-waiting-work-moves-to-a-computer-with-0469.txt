@@ -1,0 +1,11 @@
+reviewed ar/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47
+reviewed de/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47
+reviewed es/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47
+reviewed fr/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47
+reviewed ja/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47
+reviewed ko/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47
+reviewed pt-br/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47
+reviewed ru/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47
+reviewed vi/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47
+reviewed zh-hans/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47
+reviewed zh-hant/your-other-computers.md #let-heavy-runs-wait-their-turn read=492af4c79ddec641 lines=8247cd01,d51f048e,0254ce47

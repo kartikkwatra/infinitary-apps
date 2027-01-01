@@ -64,6 +64,8 @@ Il liste jusqu’à quatre de vos consignes, les plus récentes en premier.
 Une consigne **Partout** n’a aucun nom à côté, puisque tout le monde la lit.
 Cliquez sur une consigne pour la lire, ou sur le lien qui les compte, comme **Toutes les consignes (6)**, pour les voir toutes.
 
+Une carte qui nomme une consigne affiche son identifiant, comme `d:release-review`, sous forme de lien : placez-y le pointeur ou le clavier pour lire la consigne, ou cliquez dessus pour l’ouvrir dans **Connaissances**.
+
 Pour changer ou retirer une consigne, dites-le à votre second, par exemple « arrête de me demander avant de fusionner dans website ».
 Connaissances n’a aucun bouton qui modifie lui-même une consigne.
 Quand votre second apprend qu’une consigne pourrait ne plus s’appliquer, il peut proposer de la retirer sur une carte, et c’est vous qui choisissez.

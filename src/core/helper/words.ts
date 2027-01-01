@@ -526,6 +526,20 @@ export function otherVersion(home: string, version: string, update: string | nul
 }
 
 /**
+ * The command on a Linux computer whose installed Infinitary would not tell
+ * its version, as in a container that keeps it from starting: it stops before
+ * anything, and names no update, since one starts no better. `said` is what
+ * that copy printed, when it printed anything.
+ */
+export function installedStartFailed(said: string | null): string[] {
+  return [
+    m.devicesTerminalInstalledStartFailed(),
+    ...(said ? [m.devicesTerminalInstalledSaid(), said] : []),
+    NOTHING_CHANGED,
+  ];
+}
+
+/**
  * The command on a Linux computer that lacks what the AppImage and its work
  * need: it stops before it asks (docs/devices.md, "Joining by a command").
  * `install` is the line that installs them with that computer's own

@@ -53,10 +53,10 @@
   "shareNotesShow": "Показать пометки, {notes}",
   "shareNotesTab": {
     "plural": "count",
-    "one": "Пометки · {count}",
-    "few": "Пометки · {count}",
-    "many": "Пометки · {count}",
-    "other": "Пометки · {count}"
+    "one": "Пометки\u2003{count}",
+    "few": "Пометки\u2003{count}",
+    "many": "Пометки\u2003{count}",
+    "other": "Пометки\u2003{count}"
   },
   "shareOpenLink": "Открыть",
   "sharePausedHeading": "Эта страница приостановлена",

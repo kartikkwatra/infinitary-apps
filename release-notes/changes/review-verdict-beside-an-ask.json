@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "review-verdict-beside-an-ask",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A review's findings reach the crewmate even when the reviewer also asks your first mate for something",
+      "body": "When a review found something to fix and also asked your first mate for something else, such as a follow-up task, the crewmate that built the change never heard the findings and sat idle until it was nudged. It now gets them right away, and a question the review has for you comes up on its card. When a review passes but first needs a decision, your first mate is now told that the pass is waiting for it.",
+      "noPicture": "Nothing on screen looks different: the crewmate starts on the findings by itself instead of sitting idle.",
+      "noDocsSite": "The docs site does not describe how a review's findings are handed to a crewmate; no page needs to change.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

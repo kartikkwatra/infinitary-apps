@@ -82,7 +82,7 @@ test("the card list opens a card, goes back, and returns once the card is handle
     await expect(shownCard(page, seeds[0].title)).toBeVisible();
     // The first card counts as seen only once it has rested in view; until
     // then it is still new, and a card that leaves brings up the first new one.
-    await expect(page.locator("[data-card-new]")).toHaveText("3 decisions · 1 note");
+    await expect(page.locator("[data-card-new]")).toHaveText("3 decisions\u20031 note");
 
     // List shows every card as a row, in the pager's order.
     await viewSwitch(page, "list").click();

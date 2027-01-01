@@ -305,7 +305,7 @@ FM_RINGS[0]?.forEach((v, k) => {
 });
 const BH_LAYOUT: BhLayout = {
   rank: BH_RANK,
-  order: [...Array(16).keys()].sort((a, b) => (BH_RANK[a] ?? 0) - (BH_RANK[b] ?? 0)),
+  order: [...new Array(16).keys()].sort((a, b) => (BH_RANK[a] ?? 0) - (BH_RANK[b] ?? 0)),
 };
 
 // The crystal (./crystal) lifts the listening form's rings into a standing

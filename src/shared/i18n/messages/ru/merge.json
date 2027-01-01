@@ -1,4 +1,5 @@
 {
+  "mergeApprovalEnded": "Одобрение этого слияния от приложения больше не действует: {why}.",
   "mergeButtonAfterFixing": "Слить после исправления ошибок",
   "mergeButtonAnyway": "Всё равно слить",
   "mergeButtonBatch": "Слить в следующем пакете",
@@ -11,6 +12,7 @@
   "mergeButtonSendForReview": "Отправить на ревью",
   "mergeButtonSkippingRules": "Слить в обход правил",
   "mergeButtonWhenChecksPass": "Слить, когда проверки пройдут",
+  "mergeButtonWithoutApproval": "Слить без одобрения",
   "mergeContinues": "После этого слияния задача продолжится.",
   "mergeDirectionAsk": "Согласно вашему указанию {id}, решение об этом слиянии принимаете вы.",
   "mergeDirectionAtVersion": "Версия {head}: {answer}",
@@ -20,7 +22,7 @@
   "mergeDirectionNone": "Ни одно постоянное указание не охватывает это слияние.",
   "mergeDirectionPermit": "Ваше указание {id} разрешает это слияние.",
   "mergeDirectionReadingStopped": "Ваше указание {id} охватывало бы это слияние, но модель принятия решений не смогла ясно прочитать, что в нём сказано о слияниях, поэтому это слияние спрашивает вас.",
-  "mergeDirectionSource": "По вашему указанию {id}: «{words}»",
+  "mergeDirectionSource": "По вашему указанию {id}.",
   "mergeDirectionStale": "Для этого слияния нужно новое предложение: версия или её одобрение изменились.",
   "mergeDirectionUnread": "Модель принятия решений не смогла ясно прочитать, что в вашем указании {id} сказано о слияниях, поэтому это слияние спрашивает вас.",
   "mergeDirectionUnsure": "Модель принятия решений не смогла определить, применимо ли какое-либо указание к этому слиянию.",

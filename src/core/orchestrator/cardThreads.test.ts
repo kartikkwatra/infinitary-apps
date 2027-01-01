@@ -39,6 +39,20 @@ describe("CardService", () => {
     );
   });
 
+  // INF-24026: a window draws a card listed with no thread before it reads the thread.
+  it("lists each card as having a thread from its first line on", () => {
+    const { tasks, make } = setup();
+    seedTask(tasks, { id: "t1", title: "Build it", status: "idle" });
+    const cards = make();
+    const quiet = cards.emitCrewmateCard("t1", decision, "m");
+    const talked = cards.emitCrewmateCard("t1", { ...decision, title: "Which berth?" }, "m");
+    const listed = () =>
+      Object.fromEntries(cards.ended.stack().map((card) => [card.id, card.hasThread]));
+    expect(listed()).toEqual({ [quiet]: false, [talked]: false });
+    cards.addMessage(talked, "captain", "which berth is deeper?");
+    expect(listed()).toEqual({ [quiet]: false, [talked]: true });
+  });
+
   // The captain's choice on handoff-ends-question: "Only a line that says it
   // answers it; a handoff stays open".
   it("takes the Firstmate's closing words under a note its closed task kept as a line that leaves the wait, and its named reply clears it", () => {
@@ -119,7 +133,7 @@ describe("CardService", () => {
     // the captain cannot see the line yet, and closing it leaves that card named.
     const second = cards.emitCrewmateCard("t1", { ...answer, reply: undefined }, "m");
     expect(cards.replyFromCrewmate("t1", { cardId: second, text: "Muted means a prefix." })).toBe(
-      `Replied in the thread on "The chip uses separate colors" (${second}). The captain's reply under card "The chip colors distinguish prefixes" (${first}) still waits on your answer: answer it there with reply, or in that card's emit_card revision, naming their message in answers_message. The captain cannot see your line until the card shows on their stack.`,
+      `Replied in the thread on "The chip uses separate colors" (${second}). The captain's reply under card "The chip colors distinguish prefixes" (${first}) still waits on your answer: answer it there with infinitary-card-axi reply, or in that card's infinitary-card-axi emit revision, naming their message in answers_message. The captain cannot see your line until the card shows on their stack.`,
     );
     cards.close(second, { kind: "crewmate", taskId: "t1" }, "relayed");
     expect(cards.threadsAwaitingAuthor("t1").map((card) => card.id)).toEqual([first]);

@@ -1,10 +1,6 @@
-import {
-  type Card,
-  type CardAction,
-  cardActionSchema,
-  MERGE_HELD_MARK,
-  mergeEffectOf,
-} from "./cards.ts";
+import { mergeEffectOf } from "./cardActionEffects.ts";
+import { MERGE_HELD_MARK } from "./cardStanding.ts";
+import { type Card, type CardAction, cardActionSchema, passesHold } from "./cards.ts";
 
 /**
  * The line the host puts at the top of a merge card behind its change
@@ -41,7 +37,7 @@ export function heldMerges(body: string | undefined): CardAction[] | undefined {
   if (!Array.isArray(parsed)) return undefined;
   const merges = parsed.flatMap((raw) => {
     const action = cardActionSchema.safeParse(raw);
-    if (!action.success || action.data.passes) return [];
+    if (!action.success || passesHold(action.data)) return [];
     const merge = mergeEffectOf(action.data);
     return merge && !merge.review ? [action.data] : [];
   });
@@ -53,6 +49,15 @@ export function mergeActionsOf(card: Pick<Card, "actions"> & { body?: string }):
   return [...card.actions, ...(heldMerges(card.body) ?? [])].filter(
     (action) => mergeEffectOf(action) !== undefined,
   );
+}
+
+/**
+ * A Merge of the task's own change, offered or taken off while the card is
+ * behind (INF-4031); a merge of a pull request the task reviews is not one.
+ */
+export function ownMerge(card: Pick<Card, "actions"> & { body?: string }): boolean {
+  const merges = mergeActionsOf(card);
+  return merges.length > 0 && merges.every((action) => !mergeEffectOf(action)?.review);
 }
 
 /**

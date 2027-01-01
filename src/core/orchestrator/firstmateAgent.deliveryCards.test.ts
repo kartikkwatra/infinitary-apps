@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Card } from "@shared/cards";
 import { parseServedInput } from "@shared/servedFrame";
 import { describe, expect, it, vi } from "vitest";
+import { heldTools } from "../../../tests/helpers/fakeSession";
 import {
   finish,
   note,
@@ -58,7 +59,7 @@ describe("FirstmateAgent answer delivery", () => {
     };
     // Without the declaration the refusal names the value that passes.
     await expect(tools.get("emit_card")?.execute("c1", answer)).rejects.toThrow(
-      /send it again with answering true: .*emit_card with id card-t58-1/,
+      /send it again with answering true: .*infinitary-card-axi emit with id card-t58-1/,
     );
     const shown = await tools.get("emit_card")?.execute("c2", { ...answer, answering: true });
     expect(shown?.content[0]?.text).toContain("Card shown");
@@ -94,7 +95,7 @@ describe("FirstmateAgent answer delivery", () => {
         related: ["t58"],
         answering: true,
       });
-    await expect(refused).rejects.toThrow(/emit_card with id card-t58-1/);
+    await expect(refused).rejects.toThrow(/infinitary-card-axi emit with id card-t58-1/);
     await expect(refused).rejects.not.toThrow(/answering true/);
     expect(f.supervisor.cards.snapshot()).toHaveLength(1);
   });
@@ -118,7 +119,7 @@ describe("FirstmateAgent answer delivery", () => {
         answering: true,
         ask_id: "",
       });
-    await expect(refused).rejects.toThrow(/emit_card with id card-t58-1/);
+    await expect(refused).rejects.toThrow(/infinitary-card-axi emit with id card-t58-1/);
     await expect(refused).rejects.not.toThrow(/answering true/);
     expect(f.supervisor.cards.snapshot()).toHaveLength(1);
   });
@@ -165,8 +166,13 @@ describe("FirstmateAgent answer delivery", () => {
         title: "Memory pressure on the Mac mini has two likely causes",
         body: "<p>A file indexer or a build is holding the most memory.</p>",
         actions: [
-          { id: "find", label: "Find what's using the memory", default: true },
-          { id: "wait", label: "Leave it for now" },
+          {
+            id: "find",
+            label: "Find what's using the memory",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          { id: "wait", label: "Leave it for now", follows: "Its author takes it from here." },
         ],
       });
     const cardId = shown?.content[0]?.text?.match(/\((card-fm-[^)]+)\)/)?.[1] ?? "";
@@ -178,12 +184,15 @@ describe("FirstmateAgent answer delivery", () => {
     expect(retries(f)).toEqual([]);
 
     // The click's step names the message on the work it starts.
-    const started = await toolsOf(f.specs).get("spawn_crewmate")?.execute("s1", {
-      title: "Find what is using the Mac mini's memory",
-      goal: "Name the process holding the memory and how to relieve it",
-      user_words: "Find what's using the memory",
-      ask_id: ask?.id,
-    });
+    const started = await toolsOf(f.specs)
+      .get("spawn_crewmate")
+      ?.execute("s1", {
+        title: "Find what is using the Mac mini's memory",
+        goal: "Name the process holding the memory and how to relieve it",
+        user_words: "Find what's using the memory",
+        ask_id: ask?.id,
+        shape: { kind: "fix" },
+      });
     // Recorded at once; its crewmate starts behind the answer (INF-3060).
     expect(started?.content[0]?.text).toContain("it is starting now");
     await vi.waitFor(() => expect(f.crewSpecs).toHaveLength(1));
@@ -202,7 +211,7 @@ describe("FirstmateAgent answer delivery", () => {
       ],
     });
     // Its report puts the card on the stage.
-    await f.crewSpecs[0]?.tools
+    await heldTools(f.crewSpecs[0])
       ?.find((tool) => tool.name === "report")
       ?.run({ text: "The indexer holds the memory.", summary: "Found the indexer." });
     const answer = f.supervisor.cards.openCardsFor(work?.id ?? "")[0]?.id ?? "";
@@ -228,12 +237,15 @@ describe("FirstmateAgent answer delivery", () => {
     // A later step names the message, its notice up, on the work it starts.
     notifyProse(f.db, f.agent, "[fm-op] a crewmate reported on PR 58", "agent");
     await drained(f.session, 3);
-    await toolsOf(f.specs).get("spawn_crewmate")?.execute("s1", {
-      title: "Check whether PR 58 merged",
-      goal: "Say whether PR 58 merged",
-      user_words: "is PR 58 merged?",
-      ask_id: ask?.id,
-    });
+    await toolsOf(f.specs)
+      .get("spawn_crewmate")
+      ?.execute("s1", {
+        title: "Check whether PR 58 merged",
+        goal: "Say whether PR 58 merged",
+        user_words: "is PR 58 merged?",
+        ask_id: ask?.id,
+        shape: { kind: "fix" },
+      });
     await vi.waitFor(() => expect(f.crewSpecs).toHaveLength(1));
     await finish(f);
     expect(noticeOf(f)?.id).toBe(notice);
@@ -257,7 +269,7 @@ describe("FirstmateAgent answer delivery", () => {
         .find((card) => card.taskId === work?.id && card.title === "PR 58 merged");
     expect(crewCard()?.awaiting).toBe("close-out");
     expect(noticeOf(f)?.id).toBe(notice);
-    await f.crewSpecs[0]?.tools
+    await heldTools(f.crewSpecs[0])
       ?.find((tool) => tool.name === "report")
       ?.run({ text: "PR 58 merged.", summary: "PR 58 merged." });
     expect(crewCard()?.awaiting).toBeUndefined();
@@ -294,7 +306,7 @@ describe("FirstmateAgent answer delivery", () => {
     await expect(
       toolsOf(f.specs)
         .get("create_task")
-        ?.execute("t1", { title: "Recheck PR 58", ask_id: ask?.id }),
+        ?.execute("t1", { title: "Recheck PR 58", ask_id: ask?.id, kind: "fix" }),
     ).rejects.toThrow(/has ended/);
     await finish(f);
   });
@@ -353,8 +365,18 @@ describe("FirstmateAgent answer delivery", () => {
       body: "<p>Both panels pieces are planned there.</p>",
       answering: true,
       actions: [
-        { id: "ok", label: "That's what I meant", default: true },
-        { id: "other", label: "I meant other work", declines: true },
+        {
+          id: "ok",
+          label: "That's what I meant",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        {
+          id: "other",
+          label: "I meant other work",
+          follows: "Its author takes it from here.",
+          declines: true,
+        },
       ],
     };
     const replyUnderDecision = async (f: Fixture, card: Record<string, unknown> = decision) => {
@@ -472,12 +494,15 @@ describe("FirstmateAgent answer delivery", () => {
 
     notifyProse(f.db, f.agent, "[fm-op] a crewmate reported on PR 58", "agent");
     await drained(f.session, 3);
-    await toolsOf(f.specs).get("spawn_crewmate")?.execute("s1", {
-      title: "Check whether PR 58 merged",
-      goal: "Say whether PR 58 merged",
-      user_words: "is PR 58 merged?",
-      ask_id: ask?.id,
-    });
+    await toolsOf(f.specs)
+      .get("spawn_crewmate")
+      ?.execute("s1", {
+        title: "Check whether PR 58 merged",
+        goal: "Say whether PR 58 merged",
+        user_words: "is PR 58 merged?",
+        ask_id: ask?.id,
+        shape: { kind: "fix" },
+      });
     await vi.waitFor(() => expect(f.crewSpecs).toHaveLength(1));
     await finish(f);
     const work = f.tasks.list().find((task) => task.title === "Check whether PR 58 merged");
@@ -490,7 +515,7 @@ describe("FirstmateAgent answer delivery", () => {
         { id: "recheck", label: "Check again tomorrow" },
       ],
     });
-    await f.crewSpecs[0]?.tools
+    await heldTools(f.crewSpecs[0])
       ?.find((tool) => tool.name === "report")
       ?.run({ text: "PR 58 merged.", summary: "PR 58 merged." });
     expect(noticeOf(f)).toBeUndefined();
@@ -547,8 +572,8 @@ describe("FirstmateAgent answer delivery", () => {
       body: "<p>2 + 2 = 4.</p>",
       answering: true,
       actions: [
-        { id: "ok", label: "Thanks", default: true },
-        { id: "more", label: "Explain more" },
+        { id: "ok", label: "Thanks", follows: "Its author takes it from here.", default: true },
+        { id: "more", label: "Explain more", follows: "Its author takes it from here." },
       ],
     });
     const id = shown?.content[0]?.text?.match(/\((card-fm-[^)]+)\)/)?.[1] ?? "";
@@ -572,8 +597,13 @@ describe("FirstmateAgent answer delivery", () => {
       title: "The panels plan is already in the apps repo",
       body: "<p>Did you mean that plan?</p>",
       actions: [
-        { id: "meant", label: "That's what I meant", default: true },
-        { id: "other", label: "I meant other work" },
+        {
+          id: "meant",
+          label: "That's what I meant",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "other", label: "I meant other work", follows: "Its author takes it from here." },
       ],
     });
     const id = shown?.content[0]?.text?.match(/\((card-fm-[^)]+)\)/)?.[1] ?? "";
@@ -890,7 +920,7 @@ it("recovers the complete accepted plan through the answer-close wake's task rea
     const handoff = JSON.parse(wake.body.replace("[fm-op] ", ""));
     // The receipt alone was insufficient: follow the read it actually supplies.
     expect(handoff.read).toEqual({ tool: "tasks", arguments: { key: tasks.get(taskId)!.key } });
-    const query = specs[0]!.tools.find((tool) => tool.name === handoff.read.tool)!;
+    const query = heldTools(specs[0]).find((tool) => tool.name === handoff.read.tool)!;
     const result = await query.run(handoff.read.arguments);
     const reads = [result.text!];
     for (const omitted of parseTasksQueryText(result.text!).omitted) {
@@ -936,11 +966,14 @@ it("shows a words-only answer as the reply line while another message's card is 
     await tick();
   };
   await f.agent.converse("design a pull request comment flow");
-  await toolsOf(f.specs).get("spawn_crewmate")?.execute("s1", {
-    title: "Plan the pull request comment flow",
-    goal: "Design the flow",
-    user_words: "design a pull request comment flow",
-  });
+  await toolsOf(f.specs)
+    .get("spawn_crewmate")
+    ?.execute("s1", {
+      title: "Plan the pull request comment flow",
+      goal: "Design the flow",
+      user_words: "design a pull request comment flow",
+      shape: { kind: "fix" },
+    });
   await vi.waitFor(() => expect(f.crewSpecs).toHaveLength(1));
   await finish("Started the plan.");
   const plan = f.tasks.list().find((task) => task.title === "Plan the pull request comment flow");

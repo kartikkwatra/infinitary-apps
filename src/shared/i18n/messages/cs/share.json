@@ -53,10 +53,10 @@
   "shareNotesShow": "Zobrazit připomínky, {notes}",
   "shareNotesTab": {
     "plural": "count",
-    "one": "Připomínky · {count}",
-    "few": "Připomínky · {count}",
-    "many": "Připomínky · {count}",
-    "other": "Připomínky · {count}"
+    "one": "Připomínky\u2003{count}",
+    "few": "Připomínky\u2003{count}",
+    "many": "Připomínky\u2003{count}",
+    "other": "Připomínky\u2003{count}"
   },
   "shareOpenLink": "Otevřít",
   "sharePausedHeading": "Tato stránka je pozastavena",

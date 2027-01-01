@@ -5,7 +5,7 @@
       "kind": "improvement",
       "area": "tasks",
       "title": "The task board opens on your tasks",
-      "body": "The views, your projects and Find share one row, so more tasks show before you scroll. Each task says each thing once: a backlog task that only waits for Start shows its name alone, and a queued one says when it starts. Dropped work has its own view beside Done · 7d.",
+      "body": "The views, your projects and Find share one row, so more tasks show before you scroll. Each task says each thing once: a backlog task that only waits for Start shows its name alone, and a queued one says when it starts. Dropped work has its own view beside Done, 7d.",
       "picture": {
         "dark": "board-opens-on-tasks-dark.webp",
         "light": "board-opens-on-tasks-light.webp",

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "cleanup-keeps-only-copies",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Cleaning up a project's Git folder no longer deletes work another Git cleanup still held",
+      "body": "After a fetch, Infinitary packs a project's loose Git files together so the folder stays small. When a git gc, a git repack or Git's own automatic cleanup was running in the same project and then stopped or failed, commits that were not packed yet could be lost, pushed or not. Infinitary now removes a file only once a finished pack it wrote and read back holds it, and packs nothing while it sees another cleanup there. It also no longer drops old versions that no branch names, which only Git's own cleanup does now, so a project where that is turned off keeps them all.",
+      "noPicture": "Nothing on screen changes: this happens inside a project's Git folder.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

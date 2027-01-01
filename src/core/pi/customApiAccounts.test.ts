@@ -705,6 +705,7 @@ it.each(["openai-completions", "openai-responses"] as const)(
         availableModels: () => slots.routable(world.vault.availableModels()).models,
         quotaModels: () => undefined,
         selectAccount: () => account.id,
+        managed: () => true,
         flagshipAccountId: () => null,
         runtimeFor: (id) => world.vault.runtimeFor(id),
         sessions: { pi: factory },

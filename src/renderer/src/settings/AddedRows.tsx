@@ -2,7 +2,8 @@ import type { AddedItem } from "@shared/addedItems";
 import * as m from "@shared/i18n/messages.generated";
 import { type ComponentProps, Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../design/core/Button";
-import { AddedLines, AddedPress, RemoveAsk, updateAdded } from "./AddedItemRow";
+import { AddedLines, AddedPress, RemoveAsk } from "./AddedItemRow";
+import type { AddedPresses } from "./addedPresses";
 import { PolicyLockedValue } from "./policyLock";
 import { ROW_GAP, type SettingRow } from "./settingRows";
 
@@ -22,19 +23,14 @@ export function AddedRows({
   rows,
   row,
   question,
-  saving,
-  save,
-  remove,
+  presses,
   pageOf,
 }: {
   rows: readonly AddedRow[];
   /** Draws the item's `SettingRow` under the id its page gives it, which tests/settings-place-coverage.test.ts reads there. */
   row: (id: string, drawn: Omit<ComponentProps<typeof SettingRow>, "id">) => ReactNode;
   question: (name: string) => string;
-  saving: boolean;
-  /** Runs one change, reading the rows again after it, and keeps its error. */
-  save: (change: () => Promise<unknown>) => Promise<unknown>;
-  remove: (id: string) => Promise<unknown>;
+  presses: AddedPresses;
   /** The page an item's address opens, for rows that draw it as a link. */
   pageOf?: (added: AddedItem) => string | undefined;
 }) {
@@ -54,7 +50,6 @@ export function AddedRows({
         ?.querySelector<HTMLButtonElement>(`[data-added-remove="${CSS.escape(id)}"]`)
         ?.focus();
   }, [asking]);
-  const busy = saving || asking !== null;
   return (
     <div ref={box} style={{ display: "flex", flexDirection: "column", gap: ROW_GAP }}>
       {rows.map(({ title, added, policyBlocked, error }) => (
@@ -63,14 +58,16 @@ export function AddedRows({
             title,
             description: "",
             detail: <AddedLines added={added} page={pageOf?.(added)} />,
-            error: error ?? null,
+            error: presses.error(added.id) ?? error ?? null,
             control:
               asking === added.id ? (
                 <RemoveAsk
                   name={title}
                   question={question(title)}
-                  saving={saving}
-                  remove={() => void save(() => remove(added.id)).finally(() => setAsking(null))}
+                  remove={() => {
+                    void presses.remove(added.id);
+                    setAsking(null);
+                  }}
                   keep={() => {
                     focusRemove.current = added.id;
                     setAsking(null);
@@ -84,16 +81,17 @@ export function AddedRows({
                   <AddedPress
                     name={title}
                     added={added}
-                    disabled={busy}
-                    update={() => void save(() => updateAdded(added.id))}
-                    turnOn={() => void save(() => window.infinitary.settings.turnAddedOn(added.id))}
+                    disabled={asking !== null}
+                    updating={presses.updating(added.id)}
+                    update={() => void presses.update(added.id)}
+                    turnOn={() => void presses.turnOn(added.id)}
                   />
                   <Button
                     size="sm"
                     variant="secondary"
                     data-added-remove={added.id}
                     aria-label={m.settingsRunbooksRemoveNamed({ name: title })}
-                    disabled={busy}
+                    disabled={asking !== null}
                     onClick={() => setAsking(added.id)}
                   >
                     {m.settingsRunbooksRemoveConfirm()}

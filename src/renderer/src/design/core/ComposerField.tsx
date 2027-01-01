@@ -246,6 +246,8 @@ export type ComposerFieldProps = Omit<
    * field shows the first that fits its one line, else the last.
    */
   placeholder?: string | readonly string[];
+  /** Px at each side of the empty line that something else stands over, so the placeholder fits between. */
+  hintInset?: number;
   /** The underlying textarea, for a host that focuses or reads it. */
   fieldRef?: React.Ref<HTMLTextAreaElement>;
   /** The field stops growing at this many lines, then scrolls inside. */
@@ -321,6 +323,7 @@ export function ComposerField({
   onSelect,
   onBlur,
   placeholder,
+  hintInset = 0,
   ...rest
 }: ComposerFieldProps) {
   const own = useRef<HTMLTextAreaElement | null>(null);
@@ -374,7 +377,11 @@ export function ComposerField({
     }
     const shown = field.value === "" && width > 0;
     if (cached.widthOf && shown) {
-      const next = fittingHint(hints, Math.max(0, width - cached.padX), cached.widthOf);
+      const next = fittingHint(
+        hints,
+        Math.max(0, width - cached.padX - 2 * hintInset),
+        cached.widthOf,
+      );
       if (next !== hint) setFitted(next);
     }
     const line = cached.line;
@@ -411,7 +418,7 @@ export function ComposerField({
   };
   const measureNow = useRef(measure);
   measureNow.current = measure;
-  const hintKey = hints.join("\0");
+  const hintKey = `${hintInset}\0${hints.join("\0")}`;
   useLayoutEffect(() => {
     metrics.current = null;
     measured.current = "";

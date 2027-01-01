@@ -1,15 +1,12 @@
 import type { IntegrationKeys } from "../../secrets";
 import { type McpRuns, parseRuns, runsWithKeys, STAYS_ON_LINE } from "./runs";
-import type { McpSavedServer, McpSavedSignIn } from "./store";
+import type { McpSavedServer } from "./store";
 
 type KeyCustody = {
   keysOf: () => IntegrationKeys | undefined;
   servers: () => readonly McpSavedServer[];
-  signIns: () => readonly McpSavedSignIn[];
   serversReadWhole: boolean;
-  signInsReadWhole: boolean;
   adding: ReadonlyMap<string, Pick<McpSavedServer, "runs">>;
-  saveSignIns: (next: McpSavedSignIn[]) => void;
   update: (id: string, patch: Pick<McpSavedServer, "runs">) => void;
   runsLength: number;
 };
@@ -17,11 +14,8 @@ type KeyCustody = {
 export function mcpProgramKeys({
   keysOf,
   servers,
-  signIns,
   serversReadWhole,
-  signInsReadWhole,
   adding,
-  saveSignIns,
   update,
   runsLength,
 }: KeyCustody) {
@@ -80,15 +74,6 @@ export function mcpProgramKeys({
     const keys = keysOf();
     if (!keys?.shown()) return Promise.resolve();
     moving ??= (async () => {
-      // A sign-in whose server is gone - removed by a build without sign-ins -
-      // is forgotten, but only when both files were read whole.
-      if (serversReadWhole && signInsReadWhole && adding.size === 0)
-        for (const signIn of [...signIns()]) {
-          if (servers().some((entry) => entry.id === signIn.id)) continue;
-          saveSignIns(signIns().filter((entry) => entry.id !== signIn.id));
-          for (const ref of [signIn.key, signIn.clientKey])
-            if (ref) await keys.forgetHidden(ref).catch(() => false);
-        }
       const kept = await keys.programKeys();
       if (!kept) return;
       const named = serversReadWhole ? namedRefs(servers()) : undefined;

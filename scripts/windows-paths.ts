@@ -31,6 +31,7 @@ function otherSystemOnly(path: string): boolean {
     path === "scripts/task-keeper.c" ||
     path === "scripts/fseventsd-restart.c" ||
     path === "scripts/folder-watch.c" ||
+    path === "scripts/graphics-use.c" ||
     path === "scripts/git-launcher.c"
   );
 }
@@ -38,6 +39,7 @@ function otherSystemOnly(path: string): boolean {
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WORKFLOW = ".github/workflows/windows.yml";
 const TEST_ENTRIES = ".github/windows-tests/";
+const PERSON_SCRIPTS = ".github/windows-person/";
 const JOURNEY_CONFIG = "playwright.windows.config.ts";
 
 /**
@@ -60,7 +62,7 @@ export function windowsOnlyTests(root = ROOT): string[] {
 /**
  * The Windows check's own files, read from the checkout rather than listed,
  * so a new step or helper is never missed: its workflow and the composite
- * actions that workflow uses, each of its test entries and the file that
+ * actions that workflow uses, the scripts that make its machine a person's PC, each of its test entries and the file that
  * entry names, its installer config, this script, and its journey's config and every test
  * file the journey reaches by its imports.
  */
@@ -70,7 +72,7 @@ export function windowsCheckFiles(root = ROOT): { files: Set<string>; folders: s
   const uses = workflow.matchAll(
     /uses:\s*\.\/(?:\.release-tooling\/)?(\.github\/actions\/[\w-]+)/g,
   );
-  const folders = [...new Set([...uses].map((use) => `${use[1]}/`)), TEST_ENTRIES];
+  const folders = [...new Set([...uses].map((use) => `${use[1]}/`)), TEST_ENTRIES, PERSON_SCRIPTS];
   for (const test of windowsOnlyTests(root)) files.add(test);
   const journey = readdirSync(join(root, "tests/windows")).map((name) => `tests/windows/${name}`);
   const queue = [JOURNEY_CONFIG, ...journey];

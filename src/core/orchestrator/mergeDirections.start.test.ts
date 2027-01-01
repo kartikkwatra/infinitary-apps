@@ -25,7 +25,7 @@ it("rejects a direction on update and spawn before either one changes the task b
   const tools = toolsOf(h.specs);
   const run = async (name: string, params: Record<string, unknown>) => {
     const tool = tools.get(name);
-    if (!tool) throw Error(`Missing tool ${name}`);
+    if (!tool) throw new Error(`Missing tool ${name}`);
     try {
       return (await tool.execute(name, params)).content[0]?.text ?? "";
     } catch (e) {
@@ -39,7 +39,7 @@ it("rejects a direction on update and spawn before either one changes the task b
     title: "Fix settings",
     goal: "Keep the settings choice on restart.",
     user_words: words,
-    shape: { autonomy_ask: false },
+    shape: { kind: "fix", autonomy_ask: false },
   };
   const from = { direction: "d:d-meter" };
   expect(await run("update_task", { ...update, ...from })).toContain("merge offer");

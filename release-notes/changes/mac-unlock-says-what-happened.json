@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "mac-unlock-says-what-happened",
+      "kind": "fix",
+      "area": "settings",
+      "title": "A Secrets unlock that fails on a Mac says what happened",
+      "body": "When Unlock leaves Secrets locked on a Mac, Settings and the card asking for a secret now say why: the Keychain did not get your password, nobody answered in time, macOS could not show its dialog, or it refused Infinitary. Before, every case told you to choose Always Allow, even when no Keychain dialog had appeared. With the login keychain locked, Infinitary also no longer freezes behind a Keychain password dialog you did not ask for.",
+      "picture": {
+        "dark": "mac-unlock-says-what-happened-dark.webp",
+        "light": "mac-unlock-says-what-happened-light.webp",
+        "alt": "The card asking to add an API key to Secrets, with a note that Secrets storage is still locked: the Keychain did not let Infinitary open Secrets, the saved secrets are not lost, and what to do if it stays locked."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

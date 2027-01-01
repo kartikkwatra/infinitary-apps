@@ -241,7 +241,13 @@ export function usePromptFoot(
             ]
           : [],
       );
-      const reach = headersReach(input, headers, window.innerHeight);
+      // The floor `bottom` counts from is the dock's containing block, which
+      // keeps the fraction a Size leaves in the page's height (a 640px window
+      // at 150% is 426.67 page px). `innerHeight` rounds it, down on some
+      // displays, and a floor read from it puts the input over the headers by
+      // the fraction.
+      const floor = dock.offsetParent?.getBoundingClientRect().bottom ?? window.innerHeight;
+      const reach = headersReach(input, headers, floor);
       root.style.setProperty("--prompt-panels", `${reach}px`);
       const styles = getComputedStyle(root);
       const base = readPx(styles, "--prompt-floor-base");

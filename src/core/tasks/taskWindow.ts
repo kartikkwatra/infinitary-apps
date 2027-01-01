@@ -1,5 +1,5 @@
 import { type ReviewWindow, reviewWindowWords } from "@shared/reviewWindow";
-import { readerResolvedEvent } from "../orchestrator/readerData";
+import { readerCardEvent } from "../orchestrator/readerData";
 import type { TaskEvent, TaskEventActor } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import {
@@ -68,7 +68,7 @@ export function servedDecision(
   resolved: TaskEvent,
 ): Omit<TaskWindowFields["decisions"][number], "at"> {
   const event =
-    record.shape?.unsafe_data_reader === true ? readerResolvedEvent(record.id, resolved) : resolved;
+    record.shape?.unsafe_data_reader === true ? readerCardEvent(record.id, resolved) : resolved;
   return { event_id: event.id, text: event.text, by: event.actor, data: decisionData(event.data) };
 }
 

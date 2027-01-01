@@ -99,6 +99,23 @@ class PhoneHomeUpdateTest {
     }
 
     /**
+     * Outside issue 3530's rule: an update waits for a message typed or dictated on the computer, and the phone says so,
+     * with Update later.
+     */
+    @Test fun saysTheUpdateWaitsForWordsNotYetSent() {
+        val waiting = PhoneHomeUpdate.read(
+            PhoneJson.parse(
+                """{"version":"0.7.2-alpha.585","channel":"alpha","offered":"0.7.2-alpha.590","step":"saving","waitingFor":[],"words":true,"stops":{"tasks":[],"jobs":0},"problem":null}""",
+            ),
+        )
+        assertEquals(
+            "The update on Mac mini waits until the message or reply being typed or dictated there is sent or cleared.",
+            waiting.line("Mac mini", checks = true, now = 0.0),
+        )
+        assertTrue(waiting.offersLater && !waiting.offersUpdate)
+    }
+
+    /**
      * The captain's "this gigantic text blob is bad UX": the open lines carry counts, the computers that follow and that
      * nothing undoes it, and the names wait for the closed list.
      */

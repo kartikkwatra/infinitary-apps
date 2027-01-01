@@ -138,7 +138,7 @@ export function tieredPresentationMarkdown(
     `## ${TIERED_STORY_HEADINGS[2]}`,
     ...at("before-after", {
       content: [
-        // A short story's Before and After repeat Why and What changed (`brief`).
+        // A story given in the retired words has no Before or After of its own (`brief`).
         story.brief
           ? ""
           : `**Before:** ${story.before.map(md).join(" ")}\n\n**After:** ${story.after.map(md).join(" ")}`,
@@ -176,7 +176,7 @@ export function tieredPresentationMarkdown(
 const LINE = "1px solid var(--line-1)";
 // The frame stylesheet's New tag, as words in the header rather than over a corner.
 const NEW_TAG =
-  '<span style="display:inline-block;padding:1px var(--space-1);font-family:var(--font-mono);font-size:var(--text-xs);font-weight:400;color:var(--fg-1);background:var(--accent-dim);border:1px solid var(--accent);border-radius:var(--radius-s)">New</span>';
+  '<span style="display:inline-block;padding:1px var(--space-1);font-family:var(--font-ui);font-size:var(--text-xs);font-weight:400;color:var(--fg-1);background:var(--accent-dim);border:1px solid var(--accent);border-radius:var(--radius-s)">New</span>';
 
 /** A changed view's header cells in `storyViewTable`. */
 export const STORY_CHANGED_HEAD = `<th scope="col">Before</th><th scope="col" style="border-inline-start:${LINE}">After</th>`;

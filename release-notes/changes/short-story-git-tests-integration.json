@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "short-story-git-tests-integration",
+      "reason": "The short story tests that run real git move from the unit test group to the integration group, and the unit test fence learns the helper they share; only how the project's own tests run changes."
+    }
+  ]
+}

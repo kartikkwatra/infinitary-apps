@@ -3,16 +3,19 @@
    follows the room notices need, and dissolves over --dur-slow on close. */
 
 .fm-gate {
+  /* The band is wider than the input, so on the input's own foot in a short
+     window it would lie over the side panels, open or collapsed, and take
+     their presses. It gives up less of its foot: the whole share from a
+     720px page down, none from 864px up. */
+  --gate-floor: max(
+    var(--prompt-floor),
+    calc(var(--space-9) - clamp(0px, 864px - 100vh, 144px) * 84 / 144)
+  );
   /* A window overlay like the card layer: the character and the input are
      window-centred, so the caption must be too - never the stage's centre,
      which an unpaired rail shifts. The width still follows the stage. */
   position: fixed;
   left: 50%; /* physical: centred on the window, which mirrors to itself */
-  /* The band is wider than the hidden input, so at the input's own low floor
-     it would lie over the collapsed panel headers at the rails' feet and take
-     their presses. It keeps clear of them: --space-9, giving up 84px of it in
-     a short window as the stage does (--stage-squeeze). */
-  --gate-floor: max(var(--prompt-floor), calc(var(--space-9) - var(--stage-squeeze) * 84 / 144));
   /* A refused notice can lift the input's foot. Keep setup above it, with at
      least one scrollable band even in the smallest window. */
   top: min(
@@ -242,17 +245,16 @@
    words kept, the gate takes its room, and the last turn comes down to its
    foot (INF-17677). A card takes the stage from the gate (HomeScreen.tsx): the
    input then shows, and its line says why nobody can type. The dock itself
-   lets presses through to the gate it stands over. */
-html:has(.fm-gate[data-open="true"]) {
+   lets presses through to the gate it stands over. The dock wears the mark
+   (HomePrompt.tsx) because html:has() on the gate made every change to the
+   page search all of it again, long after the first launch. */
+[data-prompt-dock][data-gate-up] {
   --last-turn-foot: 0px;
-}
-
-html:has(.fm-gate[data-open="true"]) [data-prompt-dock] {
   /* biome-ignore lint/complexity/noImportantStyles: the dock takes presses inline (HomePrompt.tsx), which only !important outranks */
   pointer-events: none !important;
 }
 
-html:has(.fm-gate[data-open="true"]) [data-prompt-dock] > :not([data-last-turn-slot]) {
+[data-prompt-dock][data-gate-up] > :not([data-last-turn-slot]) {
   visibility: hidden;
 }
 

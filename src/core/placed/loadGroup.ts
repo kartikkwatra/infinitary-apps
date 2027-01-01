@@ -28,6 +28,8 @@ export type LoadJobs = {
   adopt: (pid: number, started: string) => boolean;
   /** Ends the programs in the job kept under `pid`: all but its leader, or every one. */
   stop?: (pid: number, leaderToo: boolean) => boolean;
+  /** The most memory the programs of that job had committed together, also after it ended (`WindowsJobs.peakBytes`). */
+  peakBytes?: (pid: number, started: string) => number | undefined;
 };
 
 /**

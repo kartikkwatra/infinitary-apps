@@ -228,7 +228,7 @@ describe("an origin the turn cannot name is refused with every source and the ca
       create_task: {
         params: () => {
           filed += 1;
-          return { title: `Filed ${filed}`, goal: "It is filed." };
+          return { title: `Filed ${filed}`, goal: "It is filed.", kind: "fix" };
         },
         tookEffect: () => f.tasks.list().some((task) => task.title === `Filed ${filed}`),
       },
@@ -302,6 +302,7 @@ describe("an origin the turn cannot name is refused with every source and the ca
         title: text,
         goal: "It is tidy",
         ask_id: earlier.at(-1),
+        shape: { kind: "fix" },
       });
       await tick();
     }

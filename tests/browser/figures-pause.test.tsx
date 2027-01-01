@@ -19,7 +19,10 @@ import { openSize, openWindow } from "./window";
  * mate. While the page is hidden or the figures are behind the stack each
  * canvas gives back its pixels and draws again in the first frame it is seen
  * (INF-15579's approved plan, part hidden-figures); while nobody is present
- * alone the pictures stay, as the page is still drawn on screen.
+ * alone the pictures stay, as the page is still drawn on screen. A window
+ * parked past a display's edge, as AeroSpace leaves it, keeps its page
+ * visible, so the main process reports that too and the figures stop
+ * (INF-21934's approved plan: "Yes, stop at once when parked").
  */
 
 const TITLE = "Nightly backup";
@@ -62,14 +65,17 @@ function pageFrames(count: number): Promise<void> {
 }
 
 /**
- * Both figures drew on most of the next 30 frames the window runs, half a
- * second at 60 frames a second. The window is counted in frames, not time: a
- * loaded machine runs fewer frames a second, and a figure that can be seen
- * draws on each one it runs.
+ * Both figures drew on most of the 60 frames a second they are due, over a
+ * window that holds 30 of them at any display rate: at least 30 page frames,
+ * since a loaded machine runs fewer than 60 a second and a figure draws on
+ * each, and at least half a second, since a faster display runs frames
+ * between the due ones.
  */
 async function bothDraw(when: string): Promise<void> {
   const from = { ...frames };
+  const start = performance.now();
   await pageFrames(30);
+  while (performance.now() - start < 500) await pageFrames(1);
   expect(frames.firstmate - from.firstmate, `first mate's frames ${when}`).toBeGreaterThan(15);
   expect(frames.crew - from.crew, `crew's frames ${when}`).toBeGreaterThan(15);
 }
@@ -142,7 +148,7 @@ function picturesDrawn(when: string): void {
   expect(firstmate && inked(firstmate), `the first mate's picture ${when}`).toBe(true);
 }
 
-test("the figures draw while they can be seen and run no frames while the page is hidden, nobody is present or a card covers them", async () => {
+test("the figures draw while they can be seen and run no frames while the page is hidden, the window is parked, nobody is present or a card covers them", async () => {
   const home = await seededHome({ title: TITLE });
   const saved = home["inf:cards:list"] as Card[];
   const bridge = fakeBridge(subscribed({ ...home, "inf:cards:list": [] }));
@@ -154,7 +160,7 @@ test("the figures draw while they can be seen and run no frames while the page i
   await firstmateIdle();
   nearCrew();
 
-  // Section: shown, both loops draw on the frames the window gives them.
+  // Section: shown, both loops draw.
   await bothDraw("while shown");
 
   // Section: the page hidden, as Chromium reads a minimized, hidden or covered window.
@@ -168,6 +174,16 @@ test("the figures draw while they can be seen and run no frames while the page i
   await pageFrames(1);
   picturesDrawn("in the first frame the page shows");
   await bothDraw("once the page shows again");
+
+  // Section: the window parked past the display's edge, as main reports it.
+  // Chromium still calls the page visible, and the window can be back on the
+  // display before the page hears of it, so the pictures stay.
+  bridge.push("inf:window:parked", { parked: true });
+  await noFrames("while the window is parked");
+  expect(document.hidden, "the page while the window is parked").toBe(false);
+  picturesDrawn("while the window is parked");
+  bridge.push("inf:window:parked", { parked: false });
+  await bothDraw("once the window is back on the display");
 
   // Section: nobody present, as main reports a locked screen or a sleeping display.
   bridge.push("inf:window:presence", { away: true, watched: true });

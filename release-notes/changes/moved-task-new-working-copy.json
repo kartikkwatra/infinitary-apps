@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "moved-task-new-working-copy",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task you move before it runs works in its new repository",
+      "body": "When a task's start failed and the task then moved to another repository or project, its next start could go on in the first one, and commit and push there. It now starts in a new working copy of the right repository, on this computer and on your other computers. Anything the first copy held is saved in the first repository before that copy is removed, and a folder that is not the task's own is never removed.",
+      "noPicture": "No screen changes: the task starts in the right repository.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

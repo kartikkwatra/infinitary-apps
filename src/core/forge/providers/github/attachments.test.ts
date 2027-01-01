@@ -57,7 +57,7 @@ function arrange(
 
 describe("GitHub native evidence", () => {
   // INF-155: GitHub displays the upload name as the recording's visible header.
-  it("sends verified recording bytes with numeric project identity and a short readable name", async () => {
+  it("sends verified recording bytes with the repository id and a short readable name", async () => {
     const { client, fetcher } = arrange();
     const file = attachment();
     expect(await client.destination()).toEqual(destination);

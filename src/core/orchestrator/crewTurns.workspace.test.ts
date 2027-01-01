@@ -61,6 +61,7 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
     const lints: { id?: string }[] = [];
     const captures: { id: string; taskId: string }[] = [];
     const places: { id?: string; taskId: string }[] = [];
+    const previews: { taskId: string; folder: string; samples: string }[] = [];
     const live = { begun: [] as string[], ended: [] as string[] };
     const personal = {
       workspaceDir,
@@ -114,6 +115,15 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
     const supervisor = reboot(base, base.sessions.open, {
       specs: base.specs,
       personal,
+      share: {
+        forTask: () => {
+          throw new Error("no share runs here");
+        },
+        previewPanel: (taskId) => async (input) => {
+          previews.push({ taskId, ...input });
+          return { ok: false, reason: "no window" };
+        },
+      },
       ...(extras.knowledge ? { knowledge: extras.knowledge(base.repos) } : {}),
       ...(extras.copiesOf ? { copiesOf: extras.copiesOf } : {}),
       recordSort: (input) => {
@@ -126,7 +136,18 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
       notifyOp: (wake) => base.ops.push(served(wake)),
       retryConverse: vi.fn(),
     });
-    return { ...base, supervisor, personal, workspaceDir, commits, lints, captures, places, live };
+    return {
+      ...base,
+      supervisor,
+      personal,
+      workspaceDir,
+      commits,
+      lints,
+      captures,
+      places,
+      previews,
+      live,
+    };
   }
 
   it("binds a personal-ui commission to the personal workspace with no worktree, the checks, and a brief that names no delivery", async () => {
@@ -164,6 +185,10 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
     expect(await spec?.onLintPanel?.({})).toBe("tokyo-clock: No findings.");
     await spec?.onCapturePanel?.({ id: "tokyo-clock" });
     expect(h.captures).toEqual([{ id: "tokyo-clock", taskId }]);
+    // The approved plan has a picture for every shared panel, one shared by the task that built it among them.
+    const copy = { folder: "/copy/tokyo-clock", samples: "/copy/samples.json" };
+    await spec?.onPreviewPanel?.(copy);
+    expect(h.previews).toEqual([{ taskId, ...copy }]);
     // INF-607: the version goes on the captain's rail, and the window's
     // answer is the crewmate's and the timeline's, never the feed's.
     const placed = await spec?.onPlacePanel?.({ id: "tokyo-clock" });

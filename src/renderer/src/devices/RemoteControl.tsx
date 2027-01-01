@@ -32,7 +32,7 @@ export function useCatchUp(mac: ViewMac | null): CatchUp | null {
 
 /**
  * At the top bar's left: the other computer's name after its dot, with
- * "· catching up", "· read only" or that it is out of reach while this
+ * "catching up", "read only" or that it is out of reach while this
  * window is not simply live. The dot's words - "Controlling MacBook Pro", or
  * that it is out of reach - say what the short line leaves out, and the
  * whole name when the line cuts it, on rest and focus (docs/keyboard.md,

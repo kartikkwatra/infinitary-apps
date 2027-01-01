@@ -15,7 +15,7 @@ export function ActivityFeed({events=[],max,style}){
         {shown.map((e,i)=><div key={i} data-activity-kind={e.kind} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 48px",columnGap:12,opacity:0.3+0.7*(shown.length===1?1:i/(shown.length-1)),transition:"opacity 0.3s"}}>
           <span style={{fontSize:"var(--text-sm)",color:"var(--fg-2)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{e.text}</span>
           <span style={{display:"flex",flexDirection:"column",alignItems:"flex-end",fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",lineHeight:"var(--leading-body)",textAlign:"right"}}>
-            <span style={{color:feedKind[e.kind]||"var(--fg-3)",letterSpacing:"0.09em"}}>{String(e.kind).toUpperCase()}</span>
+            <span style={{color:feedKind[e.kind]||"var(--fg-3)"}}>{String(e.kind).charAt(0).toUpperCase()+String(e.kind).slice(1)}</span>
             <span style={{color:"var(--fg-3)"}}>{fmtAge(e.time)}</span>
           </span>
         </div>)}

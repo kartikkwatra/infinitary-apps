@@ -1,5 +1,5 @@
 import type { ThisMac } from "@shared/devices";
-import type { SettingsShow } from "@shared/showActions";
+import type { SettingsShow } from "@shared/settingsShow";
 import { showsSection } from "../../devices/viewWords";
 import { landingOf } from "../../settings/settingsLanding";
 import { pluginHost } from "../host";

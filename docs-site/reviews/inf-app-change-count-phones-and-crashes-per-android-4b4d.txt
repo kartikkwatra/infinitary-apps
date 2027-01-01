@@ -1,0 +1,11 @@
+reviewed es/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8
+reviewed fr/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8
+reviewed ko/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8
+reviewed de/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8
+reviewed pt-br/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8
+reviewed vi/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8
+reviewed ja/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8
+reviewed ar/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8
+reviewed zh-hant/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8
+reviewed ru/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8
+reviewed zh-hans/what-leaves-your-computer.md #diagnostics-the-one-switch-that-sends-to-us read=08696a8165104e14 lines=8e7cf583,7312e7a8

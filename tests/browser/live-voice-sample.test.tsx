@@ -13,7 +13,7 @@ import { userEvent } from "vitest/browser";
 import { useShellStore } from "../../src/renderer/src/app/store";
 import { LiveVoiceGroup } from "../../src/renderer/src/settings/LiveVoiceGroup";
 import { type FakeBridge, fakeBridge } from "./bridge";
-import { afterNextFrame, shown } from "./devicesTab";
+import { afterNextFrame, button, shown } from "./devicesTab";
 import { freshHome } from "./freshHome";
 
 /**
@@ -121,7 +121,7 @@ const render = (drawn: LiveVoiceView, sample?: LiveVoiceSample) => {
   useShellStore.setState({ callsShown: true, accountArrival: null });
   flushSync(() => root.render(<LiveVoiceGroup />));
 };
-const button = () => shown("[data-live-voice-hear]") as Promise<HTMLButtonElement>;
+const hearIt = () => shown("[data-live-voice-hear]") as Promise<HTMLButtonElement>;
 const state = () =>
   document.querySelector("[data-live-voice-hear]")?.getAttribute("data-live-voice-hear");
 const line = () => document.querySelector("[data-live-voice-heard]")?.textContent;
@@ -142,7 +142,7 @@ afterEach(() => {
 
 test("plays the picked voice's sample from the keyboard, right after Voice, and is Stop while it plays", async () => {
   render(view(), HEARD);
-  const hear = await button();
+  const hear = await hearIt();
   expect(hear.textContent).toBe(m.settingsLiveVoiceHear());
   (await shown("[data-live-voice-speaker]")).focus();
   await userEvent.keyboard("{Tab}");
@@ -175,7 +175,7 @@ test("says it is asking, and takes no second press until the voice answers", asy
         answer = resolve;
       }),
   );
-  const hear = await button();
+  const hear = await hearIt();
   hear.click();
   await expect
     .poll(line)
@@ -191,7 +191,7 @@ test("says it is asking, and takes no second press until the voice answers", asy
 test("shows a source's approval screen before anything is asked of it, and asks nothing when it is closed", async () => {
   render(view({ approved: false }), HEARD);
   bridge.answer("inf:settings:live-voice:set", view());
-  (await button()).click();
+  (await hearIt()).click();
   await shown('[role="dialog"]');
   expect(asked()).toEqual([]);
   await userEvent.keyboard("{Escape}");
@@ -200,11 +200,9 @@ test("shows a source's approval screen before anything is asked of it, and asks 
   expect(bridge.requests("inf:settings:live-voice:set")).toEqual([]);
   expect(line()).toBe("");
 
-  (await button()).click();
+  (await hearIt()).click();
   const dialog = await shown('[role="dialog"]');
-  [...dialog.querySelectorAll("button")]
-    .find((act) => act.textContent === m.settingsLiveVoiceTurnOn())
-    ?.click();
+  button(dialog, m.settingsLiveVoiceTurnOn()).click();
   await expect.poll(state).toBe("playing");
   expect(bridge.requests("inf:settings:live-voice:set")).toEqual([
     [{ pick: PICK, approve: LIVE_VOICE_APPROVAL_VERSION }],
@@ -225,7 +223,7 @@ test("says in one line why no sample played", async () => {
     [{ outcome: "unreachable", reason: "no-account" }, m.settingsLiveVoiceHearNoAccount({ model })],
   ];
   render(view());
-  const hear = await button();
+  const hear = await hearIt();
   for (const [sample, words] of lines) {
     bridge.answer("inf:live-voice:sample", sample);
     hear.click();
@@ -239,7 +237,7 @@ test("says in one line why no sample played", async () => {
 test("stops a sample when another pace is chosen, so what plays is always the choice shown", async () => {
   render(view(), HEARD);
   bridge.answer("inf:settings:live-voice:style", view({ pace: "slower" }));
-  (await button()).click();
+  (await hearIt()).click();
   await expect.poll(state).toBe("playing");
   document
     .querySelector<HTMLInputElement>('input[name="live-voice-pace"][value="slower"]')

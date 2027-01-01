@@ -13,9 +13,9 @@ function seams(overrides: Partial<ResetCommandSeams> = {}) {
   const steps: string[] = [];
   const base: ResetCommandSeams = {
     canConfirm: async () => true,
-    holdFolder: () => {
+    holdFolder: async () => {
       steps.push("hold");
-      return true;
+      return "held";
     },
     releaseFolder: () => steps.push("release"),
     reset: async (): Promise<ResetAnswer> => {
@@ -60,7 +60,7 @@ describe("the reset command", () => {
   it("asks nothing of the system while Infinitary runs on the folder", async () => {
     let asked = false;
     const { seams: s } = seams({
-      holdFolder: () => false,
+      holdFolder: async () => "running",
       canConfirm: async () => {
         asked = true;
         return true;
@@ -73,9 +73,22 @@ describe("the reset command", () => {
   });
 
   it("wipes nothing while Infinitary runs on the folder", async () => {
-    const { steps, seams: s } = seams({ holdFolder: () => false });
+    const { steps, seams: s } = seams({ holdFolder: async () => "running" });
     expect(await answerResetCommand([], s)).toMatchObject({
       error: `${m.resetCommandRunning()}\n`,
+    });
+    expect(steps).toEqual([]);
+  });
+
+  // INF-19546 point 5, for outside issue #2897: a lock that failed is not Infinitary running.
+  it("says why nothing could hold the folder, and wipes nothing", async () => {
+    const { steps, seams: s } = seams({
+      holdFolder: async () => ({ cannot: "/srv/tmp could not be written." }),
+    });
+    expect(await answerResetCommand([], s)).toEqual({
+      code: 1,
+      out: "",
+      error: "/srv/tmp could not be written.\n",
     });
     expect(steps).toEqual([]);
   });

@@ -1,0 +1,36 @@
+{
+  "entries": [
+    {
+      "id": "allow-menu",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Choose how far an Allow reaches from one button",
+      "body": "Approval cards for secrets, integrations, GitHub and GitLab changes and spending limits now have one Allow button with an arrow beside it, not a button for each kind of yes. Its menu lists each yes from the narrowest to the widest, with what it covers and when it ends. A pick changes the button and starts nothing until you press it. A secret's card starts on Allow for this task where it offers that. Cards also name the task that asks and say why it asks. Option-Command-2 opens the menu. The iPhone, iPad and Android apps keep separate buttons.",
+      "picture": {
+        "dark": "allow-menu-dark.webp",
+        "light": "allow-menu-light.webp",
+        "alt": "An approval card for a secret with its Allow for this task button and the open menu under it, listing each yes from the narrowest to the widest"
+      },
+      "docsSite": [
+        "cards-and-decisions",
+        "secrets",
+        "integrations"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "model-menus-grow-from-button",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Menus open from the button you press",
+      "body": "The menus that choose a model for a review or a task slid in from the far corner of the window and vanished at once when they closed. They now grow from the button you press and fade out where they stood. The first mate switcher, a panel's status details, the picture viewer's right-click menu and row menus that open upward no longer start a little off the place you press.",
+      "noPicture": "Only the movement as the menu opens and closes changed; the open menu looks the same.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

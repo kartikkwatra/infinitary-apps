@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-checks-beside-own-runs",
+      "reason": "Internal: the GitHub workflow that starts reviewed outside pull requests' checks no longer waits for the project's own runs, starts up to 40 a day instead of 20, and each such run uses at most 12 of GitHub's Macs at once. Nothing a person using the app sees changes."
+    }
+  ]
+}

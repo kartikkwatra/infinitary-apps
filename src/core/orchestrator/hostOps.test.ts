@@ -72,6 +72,7 @@ describe("the host's own operations, as HostOps runs them", () => {
     const hooks = {
       notifyOp: vi.fn(),
       retryConverse: vi.fn(),
+      interruptTurn: vi.fn(),
       moveFlagship: vi.fn(),
       declineMoveBack: vi.fn(),
       tryAgain: vi.fn(),
@@ -112,6 +113,7 @@ describe("the host's own operations, as HostOps runs them", () => {
     click("c-try", { kind: "host", op: "try-again", arg: "acct-claude" });
     click("c-ask", { kind: "host", op: "ask-again", arg: "abc12345" });
     click("c-retry", { kind: "host", op: "retry-firstmate" });
+    click("c-interrupt", { kind: "host", op: "interrupt-firstmate", arg: "turn-1" });
     click("c-defer", { kind: "host", op: "defer-required-action", arg: "t-later" });
     expect(hooks.moveFlagship).toHaveBeenCalledWith("xai");
     expect(hooks.declineMoveBack).toHaveBeenCalledTimes(1);
@@ -121,6 +123,7 @@ describe("the host's own operations, as HostOps runs them", () => {
     expect(hooks.tryAgain).toHaveBeenCalledWith("acct-claude");
     expect(hooks.askAgain).toHaveBeenCalledWith("abc12345");
     expect(hooks.retryConverse).toHaveBeenCalledTimes(1);
+    expect(hooks.interruptTurn).toHaveBeenCalledWith("turn-1");
     expect(deferred).toHaveBeenCalledWith("t-later");
 
     expect(click("c-restore", { kind: "host", op: "restore-account", arg: "acct-codex" })).toEqual({

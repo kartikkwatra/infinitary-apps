@@ -43,10 +43,11 @@ describe("local cost reporting respects existing reporting choices", () => {
       }),
     ).toBe(false);
   });
-  it("preserves explicitly configured reporting and opt-outs in the host environment", () => {
+  it("preserves explicitly configured reporting in the host environment, and takes no privacy choice for one", () => {
     expect(hasClaudeReporting({ OTEL_LOGS_EXPORTER: "none" })).toBe(true);
     expect(hasClaudeReporting({ ANT_OTEL_LOGS_EXPORTER: "otlp" })).toBe(true);
-    expect(hasClaudeReporting({ CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" })).toBe(true);
+    // The person keeps live Spend: Claude's client still reports to a collector on this computer.
+    expect(hasClaudeReporting({ CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" })).toBe(false);
     expect(hasClaudeReporting({ PATH: "/usr/bin" })).toBe(false);
   });
 });
@@ -83,7 +84,7 @@ describe("the host Claude work is reported to", () => {
     });
     expect(
       await claudeReportingHost(
-        { CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" },
+        { BETA_TRACING_ENDPOINT: "https://traces.example.com" },
         deps(false, MANAGED),
       ),
     ).toEqual({ host: "managed-collector.example.com:4317" });
@@ -94,7 +95,10 @@ describe("the host Claude work is reported to", () => {
       await claudeReportingHost({}, deps(false, { env: { CLAUDE_CODE_ENABLE_TELEMETRY: "0" } })),
     ).toEqual({ host: null });
     expect(
-      await claudeReportingHost({ CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" }, deps(true)),
+      await claudeReportingHost(
+        { BETA_TRACING_ENDPOINT: "https://traces.example.com" },
+        deps(true),
+      ),
     ).toEqual({ host: null });
   });
 });

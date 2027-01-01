@@ -13,6 +13,10 @@ export const START_DIRECTION_REFUSED = "Not updated: merging by itself was not s
 // i18n-exempt: a refusal served to the first mate, never shown to a person
 export const START_DIRECTION_STARTED = `${START_DIRECTION_REFUSED} A standing direction sets it only before the task starts; once started, only the captain's own words for this task do, and the app reads the directions at the merge offer.`;
 
+/** How `update_task` refuses autonomy on from a direction where the captain's press on the plan said to ask. */
+// i18n-exempt: a refusal served to the first mate, never shown to a person
+export const PRESS_ASKS_FIRST = `${START_DIRECTION_REFUSED} The captain set this plan's builds to ask before merging as they approved it, and their press outranks a standing direction; only their own words for this task change it.`;
+
 /** How `spawn_crewmate` refuses autonomy_ask from a direction it cannot take. */
 // i18n-exempt: a refusal served to the first mate, never shown to a person
 export const START_DIRECTION_NOT_SPAWNED = "Nothing spawned: merging by itself was not set.";

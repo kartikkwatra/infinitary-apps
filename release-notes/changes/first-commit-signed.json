@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "first-commit-signed",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A new project's first commit is signed when your git signs",
+      "body": "When your git is set to sign commits, the first commit Infinitary writes in a new or empty project is now yours and signed with your own key. Before, it went in unsigned under Infinitary's name and nothing said so. If your signing program asks for a passphrase or a touch, you have 60 seconds to answer it. When the commit cannot be signed, the project is still added, its first commit is unsigned under Infinitary's name, and Activity says why.",
+      "noPicture": "The change is in what git writes and in a line of Activity's words; no view looks different.",
+      "noDocsSite": "No page covers signed commits.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

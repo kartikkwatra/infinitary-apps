@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "gmail-sends-as-approved",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "An email your crew sends goes out only as you approved it",
+      "body": "Google's Gmail server for AI agents can turn a website's name in an email into a long redirect link, so an approved email could reach someone with other words. Now the name goes out as a link with your words, and the approval card says that a click on it opens a Google notice page first. After your yes, Infinitary saves the email as a draft, reads back what Gmail kept, and sends it only if its reader gets the words you approved. If not, nothing is sent: the task says which words changed and where the draft is, and you correct it in Gmail and send it from there.",
+      "picture": {
+        "dark": "gmail-sends-as-approved-dark.webp",
+        "light": "gmail-sends-as-approved-light.webp",
+        "alt": "The card asking to allow Send a message on Google, with a Links row: A click on a link in this email opens a Google notice page first. That page leads to the address you see here."
+      },
+      "docsSite": [
+        "integrations"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

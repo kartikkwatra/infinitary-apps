@@ -1,0 +1,7 @@
+# A hook that names a file by a path from the folder it runs in
+# (docs/hooks.md, "A hook with args"), each case started for real: only
+# Windows parts folders at a backslash and has a current folder for each
+# drive. It writes only throwaway folders under the runner account's
+# temporary folder.
+name: Run a hook's args that name project files
+test: src/core/hooks/hookArgsWindows.bounded.test.ts

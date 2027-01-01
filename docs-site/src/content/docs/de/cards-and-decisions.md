@@ -32,8 +32,8 @@ Sein Projektteil, `WEB`, ist heller als seine Nummer, damit du auf einen Blick s
 Zeig auf den Projektteil oder geh mit Tab zu ihm, um den Namen des Projekts zu sehen, wie viele seiner Aufgaben auf dich warten, gerade arbeiten oder untätig sind, und seine Repositorys, wenn es mehr als eins hat.
 Zeig auf die Nummer, um die Zusammenfassung der Aufgabe zu sehen.
 Ein Klick auf einen der beiden Teile oder Enter darauf öffnet die Aufgabe.
-Ein Aufgabenschlüssel in den Worten einer Karte, in ihrem Verlauf oder im Bereich Aktivität teilt sich genauso, und seine Teile funktionieren genauso.
-Eine Karte, die dein erster Offizier schreibt, nennt in ihrer obersten Zeile keine Aufgabe. Stattdessen nennt sie die Projekte der Aufgaben, auf die sie wirkt oder die sie erwähnt, etwa `APP · WEB · first mate`, und eine Zahl wie `+1` für die Projekte nach den ersten beiden.
+Ein Aufgabenschlüssel in den Worten einer Karte, in ihrem Verlauf, in den Worten der Unterhaltung oder im Bereich Aktivität teilt sich genauso, und seine Teile funktionieren genauso.
+Eine Karte, die dein erster Offizier schreibt, nennt in ihrer obersten Zeile keine Aufgabe. Stattdessen nennt sie die Projekte der Aufgaben, auf die sie wirkt oder die sie erwähnt, etwa `APP WEB first mate`, und eine Zahl wie `+1` für die Projekte nach den ersten beiden.
 Zeig auf ein Projekt oder geh mit Tab zu ihm, um seine Zusammenfassung zu sehen; ein Klick darauf öffnet die Aufgabe aus diesem Projekt.
 
 ## Die Liste {#the-list}
@@ -78,6 +78,7 @@ Die meisten Entscheidungen haben außerdem eine dezente Schaltfläche **Ablehnen
 
 Drück eine Schaltfläche, um zu wählen.
 ⌘1 (Ctrl+1 unter Linux und Windows) drückt die Hauptschaltfläche, und ⌘2 bis ⌘4 die anderen.
+Halte den Zeiger auf eine Schaltfläche oder geh mit Tab zu ihr, um zu lesen, was sie startet und was wartet.
 
 Manche Karten stellen in ihrem Text mehr als eine Frage, jeweils neben dem Teil, auf den sich die Frage bezieht.
 Wähl für jede eine Antwort und drück dann eine Schaltfläche, um alle zusammen zu senden.
@@ -132,6 +133,15 @@ Die Karte verlässt „Wartet auf dich“, und dieselbe Karte kommt zu diesem Ze
 Deine Auswahl und alles, was du getippt hast, kommen mit ihr zurück.
 Hattest du sie gesehen, bleibt sie vor dir, markiert mit „Durch deine Antwort verschoben bis 16:30“ oder dem, was sie zurückbringt, und einem **Schließen**.
 
+Wenn der Verfasser eine Karte zurückzieht oder ihre Arbeit endet, bevor du geantwortet hast, bleibt erhalten, was du darauf ausgewählt oder getippt hast, auch nach einem Neustart.
+Die Karte sagt, wie viele Auswahlen nicht gesendet sind, und zeigt **Meine Antworten senden** neben **Schließen**.
+**Meine Antworten senden** schickt sie dem Verfasser als eine Antwort; **Schließen** löscht die nicht gesendeten Auswahlen und sendet, was du getippt hast, als Antwort.
+Du kannst eine solche Karte mit allem darauf beiseitelegen, und eine, die du schon beiseitegelegt hattest, bleibt dort und ist als beendet markiert.
+
+Stellt der Verfasser dieselbe Frage mit denselben Antworten auf einer neuen Karte, während die beendete noch da ist, beginnt die neue Karte mit deiner früheren Auswahl.
+Sie sagt, wie viele Auswahlen übernommen wurden, und **Löschen** entfernt sie.
+Der Verfasser erfährt davon nichts, und nichts wird gesendet, bis du eine Schaltfläche der Karte drückst oder eine Antwort sendest.
+
 ## Auf einen Teil einer Karte zeigen {#pointing-at-part-of-a-card}
 
 Um zu sagen, um welchen Teil einer Karte es dir geht, zeig darauf.
@@ -151,7 +161,7 @@ Mit anderen Tasten suchst du in den Befehlen nach **Cursor in der Karte bewegen*
 Auf einer Entscheidungskarte springst du mit `{` und `}` unter Vim oder Tmux (oder **Nächste Frage** und **Vorherige Frage** mit anderen Tasten) zwischen Fragen und nach der letzten auf die unteren Schaltflächen; Leertaste wählt eine Option, Eingabetaste wählt eine Einzeloption und geht zur nächsten Frage, `1` bis `9` wählen nach Nummer, und `i` oder Eingabetaste öffnen ein Textfeld, aus dem Escape zurück zum Cursor führt.
 Vom Cursor aus startet Umschalt mit einem Pfeil (oder `v` unter Vim oder Tmux) die Wortauswahl, Bewegungstasten erweitern sie (`o` tauscht die Enden unter Vim oder Tmux), und Eingabetaste schreibt eine Notiz, `y` kopiert und `V` (Umschalt+V) unter Vim oder Tmux zeigt auf den ganzen Teil.
 Escape kehrt aus der Auswahl zum Cursor zurück und ein zweites Escape blendet den Cursor aus; nachdem du eine Notiz eingereiht hast, kehrt der Cursor an das Ende dieser Worte zurück.
-Ein Streifen unten im Fenster nennt die aktiven Tasten jedes Modus.
+Ein Streifen unten im Fenster nennt die aktiven Tasten jedes Modus; in einem Fenster in Laptopgröße steht er stattdessen direkt über dem Nachrichtenfeld, damit er nie verdeckt, was du schreibst.
 
 Jede Notiz wartet im Verlauf, mit **Nicht gesendet** gekennzeichnet, mit **Bearbeiten** und **Entfernen**.
 **Zeigen auf** schaltet sich nach jeder Notiz aus, drück es also für den nächsten Teil noch einmal.
@@ -159,6 +169,7 @@ Warten zwei Notizen, zeigt **Chat** **2 Notizen senden** und sendet sie zusammen
 Der Verfasser der Karte liest jede Notiz mit dem Teil, auf den sie zeigt, und mit ihrer Stelle in Worten: die Option oder Zeile mit den gewählten Wörtern, die Frage oder Überschrift darüber und auf der Karte einer Automatisierung die Aufgabe, in deren Zeile sie stehen.
 So erreicht eine Notiz auf einem Wort, das die Karte oft sagt, trotzdem die eine Frage, die du meinst.
 Dein erster Offizier gibt eine Notiz nur an die Aufgabe oder den Punkt weiter, den diese Stelle nennt; kann die Stelle mehrere meinen, fragt er dich im Verlauf der Karte, welchen du meinst, bevor er die Notiz weitergibt.
+Er kann eine Notiz später wieder nachschlagen, mit der Stelle, an der du sie geschrieben hast, auch eine, die du mit einer Schaltfläche der Karte gesendet hast.
 
 ### Auf ein Bild zeigen {#pointing-at-a-picture}
 
@@ -190,6 +201,14 @@ Um eine Karte zurückzuholen, klick in „Aufgaben“ auf ihre Aufgabe.
 Dein erster Offizier legt eine Karte nur beiseite, wenn du ihn darum bittest, und kann eine Karte oder alle Karten zurückholen.
 Du kannst die Karte mit deinen eigenen Worten nennen, auch eine geschlossene, die dann nur zum Lesen zurückkommt; passen deine Worte zu mehr als einer Karte, fragt er, welche du meinst.
 Eine Karte, die in der Karte einer Automatisierung gezeigt wird, bewegt sich mit dieser Karte.
+
+## Eine lange Karte lesen {#reading-a-long-card}
+
+Eine Karte wächst mit dem Platz in deinem Fenster, und ein Fenster in Laptopgröße gibt ihr fast alles zwischen der oberen Leiste und dem Nachrichtenfeld.
+Scrolle eine längere Karte, um weiterzulesen: Ihr Titel wandert mit den Worten nach oben, sodass mehr davon hineinpasst.
+Sobald der Titel außer Sicht ist, steht sein Name in der obersten Zeile der Karte; drücke auf den Namen, um wieder nach oben zu kommen.
+Die Schaltflächen und das Feld für deine Worte bleiben an ihrem Platz.
+Auf einer Merge-Karte, die zu lang für das Fenster ist, stehen die Fakten bei den Schaltflächen in einer Zeile, mit gekürztem Namen der Änderung; zeige auf den Namen oder gehe mit Tab zu ihm, um ihn ganz zu lesen.
 
 ## Eine Karte maximieren {#maximizing-a-card}
 
@@ -256,6 +275,8 @@ Solange es läuft, zeigt die Zeile, was an ist und wie lange schon, mit **Stoppe
 Ist die Zeile nicht zu sehen, zeigt es die obere Leiste, mit einer Taste zum Stoppen.
 
 Es geht aus, wenn du **Stoppen** wählst, wenn du die Karte schließt, beiseitelegst oder zu einer anderen wechselst, wenn du die Einstellungen öffnest, wenn das Fenster ausgeblendet ist und wenn dein Computer gesperrt wird oder in den Ruhezustand geht.
+Auf deinem iPhone, iPad oder Android-Telefon geht es auch aus, wenn du die App verlässt, das Telefon sperrst oder angerufen wirst.
+Auf einem Android-Telefon, das auf lautlos oder Vibration gestellt ist, geht es bei einem Telefonanruf erst aus, wenn du ihn annimmst.
 Es geht nie von selbst wieder an: Beim nächsten Mal fragt die Karte erneut.
 Ein Anruf mit deinem ersten Offizier oder das Diktat nimmt der Karte das Mikrofon, und danach bietet die Zeile an, es wieder einzuschalten.
 
@@ -267,7 +288,8 @@ Dieselbe Frage kann erscheinen, wenn du einer Website im [Browser der Crew](/de/
 Dieses Ja gilt für jedes Programm, das Infinitary startet. Deshalb beendet Infinitary ein Programm eines Crewmitglieds, das Kamera oder Mikrofon öffnet, und nennt es in der Aktivität der Aufgabe.
 Das geschieht kurz nach dem Öffnen, nicht davor, und nur in einem Administratorkonto.
 
-Eine Karte auf deinem Telefon, eine Karte in einem Browser, eine frühere Karte und eine als Link geteilte Karte können keines von beiden verwenden.
+Beim ersten Mal fragt auch dein Telefon, ob Infinitary sie verwenden darf.
+Eine Karte in einem Browser, eine frühere Karte und eine als Link geteilte Karte können keines von beiden verwenden.
 
 ## Eine Karte teilen {#sharing-a-card}
 
@@ -314,14 +336,42 @@ Deckt ihr Eintrag die angebotene Version schon ab, fragt **Sorgfältig prüfen**
 **Die Schaltflächen.**
 **Pull Request zusammenführen** führt ihn zusammen, **Sorgfältig prüfen** bittet zuerst um ein unabhängiges Review, und **Verwerfen** bittet um Bestätigung, bevor die Aufgabe ohne Zusammenführen endet.
 Deine Arbeit bleibt gespeichert.
-**Sorgfältig prüfen** erscheint auch in einem Projekt, das von selbst zusammenführt, wenn das Crewmitglied dir diese Zusammenführung nach einer deiner Vorgaben überlässt.
+**Sorgfältig prüfen** erscheint auch in einem Projekt, das von selbst zusammenführt, sobald eine Zusammenführung auf deinen Klick wartet, etwa wenn eine deiner Vorgaben sie dir überlässt oder Infinitary nicht erkennen kann, was deine Vorgaben dazu sagen.
+Führt Infinitary die Änderung danach selbst zusammen, verschwinden die Schaltflächen der Karte.
 Wenn der Host des Projekts noch das Review einer Person braucht, heißt die Schaltfläche **Zusammenführen, sobald genehmigt**: Dein Klick bleibt bestehen, die Aufgabe wartet auf die genannten Reviewer, und die Änderung wird zusammengeführt, sobald sie zustimmen. Wenn GitHub deiner Anmeldung erlaubt, ohne das Review zusammenzuführen, bleibt die Schaltfläche **Pull Request zusammenführen**, die Zeile **Genehmigung** sagt, dass deine Anmeldung ohne sie zusammenführen darf, und dein Klick führt sofort zusammen.
 Wenn das Zusammenführen in einem Projekt ein Review braucht, öffnet sich sein Pull Request als Entwurf, und die Schaltfläche lautet **Zum Review senden**: Dein Klick markiert ihn als bereit für die Reviewer, die die Karte nennt, oder die Karte sagt, wer zustimmen darf, wenn der Host niemanden fragt, und die Änderung wird zusammengeführt, sobald sie genehmigt ist.
+Das gilt auch, wenn der Host des Projekts keine Genehmigung verlangt; **Ohne Genehmigung zusammenführen** daneben führt sofort zusammen, für alle, die allein arbeiten.
 Unter [Deine erste Aufgabe](/de/your-first-task/) steht, was jede Schaltfläche tut, während die Überprüfungen laufen oder nachdem sie fehlgeschlagen sind.
 
 Besteht der Pull Request der Aufgabe bereits als Entwurf, markiert **Nur zum Review senden** ihn als bereit, ohne das Zusammenführen zu genehmigen. Das gilt auch, wenn Überprüfungen Entwürfe überspringen.
 Auch nach einem weiteren Push wartet dieser Pull Request darauf, dass du die aktuelle Version per Klick zum Zusammenführen freigibst.
 Nennst du in einer Antwort eine Person für das Review, wird sie angefragt. Der Entwurf bleibt ein Entwurf.
+
+## Die Erlaubnis wählen {#choose-which-yes}
+
+Wenn sich eine Anfrage unterschiedlich lange erlauben lässt, etwa nur dieses Mal oder für den Rest einer Aufgabe, hat ihre Karte einen einzigen Knopf zum **Erlauben** mit einem kleinen Pfeil.
+Der Pfeil öffnet ein Menü der Möglichkeiten, die kürzeste zuerst, jede mit dem, was sie abdeckt und wann sie endet.
+Deine Wahl ändert die Worte auf dem Knopf und die Zeile über den Knöpfen und startet nichts, bis du den Knopf drückst.
+Sie gilt nur auf dieser Karte, und deine anderen Fenster zeigen sie auch.
+Drück Entf auf dem Pfeil, um zu der Wahl zurückzukehren, mit der die Karte kam.
+In den Apps für iPhone, iPad und Android ist jede Möglichkeit ein eigener Knopf.
+
+## Einstellungen beim Freigeben eines Plans wählen {#choose-settings-as-you-approve-a-plan}
+
+Wenn ein Plan die Aufgaben nennt, die seine Freigabe startet, hat sein Hauptknopf neben den Worten einen kleinen Pfeil, der ein Menü mit Einstellungen für diese Aufgaben öffnet.
+Es beginnt bei **Übliche Einstellungen**: Drück den Knopf, ohne das Menü zu öffnen, und die Aufgaben starten wie immer.
+
+- **Computer** wählt, wo sie laufen, wenn du mehr als einen Computer für das Projekt hast.
+- **Start** hält sie bis zu einer Uhrzeit zurück, die du festlegst, dem nächsten Mal, wenn deine Uhr sie zeigt. Eine Aufgabe, die auch auf andere Arbeit wartet, startet zum späteren der beiden Zeitpunkte.
+- **Modell** wählt das Modell, auf dem sie laufen.
+- **Priorität** stellt sie vor oder hinter deine anderen Aufgaben.
+- **Zusammenführen** ist **Führt selbst zusammen**, sobald die Prüfungen einer Aufgabe bestanden sind, oder **Fragt vorher**, auch wo eine deiner Regeln das Zusammenführen erlauben würde.
+
+Was du wählst, steht in einer Zeile über den Knöpfen und startet nichts, bis du den Knopf drückst.
+Es gilt nur für diese Karte, und deine anderen Fenster zeigen es auch.
+Was du für eine Aufgabe schreibst, hat für diese Aufgabe Vorrang.
+Wähl **Übliche Einstellungen** oder drück Entf auf dem Pfeil, um alles zu löschen, was du gewählt hast.
+In den Apps für iPhone, iPad und Android hat der Knopf keinen Pfeil und gibt mit den üblichen Einstellungen frei.
 
 ## Einen Plan kritisieren lassen {#critique-a-plan}
 
@@ -330,7 +380,9 @@ Drück ihn, damit ein unabhängiger Prüfer den Plan liest, bevor du ihn freigib
 Nichts wird freigegeben oder geschlossen.
 Die Karte verlässt deinen Stapel sofort, und die nächste Karte kommt nach oben; ihr Verlauf und der Feed sagen, dass die Kritik begonnen hat, und die Zeile des Planers sagt, welches Modell den Plan liest.
 Die Karte kommt zurück, sobald die Kritik da ist und der Planer darauf geantwortet hat, oder sofort, wenn die Kritik nicht laufen konnte; du kannst sie trotzdem vorher öffnen, aus der Zeile oder dem Verlauf ihrer Aufgabe, aus der Befehlssuche, von einem Handy, in einem Anruf oder mit einer Bitte an deinen ersten Offizier, und freigeben.
-Eine Kritik-Zeile am Ende der Karte, direkt über ihren Knöpfen, sagt, wie es um die Kritik steht: Sie zählt die Befunde nach Ernst, und der Planer überarbeitet dieselbe Karte: Er ändert den Plan, wo er zustimmt, fragt dich, wo nur deine Wahl entscheidet, und nimmt die Befunde zusammengeklappt in die Karte auf.
+Der Planer überarbeitet dieselbe Karte: Er ändert den Plan, wo er zustimmt, fragt dich, wo nur deine Wahl entscheidet, und nimmt zusammengeklappt in die Karte auf, was er aus jedem Befund gemacht hat.
+Die Karte beginnt dann mit dem, was die Kritik gefunden hat: wie viele Probleme ernst und wie viele erwähnenswert sind, jedes in einem Satz, und ob der Plan seitdem überarbeitet wurde.
+Was der Prüfer stattdessen tun würde, ist darunter zusammengeklappt, und alles bleibt auf jeder späteren Fassung der Karte, bis du erneut auf „Kritik“ drückst.
 Nachdem sich der Plan geändert hat, heißt der Knopf **Erneut kritisieren**.
 Automatisch entscheiden und Wischen drücken ihn nie.
 
@@ -344,7 +396,9 @@ Wenn ein unabhängiges Review deine Wahl braucht, hat seine Karte **Befund im Re
 Drück ihn, damit ein anderes Modell die Befunde abwägt, bevor du antwortest: Es liest die Änderung, die Karte, deine Worte und die Berichte, nie das Gespräch des Prüfers oder des Erbauers, und sagt zu jeder Frage, ob der Befund stimmt, welche Option es wählen würde und ob eine bessere fehlt.
 Nichts wird beantwortet oder geschlossen.
 Die Karte verlässt deinen Stapel und kommt zurück, sobald der Prüfer auf den Rat geantwortet hat, oder sofort, wenn die Beratung nicht laufen konnte; du kannst sie auf denselben Wegen vorher öffnen wie einen Plan, der für seine Kritik weg ist.
-Der Prüfer überarbeitet dieselbe Karte: Wo er zustimmt, verschiebt er seine Empfehlung, ergänzt eine Option oder zieht einen Befund zurück, wo nicht, sagt er warum, und er nimmt den Rat zusammengeklappt in die Karte auf.
+Der Prüfer überarbeitet dieselbe Karte: Wo er zustimmt, verschiebt er seine Empfehlung, ergänzt eine Option oder zieht einen Befund zurück, wo nicht, sagt er warum.
+Die Karte beginnt dann mit dem, was der Berater gesagt hat: ob er zustimmt, welche Option er wählt und warum, und was der Prüfer geändert hat.
+Die Wahl des Beraters ist auch an dieser Option markiert, und was er geprüft hat, ist eingeklappt.
 Ist das Review schon geschlossen, zeigt die Karte den Rat so, wie er gegeben wurde.
 Nachdem sich die Karte geändert hat, heißt der Knopf **Erneut beraten**.
 Automatisch entscheiden und Wischen drücken ihn nie.
@@ -384,9 +438,10 @@ Dein Terminal zeigt den Befehl noch einmal und führt ihn erst aus, wenn du Retu
 Wie er endete, kommt mit dem Ende seiner Ausgabe in den Verlauf der Karte zurück, und ein Schritt, der mit dem Erfolg seines Befehls erledigt ist, wird von selbst erledigt.
 Nennt der Schritt den Mac oder Linux-Computer deines ersten Offiziers, kannst du auch in einem Fenster auf einem anderen Computer **Über SSH ausführen** wählen.
 Prüfe Computer, Konto und Befehl, gib bei Bedarf das Administratorpasswort ein und wähle **Befehl ausführen**.
-Nur sudo erhält das Passwort, weder der Befehl noch dein erster Offizier.
+Nur die Anmeldung an diesem Computer und sudo erhalten das Passwort, weder der Befehl noch dein erster Offizier.
 Die Karte erfährt, ob der Befehl erfolgreich war, erhält aber nicht seine Ausgabe.
-Du brauchst einen SSH-Schlüssel, mit dem du dich von diesem Computer aus anmelden kannst, und auf dem Mac die „Entfernte Anmeldung“ oder unter Linux einen SSH-Server.
+Der andere Computer braucht auf dem Mac die „Entfernte Anmeldung“ oder unter Linux einen SSH-Server.
+Infinitary meldet sich mit einem SSH-Schlüssel an, den dieser Computer schon annimmt, und mit dem eingegebenen Passwort, wenn er keinen annimmt; von einem Windows-PC aus brauchst du den Schlüssel.
 Auf einem Windows-Zielcomputer, am Telefon oder ohne SSH wählst du **Kopieren** und führst den Befehl selbst aus.
 Hast du den Befehl selbst ausgeführt, wähle auf der Karte **Ich habe ihn selbst ausgeführt**, in jedem Fenster oder auf deinem Telefon, und der Schritt ist auf dein Wort hin erledigt.
 Braucht ein Crewmitglied einen solchen Schritt, bevor etwas freigegeben ist, etwa einen Bericht über die Festplatte, den nur ein Administrator ausführen kann, erscheint die eigene Karte des Schritts sofort, und die Karte des Crewmitglieds sagt, dass sie jetzt da ist.

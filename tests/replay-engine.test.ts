@@ -177,6 +177,7 @@ describe("recorded spawns in today's grouped vocabulary (P7)", () => {
         premium_ask: true,
         override_model_id: "gpt-6-astra",
         rigor_ask: "quick",
+        kind: "implement",
       },
       start_after: { after_task: "FM3K-2" },
     });
@@ -191,7 +192,7 @@ describe("recorded spawns in today's grouped vocabulary (P7)", () => {
     recordedShape(args);
     expect(args).toEqual({
       ...intent,
-      shape: { escalate_from: "FM3K-1", rigor_ask: "reviewed" },
+      shape: { escalate_from: "FM3K-1", rigor_ask: "reviewed", kind: "implement" },
       start_after: { at_time: "2026-10-01T09:00:00Z" },
     });
   });

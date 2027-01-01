@@ -76,6 +76,8 @@ export type StandIns = {
   startersUrl?: string;
   /** The public list of shared panels and runbooks (docs/personal-panels.md, "Adding a listed one"). */
   listingsUrl?: string;
+  /** The counter an add from the public list is told to (docs/sharing.md, "The add count"). */
+  addCounterUrl?: string;
   /** The pi.dev catalog every Pi runtime asks instead of pi.dev (docs/model-lists.md). */
   piCatalogUrl?: string;
   /** The connection kept to loopback at a port of its own (`tests/e2e/launch.ts`). */
@@ -149,6 +151,14 @@ export type StandIns = {
    * task channel").
    */
   taskChannelRefused?: true;
+  /**
+   * A task's working copy stays inside its container wherever its session can
+   * work there, though the runtime could share a folder
+   * (docs/worker-environments.md, "The copy inside").
+   */
+  copyInside?: true;
+  /** Answers in every cloud provider's place (docs/worker-environments.md, "Cloud sandboxes"). */
+  cloudAddress?: string | undefined;
 };
 
 const PACKAGED: StandIns = { joinsFromAnotherMac: false };
@@ -211,6 +221,7 @@ export function readStandIns(
       : {}),
     startersUrl: text(env, "STARTERS_URL"),
     listingsUrl: text(env, "LISTINGS_URL"),
+    addCounterUrl: text(env, "ADD_COUNTER_URL"),
     piCatalogUrl: text(env, "PI_CATALOG_URL"),
     ...(loopbackPort > 0 && loopbackPort < 65_536 ? { loopbackPort } : {}),
     ...(browserDoorPort > 0 && browserDoorPort < 65_536 ? { browserDoorPort } : {}),
@@ -226,6 +237,8 @@ export function readStandIns(
     publishedTap: text(env, "PUBLISHED_TAP"),
     terminalOpener: text(env, "TERMINAL_OPENER"),
     ...(settingFrom(env, "TASK_CHANNEL_REFUSED") === "1" ? { taskChannelRefused: true } : {}),
+    ...(settingFrom(env, "WORKSPACE_INSIDE") === "1" ? { copyInside: true } : {}),
+    cloudAddress: text(env, "CLOUD_SANDBOX_URL"),
     ssh: text(env, "SSH"),
     dnsSd: text(env, "DNS_SD"),
     privacyLog: text(env, "PRIVACY_LOG"),

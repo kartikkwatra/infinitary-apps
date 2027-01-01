@@ -10,6 +10,7 @@ import { automationLines } from "./automationActions";
 import { batchLines } from "./batchActions";
 import { budgetLines } from "./budgetActions";
 import { shortCommit } from "./buildIdentity";
+import { callLines } from "./callActions";
 import { cardMoveLines } from "./cardMoveActions";
 import { type AppCostLimitView, costLimitSchema, formatUsd } from "./costLimit";
 import { crewActionsLines } from "./crewActionsActions";
@@ -32,6 +33,7 @@ import { offerParts, packageRouteSaid } from "./deviceUpdateNudge";
 import { type DictationKey, type DictationSettings, dictationKeySchema } from "./dictation";
 import { FONT_SLOTS, type FontChoices, type FontSlot, fontFamilySchema } from "./fonts";
 import { hostOfAddress, kindByName } from "./forge";
+import { hostOfSignInKey } from "./forgeAccounts";
 import { signInHost } from "./forgeKinds";
 import type { ForgesView } from "./forges";
 import { handoverLines } from "./handoverActions";
@@ -108,7 +110,7 @@ export function integrationSignInValue(
   if (channel === "inf:integrations:sign-in" || channel === "inf:integrations:other-account")
     return { kind: args[0] as IntegrationKind };
   if (channel === "inf:forges:sign-in") {
-    const host = String(args[0]);
+    const host = hostOfSignInKey(String(args[0]));
     if (host === INTEGRATIONS_SIGN_IN_HOST) return { kind: "github" };
     const kind = signInHost(kindByName(host))?.serverIntegration;
     return kind ? { kind, host } : { host };
@@ -271,7 +273,7 @@ const actionLines = {
       repoId: z.string().min(1),
       changes: repoPolicyPatchSchema,
     }),
-    line: "Change costLimit (estimated dollars as {usd}, {none:true} for no limit, null to follow the app), scope (what work belongs here; null clears it), delivery, autonomy, decisionCards (who answers a crewmate's decision card there: ask, the default, waits for the captain; recommend waits with the card's recommended answers already picked; choose takes the card's default action and recommended answers at once and shows a note; set it only on the captain's exact words, never as your own suggestion; a consent or an effect always waits), mergeNotes (false shows the captain no note when work there merges with no click of theirs, true, the default, shows one; this is how to stop those notes, and a failure or anything that needs them still comes as a card), runsIn (where the crew's commands run for work that starts from now on: null, the default, is a working copy on the computer; docker, podman or container, Apple's own, gives each task a container on whichever computer runs it, which needs that runtime running there and refuses the start otherwise, and no Antigravity crewmate can work in one), rigor, requireChecks (false records that the project runs no pull request checks; true ends that record), reviewGate (true when the project's merges need a person's review: the crew's pull requests open as drafts that the captain's merge click sends for review; false opens them ready, and a reading never turns it on again), batchGap (a batched project's least minutes from one batch's start to the next; null starts one as soon as a change is approved; for one early batch, use project-batch-control's start-now instead; a held batch's repair never waits), contributorDisclosure (the line opening what the crew posts to an outside contributor; an empty string posts none; null restores the default), workingBranch (the branch new work starts from, is brought up to date with, and is offered onto; null uses the project's default branch), declared computer requirements (placementRequirements: systems, chips, tools, profile; null restores defaults), name, path (an already moved folder; its open tasks come along), or origin (the folder’s current git address, never a git configuration write). Exact captain words apply; otherwise the app asks on its exact-change card. Origin always asks. Personal workspace settings stay fixed; keys and history stay. A repository's own .infinitary/settings.json may set its scope, rigor, requireChecks and workingBranch: a value its fileSettings.settings names is refused here, so propose a change to that file instead, and fileSettings.pending is a change to it that applies only after the captain's Apply in Settings.",
+    line: "Change costLimit (estimated dollars as {usd}, {none:true} for no limit, null to follow the app), scope (what work belongs here; null clears it), delivery, autonomy, decisionCards (who answers a crewmate's decision card there: ask, the default, waits for the captain; recommend waits with the card's recommended answers already picked; choose takes the card's default action and recommended answers at once and shows a note; set it only on the captain's exact words, never as your own suggestion; a consent or an effect always waits), mergeNotes (false shows the captain no note when work there merges with no click of theirs, true, the default, shows one; this is how to stop those notes, and a failure or anything that needs them still comes as a card), runsIn (where the crew's commands run for work that starts from now on: null, the default, is a working copy on the computer; docker, podman or container, Apple's own, gives each task a container on whichever computer runs it, which needs that runtime running there and refuses the start otherwise, and no Antigravity crewmate can work in one; tart-linux or tart-macos gives each task a Linux or macOS virtual machine the same way, on a Mac with Apple silicon that has Tart, whose first one downloads its system, often tens of gigabytes; a cloud sandbox is a project-runs-on choice, never one here), rigor, requireChecks (false records that the project runs no pull request checks; true ends that record), reviewGate (true when the project's merges need a person's review: the crew's pull requests open as drafts that the captain's merge click sends for review; false opens them ready, and a reading never turns it on again), batchGap (a batched project's least minutes from one batch's start to the next; null starts one as soon as a change is approved; for one early batch, use project-batch-control's start-now instead; a held batch's repair never waits), batchBranch (what a batched project's next batch branch starts with, before the code that makes each one its own; null restores infinitary-batch/; an open batch keeps its branch; where the project's check files name the one in use, pass batchBranchRules too: add-first has a crewmate add the new name to them while batches keep the old one, use-now takes it at once, only on the captain's word, and without it the refusal names those files; the name in use ends a wait), contributorDisclosure (the line opening what the crew posts to an outside contributor; an empty string posts none; null restores the default), workingBranch (the branch new work starts from, is brought up to date with, and is offered onto; null uses the project's default branch), declared computer requirements (placementRequirements: systems, chips, tools, profile; null restores defaults), name, path (an already moved folder; its open tasks come along), or origin (the folder’s current git address, never a git configuration write). Exact captain words apply; otherwise the app asks on its exact-change card. Origin always asks. Personal workspace settings stay fixed; keys and history stay. A repository's own .infinitary/settings.json may set its scope, rigor, requireChecks and workingBranch: a value its fileSettings.settings names is refused here, so propose a change to that file instead, and fileSettings.pending is a change to it that applies only after the captain's Apply in Settings.",
     toRequest: (v) => [v.repoId, v.changes],
     readValue: (c) => ({ projects: projectSettingsRead(c as RepoView[]) }),
     done: (v) => (v.description as string | undefined) ?? repoPolicyOutcome(v.repo as RepoView),
@@ -368,7 +370,7 @@ const actionLines = {
       repoId: z.string().min(1),
       deviceId: z.string().min(1).max(64).nullable(),
     }),
-    line: `Choose where a project's tasks run when asked, such as "run website on the mini": a work computer’s name or deviceId (duplicates need IDs), null for ${HERE.this}, or automatic to choose once for each new task from fresh compatible computers with room. Its next task starts there; one already running finishes where it started. While that computer is out of reach its tasks wait and never run here instead. The personal workspace runs here.`,
+    line: `Choose where a project's tasks run when asked, such as "run website on the mini": a work computer’s name or deviceId (duplicates need IDs), null for ${HERE.this}, automatic to choose once for each new task from fresh compatible computers with room, or cloud for a cloud sandbox at a provider connected in Settings → Integrations, never one you name here, whose work no Antigravity crewmate takes. A card asks the captain's Allow before a project's code first goes to an account. Its next task starts there; one already running finishes where it started. While that computer is out of reach, or no cloud sandbox can take them, its tasks wait and never run elsewhere instead. The personal workspace runs here.`,
     toRequest: (v) => [v.repoId, v.deviceId],
     readValue: (c) => ({
       projects: (c as RepoView[]).map((repo) => ({
@@ -1023,7 +1025,13 @@ const actionLines = {
     "integrations",
     "hands",
     "The captain enters or removes an integration's key in Settings → Integrations, never in a message, a card or a task; integrations shows only whether each is kept.",
-    ["inf:integrations:secret", "inf:integrations:client", "inf:integrations:discord"],
+    [
+      "inf:integrations:secret",
+      "inf:integrations:client",
+      "inf:integrations:forget-client",
+      "inf:integrations:discord",
+      "inf:integrations:cloud",
+    ],
     "settings",
     "integration key changed",
   ),
@@ -1486,7 +1494,7 @@ const actionLines = {
     change: "inf:settings:runbooks:copy",
     current: "inf:settings:runbooks:get",
     value: z.strictObject({ id: z.string(), copyId: z.string(), name: z.string().min(1) }),
-    line: "Copy a built-in runbook into the personal workspace when asked. Choose an unused copyId and a name. The copy starts off and its path is returned in the runbooks list. Edit its files there; turning it on with runbook turns the named built-in off. To restore ours, turn the copy off and ours on.",
+    line: "Copy a built-in runbook into the personal workspace when asked. Choose an unused copyId and a name. The copy starts off and its path is returned in the runbooks list. Edit its files there: in Testing rules, Rigor levels and Commit and PR naming, crewmates that change a project read only the files whose names start with builder, so make an edit meant for them there too. Turning it on with runbook turns the named built-in off. To restore ours, turn the copy off and ours on.",
     toRequest: (v) => [v.id, v.copyId, v.name],
     readValue: (current) => ({ runbooks: runbooksForFirstmate(current as RunbookView[]) }),
     done: (v) =>
@@ -1559,6 +1567,7 @@ const actionLines = {
   ...summaryPointLines,
   ...crewActionsLines,
   ...liveVoiceStyleLines,
+  ...callLines,
   ...keptFilesLines,
   ...settingsActs,
 } as const satisfies Record<string, ActionLine>;
@@ -1630,6 +1639,13 @@ export type ActionActor =
        * own judgment.
        */
       heard?: KnowledgeDirectionHeard;
+      /** When the captain gave those words, where the record says. */
+      heardAt?: number;
+      /**
+       * Aborted once the call that asked is given up: a change still waiting
+       * its turn is then never run (`core/dispatcher/changeLines.ts`).
+       */
+      signal?: AbortSignal;
     };
 /** Settings and Firstmate share this project-change path. */
 export function isProjectChange(action: ActionName): boolean {

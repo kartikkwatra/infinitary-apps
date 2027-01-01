@@ -1,11 +1,11 @@
 import { type Card, splitMergeClosesLine } from "@shared/cards";
 import type { DecisionCards } from "@shared/decisionCards";
 import {
+  APPROVAL_ROW_LIMIT,
   type BuildRowAsk,
   type ForgeWriteAsk,
   type IntegrationAsk,
   type WebReadAsk,
-  WRITE_ASK_CAP,
 } from "@shared/writeAsk";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -15,13 +15,22 @@ import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
+  readSteers,
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { APPROVED, approved } from "../../../tests/helpers/crewHarnessGit";
+import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { REPORT_TOOL } from "../pi/crewmateTaskTools";
+import { bindTool } from "../session/tools";
+import { FROM_FIRSTMATE, InboxStore } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
+import { SUPERVISOR_STEER } from "./crewRuntime";
+import type { CrewmateSpec } from "./crewSession";
+import { messageHoldingAnswer } from "./keepsOpen";
+import type { WakeBody } from "./wakes";
 
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
@@ -120,15 +129,27 @@ const row = (ask: ForgeWriteAsk | WebReadAsk | BuildRowAsk) => (h: Harness, id: 
   h.supervisor.integrationAsks.askForge(id, ask);
 };
 
-/** A send past the approval card's cap: it waits on a later card, not up while this one is. */
+/**
+ * A send past a full approval card: it waits on a later card, not up while
+ * this one is. The rows between the first and the last are kept naming the
+ * card already, since each arrival draws every row again.
+ */
 const beyondTheCard = (h: Harness, id: string) => {
-  for (let nth = 1; nth <= WRITE_ASK_CAP + 1; nth++) {
-    const ask = integrationAsk(nth > WRITE_ASK_CAP ? "sends" : "reads", nth);
+  const raise = (nth: number, effect: IntegrationAsk["effect"]) => {
+    const ask = integrationAsk(effect, nth);
     h.tasks.delivery.keepWriteAsk(id, ask);
     h.supervisor.integrationAsks.askIntegration(id, ask);
-  }
+    return h.tasks.get(id)?.delivery?.writeAsks?.find((kept) => kept.id === ask.id)?.card;
+  };
+  const full = raise(1, "reads");
+  for (let nth = 2; nth < APPROVAL_ROW_LIMIT; nth++)
+    h.tasks.delivery.keepWriteAsk(id, { ...integrationAsk("reads", nth), card: full });
+  raise(APPROVAL_ROW_LIMIT, "reads");
+  const later = raise(APPROVAL_ROW_LIMIT + 1, "sends");
   const up = h.supervisor.cards.snapshot().filter((card) => card.author === "host");
-  if (up.length !== 1) throw new Error(`${up.length} approval cards are up, not one`);
+  if (up.length !== 1 || up[0]?.id !== full)
+    throw new Error("the full approval card is not up alone");
+  if (!later || later === full) throw new Error("the send joined the full card");
 };
 
 const putOff = async (h: Harness, taskId: string) => {
@@ -211,13 +232,35 @@ const ANSWER = {
   answering: true,
 };
 
+/** A message to the crewmate sent after its card went up. */
+type Newer = {
+  what: string;
+  /**
+   * Holds the task once its crewmate's turn has read it to the end, and before
+   * that, which is also while what that turn left for it goes on.
+   */
+  holds: { read: boolean; unread: boolean };
+  send: (h: Harness, taskId: string) => unknown;
+};
+/** What its crewmate leaves going when the turn that read the newer message ends. */
+type Left = {
+  what: string;
+  goesOn: boolean;
+  run: (h: Harness, jobs: { running: boolean }) => unknown;
+};
+/** When its crewmate reads a newer message sent while it writes the card. */
+type ReadWhen = "before the card" | "after the card";
 type Started = Awaited<ReturnType<typeof started>>;
 async function started(
   waiting: Waiting,
   given: { answer: boolean; card?: object; decisionCards?: DecisionCards },
+  newer?: Newer,
+  left?: Left,
+  readWhen?: ReadWhen,
 ) {
   const crewmate = fakeCrewmate();
-  const h = setup(crewmate);
+  const jobs = { running: false };
+  const h = setup(crewmate, { hasRunningJobs: () => jobs.running });
   // The app chooses only on a project's task (`decisionCards`).
   if (given.decisionCards) {
     seedProject(h.db, {
@@ -243,13 +286,36 @@ async function started(
   if (!waiting.noCard && !other) throw new Error(`${waiting.what} drew no card`);
   // Only a task's newest card can be its answer, and the clock stands still here.
   vi.setSystemTime(Date.now() + 1_000);
+  if (readWhen) {
+    await newer?.send(h, taskId);
+    await tick();
+    if (readWhen === "before the card") readSteers(crewmate);
+    vi.setSystemTime(Date.now() + 1_000);
+  }
   if (given.card) await h.specs[0]?.onCard?.(given.card as never);
   // Read before the turn ends, when the app's automatic choice takes the card down.
   const cardId = h.supervisor.cards
     .snapshot()
     .find((card) => card.taskId === taskId && card.id !== other)?.id as string;
+  // The app chooses as the turn ends, so what it could hold for is sent before that.
+  const send = async () => {
+    vi.setSystemTime(Date.now() + 1_000);
+    await newer?.send(h, taskId);
+    await tick();
+  };
+  if (readWhen) {
+    vi.setSystemTime(Date.now() + 1_000);
+    if (readWhen === "after the card") readSteers(crewmate);
+  } else if (given.decisionCards) await send();
+  if (given.decisionCards || readWhen) await left?.run(h, jobs);
   await endTurn(crewmate, taskId, "The cards are up.");
   await tick();
+  if (!given.decisionCards && !readWhen) await send();
+  if (!given.decisionCards && !readWhen && left) {
+    await left.run(h, jobs);
+    await endTurn(crewmate, taskId, "Read.");
+    await tick();
+  }
   return { ...h, crewmate, taskId, cardId };
 }
 
@@ -269,15 +335,18 @@ const settle = async () => {
 
 /** Where the task stands after a way ran, and what the way did: how its card ended, or whether the drop took. */
 type Outcome = { status: string | undefined; did: unknown };
-type Way = { how: string; run: (waiting: Waiting) => Promise<Outcome> };
+type Way = {
+  how: string;
+  run: (waiting: Waiting, newer?: Newer, left?: Left, readWhen?: ReadWhen) => Promise<Outcome>;
+};
 const onAnswerTask = (
   how: string,
   given: { card: object; decisionCards?: DecisionCards },
   end: (h: Started) => unknown,
 ): Way => ({
   how,
-  run: async (waiting) => {
-    const h = await started(waiting, { answer: true, ...given });
+  run: async (waiting, newer, left, readWhen) => {
+    const h = await started(waiting, { answer: true, ...given }, newer, left, readWhen);
     await end(h);
     await settle();
     return { status: h.tasks.get(h.taskId)?.status, did: h.cardStore.ending(h.cardId) };
@@ -392,7 +461,12 @@ describe("a task stays open while another card on it still asks the captain", ()
         h.supervisor.cardActions.act(card?.id as string, "merge");
         await vi.waitFor(() => expect(h.forge.merges).toEqual([APPROVED]));
         await settle();
-        expect(h.tasks.get(h.taskId)?.status).toBe(waiting.asks ? "active" : "done");
+        await vi.waitFor(() => {
+          // A task is active before its merge settles too, so one that stays open must also say it merged.
+          expect(h.tasks.get(h.taskId)).toMatchObject(
+            waiting.asks ? { status: "active", delivery: { ci: "merged" } } : { status: "done" },
+          );
+        });
       });
     });
 
@@ -420,4 +494,255 @@ describe("a task stays open while another card on it still asks the captain", ()
     expect(h.supervisor.cards.get(second)?.title).toBe(QUESTION.title);
     expect(h.tasks.get("review")?.status).toBe("done");
   });
+});
+
+const NOTE_UP: Waiting = {
+  what: "a note",
+  asks: false,
+  raise: (h) =>
+    h.specs[0]?.onCard?.({
+      id: "fyi",
+      title: "The split is measured",
+      body: "<p>Two.</p>",
+      actions: [],
+    }),
+};
+const Q2 = "Does it still hold with the network off?";
+const NEWER: readonly Newer[] = [
+  {
+    what: "the first mate's question",
+    holds: { read: false, unread: true },
+    send: (h, taskId) => h.supervisor.steer.steerCrewmate(taskId, Q2),
+  },
+  {
+    what: "the first mate's question that asks for a response",
+    holds: { read: true, unread: true },
+    send: (h, taskId) =>
+      h.supervisor.steer.steerCrewmate(taskId, Q2, "firstmate", { response: { mode: "expected" } }),
+  },
+  {
+    what: "a line typed in the Crewmate tab",
+    holds: { read: false, unread: true },
+    send: (h, taskId) => h.supervisor.steer.steerFromCrewmateTab(taskId, Q2),
+  },
+  {
+    what: "a reply under another of its cards",
+    holds: { read: false, unread: true },
+    send: (h) => {
+      const note = h.supervisor.cards
+        .snapshot()
+        .find((card) => card.title === "The split is measured");
+      h.supervisor.cardActions.replyToCard(note?.id as string, Q2);
+    },
+  },
+  {
+    what: "the app's own line",
+    holds: { read: false, unread: false },
+    send: (h, taskId) =>
+      h.supervisor.steer.steerInternal(
+        taskId,
+        { facts: { kind: "turn-resumed", stopped: "quit" } },
+        SUPERVISOR_STEER,
+      ),
+  },
+  { what: "nothing", holds: { read: false, unread: false }, send: () => undefined },
+];
+
+/**
+ * The rule, from the approved fix for outside #3305: a task never closes on an
+ * answer while a newer question to its crewmate, from the first mate or the
+ * captain, has no answer, or a response request is pending; and it closes on
+ * that answer when nothing newer waits (INF-1736).
+ *
+ * A bounded check of every message above beside every way an answer ends, on
+ * the real supervisor, unread and read by a turn that left nothing, a job or a
+ * check-back going, or sent while the answer is written and read before or after it, then of every
+ * kind of lane row at every age and state. An answer covers only what its crewmate had read by the
+ * time it was written.
+ */
+describe("a task stays open while a newer question to its crewmate has no answer", () => {
+  for (const newer of NEWER)
+    for (const { way, ending } of ANSWERS) {
+      // The turn that ends on the app's choice has read what was sent in it.
+      const held = way.how === "the app's automatic choice" ? newer.holds.read : newer.holds.unread;
+      it(`after ${newer.what}, on ${way.how}`, async () => {
+        expect(await way.run(NOTE_UP, newer)).toEqual({
+          status: held ? "active" : "done",
+          did: ending,
+        });
+      });
+    }
+
+  const LEFT: readonly Left[] = [
+    { what: "nothing", goesOn: false, run: () => undefined },
+    {
+      what: "a background job",
+      goesOn: true,
+      run: (_h, jobs) => {
+        jobs.running = true;
+      },
+    },
+    {
+      what: "a check-back",
+      goesOn: true,
+      run: (h) =>
+        bindTool(REPORT_TOOL, h.specs[0] as CrewmateSpec).run({
+          text: "The offline run is going; I look again in 20 minutes.",
+          check_back: { minutes: 20, waiting_for: "the offline run" },
+        }),
+    },
+  ];
+  for (const newer of NEWER)
+    for (const left of LEFT)
+      for (const { way, ending } of ANSWERS) {
+        const held = left.goesOn ? newer.holds.unread : newer.holds.read;
+        it(`after a turn read ${newer.what} and left ${left.what} going, on ${way.how}`, async () => {
+          expect(await way.run(NOTE_UP, newer, left)).toEqual({
+            status: held ? "active" : "done",
+            did: ending,
+          });
+        });
+      }
+
+  for (const newer of NEWER)
+    for (const readWhen of ["before the card", "after the card"] as const)
+      for (const { way, ending } of ANSWERS) {
+        const held = readWhen === "after the card" ? newer.holds.unread : newer.holds.read;
+        it(`while a job goes on for ${newer.what} sent as the card is written and read ${readWhen}, on ${way.how}`, async () => {
+          expect(await way.run(NOTE_UP, newer, LEFT[1], readWhen)).toEqual({
+            status: held ? "active" : "done",
+            did: ending,
+          });
+        });
+      }
+
+  const LINES: readonly { what: string; asks: boolean; put: (inbox: InboxStore) => number }[] = [
+    {
+      what: "the first mate's words",
+      asks: true,
+      put: (inbox) => inbox.enqueue("split", Q2, undefined, FROM_FIRSTMATE),
+    },
+    ...(
+      [
+        ["a Crewmate tab line", true, { facts: { kind: "crewmate-tab-line", words: Q2 } }],
+        [
+          "a Crewmate tab line with pictures",
+          true,
+          {
+            facts: {
+              kind: "attachments-dropped",
+              guidance: { kind: "crewmate-tab-line", words: Q2 },
+            },
+          },
+        ],
+        [
+          "a reply under another card",
+          true,
+          { facts: { kind: "thread-reply", card: { id: "other", title: "Other" }, words: Q2 } },
+        ],
+        [
+          "a reply under the answered card",
+          false,
+          { facts: { kind: "thread-reply", card: { id: "answer", title: "Answer" }, words: Q2 } },
+        ],
+        ["the host's own prose", false, "This task left the backlog."],
+        [
+          "a card's choice",
+          false,
+          {
+            facts: {
+              kind: "card-choice",
+              to: "crewmate",
+              card: { id: "other", title: "Other" },
+              choice: { id: "keep", label: "Keep it" },
+            },
+          },
+        ],
+      ] as [string, boolean, WakeBody][]
+    ).map(([what, asks, body]) => ({
+      what,
+      asks,
+      put: (inbox: InboxStore) => inbox.enqueue("split", body),
+    })),
+  ];
+  const WRITTEN = 1_000;
+  /** When a message was sent, handed to its crewmate or read by it, beside when the card was written. */
+  const AGES = [
+    ["before the card", -1],
+    ["with the card", 0],
+    ["after the card", 1],
+  ] as const;
+  type State = {
+    state: string;
+    /** When it was handed over; absent while it is queued. */
+    handed?: number;
+    /** When its session said it read it, or that it has not yet; absent where the session says neither. */
+    read?: number | "unread";
+    waits: boolean;
+    move: (inbox: InboxStore, id: number) => void;
+  };
+  const statesFrom = (sent: number): State[] => [
+    { state: "queued", waits: true, move: () => {} },
+    { state: "set aside", waits: false, move: (inbox, id) => inbox.markEscalated(id) },
+    ...AGES.filter(([, handed]) => handed >= sent).flatMap(([age, handed]): State[] => [
+      {
+        state: `handed to a turn ${age}`,
+        handed,
+        waits: true,
+        move: (inbox, id) => inbox.markDelivered([id]),
+      },
+      {
+        state: `handed to a turn ${age} and not read yet`,
+        handed,
+        read: "unread",
+        waits: true,
+        move: (inbox, id) => inbox.markDelivered([id]),
+      },
+      ...AGES.filter(([, read]) => read >= handed).map(
+        ([when, read]): State => ({
+          state: `handed to a turn ${age} and read ${when}`,
+          handed,
+          read,
+          waits: true,
+          move: (inbox, id) => inbox.markDelivered([id]),
+        }),
+      ),
+      {
+        state: `handed ${age} and read to the turn's end`,
+        handed,
+        waits: false,
+        move: (inbox, id) => {
+          inbox.markDelivered([id]);
+          inbox.ack([id]);
+        },
+      },
+    ]),
+  ];
+  for (const line of LINES)
+    for (const [age, sent] of AGES)
+      for (const { state, handed, read, waits, move } of statesFrom(sent))
+        it(`reads ${line.what} sent ${age}, ${state}`, () => {
+          let now = WRITTEN + sent;
+          const inbox = new InboxStore(freshDatabase(), { now: () => now });
+          const id = line.put(inbox);
+          now = WRITTEN + (handed ?? sent);
+          move(inbox, id);
+          const holding = messageHoldingAnswer(
+            inbox,
+            "split",
+            { id: "answer", written: WRITTEN },
+            {
+              works: true,
+              awaitsReply: () => true,
+              readAt: (row) =>
+                read === "unread"
+                  ? undefined
+                  : read === undefined
+                    ? (row.deliveredAt ?? undefined)
+                    : WRITTEN + read,
+            },
+          );
+          const had = read === "unread" ? undefined : (read ?? handed);
+          expect(holding !== undefined).toBe(line.asks && waits && (had ?? 1) > 0);
+        });
 });

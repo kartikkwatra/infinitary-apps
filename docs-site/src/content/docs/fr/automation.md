@@ -131,6 +131,7 @@ Une automatisation montre les questions de ses tâches sur une seule carte, nomm
 Chaque ligne nomme la tâche qui demande, avec le choix de votre équipage déjà marqué.
 Modifiez ce que vous voulez, puis choisissez **Envoyer mes choix**, ou **Pas maintenant** pour répondre non à chaque ligne.
 Une exécution suivante ajoute ses lignes à la même carte tant que vous n’y avez pas répondu.
+Une question issue d’une modification distincte faite par l’une de ses tâches, ou qu’une tâche pose après votre réponse sur sa carte, a sa propre carte.
 La carte prend jusqu'à huit réponses à la fois, moins quand les questions sont longues ; les autres attendent repliées et viennent ensuite.
 
 Si vous voulez le résultat d’une tâche sous forme de carte, comme un point du matin, dites-le dans le prompt de l’automatisation.

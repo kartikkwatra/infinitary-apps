@@ -39,8 +39,13 @@ import com.getinfinitary.kit.PhoneTyping
 import com.getinfinitary.kit.flag
 import com.getinfinitary.kit.get
 import com.getinfinitary.kit.isNull
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -63,7 +68,7 @@ internal fun CardHead(card: PhoneCard, keyboardNow: () -> Boolean, keyboardDown:
                 verticalAlignment = Alignment.CenterVertically) {
                 theirs?.let { CardTheirsChip(it, Modifier.weight(1f, fill = false)) }
                 card.firstmateModelChip?.let { label ->
-                    Text(label, style = PhoneFonts.micro, color = palette.secondary, modifier = Modifier
+                    Text(label, style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier
                         .border(1.dp, palette.line, RoundedCornerShape(50))
                         .padding(horizontal = 6.dp, vertical = 2.dp).testTag("card-model"))
                 }
@@ -151,20 +156,52 @@ internal fun ReadsCard(session: PhoneSession, card: PhoneCard, shown: Boolean, i
     LaunchedEffect(read, inReach, card.currentUpdateId) { if (read && inReach) session.markSeen(card) }
 }
 
-/** Feeds Home's chrome the face's scroll while the face is [reading] on the bottom row, and keeps its words in place. */
+/**
+ * Feeds Home's chrome the face's scroll while the face is [reading] on the bottom row, and keeps its words in place through
+ * each move of the bar that [follows] takes.
+ */
 @Composable
-internal fun TellsChromeScroll(chrome: HomeChrome?, reading: Boolean, scroll: ScrollState, density: Float) {
+internal fun TellsChromeScroll(chrome: HomeChrome?, reading: Boolean, scroll: ScrollState, density: Float, follows: (by: Float) -> Boolean) {
     val readerMoves = rememberReaderMoves(scroll)
+    val landing = remember(scroll) { mutableStateOf(false) }
+    fun HomeChrome.reads(moves: Boolean) = scrolled(scroll.value / density.toDouble(), scroll.maxValue / density.toDouble(), span.toDouble(), moves)
     LaunchedEffect(scroll, reading, chrome) {
         if (!reading || chrome == null) return@LaunchedEffect
-        snapshotFlow { scroll.value to scroll.maxValue }.collect { (value, max) ->
-            chrome.scrolled(value / density.toDouble(), max / density.toDouble(), chrome.span.toDouble(), readerMoves.value)
+        snapshotFlow { scroll.value to scroll.maxValue }.collect { chrome.reads(readerMoves.value || landing.value) }
+    }
+    // Where the reader's scroll rests settles the edges: inside the end zone the words go on to their end, and
+    // there everything comes back.
+    LaunchedEffect(scroll, reading, chrome) {
+        if (!reading || chrome == null) return@LaunchedEffect
+        snapshotFlow { scroll.isScrollInProgress }.collect { moving ->
+            if (moving) return@collect
+            // The last reading of the swipe that reached the end arrives first.
+            withFrameNanos {}
+            if (scroll.isScrollInProgress) return@collect
+            if (chrome.hidden && chrome.ride > 0.01f && chrome.ride < 0.99f) {
+                landing.value = true
+                try {
+                    scroll.animateScrollTo(scroll.maxValue)
+                } catch (stopped: CancellationException) {
+                    // A finger that takes the words over ends the landing, never this collection.
+                    currentCoroutineContext().ensureActive()
+                } finally { landing.value = false }
+                if (scroll.isScrollInProgress) return@collect
+            }
+            val ended = chrome.hidden && scroll.maxValue - scroll.value <= density
+            if (ended) chrome.reads(true)
+            chrome.change { rested() }
+            // A reader at the end stays there while the room under the words leaves and the bar comes back.
+            if (ended && !chrome.hidden) withTimeoutOrNull(1_000) {
+                snapshotFlow { Triple(scroll.value, scroll.maxValue, chrome.hidden || scroll.isScrollInProgress) }.takeWhile { !it.third }
+                    .collect { (value, max) -> if (value != max) scroll.dispatchRawDelta((max - value).toFloat()) }
+            }
         }
     }
     // The top bar's leaving or return moves the stage's top; the face scrolls by as much, so the words being read keep
     // their place while the edges move.
     LaunchedEffect(scroll, reading, chrome) {
         if (!reading || chrome == null) return@LaunchedEffect
-        chrome.holdWords(scroll, density)
+        chrome.holdWords(scroll, density, follows)
     }
 }

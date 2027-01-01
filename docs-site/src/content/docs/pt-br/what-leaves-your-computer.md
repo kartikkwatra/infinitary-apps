@@ -17,6 +17,20 @@ Com o Amazon Bedrock enviado pelo endereço da sua organização, tudo vai para 
 
 Seus logins ficam no seu computador.
 
+## O que o Claude Code envia por conta própria {#what-claude-code-sends-on-its-own}
+
+No trabalho com o Claude, o próprio Claude Code também envia relatórios sobre o funcionamento dele, a menos que você os desligue: métricas de uso à Anthropic e a serviços de registro de outras empresas, e relatórios de erros ao serviço de rastreamento de erros de outra empresa.
+Antes de ler uma página da web, o Claude também envia à Anthropic o nome do site, para conferi-lo em uma lista de sites não seguros.
+O que você desligou para o Claude Code continua desligado no Infinitary, esteja isso no seu arquivo de ajustes, `~/.claude/settings.json`, ou no seu shell: `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` e as outras opções que [a página de uso de dados do Claude Code](https://code.claude.com/docs/en/data-usage) lista.
+Essa verificação de sites fica desligada quando o arquivo define `skipWebFetchPreflight` como `true`.
+Uma mudança no arquivo vale na próxima vez que o Claude iniciar, e uma no seu shell, na próxima vez que o Infinitary iniciar.
+O arquivo é o lugar mais garantido para uma opção: o Infinitary consulta seu shell uma única vez ao iniciar, e um shell que leva mais de três segundos para responder pode deixar suas opções de fora.
+Cada computador que executa trabalho segue a escolha feita naquele computador.
+O Infinitary continua mostrando quanto custa o trabalho do Claude: o Claude Code informa isso ao Infinitary no mesmo computador, e a mais ninguém.
+Com `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` definido, o Claude Code também informa menos ao Infinitary: um modelo que a Anthropic oferece só à sua conta pode faltar entre os seus modelos, e a sua franquia do Claude pode ficar sem leitura enquanto não houver ninguém no Mac.
+
+Com o Antigravity, seus tripulantes seguem a escolha de **Enable Telemetry** salva na sua conta do Google.
+
 ## Pesquisas na web que sua tripulação faz {#web-searches-your-crew-makes}
 
 Quando um tripulante pesquisa na web, as palavras que ele pesquisa saem para uma fonte que você permite em **Pesquisa na web**, em Ajustes → **Inteligência**, e com elas a sua chave de API quando essa fonte é um serviço que você adicionou.
@@ -40,6 +54,13 @@ Nada mais do seu projeto vai junto.
 Desligue **Geração de vídeos** em Ajustes → **Inteligência** e nada sai.
 Veja [Geração de vídeos](/pt-br/subscriptions-and-quota/#video-generation).
 
+## O código em um sandbox na nuvem {#code-in-a-cloud-sandbox}
+
+Quando você deixa as tarefas de um projeto, ou uma delas, rodarem em um sandbox na nuvem, o código do projeto, os arquivos da tarefa e os comandos vão para o provedor que você permitiu: E2B, boat.dev ou Agent37.
+Eles vão para a sua própria conta lá, e só depois que você permite isso para aquele projeto.
+Seus logins ficam no seu computador, e um segredo só entra em um sandbox para uma execução que você permite.
+Veja [Sandboxes na nuvem](/pt-br/projects/#cloud-sandboxes).
+
 ## Seus projetos vão para onde eles ficam {#your-projects-go-where-they-live}
 
 Um tripulante trabalha em uma cópia de trabalho do seu projeto no seu computador.
@@ -52,7 +73,8 @@ Quando um tripulante prepara uma cópia de trabalho ou faz a tarefa dele, ele po
 
 Os computadores e celulares que você adiciona conversam com o computador onde seu imediato mora.
 Ajustes → **Dispositivos** diz como eles o encontram.
-**Pela internet** diz “Nunca. O Infinitary não abre este computador para a internet.”
+**Pela internet** diz que o Infinitary só abre este computador para a internet enquanto **Permitir que qualquer dispositivo abra seu endereço web** está ativado.
+Fica desativado até você ativar; enquanto está ativado, estranhos podem chegar a essa página, mas só entra um navegador que você conectar com um código de uso único.
 
 Quando você ativa as notificações em um navegador pareado, seu computador envia o título e as primeiras palavras de cada cartão novo ao serviço de notificações desse navegador, operado pelo Google, pela Mozilla, pela Microsoft ou pela Apple.
 Elas são criptografadas de ponta a ponta, então só esse navegador consegue lê-las: o serviço sabe que uma chegou, mas nunca o que ela diz.
@@ -66,6 +88,7 @@ Veja [Seus outros computadores](/pt-br/your-other-computers/).
 Quando você pressiona **Criar link** ou **Atualizar link** no painel de compartilhamento de um cartão, esse cartão vai para o nosso serviço de compartilhamento, lacrado no seu computador com uma chave que faz parte do link, então não conseguimos lê-lo.
 Ele leva só o que o painel mostrou a você: o que você ocultou continua oculto, e a conversa, a tarefa e os arquivos anexados ficam no seu computador.
 Os votos e as notas na página são lacrados do mesmo jeito, e o seu computador os lê de volta para mostrá-los no cartão.
+A exceção são a imagem e o título que o painel mostra em **Prévia em posts e chats**: quem vê o link vê os dois, e o nosso serviço de compartilhamento pode lê-los enquanto responde a um pedido do link.
 **Encerrar link** apaga tudo isso.
 Veja [Compartilhar um cartão como link](/pt-br/share-a-card/).
 
@@ -140,6 +163,7 @@ Essa verificação não envia nenhum conteúdo seu e nenhum ID.
 A primeira verificação de cada dia, e a primeira de cada mês, também diz que é a primeira, para que a Infinitary Labs possa contar quantos computadores usam o Infinitary.
 Isso acontece seja qual for a posição do botão **Diagnóstico**, e uma cópia instalada com o Homebrew não envia esse aviso.
 Ele só baixa uma nova versão quando você escolhe atualizar.
+Se esse download estiver lento ou for interrompido, o Infinitary pode buscar o mesmo arquivo no GitHub, que então vê o endereço de internet de onde vem a solicitação, como qualquer site.
 Você também pode pressionar **Verificar atualizações** por conta própria.
 Veja [Atualizar e remover o Infinitary](/pt-br/update-and-remove/).
 
@@ -150,6 +174,11 @@ A solicitação informa a versão da lista que já tem, então uma lista sem mud
 Ela não leva conta, ID nem contagem, nem nada sobre você, seu trabalho ou o que você busca.
 O GitHub vê o endereço de internet de onde ela vem, como qualquer site.
 Quando você abre um item da lista ou pede para adicioná-lo, os arquivos vêm do repositório público do autor no GitHub.
+Outros dois arquivos ao lado da lista, quantas vezes cada item foi adicionado e o que cada manual contém, são lidos da mesma forma.
+Em **Comunidade**, a imagem de um painel também vem do repositório do autor quando você rola até ele, e o segundo desses arquivos também diz qual imagem é a certa.
+Quando você adiciona um item com o **Diagnóstico** ativado, a Infinitary Labs é informada de qual foi, pelo ID público dele e nada mais, para que o total possa ser mostrado a todos.
+Nada é contado enquanto o **Diagnóstico** está desativado, e uma contagem que não chega é descartada.
+O cartão pelo qual você adiciona o item diz quando ele será contado.
 
 ## Ditado {#dictation}
 
@@ -160,7 +189,7 @@ Cada computador tem sua própria tecla de ditado, seu próprio botão para ativ�
 
 ## Um cartão que usa sua câmera ou seu microfone {#a-card-that-uses-your-camera-or-microphone}
 
-O que um cartão vê ou ouve por uma câmera ou um microfone que você permitiu fica naquele computador até você pressionar algo no cartão.
+O que um cartão vê ou ouve por uma câmera ou um microfone que você permitiu fica naquele computador ou celular até você pressionar algo no cartão.
 Ao pressionar, um pouco disso pode ser enviado como parte da sua resposta, como uma pontuação, um movimento ou um instante de som.
 Isso vai para o seu imediato ou para o tripulante que escreveu o cartão e, portanto, para o provedor por meio do qual eles pensam.
 Veja [Um cartão que usa sua câmera ou seu microfone](/pt-br/cards-and-decisions/#a-card-that-uses-your-camera-or-microphone).
@@ -177,6 +206,7 @@ Uma ligação do seu celular ou tablet envia a sua voz ao seu computador pela me
 O Infinitary guarda as palavras ouvidas e ditas como texto no seu computador e nunca guarda o som.
 Nas versões alfa, ele também guarda por uma semana uma nota dos primeiros 20 segundos de cada ligação, para descobrir por que uma ligação começa cortada: quão alto foi cada décimo de segundo e quando cada lado falou, com quantas palavras, mas nunca as palavras nem o som.
 Uma chave do Gemini fica no seu computador, em [Segredos](/pt-br/secrets/), e o Infinitary só a envia ao Google, para listar os modelos ao vivo dele e abrir cada ligação.
+Uma chave da OpenAI que você adiciona em Voz ao vivo também fica ali, e só vai para a OpenAI, para verificá-la e abrir cada ligação.
 
 ## Diagnóstico, o único botão que envia para nós {#diagnostics-the-one-switch-that-sends-to-us}
 
@@ -195,11 +225,12 @@ O Diagnóstico envia eventos de uso anônimos:
 - um cartão que você compartilha com **Criar link**, sem nada do cartão nem do link,
 - e, de um iPhone, iPad ou celular Android que você adicionou, o app sendo aberto, sendo configurado, uma mensagem enviada e um cartão respondido.
 
-Um celular Android também envia o nível de qualidade em que a cena da tripulação se estabilizou: completo, leve ou econômico.
+Um celular Android também envia a versão do Android, como terminou a última execução do app, por exemplo normalmente ou com uma falha, e o nível de qualidade em que a cena da tripulação se estabilizou: completo, leve ou econômico.
 Cada evento leva a versão do app e um ID de instalação aleatório.
 O ID não está ligado a nada sobre você nem sobre seu computador, e é trocado sempre que o Diagnóstico é desligado e ligado de novo.
 Nenhum texto que você escreveu, nenhum nome e nenhum caminho são enviados: nunca uma conversa, código ou cartão.
 Seu celular não envia nada por conta própria; seu computador envia os eventos dele sob o mesmo botão.
+O mesmo botão vale para a contagem do que é adicionado pela **Comunidade**; veja [Painéis e manuais compartilhados](#shared-panels-and-runbooks).
 
 Para ver exatamente o que sairia, abra **O que sairia deste computador** em **Compartilhamento**.
 Ele mostra o ID de instalação, o que aguarda envio, o que foi enviado e todos os eventos que o Diagnóstico pode enviar.

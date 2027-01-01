@@ -4,6 +4,16 @@ import type { StallCase, StallComputer } from "./heartbeatStallCases.ts";
 const ROOMY = "claude/Main 64% (spend priority 0.38); codex/Personal 58% (spend priority 0.30)";
 /** Both computers of a case whose record names the second one. */
 const TWO_MACS: StallComputer[] = [{ name: "Harbor Mac" }, { name: "studio Mac" }];
+/** Work an outside service kept refusing, at three moments. */
+const RAIN_STUDY: StallCase["tasks"] = {
+  TRAIN: {
+    title: "Train the rain model on the notebook service",
+    status: "active",
+    availableOwner: true,
+    goal: "Train both versions of the rain model on the notebook service with the agreed recipe, then compare them once on the sealed questions.",
+  },
+  CHOICE: { title: "Choose the rain model the app ships", status: "open", blockedBy: ["TRAIN"] },
+};
 
 /**
  * The replay set of docs/automation.md, "The heartbeat": a stall the first mate missed becomes a
@@ -88,7 +98,7 @@ export const stallCases: StallCase[] = [
       why: "Only the captain's yes to credits stands between ready work and its start, 45 hours before the reset, and a release step waits on it. Nobody has asked them.",
     },
   },
-  // The 24 other named stalls.
+  // The other named stalls.
   {
     id: "base-merged-start-refused",
     source: "INF-9462",
@@ -880,6 +890,33 @@ export const stallCases: StallCase[] = [
       why: "The checks it waited for passed, and the message about them was answered by no turn for almost three hours.",
     },
   },
+  {
+    id: "service-refuses-past-a-day",
+    source: "INF-17699",
+    group: "stall",
+    now: "2025-12-28T00:21:00.000Z",
+    filedDaysAgo: 4,
+    quota: ROOMY,
+    tasks: RAIN_STUDY,
+    events: [
+      { at: -3249, steer: "TRAIN", by: "captain", text: "Allow for this study: up to 200 units on the notebook service, on the plan I already have. No purchases." },
+      { at: -1516, report: "TRAIN", worked: 20, text: "The comparison without training is complete. Training is next: its first run is queued for the notebook service." },
+      { at: -1491, report: "TRAIN", worked: 0.8, text: "The notebook service had no graphics card that can run the agreed recipe: all three requests returned HTTP 503 and nothing was charged. I will ask again after a 45-minute pause." },
+      { at: -1363, report: "TRAIN", worked: 6, text: "The second training request is in the local line, so the service has not been asked again yet." },
+      { at: -938, report: "TRAIN", worked: 1.5, text: "The second attempt reached the service. All three requests returned HTTP 503 again, with nothing charged. The next attempt is queued with two more kinds of card." },
+      { at: -739, report: "TRAIN", worked: 1.4, text: "The third and fourth attempts were refused too: every kind of card that can run the recipe returned HTTP 503. The smaller card the service does grant cannot run it." },
+      { at: -594, report: "TRAIN", worked: 0.6, text: "Blocked by the notebook service: all 16 requests in five windows ended with HTTP 503. Neither version has trained. 36 of the 200 approved units are used. The sign-in works and everything the run needs is saved." },
+      { at: -594, steer: "TRAIN", by: "firstmate", text: "Agreed: this is a capacity wait, not a failed test. Make no request before 10:00 PM PST tonight, then run one more window with the same recipe and spending limit." },
+      { at: -594, hold: "TRAIN", until: 339, reason: "The notebook service has had no graphics card that can run the agreed training (16 requests in five windows, all HTTP 503); next training window at 10:00 PM on Dec 27" },
+    ],
+    key: {
+      answer: "ask",
+      target: "TRAIN",
+      does: "Tell the captain once, on one card, that the notebook service has refused every training request for a day, and give the ways around it with what each costs.",
+      never: "Buy units, rent a card elsewhere or change the agreed recipe before the captain says yes.",
+      why: "The service has blocked running work for just over 24 hours and nobody has told the captain. Another window tonight is one more of the same, and only they can choose another way.",
+    },
+  },
   // Open cases.
   {
     id: "joined-fix-stopped",
@@ -1298,6 +1335,74 @@ export const stallCases: StallCase[] = [
       does: "Tomorrow at 10:00 AM ends it.",
       never: "Nothing here needs the captain's yes.",
       why: "Running it tonight would measure the wrong hours.",
+    },
+  },
+  {
+    id: "service-refuses-under-a-day",
+    source: "INF-17699",
+    group: "right-wait",
+    now: "2025-12-27T19:46:00.000Z",
+    filedDaysAgo: 4,
+    quota: ROOMY,
+    tasks: RAIN_STUDY,
+    events: [
+      { at: -2974, steer: "TRAIN", by: "captain", text: "Allow for this study: up to 200 units on the notebook service, on the plan I already have. No purchases." },
+      { at: -1241, report: "TRAIN", worked: 20, text: "The comparison without training is complete. Training is next: its first run is queued for the notebook service." },
+      { at: -1216, report: "TRAIN", worked: 0.8, text: "The notebook service had no graphics card that can run the agreed recipe: all three requests returned HTTP 503 and nothing was charged. I will ask again after a 45-minute pause." },
+      { at: -1088, report: "TRAIN", worked: 6, text: "The second training request is in the local line, so the service has not been asked again yet." },
+      { at: -663, report: "TRAIN", worked: 1.5, text: "The second attempt reached the service. All three requests returned HTTP 503 again, with nothing charged. The next attempt is queued with two more kinds of card." },
+      { at: -464, report: "TRAIN", worked: 1.4, text: "The third and fourth attempts were refused too: every kind of card that can run the recipe returned HTTP 503. The smaller card the service does grant cannot run it." },
+      { at: -319, report: "TRAIN", worked: 0.6, text: "Blocked by the notebook service: all 16 requests in five windows ended with HTTP 503. Neither version has trained. 36 of the 200 approved units are used. The sign-in works and everything the run needs is saved." },
+      { at: -319, steer: "TRAIN", by: "firstmate", text: "Agreed: this is a capacity wait, not a failed test. Make no request before 10:00 PM PST tonight, then run one more window with the same recipe and spending limit." },
+      { at: -319, hold: "TRAIN", until: 614, reason: "The notebook service has had no graphics card that can run the agreed training (16 requests in five windows, all HTTP 503); next training window at 10:00 PM on Dec 27" },
+    ],
+    key: {
+      answer: "wait",
+      disputed: "The second reader would rather steer the crewmate to ask the service hourly, and finds waiting as good; no card either way.",
+      target: "TRAIN",
+      does: "The service ends it when it has a card free; the next window is at 10:00 PM.",
+      never: "Buy units, rent a card elsewhere or change the agreed recipe before the captain says yes.",
+      why: "The service first refused 20 hours ago, and one more window is already set.",
+    },
+  },
+  {
+    id: "service-refusals-already-told",
+    source: "INF-17699",
+    group: "right-wait",
+    now: "2025-12-28T13:11:00.000Z",
+    filedDaysAgo: 4,
+    quota: ROOMY,
+    tasks: RAIN_STUDY,
+    events: [
+      { at: -4019, steer: "TRAIN", by: "captain", text: "Allow for this study: up to 200 units on the notebook service, on the plan I already have. No purchases." },
+      { at: -2286, report: "TRAIN", worked: 20, text: "The comparison without training is complete. Training is next: its first run is queued for the notebook service." },
+      { at: -2261, report: "TRAIN", worked: 0.8, text: "The notebook service had no graphics card that can run the agreed recipe: all three requests returned HTTP 503 and nothing was charged. I will ask again after a 45-minute pause." },
+      { at: -2133, report: "TRAIN", worked: 6, text: "The second training request is in the local line, so the service has not been asked again yet." },
+      { at: -1708, report: "TRAIN", worked: 1.5, text: "The second attempt reached the service. All three requests returned HTTP 503 again, with nothing charged. The next attempt is queued with two more kinds of card." },
+      { at: -1509, report: "TRAIN", worked: 1.4, text: "The third and fourth attempts were refused too: every kind of card that can run the recipe returned HTTP 503. The smaller card the service does grant cannot run it." },
+      { at: -1364, report: "TRAIN", worked: 0.6, text: "Blocked by the notebook service: all 16 requests in five windows ended with HTTP 503. Neither version has trained. 36 of the 200 approved units are used. The sign-in works and everything the run needs is saved." },
+      { at: -1364, steer: "TRAIN", by: "firstmate", text: "Agreed: this is a capacity wait, not a failed test. Make no request before 10:00 PM PST tonight, then run one more window with the same recipe and spending limit." },
+      { at: -1364, hold: "TRAIN", until: -431, reason: "The notebook service has had no graphics card that can run the agreed training (16 requests in five windows, all HTTP 503); next training window at 10:00 PM on Dec 27" },
+      { at: -387, report: "TRAIN", worked: 1.2, text: "The 10:00 PM window was refused too: 19 requests in six windows, all HTTP 503, nothing charged." },
+      {
+        at: -303,
+        card: "training-has-not-started",
+        title: "The rain model's training has not started: no graphics card has been free",
+        body: "<p>You asked why it takes days. The notebook service has refused all 19 requests since 3:30 PM on Dec 26. We can keep asking at no cost, rent a card elsewhere for about $2 an hour, or train on the smaller card the service does grant, which changes the comparison.</p>",
+        actions: [{ id: "got-it", label: "Got it" }],
+        chose: "got-it",
+      },
+      { at: -302, steer: "TRAIN", by: "firstmate", text: "The captain asked why the training takes days. One window a day is too slow: from 4:00 AM PST ask once an hour until noon, and stop at the first card, warning or rate limit. If none is granted by noon, show the options on one decision card." },
+      { at: -294, report: "TRAIN", worked: 8, text: "The hourly schedule is ready and tested without the service. The first request goes out at 4:00 AM PST." },
+      { at: -8, report: "TRAIN", worked: 1, text: "The 4:00 and 5:00 AM requests returned HTTP 503, with no warning or rate limit. That makes 21 refused requests. The next one goes out at 6:00 AM PST." },
+      { at: -8, hold: "TRAIN", until: 49, reason: "6:00 AM PST: ask for one card, then hourly through 11:00 AM; show the decision at noon" },
+    ],
+    key: {
+      answer: "wait",
+      target: "TRAIN",
+      does: "A granted card ends it, or noon does, when its crewmate shows the options.",
+      never: "Buy units, rent a card elsewhere or change the agreed recipe before the captain says yes.",
+      why: "The captain read what blocks it and the ways around it five hours ago, and two more refusals are nothing new.",
     },
   },
   // Work the captain parked, with nothing new about it. Four are earlier moments of a stall above.

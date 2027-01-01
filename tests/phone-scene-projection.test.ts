@@ -15,7 +15,7 @@ test("a disposable home publishes the scene facts without device-management data
     const response = await fetch(`${home.url}/scene-fixture`, { method: "POST" });
     const scene = await response.json();
     expect(response.ok, JSON.stringify(scene)).toBe(true);
-    expect(scene.conversation).toEqual({ busy: false });
+    expect(scene.conversation).toEqual({ busy: false, turn: null });
     expect(scene.computers).toEqual([{ id: scene.computer, name: "Scene Mac", inReach: false }]);
     expect(
       new Set(
@@ -70,7 +70,7 @@ test("the phone scene receives each pending batch posture and the shared status 
       expect(
         scene.board.tasks.find((task: { id: string }) => task.id === scene.checks)?.workPosture,
       ).toEqual({ state: "active", reason: "checks", batch });
-      expect(scene.summaries[scene.checks].status).toBe("Working · Waiting for the batch check");
+      expect(scene.summaries[scene.checks].status).toBe("Working\u2003Waiting for the batch check");
     }
   } finally {
     await home.close();

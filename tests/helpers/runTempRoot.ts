@@ -1,15 +1,9 @@
-import {
-  chmodSync,
-  type Dirent,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmdirSync,
-  rmSync,
-} from "node:fs";
+import { chmodSync, type Dirent, readdirSync, renameSync, rmdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { makeRunScratch, RUNS_DIR_NAME } from "../../scripts/command-scratch.ts";
 import type { ProgramOutcome } from "../../src/shared/leftoverPrograms";
+import { removeFolder } from "./removeFolder.ts";
 import { RUN_ROOT_ENV, readScratchFolders, SCRATCH_FOLDERS_FILE } from "./runScratchFolders.ts";
 
 /**
@@ -27,9 +21,6 @@ import { RUN_ROOT_ENV, readScratchFolders, SCRATCH_FOLDERS_FILE } from "./runScr
  * every program still running when its stop reached it, even one the end
  * request ended.
  */
-
-/** The one shared-temp entry every run root lives under. */
-const RUNS_DIR_NAME = "infinitary-runs";
 
 /** Where Playwright keeps the JavaScript it compiles from this checkout's TypeScript. */
 const PLAYWRIGHT_TRANSFORM_CACHE = join(
@@ -112,7 +103,7 @@ function openFolders(folder: string): void {
 }
 
 /**
- * Removes a run's root, and names one it cannot remove instead of throwing:
+ * Removes a run's root, and answers why when it cannot instead of throwing:
  * a throw here would stop every later run on the computer before its first test.
  *
  * A test that shuts a folder on purpose (mode 0500) and fails or is killed
@@ -120,23 +111,52 @@ function openFolders(folder: string): void {
  * `rmSync` reports that as ENOTEMPTY on the root, not as the EACCES it met
  * inside, so any failure is answered by opening the folders and trying again.
  */
-function removeRoot(root: string): void {
+function removeRoot(root: string): Error | undefined {
   try {
-    rmSync(root, { recursive: true, force: true });
-    return;
+    removeFolder(root);
+    return undefined;
   } catch {
     openFolders(root);
   }
   try {
-    rmSync(root, { recursive: true, force: true });
+    removeFolder(root);
+    return undefined;
   } catch (error) {
-    warnKept(root, error);
+    return error as Error;
   }
 }
 
 function warnKept(root: string, error: unknown): void {
   const why = (error as NodeJS.ErrnoException).code ?? String(error);
   console.warn(`Could not clear ${root} (${why}); kept it for the next run.`);
+}
+
+/** What a run puts before an ended run's folder name to take it: this word and its own process number. */
+const TAKEN = /^swept-\d+-/;
+
+/**
+ * Clears an ended run's root under a name of this run's own.
+ *
+ * Several runs started together sweep the same root, and each asks whatever
+ * holds a file open there to end. A run part-way through a removal holds the
+ * folders it is emptying, so it takes the root by renaming it first: the
+ * system lists its open files by the new name, which no other run reads while
+ * this process lives. One rename wins; the others find the root gone. A run
+ * killed part-way leaves a name with its own ended number for the next sweep.
+ */
+function clearAbandoned(runsDir: string, name: string): void {
+  const root = join(runsDir, name);
+  const taken = join(runsDir, `swept-${process.pid}-${name.replace(TAKEN, "")}`);
+  try {
+    renameSync(root, taken);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return;
+  }
+  const failed = removeRoot(taken);
+  if (!failed) return;
+  renameSync(taken, root);
+  warnKept(root, failed);
 }
 
 /** Removes run roots whose owning process no longer exists. */
@@ -153,34 +173,18 @@ async function sweepAbandonedRoots(runsDir: string): Promise<RunLeaks> {
     if (!Number.isInteger(pid) || pid <= 0 || ownerAlive(pid)) continue;
     const root = join(runsDir, name);
     try {
-      const found = await endPrograms(root);
+      // Another run sweeping this root holds its list of outside folders open
+      // for the length of one read, before it takes the root. Nothing else
+      // keeps that file open, so a program found by it alone is such a run.
+      const found = await endPrograms(root, [join(root, SCRATCH_FOLDERS_FILE)]);
       leaked.programs.push(...found.programs);
       leaked.unreadable.push(...found.unreadable);
-      if (canRemove(found)) removeRoot(root);
+      if (canRemove(found)) clearAbandoned(runsDir, name);
     } catch (error) {
       warnKept(root, error);
     }
   }
   return leaked;
-}
-
-/**
- * Makes this run's root. A run that closes takes the shared folder with it
- * once that is empty (`closeRunTempRoot`), at any moment, so a folder gone
- * between the two calls is made again; a Mac answers EINVAL when it goes
- * during the second. The tries are counted because a TMPDIR that is a dead
- * link answers ENOENT every time.
- */
-function makeRoot(runsDir: string, kind: string): string {
-  for (let tries = 1; ; tries++) {
-    try {
-      mkdirSync(runsDir, { recursive: true });
-      return mkdtempSync(join(runsDir, `${kind}-${process.pid}-`));
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code ?? "";
-      if (!["ENOENT", "EINVAL"].includes(code) || tries === 100) throw error;
-    }
-  }
 }
 
 /**
@@ -192,7 +196,7 @@ export async function openRunTempRoot(kind: string): Promise<RunTempRoot> {
   const previousTmpdir = process.env.TMPDIR;
   const runsDir = join(tmpdir(), RUNS_DIR_NAME);
   const abandoned = await sweepAbandonedRoots(runsDir);
-  const root = makeRoot(runsDir, kind);
+  const root = makeRunScratch(kind, runsDir);
   // Each Playwright process picks its transform cache as it loads. Every one
   // this run starts gets the checkout's own, the folder our Playwright patch
   // defaults to, so none keeps a cache in this root, even under an install
@@ -247,7 +251,8 @@ export async function closeRunTempRoot(
       root,
       ignored.map((name) => join(root, name)),
     );
-    if (canRemove(found)) removeRoot(root);
+    const failed = canRemove(found) ? removeRoot(root) : undefined;
+    if (failed) warnKept(root, failed);
     const unreadable = [...abandoned.unreadable, ...found.unreadable];
     for (const { root: kept, why } of unreadable)
       console.warn(`Could not check programs holding ${kept} (${why}); kept it for the next run.`);

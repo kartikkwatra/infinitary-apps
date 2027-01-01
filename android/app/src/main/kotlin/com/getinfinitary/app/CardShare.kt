@@ -114,7 +114,7 @@ private fun LinkInputCount(session: PhoneSession, card: PhoneCard, counts: Phone
     val words = PhoneCardLinks.countWords(counts.votes, counts.notes)
     val label = PhoneMessages.`cardLinkInputOpen`(`counts` = words)
     Text(
-        words, style = PhoneFonts.mono, color = palette.secondary, maxLines = 1,
+        words, style = PhoneFonts.caption, color = palette.secondary, maxLines = 1,
         modifier = Modifier.heightIn(min = CARD_BAR)
             .clickable(role = Role.Button, onClickLabel = label) { open = true }
             .tapThroughScroll(enabled = true, onTap = { open = true })

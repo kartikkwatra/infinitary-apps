@@ -5,7 +5,7 @@
   "composerFolderNotProject": "無法將該資料夾加入為專案。",
   "composerFolderProject": "該資料夾已經是你的專案了。",
   "composerHintFeedback": "{command}：向 Infinitary 的開發者回報問題或提出想法",
-  "composerHintReplaces": "取代 ·",
+  "composerHintReplaces": "取代",
   "composerHintSendsAsNew": "作為新訊息送出",
   "composerLines": {
     "plural": "count",

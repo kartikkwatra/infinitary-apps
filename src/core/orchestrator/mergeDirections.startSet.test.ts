@@ -12,6 +12,7 @@ import { fakeClockEachTest, setup, tick, toolsOf } from "../../../tests/helpers/
 import type { KnowledgeService } from "../knowledge/knowledgeService";
 import { DecisionStore } from "../storage/decisionStore";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
+import { startPlan } from "../tasks/planChain";
 import { seedTask } from "../tasks/seedTask";
 
 fakeClockEachTest();
@@ -49,7 +50,7 @@ async function harbor() {
   const tools = toolsOf(h.specs);
   const run = async (name: string, params: Record<string, unknown>) => {
     const tool = tools.get(name);
-    if (!tool) throw Error(`Missing tool ${name}`);
+    if (!tool) throw new Error(`Missing tool ${name}`);
     try {
       return (await tool.execute(name, params)).content[0]?.text ?? "";
     } catch (e) {
@@ -100,11 +101,78 @@ it("refuses a started task and a direction the captain was not heard for, changi
     title: "Fix the docs links",
     goal: "Fix the broken links in the docs.",
     repo_id: repo,
-    shape: { autonomy_ask: true },
+    shape: { kind: "fix", autonomy_ask: true },
     direction: "d:d-harbor-guess",
   };
   expect(await run("spawn_crewmate", spawn)).toContain("was not heard from the captain");
   expect(h.tasks.list().map((t) => t.title)).not.toContain(spawn.title);
+});
+
+// INF-21588's approved plan, rule 3 of its settings menu: "none merges on its
+// own unless the press or a rule already in force said so", where Asks first
+// holds "Even where a rule of yours would let it merge".
+it("keeps a plan's build asking first where the approval's button said so, against the same heard direction that sets its neighbor", async () => {
+  const { h, repo, run } = await harbor();
+  const file = (id: string, merging: "asks" | undefined) => {
+    seedTask(h.tasks, {
+      id,
+      title: `Plan the ${id}`,
+      status: "completed",
+      repoId: repo,
+      shape: { kind: "plan", deliverable: "answer" },
+    });
+    h.tasks.delivery.declareRequiredActions(id, {
+      cardId: `card-${id}`,
+      offerId: `offer-${id}`,
+      actions: [],
+      chain: {
+        parts: [
+          {
+            id: "repair",
+            title: `Build the ${id}`,
+            goal: "Fix the failing check that holds the batch.",
+            kind: "implement",
+            needs: [],
+          },
+        ],
+        stepNeeds: {},
+      },
+    });
+    const started = startPlan(
+      {
+        tasks: h.tasks,
+        repos: h.repos,
+        computer: () => {
+          throw new Error("no computer was picked");
+        },
+        file: (filing) => h.supervisor.intake.plan(filing, undefined, true),
+      },
+      id,
+      { changes: [], answers: [], ...(merging ? { settings: { merging } } : {}) },
+    );
+    if ("refused" in started) throw new Error(started.refused);
+    const build = started.filed[0]?.task;
+    if (!build) throw new Error("the plan filed no build");
+    return build.id;
+  };
+  const cite = (task: string) =>
+    run("update_task", {
+      task,
+      autonomy: "on",
+      direction: "d:d-harbor-fixes",
+      direction_item: "1",
+    });
+  const merges = (id: string) => h.tasks.policiesOf(h.tasks.get(id))?.autonomy.value;
+
+  const usual = file("buoy lights", undefined);
+  expect(await cite(usual)).toContain("Merges on its own");
+  expect(merges(usual)).toBe(true);
+
+  const asks = file("tide tables", "asks");
+  expect(await cite(asks)).toContain(
+    "The captain set this plan's builds to ask before merging as they approved it",
+  );
+  expect(merges(asks)).toBe(false);
 });
 
 it("starts a crewmate merging by itself under the cited item, and tells it to ask first for that direction's exception", async () => {
@@ -113,7 +181,7 @@ it("starts a crewmate merging by itself under the cited item, and tells it to as
     title: "Repair the held batch",
     goal: "Fix the failing check that holds the batch.",
     repo_id: repo,
-    shape: { autonomy_ask: true },
+    shape: { autonomy_ask: true, kind: "fix" },
     direction: "d:d-harbor-fixes",
     direction_item: "1",
   });
@@ -143,6 +211,7 @@ it("refuses a change spawned with its merging unset in a project that asks first
     title: "Repair the held batch",
     goal: "Fix the failing check that holds the batch.",
     repo_id: repo,
+    shape: { kind: "fix" },
   };
   expect(await run("spawn_crewmate", spawn)).toContain(
     "Send the same call again with autonomy_ask true, direction and direction_item when one of them lets this work's kind merge on its own, or with leave_merging_to_project true when none does.",
@@ -152,7 +221,7 @@ it("refuses a change spawned with its merging unset in a project that asks first
   expect(
     await run("spawn_crewmate", {
       ...spawn,
-      shape: { autonomy_ask: true, rigor_ask: "reviewed" },
+      shape: { autonomy_ask: true, rigor_ask: "reviewed", kind: "fix" },
       direction: "d:d-harbor-fixes",
       direction_item: "1",
     }),

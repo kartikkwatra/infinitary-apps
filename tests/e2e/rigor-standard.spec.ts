@@ -12,6 +12,7 @@ import { openDatabase } from "../../src/core/storage/db";
 import { SettingsStore } from "../../src/core/storage/settingsStore";
 import { TaskStore } from "../../src/core/storage/taskRecords";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
+import { isBuilder } from "../../src/shared/builder";
 import { COMPLETION_CARD_HEADINGS } from "../../src/shared/cardHeadings";
 import { reportSummary } from "../../src/shared/feed";
 import { CHECK_WORDS, DEFAULT_WORKSPACE_WORD, MERGE_WORDS } from "../../src/shared/vocabulary";
@@ -41,6 +42,7 @@ import {
   STANDARD_TIER_MISSING_HEADING_MARKER,
   standardTier,
 } from "./scenarios/standardTier";
+import { asScripted } from "./scriptedView";
 import { authoredFirst, factsStrip, shownCard } from "./stack";
 
 /**
@@ -160,14 +162,21 @@ test("a standard-tier crewmate's completion card renders the completion outline 
   const procedure = crewmateProcedureFor(taskView.policies);
   // INF-1177: prove the entire selected prompt, not the legacy unknown-selection
   // fallback. Read actual task, repository and switch facts through their owners.
-  const runbookText = readSavedData(launched.userDataDir, (db) => {
+  const { builder, runbookText } = readSavedData(launched.userDataDir, (db) => {
     const task = new TaskStore(db).get(taskView.id);
     if (!task) throw new Error("The served task is missing.");
     const repo = task.repoId
       ? new RepoRegistry(db, launched.userDataDir).get(task.repoId)
       : undefined;
     const books = new Runbooks(join(process.cwd(), "resources/runbooks"), new SettingsStore(db));
-    return crewRunbookText(
+    const builder = isBuilder({
+      kind: task.shape?.kind,
+      place: !repo ? "none" : repo.kind === "personal" ? "personal" : "project",
+      delivery: procedure.delivery,
+      sideEffect: task.shape?.side_effect === true,
+      reader: task.shape?.unsafe_data_reader === true,
+    });
+    const runbookText = crewRunbookText(
       books.crew({
         kind: task.shape?.kind ?? "unclear",
         place: repo?.kind === "personal" ? "personal" : "project",
@@ -175,14 +184,16 @@ test("a standard-tier crewmate's completion card renders the completion outline 
         care: procedure.rigor,
         backend: "pi",
         ...(task.repoId ? { project: task.repoId } : {}),
+        builder,
       }),
     );
+    return { builder, runbookText };
   });
   const prompt = buildCrewmateSystemPrompt(
     "pi",
     undefined,
     undefined,
-    procedure,
+    { ...procedure, ...(builder ? { builder } : {}) },
     undefined,
     undefined,
     undefined,
@@ -294,7 +305,7 @@ test("a missing completion heading is refused and the corrected outline publishe
     body.includes("Card refused"),
   );
   expect(refused.length).toBeGreaterThan(0);
-  const request = JSON.parse(refused[0] ?? "{}");
+  const request = JSON.parse(asScripted(refused[0] ?? "{}"));
   const refusal = request.messages
     .flatMap((message: { content: unknown }) =>
       typeof message.content === "string" ? [message.content] : [],

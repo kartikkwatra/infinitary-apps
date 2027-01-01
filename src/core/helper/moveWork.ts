@@ -12,6 +12,7 @@ import {
   rewriteInBackground,
   type Service,
 } from "./background";
+import { type CarriedProxy, keepCarriedProxy } from "./carriedProxy";
 import { fetchedLauncher } from "./join";
 import { type HelperPlace, workFolderNow } from "./place";
 import type { Launcher } from "./serviceLifecycle";
@@ -146,7 +147,7 @@ export async function moveWork(options: MoveWorkOptions): Promise<MovedWork> {
 }
 
 export type BackgroundHandOver = Pick<HelperPlace, "spelling" | "flavor"> &
-  Pick<MoveWorkOptions, "background" | "launcher" | "env" | "log">;
+  Pick<MoveWorkOptions, "background" | "launcher" | "env" | "log"> & { proxy?: CarriedProxy };
 
 /**
  * Hands the background to this app's own label, set up anew from the work
@@ -167,6 +168,7 @@ export async function handBackgroundOver(
   const background = options.background(dataDir, options.spelling);
   const label = workLabelOf(options.spelling, options.flavor);
   if (!installed.service || !background || installed.service.label === label) return false;
+  if (options.proxy) await keepCarriedProxy(dataDir, options.proxy);
   const moved = await moveInBackground(background, {
     label,
     launcher: fetchedLauncher(installed.app) ?? options.launcher,

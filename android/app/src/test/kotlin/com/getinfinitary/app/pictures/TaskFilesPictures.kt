@@ -152,6 +152,6 @@ fun DiscardedRecordPicture() = PhoneLook {
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4)) {
         Head(task, now)
         Column(Modifier.weight(1f, fill = false)) { InfoContent(pictureSession(), task, now) {} }
-        RecordBar(task, checkNotNull(PhoneRecord.bar(task)), false, null, true, {}, {}, {}, {}, {})
+        RecordBar(task, checkNotNull(PhoneRecord.bar(task)), false, null, null, true, {}, {}, {}, {}, {}, {})
     }
 }

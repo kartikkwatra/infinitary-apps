@@ -1,3 +1,4 @@
+import { tellOpening } from "@shared/browserOpening";
 import { followScrollBars } from "@shared/scrollBars";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -12,7 +13,10 @@ import { countPresses } from "./app/presses";
 import { startPrivateOnScreen } from "./app/privateOnScreen";
 import { useShellStore } from "./app/store";
 import { followUnsentWords } from "./app/unsentWords";
+import { followWebOpening } from "./app/webOpening";
 import { CallChipPage, isCallChipPage } from "./call/CallChipPage";
+import { followWindowParked } from "./character/parkedWindow";
+import { thisDesktop } from "./design/core/desktop";
 import { registerDesignFixtures } from "./design/fixtures";
 import { OverlayRoot } from "./overlay/OverlayRoot";
 import { isCardOverlayPage } from "./overlay/overlayPage";
@@ -54,6 +58,8 @@ const chip = isCallChipPage();
 if (!overlay && !chip) startWindow();
 
 function startWindow(): void {
+  // The figures stop while the window is parked past a display's edge (character/motion.ts).
+  followWindowParked();
   // The core's snapshot mounts the captain's own panels and the ones he
   // added through the same host, each drawn in a frame of its own.
   // The app's own panels that wait on a gate - Knowledge, in an alpha or
@@ -77,7 +83,7 @@ function startWindow(): void {
 // its preload marked on the document, read before anything is worded and
 // followed after (docs/i18n.md, "The language choice"); only that language's
 // words load (docs/i18n.md, "The catalog").
-void Promise.all([hydratePreferences(), documentLanguage()]).then(async ([, computer]) => {
+const drawn = Promise.all([hydratePreferences(), documentLanguage()]).then(async ([, computer]) => {
   // A language other than English loads its words before the first render.
   await followLanguage(
     computer,
@@ -138,4 +144,11 @@ void Promise.all([hydratePreferences(), documentLanguage()]).then(async ([, comp
       <LanguageRoot />
     </React.StrictMode>,
   );
+  if (thisDesktop().inBrowser) followWebOpening();
 });
+if (thisDesktop().inBrowser)
+  drawn.catch((error: unknown) => {
+    // A part loaded on the way, such as a language's words, has no element whose error says it failed.
+    tellOpening({ t: "failed" });
+    throw error;
+  });

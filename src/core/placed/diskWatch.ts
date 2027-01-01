@@ -57,6 +57,16 @@ export class DiskWatch {
     };
   }
 
+  /** The devices of the volumes named, each only while that volume is still mounted there. */
+  devicesOf(ids: readonly number[]): Map<number, bigint> {
+    const devices = new Map<number, bigint>();
+    for (const [device, identity] of this.mountedByDevice) {
+      const id = this.volumes.get(identity)?.id;
+      if (id !== undefined && ids.includes(id)) devices.set(id, device);
+    }
+    return devices;
+  }
+
   acknowledge({ through, volumes, pauses }: DiskReceipt): void {
     if (pauses) this.options.pauses?.acknowledge(pauses);
     const received = new Set(volumes);

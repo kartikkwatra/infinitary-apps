@@ -1,4 +1,5 @@
 import { currentCheckSummary } from "@shared/checkSnapshot";
+import { FACT_GAP } from "@shared/factGap";
 import { inLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import type { TaskDelivery } from "../storage/taskRecords";
@@ -44,8 +45,12 @@ export function ciFactOf(
   };
 }
 
-/** A wake's words for the reading; the merge's own recheck is named so a stale one is not trusted. */
+/**
+ * A wake's words for the reading; the merge's own recheck is named so a stale
+ * one is not trusted. Its counts take commas: a model reads the space between
+ * them as one, so "its batch" and "1 passed" would run together.
+ */
 export function ciFactWords(fact: CiReadingFact): string {
   const head = fact.head ? `, head ${fact.head.slice(0, 7)}` : "";
-  return ` The app's recorded checks: ${fact.checksWords ?? fact.overall} (read ${fact.ageMinutes} min ago${head}); a merge rechecks them fresh.`;
+  return ` The app's recorded checks: ${(fact.checksWords ?? fact.overall).replaceAll(FACT_GAP, ", ")} (read ${fact.ageMinutes} min ago${head}); a merge rechecks them fresh.`;
 }

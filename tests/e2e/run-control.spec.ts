@@ -5,7 +5,12 @@ import { joinHome } from "@core/helper/join";
 import { expect, type Page, test } from "@playwright/test";
 import { COMPUTER } from "@shared/deviceNames";
 import { PAIRING_LINK_PREFIX } from "@shared/devices";
-import { INTEGRATION_KIND_NAMES, INTEGRATION_NOTICES } from "@shared/integrations";
+import {
+  INTEGRATION_KIND_NAMES,
+  INTEGRATION_NOTICES,
+  INTEGRATIONS_MCP_WORDS,
+} from "@shared/integrations";
+import { sentenceCase } from "@shared/sentenceCase";
 import electronPath from "electron";
 import { HOST_CARD_PRIORITY, PROVIDER_SIGN_IN_TITLE } from "../../src/core/orchestrator/hostCards";
 import { CardStore } from "../../src/core/storage/cardStore";
@@ -22,6 +27,7 @@ import {
   STAND_IN_CLIENT_SECRET,
   startGoogleStandIn,
 } from "../helpers/googleStandIn";
+import { type SignInStandIn, serveSignInNotes } from "../helpers/mcpSignInStandIn";
 import { scratchDir } from "../helpers/scratchDirs";
 import { BUILDER, linkInTab, openDevices, rowAction, selectDevice } from "./deviceFixtures";
 import { chooseWhereFirstMateLives } from "./firstLaunch";
@@ -40,10 +46,11 @@ import { writeMockClaudeClient } from "./mockClaudeClient";
 import { mockModelsJson } from "./mockModels";
 import { type MockProviderServer, startMockProvider } from "./mockProvider";
 import { readSavedData } from "./savedData";
+import { MCP_NOTES_NAME } from "./scenarios/mcpNotes";
 import { launchSecrets, secretsEntry } from "./secretsHarness";
 import { settingRow, settingsSection } from "./settings";
 import { showCard, shownCard } from "./stack";
-import { pressKey, runFromSearch } from "./windowKeys";
+import { pressKey, runFromSearch, untilFocused } from "./windowKeys";
 
 /**
  * INF-1228's approved plan, piece 6, the captain's answer control=all:
@@ -95,6 +102,7 @@ const children: { child: ChildProcessWithoutNullStreams; exited: Promise<number 
 let view: LaunchedApp | undefined;
 let provider: MockProviderServer | undefined;
 let google: GoogleStandIn | undefined;
+let notes: SignInStandIn | undefined;
 test.afterEach(async () => {
   await view?.close();
   view = undefined;
@@ -106,6 +114,8 @@ test.afterEach(async () => {
   provider = undefined;
   await google?.close();
   google = undefined;
+  await notes?.close();
+  notes = undefined;
 });
 
 /** The app's own command, or `entry` in place of the built app (`secretsEntry`). */
@@ -266,6 +276,51 @@ async function googleSignInFromHere(
   });
 }
 
+/**
+ * Outside issue #2030: a remote MCP server's sign-in brings back an address
+ * over 4,096 characters, which the hand-over between the computers refused
+ * while the form said nothing and had no field for the address.
+ */
+async function mcpSignInFromHere(
+  { app, page }: LaunchedApp,
+  opened: () => Promise<string[]>,
+  way: ReturnWay,
+): Promise<void> {
+  await test.step(`an MCP server's sign-in started here brings back a long address, ${way} here, and is kept where the first mate lives`, async () => {
+    notes = await serveSignInNotes("modern", { codeLength: 6_000 });
+    const before = (await opened()).length;
+    await runFromSearch(app, page, "settings.integrations");
+    const tab = settingsSection(page, "integrations");
+    await pressKey(tab.locator('[data-integration-add="mcp"] button'), "Enter");
+    const form = tab.locator("[data-integration-mcp-form]");
+    await form.getByLabel(INTEGRATIONS_MCP_WORDS.name).fill(MCP_NOTES_NAME);
+    const runs = form.getByLabel(INTEGRATIONS_MCP_WORDS.runs);
+    await runs.fill(notes.url);
+    await pressKey(runs, "Enter");
+    await expect.poll(async () => (await opened()).length, { timeout: 30_000 }).toBe(before + 1);
+    const consent = (await opened())[before] ?? "";
+    const approved = await fetch(consent, { redirect: "manual" });
+    const back = new URL(approved.headers.get("location") ?? "");
+    // The field shows for the whole wait, whether or not this computer listens for the browser.
+    const field = tab
+      .locator(`[data-integration-mcp-signing-in="${MCP_NOTES_NAME}"]`)
+      .getByLabel(RETURN_PASTE_WORDS.label(MCP_NOTES_NAME));
+    await expect(field).toBeVisible();
+    if (way === "caught") {
+      back.hostname = VIEW_RETURN_HOST;
+      expect((await fetch(back)).status).toBe(200);
+    } else {
+      await field.fill(back.href);
+      await pressKey(field, "Enter");
+    }
+    await expect(tab.locator('[data-integration-row="mcp-notes"]')).toContainText(
+      sentenceCase(INTEGRATIONS_MCP_WORDS.connected),
+      { timeout: 30_000 },
+    );
+    await expect(field).toHaveCount(0);
+  });
+}
+
 test("another computer controls a first mate started by a command: its Settings, its sign-ins and a card's Settings button", async () => {
   test.setTimeout(240_000);
   const data = scratchDir("run-control-data-");
@@ -317,6 +372,8 @@ test("another computer controls a first mate started by a command: its Settings,
     // INF-1339: Automation opens by its command too.
     await runFromSearch(app, page, "settings.automation");
     await expect(settingsSection(page, "automation")).toBeVisible();
+    // The command puts focus on this button after the section shows, so a key sent sooner loses its place.
+    await untilFocused(settingsSection(page, "automation").locator("[data-automation-new]"));
     const tabs = page.getByRole("tab");
     for (const id of [
       "general",
@@ -353,6 +410,7 @@ test("another computer controls a first mate started by a command: its Settings,
   });
 
   await googleSignInFromHere(view, opened, RETURN_WAY);
+  await mcpSignInFromHere(view, opened, RETURN_WAY);
 
   // What the first mate keeps, read from its own data once its run stops.
   run.child.kill("SIGTERM");
@@ -401,6 +459,7 @@ test("another computer controls a first mate with its window: a card's Settings 
 
     await cardOpensSettingsHere(view.page);
     await googleSignInFromHere(view, opened, "pasted");
+    await mcpSignInFromHere(view, opened, "pasted");
     expect(await openedThere()).toEqual([]);
     // The Google sign-in is kept in the first mate's own folder, never here.
     expect(existsSync(join(data, "integrations", "google.json"))).toBe(true);

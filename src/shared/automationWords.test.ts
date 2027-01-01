@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { type AutomationSpec, SCHEDULE_DETAILS } from "./automation";
-import { automationWhenWords } from "./automationWords";
+import {
+  type AutomationEventFact,
+  automationEventWhen,
+  automationEventWords,
+  automationWhenWords,
+} from "./automationWords";
 import { inLanguage } from "./i18n/current";
 import { isPseudoLanguage, SOURCE_LANGUAGE } from "./i18n/languages";
 import { CATALOG_LANGUAGES } from "./i18n/messages.generated";
@@ -102,5 +107,73 @@ describe("the prompt's insert chips", () => {
         "{{events}}",
       ]);
     }
+  });
+});
+
+describe("an event rule's sentence", () => {
+  const MAIL: AutomationEventFact = {
+    kind: "google",
+    event: "message_received",
+    label: "A message arrives",
+    name: "Google",
+  };
+  const RUN: AutomationEventFact = {
+    kind: "github-enterprise",
+    event: "workflow_run_failed",
+    label: "A workflow run fails",
+    name: "GitHub at work",
+  };
+  // An event the catalog holds no sentence for, such as a panel's own.
+  const PANEL: AutomationEventFact = {
+    kind: "panel",
+    event: "order_shipped",
+    label: "An order ships",
+    name: "Shop",
+  };
+  const event = { kind: "event", integration: "google", event: "message_received" } as const;
+
+  it("reads in English exactly as the core's English words the first mate reads", () => {
+    for (const fact of [MAIL, RUN, PANEL])
+      expect(inLanguage("en", () => automationEventWhen(fact))).toBe(
+        automationEventWords(fact.label, fact.name),
+      );
+    expect(inLanguage("en", () => automationEventWhen(MAIL))).toBe(
+      "When a message arrives in Google",
+    );
+  });
+
+  it("reads as the event's own sentence in German, with the integration's name kept", () => {
+    expect(inLanguage("de", () => automationEventWhen(MAIL))).toBe(
+      "Wenn in Google eine Nachricht ankommt",
+    );
+    expect(inLanguage("de", () => automationEventWhen(RUN))).toBe(
+      "Wenn in GitHub at work ein Workflow-Lauf fehlschlägt",
+    );
+  });
+
+  it("keeps the integration's own English label inside the language's frame when the catalog has no sentence", () => {
+    expect(inLanguage("de", () => automationEventWhen(PANEL))).toBe(
+      "Wenn in Shop „an order ships“ eintritt",
+    );
+  });
+
+  it("reads differently from the English in every other catalog language", () => {
+    const english = inLanguage("en", () => automationEventWhen(MAIL));
+    for (const tag of TRANSLATED) {
+      const said = inLanguage(tag, () => automationEventWhen(MAIL));
+      expect(said, tag).not.toBe(english);
+      expect(said, tag).toContain("Google");
+    }
+  });
+
+  it("is what a rule's When says from its facts, and the core's English from a home without them", () => {
+    expect(inLanguage("de", () => automationWhenWords(event, { when: "x", event: MAIL }))).toBe(
+      "Wenn in Google eine Nachricht ankommt",
+    );
+    expect(
+      inLanguage("de", () =>
+        automationWhenWords(event, { when: "When a message arrives in Google" }),
+      ),
+    ).toBe("When a message arrives in Google");
   });
 });

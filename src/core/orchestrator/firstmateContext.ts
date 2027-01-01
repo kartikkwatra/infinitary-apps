@@ -1,13 +1,8 @@
 import { cardAnswerLines } from "@shared/cardAnswerLines";
+import { isPlayableBody } from "@shared/cardBodyShape";
 import { ANSWER_DONE_ACTION_ID } from "@shared/cardLeave";
 import { cardPlaceWords } from "@shared/cardPlace";
-import {
-  type Card,
-  cardMessageText,
-  cardPresentation,
-  cardWord,
-  isPlayableBody,
-} from "@shared/cards";
+import { type Card, cardMessageText, cardPresentation, cardWord } from "@shared/cards";
 import { HOME } from "@shared/deviceNames";
 import { forgePlace } from "@shared/forge";
 import { inLanguage } from "@shared/i18n/current";
@@ -22,7 +17,7 @@ import { assignedToFirstmate } from "@shared/routingPolicy";
 import { STAGE_GREETING_ANSWER, STAGE_GREETING_TITLE } from "@shared/stageGreeting";
 import { cutText } from "@shared/textCut";
 import { encode } from "@toon-format/toon";
-import { seatTool, seatWords } from "../axi/appToolWords";
+import { inSeatCommands, seatTool } from "../axi/appToolWords";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import { fromWords } from "../integrations/commandWords";
 import { contextSavedKnowledge, savedKnowledge } from "../knowledge/context";
@@ -63,7 +58,12 @@ import { cardEmitter } from "./cardEmit";
 import { putOffRefusal } from "./cardPutOff";
 import { firstmateSettleRefusal, firstmateSignOffRefusal } from "./cardSignOff";
 import type { ThreadOwed } from "./cardThreads";
-import { CARD_FILES_RULE, COMPUTERS_RULE, SSH_REACH_RULE } from "./contextComputerRules";
+import {
+  CARD_FILES_RULE,
+  COMPUTERS_RULE,
+  OWN_BUILD_NOTE,
+  SSH_REACH_RULE,
+} from "./contextComputerRules";
 import {
   ContextDelivery,
   type ContextRow,
@@ -382,7 +382,7 @@ export class FirstmateContext {
     const body = contextText({
       delivery: !rendered.complete
         ? DELIVERY_CHANGES
-        : seatWords(this.delivery.compact ? DELIVERY_COMPACT : DELIVERY_COMPLETE),
+        : inSeatCommands(this.delivery.compact ? DELIVERY_COMPACT : DELIVERY_COMPLETE),
       ...recovery.said,
       ...rendered.payload,
       ...parts.turn,
@@ -639,8 +639,8 @@ export class FirstmateContext {
 
   /**
    * The off offerings' count line. While nothing placed is available routing
-   * stands on a fallback rung that does route them, so the line says which
-   * (`ModelSlots.routable`).
+   * waits, or stands on a fallback rung that does route them, so the line
+   * says which (`ModelSlots.routable`).
    */
   private offModelsLine(): string | undefined {
     const view = this.options.offeredModels?.();
@@ -653,10 +653,13 @@ export class FirstmateContext {
       .map(([provider, count]) => `${count} on ${provider}`)
       .join(", ");
     // i18n-exempt: the model list's line, served only to the first mate's model
-    const read = `${seatWords("app_state read models.offered")} lists their keys and names`;
+    const read = `${inSeatCommands("app_state read models.offered")} lists their keys and names`;
     const rung = this.options.routingRung?.() ?? "placed";
     // i18n-exempt: the model list's line, served only to the first mate's model
     if (rung === "placed") return `off, run only when named: ${counts} - ${read}`;
+    // i18n-exempt: the model list's line, served only to the first mate's model
+    if (rung === "waiting")
+      return `off, run only when named: ${counts} - ${read}; no model in the captain's levels is available, so work that names none waits until one is`;
     // i18n-exempt: the model list's line, served only to the first mate's model
     const fallback =
       rung === "starter"
@@ -762,7 +765,7 @@ export class FirstmateContext {
       this.contextParts(visibleCardId, hintTaskId, about, pastCardId, filter),
     );
     const { payload } = new ContextDelivery().render(parts.saved);
-    return contextText({ delivery: seatWords(DELIVERY_COMPLETE), ...payload, ...parts.turn });
+    return contextText({ delivery: inSeatCommands(DELIVERY_COMPLETE), ...payload, ...parts.turn });
   }
 
   /**
@@ -802,7 +805,7 @@ export class FirstmateContext {
     // captain had seen it"), so a reply under it is about it as under an open one.
     const aboutCard = replied
       ? (this.options.supervisor.cards.snapshot().find((card) => card.id === replied.cardId) ??
-        this.options.supervisor.cards.ended.get(replied.cardId))
+        this.options.supervisor.cards.ended.told.get(replied.cardId))
       : undefined;
     const requiredActionTask =
       aboutCard?.taskId && this.options.tasks.get(aboutCard.taskId)?.delivery?.captainAction
@@ -886,9 +889,11 @@ export class FirstmateContext {
           "; when their words ask to see this card later, however put, pass puts_off with that reply naming the moment: the same card comes back then, so never promise to raise it yourself"
         : "";
     // i18n-exempt: the about line, served only to the first mate's model
-    const endedGuide = aboutCard?.ended
-      ? "; its author ended it, and it stays on the captain's screen marked ended"
-      : "";
+    const endedGuide = !aboutCard?.ended
+      ? ""
+      : aboutCard.ended.by === "host"
+        ? "; its task closed before the captain answered, so nothing on it was done, and it stays on the captain's screen marked ended"
+        : "; its author ended it, and it stays on the captain's screen marked ended";
     const answerGuide =
       asked !== undefined
         ? ` as message ${asked}; answer it with an ${seatTool("emit_card")} reply on this id naming answers_message ${asked}, since your closing words alone leave it open; when your reads leave its question open, start the read that settles it first (a steer's response_context names this card and message), and that reply says what you started${signOffGuide}${settleGuide}${putOffGuide}`
@@ -992,19 +997,22 @@ export class FirstmateContext {
         lineId: "key",
       }),
       // Beside the lines it governs: said only in `delivery`, the model steered from a line.
-      crew_lines_note: whole(compact ? seatWords(CREW_LINES_NOTE) : undefined),
+      crew_lines_note: whole(compact ? inSeatCommands(CREW_LINES_NOTE) : undefined),
       // Served only while another computer runs work, so one computer pays nothing (INF-992).
       computers: whole(
         this.options.supervisor.placement.computersListed()
           ? [
-              seatWords(COMPUTERS_RULE),
+              inSeatCommands(COMPUTERS_RULE),
               ...(this.options.supervisor.placement.everyComputerTakesCardFiles()
                 ? [CARD_FILES_RULE]
                 : []),
-              ...(computerVersions?.some((line) => line.ssh) ? [seatWords(SSH_REACH_RULE)] : []),
+              ...(computerVersions?.some((line) => line.ssh)
+                ? [inSeatCommands(SSH_REACH_RULE)]
+                : []),
             ].join(" ")
           : undefined,
       ),
+      own_build_note: whole(computerVersions ? OWN_BUILD_NOTE : undefined),
       computer_versions: whole(computerVersions),
       secrets_locked: whole(
         this.options.secretAsks?.restartLocked?.()
@@ -1013,7 +1021,7 @@ export class FirstmateContext {
           : undefined,
       ),
       // Per project, so a count that moves sends that project's count alone (INF-16819).
-      backlog_note: whole(backlog.length > 0 ? seatWords(BACKLOG_NOTE) : undefined),
+      backlog_note: whole(backlog.length > 0 ? inSeatCommands(BACKLOG_NOTE) : undefined),
       backlog: rows(backlog),
       // Every task assigned to the first mate stays listed until it closes
       // it (part 1 of INF-8221's plan, and the captain's "build it" on it):
@@ -1021,7 +1029,7 @@ export class FirstmateContext {
       firstmate_tasks: rows(this.firstmateTaskRows()),
       // Beside the rows it points into, so a bring-up never browses the
       // catalog for its move.
-      open_cards_note: whole(seatWords(OPEN_CARDS_NOTE)),
+      open_cards_note: whole(inSeatCommands(OPEN_CARDS_NOTE)),
       open_cards: rows(this.openCardRows(stage, lines), { lines: "open_card_lines" }),
       // By ask id, so a wake sends only the messages that changed (INF-8684's
       // fix 2). The count past the listed few sits apart from the note, so a
@@ -1205,7 +1213,7 @@ export class FirstmateContext {
 
   servedSequences(): ServedSequences {
     const read = this.readSequences();
-    const text = seatWords(read.text);
+    const text = inSeatCommands(read.text);
     // A seat that changes words must be served the guide again, so the digest follows the words.
     return text === read.text ? read : { ...read, text, sha: sequencesSha(text) };
   }
@@ -1544,7 +1552,7 @@ export class FirstmateContext {
               }
             : {}),
           since: new Date(record.createdAt).toISOString(),
-          close: seatWords(FIRSTMATE_TASK_CLOSE_WORDS),
+          close: inSeatCommands(FIRSTMATE_TASK_CLOSE_WORDS),
         },
       };
     });

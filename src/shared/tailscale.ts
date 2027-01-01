@@ -2,6 +2,10 @@ import { z } from "zod";
 
 /** Tailscale admin console DNS page (MagicDNS and HTTPS certificates). */
 export const TAILSCALE_CONSOLE_DNS_URL = "https://login.tailscale.com/admin/dns";
+/** Tailscale admin console access page, whose file holds who may use Funnel. */
+export const TAILSCALE_CONSOLE_ACCESS_URL = "https://login.tailscale.com/admin/acls/file";
+/** Where a person gets the Tailscale app for the computer they read this on. */
+export const TAILSCALE_DOWNLOAD_URL = "https://tailscale.com/download";
 
 export const tailscaleStateSchema = z.enum(["off", "starting", "needs-login", "running", "error"]);
 export type TailscaleState = z.infer<typeof tailscaleStateSchema>;

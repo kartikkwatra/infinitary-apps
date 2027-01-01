@@ -10,6 +10,7 @@
 import type { SpawnIntent } from "@core/orchestrator/intentBrief";
 import { JOB_ASK_MS } from "@core/orchestrator/jobBound";
 import { FIRSTMATE_RECIPIENT } from "@core/storage/inboxStore";
+import type { ReplyRefused } from "@shared/customReplyRules";
 import { beforeEach, vi } from "vitest";
 import {
   endTurn,
@@ -58,7 +59,12 @@ export async function failTurn(
   crewmate: FakeCrewmate,
   taskId: string,
   error = "upstream 529",
-  typed: { refused?: { category?: string }; bypassWithheld?: true; serverReason?: string } = {},
+  typed: {
+    refused?: { category?: string };
+    bypassWithheld?: true;
+    serverReason?: string;
+    replyRefused?: ReplyRefused;
+  } = {},
 ) {
   crewmate.emit({ type: "turn_failed", taskId, error, ...typed });
   crewmate.emit({ type: "turn_end", taskId });

@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { said, saidMark } from "../../shared/i18n/said";
 import { STAR_PAGE_URL, versionName, X_HANDLE, X_PAGE_URL } from "../../shared/releaseTracking";
 import { isAlphaVersion, isStableVersion, parseSemver } from "../../shared/semver";
@@ -137,7 +138,7 @@ function heroPair(picture: HeroPicture, style: string): string {
 
 function highlight(entry: NoteEntry, index: number, picture: HeroPicture | undefined): string {
   const label = `${String(index + 1).padStart(2, "0")} / ${KIND_LABEL[entry.kind]}${
-    entry.area ? ` · ${escapeHtml(areaLabel(entry.area))}` : ""
+    entry.area ? `${FACT_GAP}${escapeHtml(areaLabel(entry.area))}` : ""
   }`;
   const words = `<h3>${escapeHtml(entry.title)}</h3>${entry.body ? `<p>${escapeHtml(entry.body)}</p>` : ""}`;
   return index === 0
@@ -167,7 +168,7 @@ function changeItem(entry: NoteEntry): string {
 }
 
 function group(heading: string, entries: NoteEntry[]): string {
-  return `<details open><summary>${heading} <span class="inf-muted">· ${count(entries.length, "change", "changes")}</span></summary><ul>${entries
+  return `<details open><summary>${heading}${FACT_GAP}<span class="inf-muted">${count(entries.length, "change", "changes")}</span></summary><ul>${entries
     .map(changeItem)
     .join("")}</ul></details>`;
 }
@@ -202,7 +203,7 @@ function allChanges(selection: Selection, open: boolean): string {
     areaGroups(selection.releases.flatMap((release) => release.entries)),
     ...selection.recovered.map(
       (gap) =>
-        `<details open><summary>Earlier, now verified: ${escapeHtml(gap.from ? versionName(gap.from) : "an earlier version")} to ${escapeHtml(versionName(gap.to))} <span class="inf-muted">· ${count(gap.entries.length, "change", "changes")}</span></summary>${areaGroups(gap.entries)}</details>`,
+        `<details open><summary>Earlier, now verified: ${escapeHtml(gap.from ? versionName(gap.from) : "an earlier version")} to ${escapeHtml(versionName(gap.to))}${FACT_GAP}<span class="inf-muted">${count(gap.entries.length, "change", "changes")}</span></summary>${areaGroups(gap.entries)}</details>`,
     ),
   ];
   return `<details${open ? " open" : ""}><summary>All ${count(total, "change", "changes")}</summary>${groups.join("")}</details>`;
@@ -261,7 +262,7 @@ export function renderNote(input: NoteInput): NoteText {
         `The notes this version carries could not be read, so I cannot show what changed${previous ? ` since ${previous}` : ""}.`,
       ),
       "<p>The app is ready to use. Closing this note keeps it closed.</p>",
-      `<p class="inf-muted">Incomplete history · your work remains available</p>`,
+      `<p class="inf-muted">Incomplete history${FACT_GAP}your work remains available</p>`,
     );
     return { title: "Your app is updated", body: parts.join("") };
   }
@@ -297,8 +298,8 @@ export function renderNote(input: NoteInput): NoteText {
       }</p></div>`,
       `<p class="inf-muted">${
         selection.coverage === "complete"
-          ? `Verified ${promoted ? "promotion" : "update"} · no repeated changes`
-          : "Incomplete history · your work remains available"
+          ? `Verified ${promoted ? "promotion" : "update"}${FACT_GAP}no repeated changes`
+          : `Incomplete history${FACT_GAP}your work remains available`
       }</p>`,
     );
     return {
@@ -315,8 +316,8 @@ export function renderNote(input: NoteInput): NoteText {
     allChanges(selection, top.length === 0),
     `<p class="inf-muted">${
       selection.coverage === "complete"
-        ? "Notes carried in this version · available offline"
-        : "Incomplete history · available offline"
+        ? `Notes carried in this version${FACT_GAP}available offline`
+        : `Incomplete history${FACT_GAP}available offline`
     }</p>`,
     `<p>${READ_AGAIN}</p>`,
     followLine(),

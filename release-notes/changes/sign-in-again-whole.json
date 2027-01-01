@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "sign-in-again-whole",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Signing in again to an MCP server either takes over whole or changes nothing",
+      "body": "When you signed in again to a web MCP server in Settings → Integrations and the server then failed to list its tools, the new sign-in was kept half done: actions you had set to Always allow kept running, now under the new account, and the earlier sign-in was never ended at the service. Now a server that fails there leaves your earlier sign-in and choices as they were, and Settings says so. Once a new sign-in is kept, every action asks you again, and a task you allowed for its whole run asks again too.",
+      "noPicture": "The fix changes what a failed sign-in keeps; the only thing to see is one line of words under the connection's row.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,2 @@
+Adds the work request `inf:work:memory-stopped`, by which a Mac that runs work says its guard stopped one program of the crew's before the computer ran out of memory: whose it was, when, what it held, what it had declared and which programs held the most (`docs/run.md`, "The hard memory limit").
+A computer says it only to a home that lists this change, and keeps it until the home answers that it is kept; an older computer stops no program and says nothing.

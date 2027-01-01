@@ -3,7 +3,8 @@ import SwiftUI
 
 // A call with the first mate as the phone draws it (docs/live-voice.md, "From a phone"; the Mac's CallControls.tsx): the
 // Call button at the message box's end, the row the box grows by, the chip over every other place, and the line that
-// says why a call ended. The accent means the call, ember only that the first mate works, and red only End.
+// says why a call ended. A call on another device has the same row and chip, with End alone. The accent means the call,
+// ember only that the first mate works, and red only End.
 
 extension PhoneCall {
     /// Calls the first mate with the phone's own sound.
@@ -15,7 +16,12 @@ extension PhoneCall {
             audio = PhoneCallSound()
             #endif
         }
-        Task { await start(card: card) }
+        Task {
+            // One owner at a time: a card's microphone is off before the call's opens.
+            await PhoneCaptures.shared.call(true)
+            await start(card: card)
+            if !on { await PhoneCaptures.shared.call(false) }
+        }
     }
 }
 
@@ -33,9 +39,9 @@ struct PhoneCallButton: View {
 }
 
 private struct PhoneCallEnd: View {
-    let call: PhoneCall
+    let press: () -> Void
     var body: some View {
-        Button { call.hangUp() } label: {
+        Button(action: press) {
             Image(systemName: "phone.down").font(.system(size: 16, weight: .medium)).foregroundStyle(PhoneTheme.danger)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
@@ -62,7 +68,7 @@ private struct PhoneCallMute: View {
     }
 }
 
-/// Option-Command-C calls the first mate and ends the call, as `call.toggle` does on the Mac. Option-Command-U mutes it
+/// Option-Command-C calls the first mate and ends the call, on whichever device it is, as `call.toggle` does on the Mac. Option-Command-U mutes it
 /// and is the phones' own key: the Mac mutes with its dictation key, and `call.mute` has none there. A SwiftUI shortcut on the message box's own buttons reaches the keyboard only while the
 /// box holds focus, and repeats while held, which would hang up the call it just started; so these are UIKit key
 /// commands on the window's root view controller that never repeat (iOS 26 and later), as the pager's are
@@ -73,17 +79,20 @@ struct PhoneCallKeys: UIViewRepresentable {
     let call: PhoneCall
     /// Calls the first mate; nil while the message box offers no call or is out of sight.
     let start: (() -> Void)?
+    /// Ends the call on another device; nil while there is none or the home takes no change.
+    let endElsewhere: (() -> Void)?
 
     func makeUIView(context: Context) -> Anchor { Anchor() }
     func updateUIView(_ anchor: Anchor, context: Context) {
-        anchor.call = call; anchor.start = start
-        anchor.offer(on: call.on)
+        anchor.call = call; anchor.start = start; anchor.endElsewhere = endElsewhere
+        anchor.offer(on: call.onAnywhere)
     }
 
     final class Anchor: UIView {
         fileprivate static weak var shown: Anchor?
         var call: PhoneCall?
         var start: (() -> Void)?
+        var endElsewhere: (() -> Void)?
         private weak var owner: UIViewController?
         private var commands: [UIKeyCommand] = []
 
@@ -113,6 +122,7 @@ struct PhoneCallKeys: UIViewRepresentable {
             guard let call else { return }
             if command.input == "u" { call.toggleMute() }
             else if call.on { call.hangUp() }
+            else if call.elsewhere != nil { endElsewhere?() }
             // A sheet over the message box keeps a call from starting behind it.
             else if owner?.presentedViewController == nil { start?() }
         }
@@ -133,19 +143,25 @@ struct PhoneCallInWorkspace: ViewModifier {
     let context: PhoneMessageContext
     /// The message box offers a call and is in sight.
     let offered: Bool
+    /// The home takes changes from this phone now.
+    let canChange: Bool
 
     private var start: (() -> Void)? {
         guard offered else { return nil }
         return { call.dial(card: context.cardInFront) }
     }
+    private var endElsewhere: (() -> Void)? { canChange && call.elsewhere != nil ? { call.endElsewhere() } : nil }
 
     func body(content: Content) -> some View {
         content
-            .background { PhoneCallKeys(call: call, start: start).frame(width: 0, height: 0) }
+            .background { PhoneCallKeys(call: call, start: start, endElsewhere: endElsewhere).frame(width: 0, height: 0) }
             .onChange(of: context.cardInFront) { _, card in call.show(card: card) }
             // A phone left on the table during a call stays awake, as it does on a phone call with the loudspeaker on.
-            .onChange(of: call.on) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
-            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+            .onChange(of: call.on) { _, on in
+                PhoneCaptures.shared.onCall = on
+                if !on { Task { await PhoneCaptures.shared.call(false) } }
+            }
+            .onDisappear { PhoneCaptures.shared.onCall = false; call.mover = nil }
     }
 }
 
@@ -234,10 +250,10 @@ struct PhoneCallRow: View {
     let call: PhoneCall
     var body: some View {
         HStack(spacing: 4) {
-            PhoneCallEnd(call: call)
+            PhoneCallEnd { call.hangUp() }
             Group {
-                if call.stage == .connecting { words(PhoneMessages.phoneCallConnecting()) }
-                else if call.muted { words(PhoneMessages.phoneCallMuted()) }
+                if call.stage == .connecting { PhoneCallWords(words: PhoneMessages.phoneCallConnecting()) }
+                else if call.muted { PhoneCallWords(words: PhoneMessages.phoneCallMuted()) }
                 else { PhoneCallWave(call: call) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             PhoneCallTimer(call: call).padding(.leading, 4)
@@ -247,10 +263,58 @@ struct PhoneCallRow: View {
         .accessibilityElement(children: .contain).accessibilityLabel(PhoneMessages.phoneCallControls())
         .accessibilityIdentifier("call-row")
     }
+}
 
-    private func words(_ words: String) -> some View {
+/// What a call's row says in the place of its waveform. A long device name gives way in the middle, so that it is on a
+/// call still reads.
+private struct PhoneCallWords: View {
+    let words: String
+    var body: some View {
         Text(words).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).lineLimit(1).minimumScaleFactor(0.75)
-            .accessibilityIdentifier("call-words")
+            .truncationMode(.middle).accessibilityIdentifier("call-words")
+    }
+}
+
+extension PhoneCallNow.Call {
+    /// Which device it is on, such as "Studio is on a call".
+    var words: String { device.map { PhoneMessages.phoneCallOtherDevice(device: $0) } ?? PhoneMessages.phoneCallOtherDeviceUnnamed() }
+}
+
+/// The message box's row while the call is on another of the captain's devices: End, and which device it is on.
+struct PhoneOtherCallRow: View {
+    let other: PhoneCallNow.Call
+    let session: ReadOnlySession
+    var body: some View {
+        HStack(spacing: 4) {
+            PhoneCallEnd { session.call.endElsewhere() }
+                .disabled(!session.canChange)
+                // Out of reach the whole box dims; between versions only this does, as the photo glyph does.
+                .opacity(session.messagesWhileReading ? 0.35 : 1)
+            PhoneCallWords(words: other.words).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.leading, 3).padding(.trailing, PhoneTheme.space3).frame(height: 44)
+        .accessibilityElement(children: .contain).accessibilityLabel(other.words)
+        .accessibilityIdentifier("other-call-row")
+    }
+}
+
+/// That call wherever the message box is out of sight.
+struct PhoneOtherCallChip: View {
+    let other: PhoneCallNow.Call
+    let session: ReadOnlySession
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(PhoneTheme.accent).frame(width: 8, height: 8).accessibilityHidden(true)
+            Text(other.words).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).lineLimit(1).truncationMode(.middle)
+                .accessibilityIdentifier("call-words")
+            PhoneCallEnd { session.call.endElsewhere() }
+                .disabled(!session.canChange).opacity(session.canChange ? 1 : 0.35)
+        }
+        .padding(.leading, PhoneTheme.space4)
+        .background(PhoneTheme.surface, in: Capsule()).overlay(Capsule().strokeBorder(PhoneTheme.accent.opacity(0.5)))
+        .padding(.horizontal, PhoneTheme.space4)
+        .accessibilityElement(children: .contain).accessibilityLabel(other.words)
+        .accessibilityIdentifier("other-call-chip")
     }
 }
 
@@ -269,7 +333,7 @@ struct PhoneCallChip: View {
             PhoneCallTimer(call: call)
             if let word { Text(word).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).lineLimit(1) } else { bars }
             PhoneCallMute(call: call)
-            PhoneCallEnd(call: call).padding(.leading, -PhoneTheme.space2)
+            PhoneCallEnd { call.hangUp() }.padding(.leading, -PhoneTheme.space2)
         }
         .padding(.leading, PhoneTheme.space4)
         .background(PhoneTheme.surface, in: Capsule()).overlay(Capsule().strokeBorder(PhoneTheme.accent.opacity(0.5)))
@@ -300,6 +364,8 @@ struct PhoneCallChip: View {
 struct PhoneCallNotice: View {
     let problem: PhoneCall.Problem
     let computer: String
+    /// The device whose call is on, where the home names one.
+    let onDevice: String?
     let again: () -> Void
     let dismiss: () -> Void
     @Environment(\.openURL) private var openURL
@@ -325,8 +391,9 @@ struct PhoneCallNotice: View {
         case .dropped: PhoneMessages.phoneCallDropped()
         case .notStarted: PhoneMessages.phoneCallNotStarted()
         case .unavailable: PhoneMessages.phoneCallUnavailable(computer: computer)
+        case .limited: PhoneMessages.phoneCallLimited(computer: computer)
         case .noModel: PhoneMessages.phoneCallNoModel(computer: computer)
-        case .busy: PhoneMessages.phoneCallBusy()
+        case .busy: onDevice.map { PhoneMessages.phoneCallBusyOn(device: $0) } ?? PhoneMessages.phoneCallBusy()
         case .microphone: PhoneMessages.phoneCallMicrophoneOff()
         case .left: PhoneMessages.phoneCallLeft()
         }
@@ -336,7 +403,7 @@ struct PhoneCallNotice: View {
         switch problem {
         case .dropped, .left: PhoneMessages.phoneCallAgain()
         case .microphone: PhoneMessages.phoneCallOpenSettings()
-        case .notStarted, .busy, .unavailable, .noModel: PhoneMessages.phoneCommonTryAgain()
+        case .notStarted, .busy, .unavailable, .limited, .noModel: PhoneMessages.phoneCommonTryAgain()
         }
     }
 

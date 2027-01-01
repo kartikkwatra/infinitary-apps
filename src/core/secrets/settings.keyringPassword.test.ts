@@ -30,7 +30,7 @@ function fixture(options: { screen?: boolean } = {}) {
   const keyring = standInKeyring(custody, PASSWORD);
   const prompt = vi.fn(async () => {
     custody.state = "open";
-    return true;
+    return "opened" as const;
   });
   const start = (linux = true) =>
     new SecretsSettings({

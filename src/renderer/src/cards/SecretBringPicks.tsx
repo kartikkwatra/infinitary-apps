@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { SecretBringRow } from "@shared/secretBring";
 import { useEffect, useRef, useState } from "react";
@@ -108,7 +109,7 @@ export function SecretBringPicks({
               <span style={{ fontFamily: "var(--font-mono)" }}>{row.name}</span>
               {row.place ? (
                 <span style={{ color: "var(--fg-3)" }}>
-                  {" · "}
+                  {FACT_GAP}
                   {row.place}
                 </span>
               ) : null}

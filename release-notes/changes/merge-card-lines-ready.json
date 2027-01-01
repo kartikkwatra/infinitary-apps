@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-lines-ready",
+      "kind": "fix",
+      "title": "A merge card shows its added and removed lines when you open it",
+      "body": "In a project with a long history of merge batches, or on a busy computer, the line counts could reach a merge card only after you had opened it. They are now counted as soon as a pushed version's checks are first read, and in far fewer steps.",
+      "area": "cards",
+      "noPicture": "The merge card looks the same; only when its line counts arrive changed.",
+      "noDocsSite": "No page says when a merge card's line counts arrive.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

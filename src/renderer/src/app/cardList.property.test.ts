@@ -75,7 +75,11 @@ function heldViews(next: () => number, cards: readonly Card[]): OpenRecord[] {
 function lookSaves() {
   const write = vi.fn(async (look: Appearance) => look);
   vi.stubGlobal("document", {
-    documentElement: { style: { setProperty: vi.fn() }, hasAttribute: () => false },
+    documentElement: {
+      style: { setProperty: vi.fn() },
+      hasAttribute: () => false,
+      getAttribute: () => "opaque",
+    },
   });
   vi.stubGlobal("window", { infinitary: { settings: { setAppearance: write } } });
   return write;

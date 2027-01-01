@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "id": "cloud-sandboxes",
+      "kind": "feature",
+      "title": "Run a project's crew commands in a cloud sandbox",
+      "body": "Connect E2B, boat.dev or Agent37 once in Settings, Integrations, and choose Cloud sandbox for any project. Your crew's commands then run on a machine there, in your own account, instead of on your computer. Infinitary asks once before a project's code goes to a provider. Each account has one monthly limit for all its projects, and a time after which an idle sandbox stops. A sandbox is deleted when its task closes. Antigravity models cannot work there. The computer where your first mate lives has to be a Mac or run Linux for now.",
+      "area": "settings",
+      "picture": {
+        "dark": "cloud-sandboxes-dark.webp",
+        "light": "cloud-sandboxes-light.webp",
+        "alt": "Settings, Integrations, with an E2B row open on its monthly limit, Stops after and the tasks running there"
+      },
+      "docsSite": [
+        "integrations",
+        "projects",
+        "secrets",
+        "what-leaves-your-computer"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

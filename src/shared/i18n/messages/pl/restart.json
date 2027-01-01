@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "Praca nie została podjęta po ponownym otwarciu aplikacji. {reason}"
+  "restartCarriedOn": "Praca została podjęta samodzielnie po ponownym otwarciu aplikacji.",
+  "restartNotCarriedOn": "Praca nie została podjęta po ponownym otwarciu aplikacji. {reason}",
+  "restartStopped": "Zatrzymano po ponownym otwarciu aplikacji: {reason}.",
+  "restartWaiting": "Praca nie została podjęta po ponownym otwarciu aplikacji: {reason}.",
+  "restartWhyComputerReopened": "jego komputer otworzył się ponownie i nie potwierdził jeszcze nowego żądania",
+  "restartWhyComputerUpdate": "najpierw trzeba zaktualizować jego komputer",
+  "restartWhyMustUpdateOn": "najpierw trzeba zaktualizować Infinitary na {computer}",
+  "restartWhyNewGuidance": "nowe wskazówki przyszły, zanim automatyczne wznawianie zostało potwierdzone",
+  "restartWhyNoConversation": "jego zapisana rozmowa jest niedostępna",
+  "restartWhyNoRequestYet": "automatyczne wznawianie nie wysłało jeszcze żądania",
+  "restartWhyNotResumable": "tego zadania nie da się wznowić",
+  "restartWhyOutOfReach": "jego komputer jest poza zasięgiem albo wciąż nadrabia zaległości",
+  "restartWhyRestartingOn": "Infinitary na {computer} jest uruchamiane ponownie",
+  "restartWhySignIn": "jego subskrypcja czeka na logowanie lub limit",
+  "restartWhySubscriptionGone": "działało na subskrypcji, której Infinitary teraz nie oferuje",
+  "restartWhyUpdating": "Infinitary jest aktualizowane",
+  "restartWhyUpdatingOn": "Infinitary na {computer} jest aktualizowane"
 }

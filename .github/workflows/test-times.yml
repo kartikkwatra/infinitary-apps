@@ -38,14 +38,63 @@ jobs:
   refresh:
     name: ${{ github.event_name == 'workflow_dispatch' && 'Manual request' || 'Daily' }} · Measured test times
     runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').light || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &refresh-checkout
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *refresh-checkout
       # Plain Node type stripping: the script needs no install.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:

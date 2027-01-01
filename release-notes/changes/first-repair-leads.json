@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "first-repair-leads",
+      "reason": "Repository checks and repair instructions only: a held batch's repair looks for a likely second failure in earlier reports and can run named test files on one exact version as a diagnostic. Nothing in the app changes."
+    }
+  ]
+}

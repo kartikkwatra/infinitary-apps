@@ -52,6 +52,7 @@ const REPORT_FACT: Record<keyof FactsOf<"report">, "now" | "waits" | "beside"> =
   rule: "beside",
   cards: "beside",
   reviewCards: "beside",
+  reviewed: "beside",
   refused: "beside",
   withdrawn: "beside",
   reportCall: "beside",
@@ -62,6 +63,7 @@ const REPORT_FACT: Record<keyof FactsOf<"report">, "now" | "waits" | "beside"> =
   programBranches: "beside",
   ci: "beside",
   earlierPass: "beside",
+  heldPart: "beside",
 };
 
 function reportMayWait(facts: FactsOf<"report">): boolean {

@@ -13,7 +13,7 @@ Nothing on the strip is rounded: no corner radius on a tab, its underline or its
 Never a pill, a filled chosen tab or a curved underline.
 
 **Its mark.**
-A tab that needs the person carries a 6 px `--warn` dot after its words, outside the underline; its accessible name adds why ("MacBook Pro: 1 account · 1 needs a sign-in").
+A tab that needs the person carries a 6 px `--warn` dot after its words, outside the underline; its accessible name adds why ("MacBook Pro: 1 account 1 needs a sign-in").
 
 **Keys.**
 One Tab stop, the chosen tab; ← and → (mirrored right to left), Home and End move to another tab and show its panel, with focus following and its ring drawn (`docs/keyboard.md`).

@@ -19,7 +19,7 @@ import { legacyJobName } from "../scripts/ci-job-names.mjs";
 import { AFFECTED_REQUEST_TITLE } from "../scripts/phone-last-pass";
 import { WHOLE_REQUEST_TITLES } from "../scripts/phone-repeat-request";
 import { PHONE_DEVICES, PHONE_PART_TIMES, PHONE_PARTS } from "../scripts/phone-test-plan";
-import { workflowString, workflowValue } from "./helpers/releaseWorkflows";
+import { firstTry, workflowString, workflowValue } from "./helpers/releaseWorkflows";
 
 // INF-79 / INF-136: the captain requested a Mac mini lane for phone changes; since INF-2139 it
 // runs on request and in the phone release, never on a pull request.
@@ -197,8 +197,10 @@ const TAILSCALE_BUILD_STEPS = [
   "Provision Go for the embedded Tailscale build",
   "Build the phone app with embedded libtailscale (unsigned)",
 ];
-// The steps a plain branch request skips when the tailscale part is not selected.
-const SKIPPED_STEPS: string[] = [...TAILSCALE_BUILD_STEPS];
+// Outside request #1382: the browser part's Google Chrome, which a phone Mac starts without.
+const CHROME_STEP = "Install Google Chrome for the browser part";
+// The steps a plain branch request skips when neither the tailscale nor the browser part is selected.
+const SKIPPED_STEPS: string[] = [...TAILSCALE_BUILD_STEPS, CHROME_STEP];
 const names = (steps: Step[]) => steps.map((step) => step.name ?? step.uses ?? "");
 const isGate = (step: Step) => step.name === BOTH;
 
@@ -244,6 +246,7 @@ describe("the native gate on an affected request", () => {
     "tests/helpers/scratchDirs.ts",
     "tests/helpers/runScratchFolders.ts",
     "scripts/moduleRunner.ts",
+    "scripts/migration-list.ts",
     "scripts/checks-mode.ts",
     "scripts/heavy-run-place.ts",
     "scripts/phone-hinge.ts",
@@ -554,7 +557,7 @@ describe("the native gate on an affected request", () => {
     },
   );
   it("runs setup and the direct gate regardless of a stale clone switch (INF-2202)", () => {
-    const all = names(workflow.jobs[NATIVE_JOB].steps);
+    const all = names(firstTry(workflow.jobs[NATIVE_JOB].steps as Step[]));
     for (const route of [OFF, IN_TURN, TOGETHER]) {
       const ran = stepsThatRun(route);
       expect(names(ran)).toEqual(
@@ -1433,7 +1436,7 @@ describe("the phone release's call", () => {
         .filter((step) => holds(condition(step), release))
         .map(label),
     ).toEqual([
-      "actions/checkout",
+      "source-checkout",
       "actions/setup-node",
       // INF-16797: phone files leave git, so a release call writes them here and hands them to its Macs.
       "./.github/actions/phone-files",
@@ -1473,5 +1476,23 @@ describe("the unsigned embedded Tailscale CI build", () => {
       expect(holds(condition(step), job1)).toBe(false);
       expect(holds(condition(step), job2)).toBe(true);
     }
+  });
+});
+
+// Source: outside request #1382. Without Chrome on the Mac the browser part opens no page.
+describe("Google Chrome for the browser part", () => {
+  const steps = workflow.jobs[NATIVE_JOB].steps as Step[];
+  const chrome = steps.filter((step) => step.name === CHROME_STEP);
+  const job = (parts: string[]) => ({
+    steps: { scope: { outputs: { gate: "true" } } },
+    inputs: { source_commit: "", parts: "" },
+    matrix: { key: "job-2", passes: [{ device: "iphone", parts }] },
+  });
+
+  it("is installed before the gate on the job holding the browser part, and on no other", () => {
+    expect(chrome).toHaveLength(1);
+    expect(holds(condition(chrome[0]!), job(["join-read"]))).toBe(false);
+    expect(holds(condition(chrome[0]!), job(["browser"]))).toBe(true);
+    expect(steps.indexOf(chrome[0]!)).toBeLessThan(steps.findIndex(isGate));
   });
 });

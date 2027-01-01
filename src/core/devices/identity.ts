@@ -8,7 +8,15 @@ import {
   sign,
   X509Certificate,
 } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { TLSSocket } from "node:tls";
 
@@ -103,11 +111,27 @@ export function loadOrCreateHomeIdentity(dir: string): KeyIdentity {
   return made;
 }
 
-export function writePrivate(path: string, text: string | Uint8Array): void {
+/** With `flush`, the text is on the drive before it takes `path`: a power cut leaves the old file or the new one, never an empty one. */
+export function writePrivate(
+  path: string,
+  text: string | Uint8Array,
+  { flush = false }: { flush?: boolean } = {},
+): void {
   const temp = `${path}.${randomBytes(6).toString("hex")}.tmp`;
-  writeFileSync(temp, text, { mode: 0o600, flag: "wx" });
-  chmodSync(temp, 0o600);
-  renameSync(temp, path);
+  writeFileSync(temp, text, { mode: 0o600, flag: "wx", flush });
+  try {
+    chmodSync(temp, 0o600);
+    renameSync(temp, path);
+  } catch (caught) {
+    // Windows refuses a move onto a file another program has open: a write tried again would leave one each time.
+    rmSync(temp, { force: true });
+    throw caught;
+  }
+}
+
+/** Whether `made` is what a `writePrivate` of `path` writes first, which stays beside it where the app or its computer stopped before the write was done. */
+export function writtenFor(path: string, made: string): boolean {
+  return made.startsWith(`${path}.`) && /^[0-9a-f]{12}\.tmp$/.test(made.slice(path.length + 1));
 }
 
 // The smallest DER a TLS stack accepts as a certificate: X.509 v3, an

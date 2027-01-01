@@ -43,6 +43,7 @@ export async function claudeAsk(
     availableModels: () => [named],
     quotaModels: () => undefined,
     selectAccount: () => "claude",
+    managed: () => false,
     flagshipAccountId: () => null,
     runtimeFor: async () => {
       throw new Error("No Pi runtime on a Claude binding");

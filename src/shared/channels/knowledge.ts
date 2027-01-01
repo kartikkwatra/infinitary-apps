@@ -1,25 +1,27 @@
 import { z } from "zod";
 import {
   knowledgeCollectionsSchema,
-  knowledgeConceptsArgsSchema,
   knowledgeConceptsSchema,
-  knowledgeDirectionArgsSchema,
   knowledgeDirectionChangedSchema,
   knowledgeDirectionChangeSchema,
   knowledgeDirectionReadSchema,
-  knowledgeDirectionsArgsSchema,
   knowledgeDirectionsSchema,
-  knowledgeEntryArgsSchema,
   knowledgeEntryReadSchema,
-  knowledgeFindingsArgsSchema,
   knowledgeFindingsSchema,
-  knowledgeGraphArgsSchema,
   knowledgeGraphSchema,
-  knowledgeRefsArgsSchema,
   knowledgeRefsSchema,
-  knowledgeUsesArgsSchema,
   knowledgeUsesSchema,
 } from "../knowledge";
+import {
+  knowledgeConceptsArgsSchema,
+  knowledgeDirectionArgsSchema,
+  knowledgeDirectionsArgsSchema,
+  knowledgeEntryArgsSchema,
+  knowledgeFindingsArgsSchema,
+  knowledgeGraphArgsSchema,
+  knowledgeRefsArgsSchema,
+  knowledgeUsesArgsSchema,
+} from "../knowledgeReadArgs";
 import type { ChannelDeclaration } from "./common";
 
 /** Knowledge: its collections, graph, entries, directions and uses (docs/knowledge.md). */

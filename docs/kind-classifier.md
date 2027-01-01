@@ -9,7 +9,8 @@ S3 is what fills that hole - one bounded call on the cheapest slotted model that
 `classifyShape` in `src/core/orchestrator/workShape.ts` is the only caller.
 It runs in the start path before routing, at `dispatchQueuedTask`: for a spawn as its start runs behind the first mate's answer, and for a queued row when its gate opens, so a row is sorted against what it was commissioned with, as late as that can still change the outcome.
 A queued row's verdict is written as the host's stamp fields onto the row as it stands when the call returns (`TaskService.placement.recordShape`, `HOST_STAMP_FIELDS`).
-A model, a basis or any other field a person owns (`CAPTAIN_OWNED_SHAPE_FIELDS`), named or cleared while the classifier ran, stays, and the tier is computed from that row (`CrewStarts.classifyQueued`, INF-83, INF-416 piece F).
+A model, a basis or any other field a person owns (`CAPTAIN_OWNED_SHAPE_FIELDS`), named or cleared while the classifier ran, stays.
+The tier is computed from that row (`QueuedStarts.classifyQueued`, INF-83, INF-416 piece F).
 
 Operations are never classified: their deliverable routes through R12 after the higher-priority choices, and their source is `skipped:operation`.
 Three other shapes are never classified, because the captain's table decides them *above* the kind and a call could only cost quota:
@@ -20,7 +21,8 @@ Three other shapes are never classified, because the captain's table decides the
 | `premium_ask` | R1a | `skipped:premium-ask` |
 | `escalation` (S4's rung) | R1b | `skipped:escalation` |
 
-A row whose `kind_source` already carries one of the classifier prefixes is never classified again (`kindEstablished`): the classifier is consulted at most once per row, ever.
+A row whose `kind_source` already carries one of the classifier prefixes is never classified again (`kindEstablished`): the classifier answers at most once per row, ever.
+The one exception is `classifier-failed:no-model`, where no model was asked: a row that waited for a model is classified when it starts.
 The first mate may declare the kind on spawn or create; the row records `firstmate:declared` and the classifier is not asked.
 The host no longer reads the text of a relayed plan or lesson line to decide its kind.
 A declared kind is an establishment just as a classifier answer is, so queued dispatch keeps it.
@@ -35,6 +37,12 @@ The adapter over one of the user's own subscription models and the native questi
 The kinds sit under what the work delivers (`KINDS_BY_DELIVERABLE`, INF-1430 piece 1): `retrieval`, `research`, `plan` and `reproduce` under an answer, `implement`, `fix` and `chore` under a change.
 `classifyShape` passes the deliverable the first mate's `read-only` declaration makes (`deliverableFor`), never the kind it is about to give, and the classifier is offered only that branch's kinds and `unclear`.
 The adapter's instruction stays one byte-stable text that teaches both branches; its user message names the deliverable and the kinds it may answer with, and the parse accepts only those, so a word from the other branch is `classifier-failed:unparsed`, which R8 routes high.
+Both filing tools refuse a first mate's change that names no kind (`docs/delivery-rigor.md`, "The deliverable axis"), so the change branch sorts only what still reaches it undeclared:
+an outside action and a panel,
+which that refusal lets through;
+a program's parts,
+which a script files without either tool;
+and rows filed before the refusal.
 A native model is asked the branch's own question (`KIND_QUESTIONS`), with only that branch's options.
 A crewmate's filed follow-up declares nothing: it is offered every kind, and its kind decides its deliverable.
 
@@ -84,7 +92,7 @@ Every failure wears the same coat - `unclear`, which R8 routes high, exactly as 
 |---|---|
 | `classifier:<provider>/<model>` | a kind was read off the model |
 | `classifier-abstained:<provider>/<model>` | the model itself answered `unclear` |
-| `classifier-failed:no-model` | nothing signed in could serve the call |
+| `classifier-failed:no-model` | nothing in the levels could serve the call, so nobody was asked and the row's next start asks |
 | `classifier-failed:provider` | the turn came back a provider error (a typed cut-off among them, recorded on the account too) |
 | `classifier-failed:timeout` | the 15s wall clock, which covers creating the session as well as its turn - the spawn path's own deadline (`AbortSignal.timeout`, which runs out first) or the adapter's |
 | `classifier-failed:aborted` | the caller cancelled the call |

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "first-launch-styles-from-a-mark",
+      "reason": "The first-launch screen's styles follow a mark on the message box instead of a search of the whole page at each change, so typing costs less work while crewmates write; every screen looks and works as before."
+    }
+  ]
+}

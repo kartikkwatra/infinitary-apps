@@ -10,7 +10,7 @@ import { type ApiProject, nextPagePath, parseApiRequest } from "./api";
  *    same listing and query GitHub's link named, so an unsafe data reader,
  *    which reads only its own project, can read it.
  * 2. A next page that continues any other read - another repository, the
- *    account, a path by number, another listing, or a task with no project -
+ *    account, a path by repository id, another listing, or a task with no project -
  *    is handed back as GitHub's link named it, so no page of another
  *    repository is ever spelled as the project's.
  *
@@ -20,7 +20,7 @@ import { type ApiProject, nextPagePath, parseApiRequest } from "./api";
 
 const BASE = "https://api.github.com";
 const PROJECT: ApiProject = { owner: "Octo", name: "Meter" };
-/** GitHub's number for the project, as its links name it. */
+/** The GitHub repository id, as its links name it. */
 const NUMBER = 1296269;
 
 /** The listings an outside intake round pages, each with a query GitHub's link keeps. */
@@ -55,7 +55,7 @@ const FROM: From[] = [
 /**
  * A next link GitHub could give: where it points, the path the gateway hands
  * back as given (null when it is off the API or not a read), and, for a page
- * by the repository's number, the listing and the same page on the
+ * by the repository id, the listing and the same page on the
  * project's own path.
  */
 type Link = {

@@ -33,6 +33,8 @@ const STEP = "Photograph every changed view in both themes";
 const SHORT = "Photograph";
 const RECORD_NOW = "Photographed the first of the changed views. Now the second.";
 const ROUNDING = 1;
+/** The design tokens' --space-3, in px. */
+const FACT_SPACE = 12;
 
 function detail(items: PlanItem[], now: string): TaskDetail {
   const at = Date.now();
@@ -132,7 +134,7 @@ test("in Arabic and English, a cut English line on the summary keeps its start",
         ...cutFaults(SHORT, at('.plan-dots .dot[data-plan-item="current"] .short')),
       ];
       faults.push(...own.map((fault) => `${tag}: ${fault}`));
-      // The dot between the count and the step stays between their words in either direction.
+      // The space that sets the count and the step apart stays between their words in either direction (INF-17766).
       const words = (el: HTMLElement | null) => {
         if (!el) throw new Error("The Progress line is not drawn");
         const range = document.createRange();
@@ -145,9 +147,8 @@ test("in Arabic and English, a cut English line on the summary keeps its start",
       const count = words(at("[data-task-fact-count]"));
       const current = words(at("[data-task-plan-current]"));
       const room = tag === "ar" ? count.left - current.right : current.left - count.right;
-      // Each side's 8px gap around the dot, and the dot.
-      if (room <= 16)
-        faults.push(`${tag}: ${room.toFixed(1)}px for the dot between the count and the step`);
+      if (room < FACT_SPACE - ROUNDING)
+        faults.push(`${tag}: ${room.toFixed(1)}px between the count and the step`);
     });
   }
   expect(faults).toEqual([]);

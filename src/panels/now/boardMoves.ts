@@ -7,12 +7,13 @@ import type {
 import {
   DROP_WORDS,
   dropConfirmLead,
-  dropOpenCardsLine,
-  dropPartsLine,
+  dropQuestionOf,
   dropReviewKeys,
-  dropUnderwayLine,
-  dropWaitingLine,
+  fewNames,
+  type NamedLine,
   PIN_WORDS,
+  REOPEN_PLAN_WORDS,
+  startAnywayAsk,
   taskStatusOf,
 } from "@infinitary/ui";
 import type { BoardColumn, BoardLane } from "./boardTiles";
@@ -38,7 +39,9 @@ type DropEffects = NonNullable<PanelTaskDetail["dropEffects"]>;
  *   or hold stands, and after asking once when it could start at once.
  * - Working is the record's Start: it asks once, and refuses blocked, held,
  *   parent, queued, started and closed work, except started work in the
- *   backlog, which it picks up again.
+ *   backlog, which it picks up again, and queued work that waits only for
+ *   a computer with room: the captain may start it there anyway, asked once
+ *   with that computer named.
  * - Waiting on you is never a target: only a ready decision
  *   puts a task there.
  * - Done brings the task's completion card forward while one is up; the
@@ -80,11 +83,14 @@ export function isUnstartedWork(
   );
 }
 
-/** A move that asks once on the tile where it landed: its sentence and its confirm button. */
+/** A move that asks once on the tile where it landed: its sentences and its confirm button. */
 export type BoardAsk = {
   kind: "ask";
-  op: Extract<PanelTaskMove, "queue-task" | "start-task" | "drop-task" | "stop-task">;
-  sentence: string;
+  op: Extract<
+    PanelTaskMove,
+    "queue-task" | "start-task" | "start-anyway" | "drop-task" | "stop-task"
+  >;
+  lines: readonly NamedLine[];
   confirm: string;
 };
 
@@ -136,7 +142,7 @@ export const BOARD_SAID = {
 /** "FM3K-3", "FM3K-3 and FM3K-4", "FM3K-3, FM3K-4 and FM3K-5". */
 function keyList(keys: readonly string[]): string {
   if (keys.length <= 1) return keys[0] ?? m.nowPanelBoardAnotherTask();
-  return m.nowPanelBoardKeyList({ keys: keys.slice(0, -1).join(", "), last: keys.at(-1) ?? "" });
+  return fewNames(keys);
 }
 
 const blockedOf = (task: PanelTaskRow) => task.flags.blocked || task.blockedBy.length > 0;
@@ -232,7 +238,7 @@ export function boardMoveOf(
     return {
       kind: "ask",
       op: "queue-task",
-      sentence: m.nowPanelBoardAskQueue({ key }),
+      lines: [{ text: m.nowPanelBoardAskQueue({ key }) }],
       confirm: BOARD_LABELS.QUEUE_LABEL,
     };
   }
@@ -259,6 +265,15 @@ export function boardMoveOf(
     };
   }
   if (task.startPolicy === "when-ready") {
+    const room = task.queueWait?.startNow;
+    if (room && task.moves?.["start-anyway"]?.ok) {
+      return {
+        kind: "ask",
+        op: "start-anyway",
+        lines: [{ text: startAnywayAsk(room) }],
+        confirm: BOARD_LABELS.START_NOW_LABEL,
+      };
+    }
     return {
       kind: "refused",
       text: m.nowPanelBoardMoveAlreadyQueued(),
@@ -267,7 +282,7 @@ export function boardMoveOf(
   return {
     kind: "ask",
     op: "start-task",
-    sentence: m.nowPanelBoardAskStart({ key }),
+    lines: [{ text: m.nowPanelBoardAskStart({ key }) }],
     confirm: BOARD_LABELS.START_LABEL,
   };
 }
@@ -289,11 +304,19 @@ function startedMoveOf(task: PanelTaskRow, from: BoardLane, target: BoardColumn)
           done: m.nowPanelBoardMovedStartedToBacklog({ key }),
         };
   }
+  if (target === "working" && from === "backlog" && task.savedPlan) {
+    return {
+      kind: "ask",
+      op: "start-task",
+      lines: [{ text: REOPEN_PLAN_WORDS.ask(key) }],
+      confirm: REOPEN_PLAN_WORDS.label,
+    };
+  }
   if (target === "working" && from === "backlog") {
     return {
       kind: "ask",
       op: "start-task",
-      sentence: m.nowPanelBoardAskStartAgain({ key }),
+      lines: [{ text: m.nowPanelBoardAskStartAgain({ key }) }],
       confirm: BOARD_LABELS.START_LABEL,
     };
   }
@@ -301,7 +324,9 @@ function startedMoveOf(task: PanelTaskRow, from: BoardLane, target: BoardColumn)
     kind: "refused",
     text:
       from === "backlog"
-        ? m.nowPanelBoardMoveStartedInBacklog()
+        ? task.savedPlan
+          ? REOPEN_PLAN_WORDS.first
+          : m.nowPanelBoardMoveStartedInBacklog()
         : m.nowPanelBoardMoveAlreadyStarted(),
   };
 }
@@ -317,7 +342,7 @@ function dropMoveOf(task: PanelTaskRow): BoardMove {
     return {
       kind: "ask",
       op: "drop-task",
-      sentence: dropConfirmLead(task.key),
+      lines: [{ text: dropConfirmLead(task.key) }],
       confirm: DROP_WORDS.task,
     };
   }
@@ -325,7 +350,7 @@ function dropMoveOf(task: PanelTaskRow): BoardMove {
     return {
       kind: "ask",
       op: "stop-task",
-      sentence: dropConfirmLead(task.key, true),
+      lines: [{ text: dropConfirmLead(task.key, true) }],
       confirm: DROP_WORDS.task,
     };
   }
@@ -335,33 +360,30 @@ function dropMoveOf(task: PanelTaskRow): BoardMove {
 /**
  * The record's own confirmation for never-started work, read from what its
  * record lists (`tasks.detail`'s `dropEffects` and `openQuestions`): the
- * sentence the record asks with, naming the cards the drop takes down and
+ * sentences the record asks with, naming the cards the drop takes down and
  * saying its open parts stay planned, and the review the host checks again.
  */
 export function dropAskOf(
   key: string,
   effects: DropEffects | null | undefined,
   questions?: PanelTaskDetail["openQuestions"],
-): { kind: "ask"; sentence: string; review: PanelDropReview } | { kind: "refused"; text: string } {
+):
+  | { kind: "ask"; lines: NamedLine[]; review: PanelDropReview }
+  | { kind: "refused"; text: string } {
   if (!effects) return { kind: "refused", text: m.nowPanelBoardDropChanged({ key }) };
   return {
     kind: "ask",
-    sentence: [
-      dropConfirmLead(key),
-      dropOpenCardsLine(questions),
-      dropPartsLine(effects.parts),
-      dropWaitingLine(effects.waiting),
-      dropUnderwayLine(effects.underway),
-    ]
-      .filter(Boolean)
-      .join(" "),
+    lines: dropQuestionOf(key, "drop-task", effects, questions),
     review: dropReviewKeys(effects),
   };
 }
 
 /** The record's confirmation for started work, naming the cards its stop takes down unanswered. */
-export function stopSentenceOf(key: string, questions?: PanelTaskDetail["openQuestions"]): string {
-  return [dropConfirmLead(key, true), dropOpenCardsLine(questions)].filter(Boolean).join(" ");
+export function stopLinesOf(
+  key: string,
+  questions?: PanelTaskDetail["openQuestions"],
+): NamedLine[] {
+  return dropQuestionOf(key, "stop-task", undefined, questions);
 }
 
 /** What Pin or Unpin did, for the live line. */
@@ -370,7 +392,10 @@ export function boardPinText(key: string, pinned: boolean): string {
 }
 
 /** What a confirmed move or a menu entry the host accepted did, for the live line. */
-export function boardDoneText(key: string, op: PanelTaskMove): string {
+export function boardDoneText(
+  { key, savedPlan }: Pick<PanelTaskRow, "key" | "savedPlan">,
+  op: PanelTaskMove,
+): string {
   switch (op) {
     case "show-card":
       return m.nowPanelBoardDoneCardShown({ key });
@@ -381,6 +406,9 @@ export function boardDoneText(key: string, op: PanelTaskMove): string {
     case "start-again":
       return m.nowPanelBoardDoneStartedAgain({ key });
     case "start-task":
+      if (savedPlan) return REOPEN_PLAN_WORDS.done(key);
+      return m.nowPanelBoardDoneStarting({ key });
+    case "start-anyway":
       return m.nowPanelBoardDoneStarting({ key });
     case "continue-task":
       return m.nowPanelBoardDoneContinued({ key });
@@ -468,8 +496,13 @@ export function boardMenuOf(
     const start = boardMoveOf(task, lane, "working", context);
     entries.push({
       id: "start",
-      label: BOARD_LABELS.START_NOW_LABEL,
-      detail: start.kind === "refused" ? start.text : m.nowPanelBoardMenuStartDetail(),
+      label: task.savedPlan ? REOPEN_PLAN_WORDS.label : BOARD_LABELS.START_NOW_LABEL,
+      detail:
+        start.kind === "refused"
+          ? start.text
+          : task.savedPlan
+            ? REOPEN_PLAN_WORDS.detail
+            : m.nowPanelBoardMenuStartDetail(),
       disabled: start.kind === "refused",
       target: "working",
     });

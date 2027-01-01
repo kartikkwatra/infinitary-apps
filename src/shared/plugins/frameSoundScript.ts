@@ -38,7 +38,7 @@ export const FRAME_SOUND_SCRIPT = `  // A clip's length as the strip's clock sho
       button.type = "button";
       button.setAttribute("data-inf-sound-play", "");
       button.setAttribute("aria-label", ms ? "Listen, " + soundWords(ms) : "Listen");
-      button.textContent = ms ? "Listen \\u00b7 " + soundClock(ms) : "Listen";
+      button.textContent = ms ? "Listen\\u2003" + soundClock(ms) : "Listen";
       listen.call(button, "click", function (event) {
         var at = event.currentTarget.closest("figure[data-inf-sound]");
         if (!at) return;

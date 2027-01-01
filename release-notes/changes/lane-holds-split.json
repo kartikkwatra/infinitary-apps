@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "lane-holds-split",
+      "reason": "Internal: what keeps a waiting message back (a provider that fails, a refusal met too often, an app that keeps stopping) moves out of the inbox store into its own file; nothing a person sees changes."
+    }
+  ]
+}

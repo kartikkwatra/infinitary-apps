@@ -8,6 +8,8 @@
     "many": "{count} zadań w projekcie {project} jest teraz budowanych lokalnie, bez pull requesta.",
     "other": "{count} zadania w projekcie {project} jest teraz budowane lokalnie, bez pull requesta."
   },
+  "projectsFirstCommitNotSigned": "Dodano {name}, ale twój git podpisuje commity i nie mógł podpisać pierwszego commita projektu, więc aplikacja zapisała go bez podpisu pod nazwą Infinitary. Przed następnym commitem odblokuj lub napraw swój klucz do podpisywania.",
+  "projectsFirstCommitSigningUnanswered": "Dodano {name}, ale twój git podpisuje commity, a twój program do podpisywania nie odpowiedział w ciągu {seconds} sekund, więc aplikacja zapisała pierwszy commit projektu bez podpisu pod nazwą Infinitary. Przed następnym commitem odblokuj go.",
   "projectsFolderCopyStranded": "Kopia robocza {copy} należy do folderu projektu, którego nie ma już pod ścieżką {folder}, więc pozostała bez zmian. Jeśli folder został przeniesiony, podaj jego nowe położenie w Ustawienia → Projekty.",
   "projectsFolderFollowed": {
     "plural": "count",
@@ -23,6 +25,7 @@
   "projectsFolderNotBundled": "Nie udało się spakować {path}: {reason}.",
   "projectsForgeAccountUpdate": "Komputer {name} wymaga aktualizacji, zanim będzie mógł pracować nad projektem, który używa jednego z kilku kont na swoim hostingu kodu.",
   "projectsHost": "hosting projektu",
+  "projectsLeftCopyStays": "Kopia robocza pozostawiona przez to zadanie w {copy} należy do innego repozytorium i nie udało się jej najpierw zapisać i usunąć, więc zadanie się nie rozpoczęło: {error}",
   "projectsMoveAfterNew": "Własny projekt ({key})",
   "projectsMoveAfterRevive": "Znowu własny projekt ({key})",
   "projectsMoveApply": "Zastosuj przeniesienie",
@@ -153,7 +156,7 @@
   "projectsSetupWorkLead": "„Uruchom” doda {name} do twoich projektów, a członek załogi zacznie pracę. Nic się nie zmieni, dopóki nie klikniesz „Uruchom”.",
   "projectsSetupWorkLeadInto": "„Uruchom” doda repozytorium {name} do projektu {project} (prefiks {key}), a członek załogi zacznie pracę. Nic się nie zmieni, dopóki nie klikniesz „Uruchom”.",
   "projectsSetupWorkStart": "Uruchom",
-  "projectsSetupWorkSuggested": "Sugerowane ustawienia · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Sugerowane ustawienia\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{work} w klonie repozytorium {name}?",
   "projectsSetupWorkTitleFolder": "{work} w folderze {name}?",
   "projectsSetupWorkTitleNew": "{work} w nowym projekcie?",

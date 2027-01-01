@@ -202,8 +202,13 @@ export function ModelLevels({
   alwaysUse: SlotModelView[];
   isPinned: (model: SlotModelView) => boolean;
   onTogglePin: (model: SlotModelView) => void;
-  /** Resolves false when the write was refused, so a move stops after its first half. */
-  onSetSlotMembership: (key: string, slot: Slot, on: boolean) => Promise<boolean>;
+  /** `after` is a move's first half: refused, its second is not made. */
+  onSetSlotMembership: (
+    key: string,
+    slot: Slot,
+    on: boolean,
+    after?: Promise<boolean>,
+  ) => Promise<boolean>;
   onSetSpeed?: (key: string, speed: CrewSpeed) => Promise<boolean>;
   onSetReasoning?: (key: string, slot: Slot, value: ReasoningPick | null) => Promise<boolean>;
 }) {
@@ -251,9 +256,7 @@ export function ModelLevels({
       for (const slot of model.slots) void set(key, slot, false);
     } else if (plan.kind === "move") {
       // Join first: a refused write must never leave the model in no level.
-      void set(key, plan.to, true).then((saved) => {
-        if (saved) void set(key, plan.from, false);
-      });
+      void set(key, plan.from, false, set(key, plan.to, true));
     }
   };
 
@@ -568,6 +571,7 @@ export function ModelLevels({
                 mono
                 autoFocus
                 aria-label={m.settingsLevelsPickerFindLabel({ level: levelList([slot]) })}
+                wordHint
                 placeholder={m.settingsLevelsPickerFind()}
                 value={pickerQuery}
                 onChange={(event) => setPickerQuery(event.target.value)}

@@ -12,7 +12,7 @@ The release `main` stands on is `STABLE_VERSION` in `.github/workflows/android-p
 `git log --no-merges v<that version>..main` lists every commit this page answers for.
 This repository does not hold upstream's newer release tags, so fetch the one you need first:
 
-    git fetch https://github.com/infinitary-labs/infinitary-apps.git tag v0.8.23
+    git fetch https://github.com/infinitary-labs/infinitary-apps.git tag v0.8.25
 
 ## Cards and the window
 
@@ -30,22 +30,17 @@ This repository does not hold upstream's newer release tags, so fetch the one yo
 
 - **What:** with side-by-side views on, a maximized card keeps the list of waiting cards at its left.
   The message box sits lower, so cards are taller, and a panel open on one side no longer takes room from the other.
+  A key hint there stands beside the pager, so it covers no count.
 - **Why:** a wide window left much of itself empty, and a maximized card hid what else was waiting.
 - **How:** `maximizedList` (`src/renderer/src/app/stage/viewColumns.ts`) keeps the list only where the card still gets its room.
   Read [Renderer](renderer.md), "Maximized cards".
 
 ### Kinds in the new-card count
 
-- **What:** the count beside the pager reads "2 decisions · 1 note" where upstream reads "3 new".
+- **What:** the count beside the pager reads "2 decisions 1 note" where upstream reads "3 new".
 - **Why:** a bare number does not say whether anything asks for you.
 - **How:** `CardStack` counts the unseen cards by kind (`newKinds`, `src/renderer/src/design/cards/CardStack.tsx`).
   The phone apps still show the number alone.
-
-### The change line beside a widened figure
-
-- **What:** on a fully expanded card, the blue line that marks a changed figure stays beside the drawing.
-- **Why:** the drawing widens past the text column and the line ran through it.
-- **How:** the widened drawing or picture gets an anchor of its own, which the line moves out to (`src/shared/cardBodyMarkup.ts`).
 
 ### Run in Terminal after a cold start
 
@@ -62,7 +57,7 @@ This repository does not hold upstream's newer release tags, so fetch the one yo
 
 ### Our build number in Settings
 
-- **What:** Settings, General, Version shows four numbers, such as 0.8.23.1, the last being our build of that release.
+- **What:** Settings, General, Version shows four numbers, such as 0.8.25.1, the last being our build of that release.
 - **Why:** upstream's version alone does not say which of our builds runs.
 - **How:** the build stamps `infinitaryPatchedBuild` into the package, and the window adds it to the name it shows (`src/core/releaseNotes/shown.ts`).
   The app's own version keeps three numbers, because the update check, release notes and paired computers cannot read four.
@@ -150,13 +145,6 @@ A heavy run is a build or test that waits its turn in a computer's line ([Heavy 
 - **How:** the close reads the task's own systemd slice (`src/core/tasks/taskGroupPrograms.ts`).
   Read [Leftover programs](leftover-programs.md), "A task's own group".
 
-### A search for the home computer always ends
-
-- **What:** a Linux computer finds the first mate's computer again after its app restarts.
-- **Why:** its search of the local network could wait forever, so it never tried again.
-- **How:** each search stops after ten seconds (`RUN_LIMIT_MS`, `src/core/devices/findHome.ts`).
-  Read [Devices](devices.md).
-
 ## The Android app
 
 - **Readable cards and small text:** cards take the theme's card surface and small grey text is darker in light themes, since the grey was hard to read.
@@ -171,6 +159,10 @@ Android patches change the Android app only; the iPhone and iPad app stays as up
 
 - Parts of large files moved into files of their own, with no change in behavior: `src/core/placed/loadClaims.ts`, `src/core/placed/runUse.ts` and `src/shared/personal/waitContracts.ts`.
 - `src/main/host/linuxFreshAuthentication.test.ts` never asks the system's polkit, which opened a password prompt where Infinitary is installed.
+- `tests/browser/languageSweep.ts` skips the top bar's Wrapped button, which shows in December only and made two browser tests fail in every other month.
+- `src/core/storage/taskSearchWords.test.ts` reads recent tasks by today's date, since upstream's fixed date passed on January 1, 2027.
+- `src/core/orchestrator/buildMenu.bounded.test.ts` and `tests/outside-start.bounded.test.ts` let go of each finished case, since each passed a worker's 2 GiB limit.
+- `src/core/forge/providers/github/manyRuns.bounded.test.ts` gives its longest case a minute, since it takes seven times as long after `buildMenu.bounded.test.ts` in the same worker.
 - `own-main-build/` holds the desktop build, and `.github/workflows/android-patched-release.yml` the Android release.
 
 ## Building the desktop package
@@ -217,7 +209,7 @@ The person starts or asks for a release; merging publishes nothing.
 1. Run the Patched Android release workflow on `main` by hand, with the next build number for the current release.
    GitHub's machines build it, never our computers.
 2. The workflow publishes `android-v<release>.<build>` on this repository's releases page and marks it Latest.
-3. Obtainium on the phone reads that page and offers the update, which installs over the build before it.
+3. On the phone, open that page and download the APK, which installs over the build before it.
 
 The desktop and Android builds are numbered separately, so the same number does not mean the same commit; each Android release names its commit.
 [A fork's patched releases](android/patched-releases.md) holds the signing and version codes.

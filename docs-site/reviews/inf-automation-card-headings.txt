@@ -1,0 +1,11 @@
+reviewed ar/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176
+reviewed de/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176
+reviewed es/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176
+reviewed fr/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176
+reviewed ja/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176
+reviewed ko/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176
+reviewed pt-br/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176
+reviewed ru/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176
+reviewed vi/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176
+reviewed zh-hans/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176
+reviewed zh-hant/automation.md #what-its-tasks-bring-you read=6b1e51d24e56658f lines=48869176

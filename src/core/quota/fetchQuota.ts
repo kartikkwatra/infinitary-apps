@@ -130,6 +130,8 @@ export type QuotaFetcherOptions = {
    * credential it was read with (Claude's `subscriptionType`) - when known.
    */
   onAccepted?: (accountId: string, windows: QuotaWindowView[], plan?: string) => void;
+  /** The provider refused the account's sign-in and a renewal did not help. */
+  onRejected?: (accountId: string) => void;
   /**
    * The login the account's store names now (`AccountVault.loginSync`): an
    * answer asked under another login is not this account's any more, so it
@@ -344,6 +346,7 @@ async function fetchOneAccount(
     }
     if (outcome.status === "ok")
       options.onAccepted?.(accountId, outcome.windows, outcome.plan ?? used.plan);
+    else if (outcome.status === "auth_required") options.onRejected?.(accountId);
     return result;
   };
   // A renewal that did not change the store leaves the rejection standing.

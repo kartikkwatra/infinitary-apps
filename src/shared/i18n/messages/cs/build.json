@@ -1,0 +1,23 @@
+{
+  "buildMenuAsProject": "Jako tento projekt",
+  "buildMenuAsSoonAsItCan": "Jakmile to půjde",
+  "buildMenuAsksFirstDetail": "I tam, kde by mu vaše pravidlo dovolilo sloučit",
+  "buildMenuAt": "V",
+  "buildMenuAutomatic": "Automaticky",
+  "buildMenuChevron": "Vybrat nastavení pro {button}",
+  "buildMenuChevronPicked": "Vybrat nastavení pro {button}, teď {picks}. Delete je zruší",
+  "buildMenuComputer": "Počítač",
+  "buildMenuHead": "Nastavení pro {button}",
+  "buildMenuHighPriority": "Vysoká priorita",
+  "buildMenuLowPriority": "Nízká priorita",
+  "buildMenuMergesOnItsOwnDetail": "Jakmile projdou jeho kontroly, při jakémkoli riziku",
+  "buildMenuMerging": "Sloučení",
+  "buildMenuNone": "Toto tlačítko teď žádné nastavení nenabízí",
+  "buildMenuReading": "Načítá se nastavení",
+  "buildMenuSet": "Nastavit",
+  "buildMenuStart": "Začátek",
+  "buildMenuStartTime": "Čas začátku",
+  "buildMenuStartsAt": "Začne v {time}",
+  "buildMenuUnread": "Nastavení se nepodařilo načíst",
+  "buildMenuUsual": "Obvyklé nastavení"
+}

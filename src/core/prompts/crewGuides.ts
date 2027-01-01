@@ -1,12 +1,15 @@
 import { COMPLETION_CARD_HEADINGS } from "@shared/cardHeadings";
-import {
-  type AppToolWordsMode,
-  appTool,
-  appToolWordsMode,
-  renderAppToolMentions,
-} from "../axi/appToolWords";
+import { appTool, renderAppToolMentions } from "../axi/appToolWords";
 import { careRadarGuide } from "../runbooks/fallback.generated";
-import { CREWMATE_CARD_AUTHORING } from "./cardContract";
+import {
+  CREWMATE_CARD_AUTHORING,
+  CREWMATE_HANDOFF,
+  CREWMATE_WRITING,
+  ORDINARY_NOTE_READ_GUIDANCE,
+} from "./cardContract";
+import { FLEET_WORK } from "./fleetWork";
+import { NAME_STEPS_UNDER_THEIR_ASK, RUN_WHAT_THE_CAPTAIN_ASKS } from "./protectedWords";
+import { RIGOR_SAFETY } from "./validationResources";
 
 /**
  * A crewmate's own guides (docs/orchestrator-contract.md, "Guides a crewmate
@@ -21,8 +24,19 @@ import { CREWMATE_CARD_AUTHORING } from "./cardContract";
  * (`crewPassage`), so no setup loses a rule. A sentence that decides consent,
  * what reaches the captain, merges, tests, private data or deleted files
  * stays in the prompt (docs/testing.md, "The protected sentences").
+ *
+ * A builder's prompt is short (`builderText.ts`), so its guides also hold what the full prompt
+ * says of that moment and its own leaves out: its cards guide the card, hand-off and writing
+ * rules, and `consent`, which only a builder's prompt names, how the captain is asked.
  */
-export const CREW_GUIDE_NAMES = ["cards", "demos", "evidence", "keychain", "risk-radar"] as const;
+export const CREW_GUIDE_NAMES = [
+  "cards",
+  "consent",
+  "demos",
+  "evidence",
+  "keychain",
+  "risk-radar",
+] as const;
 
 export type CrewGuideName = (typeof CREW_GUIDE_NAMES)[number];
 
@@ -90,12 +104,15 @@ export type CrewGuideReader = {
   folders?: CrewFolders;
   /** Whether its cards take files for the captain (`CrewmateComputers.cardFiles`). */
   cardFiles?: boolean;
-  mode?: AppToolWordsMode;
+  /** Its prompt is a builder's short text, so its guides carry the rules that text leaves to them. */
+  builder?: boolean;
 };
+
+/** Where the rest of the folder rules stand, whichever text names the folders. */
+export const NAMED_FOLDERS_ONLY = `Search only folders you can name - your working copy, a project's folder from ${appTool("tasks")} with projects true, a task's evidence folder from its by-key read - never the whole disk or your home folder: macOS then asks the captain about other apps' data, and your command waits.`;
 
 /** A guide's whole text, as the command answers it and as an inline passage carries it. */
 export function crewGuideText(name: CrewGuideName, reader: CrewGuideReader = {}): string {
-  const mode = reader.mode ?? appToolWordsMode();
   const evidence = reader.folders?.evidenceDir ?? "[your evidence folder]";
   switch (name) {
     case "cards":
@@ -104,6 +121,21 @@ export function crewGuideText(name: CrewGuideName, reader: CrewGuideReader = {})
         COMPLETION_CARD_SHAPE,
         PICTURE_INSPECTION,
         pictureOnCard(evidence),
+        ...(reader.builder
+          ? [
+              `${FLEET_WORK} ${ORDINARY_NOTE_READ_GUIDANCE}`,
+              CREWMATE_WRITING,
+              CREWMATE_HANDOFF,
+              crewPassage("demos", true),
+              crewPassage("evidence", true),
+            ]
+          : []),
+      ].join("\n\n");
+    case "consent":
+      return [
+        RIGOR_SAFETY,
+        `${RUN_WHAT_THE_CAPTAIN_ASKS} ${NAME_STEPS_UNDER_THEIR_ASK}`,
+        crewPassage("keychain", true),
       ].join("\n\n");
     case "demos":
       return DEMOS;
@@ -111,6 +143,7 @@ export function crewGuideText(name: CrewGuideName, reader: CrewGuideReader = {})
       const folders = reader.folders && crewmateFoldersNote(reader.folders);
       return [
         ...(folders ? [folders] : []),
+        ...(reader.builder ? [NAMED_FOLDERS_ONLY] : []),
         EVIDENCE_LIFETIME,
         tempLifetime(reader.cardFiles !== false),
       ].join("\n\n");
@@ -118,7 +151,7 @@ export function crewGuideText(name: CrewGuideName, reader: CrewGuideReader = {})
     case "keychain":
       return KEYCHAIN_STAND_INS;
     case "risk-radar":
-      return renderAppToolMentions(careRadarGuide.trim(), mode);
+      return renderAppToolMentions(careRadarGuide.trim());
   }
 }
 
@@ -127,6 +160,8 @@ export function crewGuideText(name: CrewGuideName, reader: CrewGuideReader = {})
 const MOMENTS: Record<CrewGuideName, (command: string) => string> = {
   cards: (command) =>
     `CARD AUTHORING Before you write your first card, or a change story with pictures or in its full form, and again after your conversation was folded into a summary, run \`${command}\` and follow it: how a card is worded, asked, drawn and pictured, and what a finished-work card opens with.`,
+  consent: (command) =>
+    `Before you first ask the captain's consent, run \`${command}\` and follow it: what needs it, how it is asked and what a yes covers.`,
   demos: (command) =>
     `Before you record a demo or a sound clip, or when a change shows only over time, run \`${command}\` for the formats and markup a card takes.`,
   evidence: (command) =>
@@ -137,17 +172,23 @@ const MOMENTS: Record<CrewGuideName, (command: string) => string> = {
     `When a standing direction names a risk radar reading, run \`${command}\` before your first push or review request and again once a review passed, and follow it.`,
 };
 
-/** The command line a guide is opened with, the same on every runtime and in every words mode. */
+/** The command line a guide is opened with, the same on every runtime. */
 export function crewGuideCommand(name: CrewGuideName): string {
-  return `${appTool(CREW_GUIDE_TOOL_NAME, "commands")} ${name}`;
+  return `${appTool(CREW_GUIDE_TOOL_NAME)} ${name}`;
 }
+
+/** The cards moment in a builder's prompt, whose way to end a change needs no guide first. */
+// i18n-exempt: served only to crewmate models
+const BUILDER_CARDS_MOMENT = (command: string) =>
+  `Before you write a card, run \`${command}\` and follow it.`;
 
 /** What the prompt carries in a guide's place: its moment where it can be opened, else its text whole. */
 export function crewPassage(
   name: CrewGuideName,
-  opens: boolean,
+  opens: boolean | "builder",
   reader: CrewGuideReader = {},
 ): string {
+  if (opens === "builder" && name === "cards") return BUILDER_CARDS_MOMENT(crewGuideCommand(name));
   return opens ? MOMENTS[name](crewGuideCommand(name)) : crewGuideText(name, reader);
 }
 
@@ -159,4 +200,26 @@ export function crewPassage(
 export function withRadarGuide(runbookText: string, opens: boolean): string {
   if (!opens) return runbookText;
   return runbookText.replace(crewGuideText("risk-radar"), () => crewPassage("risk-radar", true));
+}
+
+/**
+ * A builder's runbooks with the bundled radar section left out: the directions it may be told name
+ * the guide instead (`withRadarMoment`). One a person edited stays, as in `withRadarGuide`.
+ */
+export function withoutRadarGuide(runbookText: string): string {
+  const radar = crewGuideText("risk-radar");
+  return [`\n\n${radar}`, `${radar}\n\n`, radar].reduce(
+    (text, section) => text.replace(section, ""),
+    runbookText,
+  );
+}
+
+/** Whether these runbooks hold the bundled radar section, so a builder's directions name its guide. */
+export function holdsRadarGuide(runbookText: string | undefined): boolean {
+  return runbookText?.includes(crewGuideText("risk-radar")) === true;
+}
+
+/** A builder's directions with the moment its radar guide is for, which only a direction brings. */
+export function withRadarMoment(directions: string): string {
+  return `${directions}\n\n${crewPassage("risk-radar", true)}`;
 }

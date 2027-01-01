@@ -59,7 +59,7 @@ A `pushes.json` or `push-fcm.json` that cannot be read is never written over, an
 ## When the computer sends
 
 A second `CardNotifier` (`src/core/notifications.ts`) sits beside the Mac's own on the same `inf:cards` broadcast seam (`cardNotifiers`, `src/core/phonePush.ts`), so a phone hears exactly the moments the Mac's notifications show: a new card on the stage, or a card whose author answered the captain's reply.
-A body revision, an ended card and the cards found at start are not news.
+A body revision, an ended card and the cards found at start are not news, but an ended card standing in for its task's closing note is, once (`CardEnded.note`).
 Nor is a note Infinitary writes from its own copy: the startup note and the first crewmate's note (`Card.appNote`, #656).
 Such a note asks nothing of the person, so neither notifier shows its arrival.
 The first mate's answer to a reply under it is news as under any card.
@@ -70,7 +70,15 @@ The phone apps need no change for this: their alerts come from these pushes, and
   The Notifications switch (Settings → General) covers only the notifications computers post, this one's and each view's (`docs/view.md`, "Notifications"), and no phone push or withdrawal reads it.
 - It holds each moment while someone is at a computer that shows this first mate, and sends at once when nobody is (`PhoneHold`, `src/core/phoneHold.ts`).
   When the last word that someone is there ends, it sends each held moment as its own push, oldest first, in its card's words at that time; a card held as new and then answered keeps its place as its newer moment.
-  It drops a held moment whose card was seen, ended or left the stage, the same test a withdrawal uses (`withdrawable`).
+  It drops a held moment whose card was seen,
+  ended or left the stage,
+  the same test a withdrawal uses (`withdrawable`);
+  an ended card standing in for a closing note keeps its moment until it is read or closed.
+  It asks that of the stack as it stands (`EndedCards.stack`) each time a moment goes, never of the last broadcast:
+  a read reaches the broadcast up to 60 ms later,
+  and a person can leave right after reading.
+  A push that goes once more under a renewed registration ("Letters") asks it again.
+  `src/core/phoneHold.read.bounded.test.ts` runs every order of those events for a phone and a paired browser.
   Held moments live in memory only, so a first mate that ends forgets them.
 - Someone is at a computer while that computer's window program says so (`SomeoneHere`, `src/core/someoneHere.ts`).
   Each program reads its own computer (`Attendance`, `src/main/attendance.ts`): someone is there while no away reason holds (the screen off, locked, the screen saver or another person's session; `docs/ambient-music.md`, "When nobody is at the computer"), the keyboard or mouse was touched in the last five minutes, and the program would show a card there, in a window in front or a notification it posts itself.
@@ -133,7 +141,11 @@ Nothing is tried again and a card skipped while waiting is not sent later, since
 
 A notification for a card the captain has since seen, answered or closed is withdrawn from a phone that takes withdrawals (INF-5209's plan, piece 3), so the phone removes it while Infinitary is in the background there.
 `PhonePushes` remembers which cards it pushed to each such phone, in memory only for this run, and reads each cards broadcast beside the notifiers (`PhonePushes.observe`).
-A pushed card is withdrawn once its newest version was seen anywhere (`currentUpdateSeen`), or once it left the stage: gone, ended, or waiting on its author's answer to the captain's reply.
+A pushed card is withdrawn once its newest version was seen anywhere (`currentUpdateSeen`),
+or once it left the stage:
+gone,
+ended (one standing in for a closing note only once read or closed),
+or waiting on its author's answer to the captain's reply.
 The record does not say which window or device saw a card, so a card seen on the phone itself or in a view of another Mac is withdrawn too.
 A card seen before the relay answered its push is withdrawn once the relay takes it, against the newest cards broadcast; a push whose card was seen or left the stage while the relay had not answered is withdrawn alone once it does, even if a newer update of the card now waits unread; and only while the phone keeps the push address and key that push went to; a phone that hands the same ones again still shows it, while a new address or key forgets the pushes sent to the old ones.
 Each card push carries its own random name (`push`), never given to another push, which the phone's notification part keeps with its notification (`PhonePushSeal.userInfo`), and a withdrawal names, for each card, every push of it the relay took, whichever answer came first.

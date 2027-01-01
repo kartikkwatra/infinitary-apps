@@ -116,6 +116,19 @@ Dans un champ d’une ligne, appuyez sur Entrée.
 Dans une zone de plusieurs lignes, Entrée ajoute une ligne, et ⌘Entrée (Ctrl+Entrée sous Linux et Windows) envoie.
 Si un panneau construit plus tôt n’envoie pas ainsi, demandez à votre second de le mettre à jour.
 
+## Laisser votre équipage utiliser un panneau {#let-your-crew-use-a-panel}
+
+Un panneau que vous avez demandé peut proposer certaines de ses actions à votre second, à votre équipage et à vos automatisations, par exemple ajouter un repas au menu de la semaine.
+Demandez-le avec vos propres mots, par exemple « Laisse l’équipage ajouter des repas à mon panneau Repas ».
+Ils ne peuvent utiliser que les actions que le panneau propose.
+Le panneau effectue lui-même chaque changement, si bien qu’il affiche aussitôt le nouvel état.
+
+Chaque action vous demande votre accord sur une carte avant de s’exécuter, jusqu’à ce que vous choisissiez **Toujours autoriser** pour elle.
+Pour voir ou modifier ce que chacune peut faire, ouvrez **Réglages**, puis **Intégrations**, et ouvrez la ligne du panneau.
+
+Tant que le panneau est désactivé, en pause, arrêté ou en cours de modification, rien ne s’exécute, et votre second en apprend la raison.
+Un panneau que vous avez ajouté depuis un autre endroit ne peut pas proposer d’actions.
+
 ## Ajouter un panneau depuis votre propre dossier {#add-a-panel-from-your-own-folder}
 
 Vous pouvez ajouter un panneau dont les fichiers se trouvent dans un dossier de l’ordinateur où travaille votre second, par exemple un panneau que vous avez écrit vous-même.

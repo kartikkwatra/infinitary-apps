@@ -6,6 +6,7 @@ import {
   browserChallengeSchema,
   browserProofText,
 } from "@shared/browsers";
+import { CARDS_DELTA_CHANNEL, HeldCards } from "@shared/cardChanges";
 import { ownChannel, SPELLINGS } from "@shared/codeNames";
 import {
   CONNECTION_CLOSE,
@@ -16,6 +17,8 @@ import {
   invokeArgs,
 } from "@shared/connection";
 import { HOME_TAKES_BY_NAME } from "@shared/homeTakes";
+import { type CoreInvokeChannel, invokeContract } from "@shared/ipc";
+import { LOST_ANSWER } from "@shared/lostAnswer";
 import { VIEW_FLOOR } from "@shared/protocolVersion";
 import { VIEW_PUSHES } from "@shared/viewPushes";
 import { WINDOW_ASK_LIVE } from "@shared/windowAsks";
@@ -46,11 +49,15 @@ export type DoorLinkOptions = {
    */
   onPush: (channel: string, payload: unknown, replayed: boolean) => void;
   onContact: (contact: DoorContact, welcome: DoorWelcome | null) => void;
+  /** An answer went ahead of updates still on their way, or the last of those came, as `HomeLinkState.behind` says. */
+  onBehind: (behind: boolean) => void;
   /** A welcomed connection closed, before anything dials again or the link ends. */
   onDropped: () => void;
   onEnding: (ending: DoorEnding) => void;
   /** This computer refused it control for now: it stays paired and dials again later. */
   onControlOff: () => void;
+  /** The words of a change asked while the connection is down, which is never sent later. */
+  notSent: () => string;
   /** Ms before each dial after a drop: the first at once, then longer up to the last. */
   backoff?: readonly number[];
 };
@@ -79,6 +86,12 @@ const LIVE_SHOWN = new Set([
 
 const BACKOFF = [0, 1_000, 2_000, 5_000, 10_000, 30_000] as const;
 
+/**
+ * How long one try waits for its welcome: a network that drops packets
+ * answers nothing, and without a limit the link would wait on it for minutes.
+ */
+const DIAL_LIMIT_MS = 20_000;
+
 type Waiting = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 
 /** One frame's parts joined back, as `FramePartsReader` does on a computer (src/core/connection/frameParts.ts). */
@@ -104,7 +117,7 @@ class PartsReader {
       }
       return text;
     }
-    // A call's frame, which the home writes between the parts, starts with a line feed, as no part does.
+    // A call's frame or a click's answer, which the home writes between the parts, starts with a line feed, as no part does.
     if (text.startsWith("\n")) return text;
     this.parts.push(text);
     this.have += this.encoder.encode(text).length;
@@ -122,9 +135,16 @@ class PartsReader {
 export class DoorLink {
   private socket: WebSocket | null = null;
   private welcomed = false;
+  /** Whether any welcome came yet: until then the page is still opening, and what it asks waits. */
+  private everWelcomed = false;
   private cursor: ConnectionCursor | null = null;
   /** The newest push the latest welcome numbered: one at or before it is a replay. */
   private welcomedAt = 0;
+  /** The card list this connection's pushes add up to. */
+  private heldCards = new HeldCards();
+  /** The newest push an answer went ahead of, and whether the page still waits for it. */
+  private passed = 0;
+  private behind = false;
   private takesParts = false;
   private nextId = 1;
   private readonly waiting = new Map<number, Waiting>();
@@ -133,6 +153,8 @@ export class DoorLink {
   private tries = 0;
   private ended = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Ends the dial under way; a new dial, a welcome and a drop each let it go. */
+  private dialing: AbortController | null = null;
 
   constructor(private readonly options: DoorLinkOptions) {}
 
@@ -140,7 +162,38 @@ export class DoorLink {
     void this.dial();
   }
 
-  /** A core request, sent to the first mate once welcomed. */
+  /** Dials at once rather than at the next wait, letting go a connection or a dial that no longer answers. */
+  tryNow(): void {
+    if (this.ended) return;
+    this.tries = 0;
+    clearTimeout(this.timer);
+    this.dialing?.abort();
+    if (this.socket) this.abandon(this.socket);
+    else void this.dial();
+  }
+
+  /**
+   * What the window asks. While the connection is down a read waits for the
+   * next welcome and a change is refused at once, as `HomeLink.invoke` does,
+   * so no press lands after the person moved on.
+   */
+  ask(channel: string, args: unknown[]): Promise<unknown> {
+    const change = invokeContract[channel as CoreInvokeChannel]?.effect === "change";
+    if (change && this.everWelcomed && !this.connected())
+      return Promise.reject(new Error(this.options.notSent()));
+    return this.invoke(channel, args);
+  }
+
+  private connected(): boolean {
+    return this.welcomed && this.socket?.readyState === WebSocket.OPEN;
+  }
+
+  /**
+   * A core request, sent to the first mate once welcomed: what `ask` lets
+   * through, and what the page says for itself, never at a press: its browser
+   * watches, frames and notifications, a call's end, whether someone is here
+   * and an ask it answered.
+   */
   invoke(channel: string, args: unknown[]): Promise<unknown> {
     if (this.ended) return Promise.reject(new Error("This browser is no longer paired."));
     return new Promise((resolve, reject) => {
@@ -152,7 +205,7 @@ export class DoorLink {
         this.waiting.set(id, { resolve, reject });
         for (const frame of packed.frames) this.socket?.send(frame);
       };
-      if (this.welcomed && this.socket?.readyState === WebSocket.OPEN) send();
+      if (this.connected()) send();
       else this.queued.push(send);
     });
   }
@@ -164,8 +217,15 @@ export class DoorLink {
 
   private async dial(): Promise<void> {
     if (this.ended) return;
+    const dialing = new AbortController();
+    this.dialing = dialing;
     this.options.onContact("reaching", null);
     const { facts, key } = this.options;
+    this.timer = setTimeout(() => {
+      dialing.abort();
+      if (this.socket) this.abandon(this.socket);
+      else this.again();
+    }, DIAL_LIMIT_MS);
     let nonce: string;
     try {
       const named = new URLSearchParams({ [BROWSER_UPGRADE_QUERY.browser]: key.browserId });
@@ -173,7 +233,9 @@ export class DoorLink {
         method: "POST",
         cache: "no-store",
         credentials: "omit",
+        signal: dialing.signal,
       });
+      if (dialing.signal.aborted) return;
       if (answer.status === 404) {
         // Chromium leaves a request open until its answer's body is read, a cancelled body's too.
         void answer.text().catch(() => undefined);
@@ -181,9 +243,11 @@ export class DoorLink {
       }
       nonce = browserChallengeSchema.parse(await answer.json()).nonce;
     } catch {
-      return this.again();
+      // Whatever ended this dial already set the next one.
+      return dialing.signal.aborted ? undefined : this.again();
     }
     const proof = await signed(key.keys, browserProofText(facts.origin, nonce));
+    if (dialing.signal.aborted) return;
     const query = new URLSearchParams({
       [BROWSER_UPGRADE_QUERY.browser]: key.browserId,
       [BROWSER_UPGRADE_QUERY.nonce]: nonce,
@@ -239,8 +303,11 @@ export class DoorLink {
     this.socket = null;
     const was = this.welcomed;
     this.welcomed = false;
-    for (const waiting of this.waiting.values())
-      waiting.reject(new Error("The connection to the first mate's computer went mid-request."));
+    for (const waiting of this.waiting.values()) {
+      const lost = new Error("The connection to the first mate's computer went mid-request.");
+      lost.name = LOST_ANSWER;
+      waiting.reject(lost);
+    }
     this.waiting.clear();
     if (was) this.options.onDropped();
     if (code === CONNECTION_CLOSE.unpaired) {
@@ -266,6 +333,13 @@ export class DoorLink {
     if (!this.cursor || seq <= this.cursor.seq + 1) return false;
     if (seq <= this.welcomedAt) this.cursor = null;
     return true;
+  }
+
+  private notePassed(): void {
+    const behind = this.cursor !== null && this.passed > this.cursor.seq;
+    if (behind === this.behind) return;
+    this.behind = behind;
+    this.options.onBehind(behind);
   }
 
   private again(): void {
@@ -297,13 +371,19 @@ export class DoorLink {
     }
     switch (frame.t) {
       case "welcome": {
+        clearTimeout(this.timer);
         this.welcomed = true;
+        this.everWelcomed = true;
         const epoch = String(frame.epoch);
         this.welcomedAt = Number(frame.seq);
+        this.heldCards = new HeldCards();
         // A replay goes on from this page's place, which moves with each replayed push, so a drop
         // partway through replays the rest (docs/connection.md, "Catching up").
-        if (frame.catchUp !== "replay" || this.cursor?.epoch !== epoch)
+        if (frame.catchUp !== "replay" || this.cursor?.epoch !== epoch) {
           this.cursor = { epoch, seq: this.welcomedAt };
+          this.passed = 0;
+        }
+        this.notePassed();
         const changes = [
           ...((frame.changes as string[] | undefined) ?? []),
           ...((frame.laterChanges as string[] | undefined) ?? []),
@@ -327,12 +407,27 @@ export class DoorLink {
           this.abandon(this.socket);
           return;
         }
+        let channel = ownChannel(String(frame.channel));
+        let payload = frame.payload;
+        if (channel === "inf:cards") this.heldCards.whole(Number(frame.seq), payload);
+        else if (channel === CARDS_DELTA_CHANNEL) {
+          channel = "inf:cards";
+          payload = this.heldCards.changed(Number(frame.seq), payload);
+          if (payload === null) {
+            // The place stays before it, so the replay brings the list whole.
+            if (this.socket) this.abandon(this.socket);
+            return;
+          }
+        }
         if (this.cursor && typeof frame.seq === "number")
           this.cursor = { ...this.cursor, seq: frame.seq };
-        const channel = ownChannel(String(frame.channel));
         const replayed = typeof frame.seq === "number" && frame.seq <= this.welcomedAt;
         if (VIEW_PUSHES.has(channel as never) || PAGE_PUSHES.has(channel as never))
-          this.options.onPush(channel, frame.payload, replayed);
+          this.options.onPush(channel, payload, replayed);
+        // A whole list a later one replaced: what an answer went ahead of comes in that one.
+        if (typeof frame.by === "number" && Number(frame.seq) <= this.passed)
+          this.passed = Math.max(this.passed, frame.by);
+        this.notePassed();
         return;
       }
       case "live": {
@@ -348,6 +443,10 @@ export class DoorLink {
         if (frame.ok === true) {
           // Said before the answer, as `HomeLink` does, so the window shows the change with it.
           if (frame.unconfirmed === true) this.options.onPush("inf:save:unconfirmed", {}, false);
+          if (typeof frame.after === "number") {
+            this.passed = Math.max(this.passed, frame.after);
+            this.notePassed();
+          }
           waiting.resolve(frame.value);
         } else waiting.reject(new Error(String(frame.error ?? "The first mate refused it.")));
         return;

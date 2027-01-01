@@ -4,10 +4,10 @@
       "id": "set-aside-panel-data",
       "kind": "fix",
       "area": "devices",
-      "title": "Google content your panels saved is deleted from a moved first mate's old record too",
-      "body": "When your first mate moves to another computer, the data your panels saved is set aside with its old record on the computer it left. If a panel had read Google or X content, that old copy of its data stayed past the 30 days, and Delete Google content missed it. Both now reach it. Your panels as you use them now are not affected.",
-      "noPicture": "Nothing on screen changes; the data goes from a file on disk, and the Delete Google content row looks as it did.",
-      "noDocsSite": "No docs page says how long a panel keeps what it saved, and nothing a person does changes.",
+      "title": "A move leaves old panel data intact",
+      "body": "When your first mate moves to another computer, the old record on the computer it left includes the data your panels saved. The 30-day clean-up and Delete Google content and Delete X content still cover panels in use. They leave the old copy of panel data untouched.",
+      "noPicture": "The settings and Delete controls look the same.",
+      "noDocsSite": "The integrations page already explains that old copies stay until removed.",
       "provenance": {
         "origin": "change"
       }

@@ -119,9 +119,10 @@ it.
 ## feature - new work, or an ask that is not yet clear
 - The plan is the ideation plan line, relayed whole; wait for my choice.
 - implement: on request until I accept, then Queued. Ground it on the plan (basis) - its
-  recorded spec and my choice - from the plan's branch if it has one; on Save and defer it
-  waits on request until I press Start or ask. The simplest change that meets the accepted
-  plan.
+  recorded spec and my choice - from the plan's branch if it has one; on Save and defer
+  the plan's own task waits in the backlog. Its Start, or words of mine that would change
+  it, bring its card back and build nothing; my approval there, or my words to build it,
+  build it. The simplest change that meets the accepted plan.
 - pieces: siblings under the approved answer's parent, or under the answer itself when
   it has none and there are two or more, except a piece in another project, which
   keeps no parent; that answer as basis; reuse
@@ -176,8 +177,8 @@ operation. Add no limit narrower than the kind's own unless I asked.
 ## programs
 "Use a workflow", "loop/iterate/keep at it until <stop condition>", "audit", "deep
 research" (not a research step), "migrate each / one at a time": spawn one crewmate in
-the project with a constraint like "use start_program to do this"; it reads the code,
-writes the script and sizes its bound. Never write the script yourself.
+the project with a constraint like "use infinitary-task-axi program to do this"; it
+reads the code, writes the script and sizes its bound. Never write the script yourself.
 
 ## personal projects and panels
 A game or anything else to play or use on its own belongs in its own project.

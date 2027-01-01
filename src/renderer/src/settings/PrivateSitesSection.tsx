@@ -1,10 +1,17 @@
-import { HERE } from "@shared/deviceNames";
-import { PRIVATE_SITES_WORDS, type PrivateSitesView } from "@shared/privateSites";
+import * as m from "@shared/i18n/messages.generated";
+import {
+  normalizePrivateSite,
+  PRIVATE_SITES_WORDS,
+  type PrivateSiteChange,
+  type PrivateSitesView,
+} from "@shared/privateSites";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Button, Input } from "../design";
 import { useHereAs } from "../devices/useFirstMatePlace";
 import { plusIcon } from "./ForgeSection";
+import { allSaid, rowAt, type SettingDraw } from "./settingSave";
+import { useSettingSave } from "./useSettingSave";
 import "../accounts/connectChips.css";
 import "./forges.css";
 import "./integrations.css";
@@ -24,6 +31,7 @@ export function PrivateSitesSectionView({
   adding,
   draft,
   busy,
+  refused,
   error,
   arrived,
   onOpen,
@@ -36,8 +44,11 @@ export function PrivateSitesSectionView({
   /** Whether the add form is open in the chip's place. */
   adding: boolean;
   draft: string;
-  /** The entry whose add or Remove is on its way. */
+  /** The entry the add form is saving. */
   busy: string | null;
+  /** Why a press on the list, or a site the Allow card added, was not made. */
+  refused: string | undefined;
+  /** Why the form's own site was not added. */
   error: string | null;
   /** Bumped when the Allow card lands here, to bring the box into view. */
   arrived?: number;
@@ -99,7 +110,6 @@ export function PrivateSitesSectionView({
                 variant="secondary"
                 size="sm"
                 aria-label={`${PRIVATE_SITES_WORDS.remove} ${site}`}
-                pending={busy === site}
                 onClick={() => onRemove(site)}
               >
                 {PRIVATE_SITES_WORDS.remove}
@@ -108,9 +118,14 @@ export function PrivateSitesSectionView({
           ))}
         </ul>
       )}
-      {onOpen && (
+      {(onOpen || refused) && (
         <div className="fm-private-sites-foot">
-          {adding ? (
+          {refused && (
+            <p role="status" className="fm-private-sites-error" data-private-sites-refused="">
+              {refused}
+            </p>
+          )}
+          {!onOpen ? null : adding ? (
             <form
               className="fm-private-sites-form"
               data-private-sites-form=""
@@ -164,27 +179,20 @@ export function PrivateSitesSectionView({
               </div>
             </form>
           ) : (
-            <>
-              {error && (
-                <p role="status" className="fm-private-sites-error" data-private-sites-error="">
-                  {error}
-                </p>
-              )}
-              <div className="fm-connect-chips">
-                <button
-                  ref={chip}
-                  type="button"
-                  className="fm-connect-chip"
-                  aria-label={PRIVATE_SITES_WORDS.openLabel}
-                  aria-expanded={false}
-                  data-private-sites-open=""
-                  onClick={onOpen}
-                >
-                  {plusIcon}
-                  <span>{PRIVATE_SITES_WORDS.open}</span>
-                </button>
-              </div>
-            </>
+            <div className="fm-connect-chips">
+              <button
+                ref={chip}
+                type="button"
+                className="fm-connect-chip"
+                aria-label={PRIVATE_SITES_WORDS.openLabel}
+                aria-expanded={false}
+                data-private-sites-open=""
+                onClick={onOpen}
+              >
+                {plusIcon}
+                <span>{PRIVATE_SITES_WORDS.open}</span>
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -192,40 +200,77 @@ export function PrivateSitesSectionView({
   );
 }
 
+/** Where a new site says why it was not added; a removal says so in the section. */
+const ADDING = "adding";
+
 export function PrivateSitesSection() {
   const here = useHereAs();
   const arriving = useShellStore((s) => s.pendingPrivateSite);
   const disabled = useShellStore((s) => s.browserDisabled);
-  const [view, setView] = useState<PrivateSitesView | null>(null);
+  const {
+    value: view,
+    refresh,
+    error: notMade,
+    save,
+    orSay,
+  } = useSettingSave<PrivateSitesView>(() => window.infinitary.browser.privateSites());
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [arrived, setArrived] = useState(0);
-  const load = useCallback(async () => {
-    setView(await window.infinitary.browser.privateSites().catch(() => null));
-  }, []);
-  const add = useCallback(async (site: string): Promise<boolean> => {
-    setBusy(site);
-    setError(null);
-    try {
-      const result = await window.infinitary.browser.addPrivateSite(site);
-      if (!result.ok) {
-        setError(result.text);
+  const change = useCallback(
+    async (
+      write: () => Promise<PrivateSiteChange>,
+      draw: SettingDraw<PrivateSitesView> | undefined,
+      at: string,
+    ): Promise<boolean> =>
+      save(
+        async () => {
+          const result = await write().catch(() => {
+            throw new Error(m.settingsSaveFailed());
+          });
+          if (!result.ok) throw new Error(result.text);
+          return { available: true, sites: result.sites };
+        },
+        draw,
+        at,
+      ),
+    [save],
+  );
+  const add = useCallback(
+    async (typed: string): Promise<boolean> => {
+      setError(null);
+      const entry = normalizePrivateSite(typed);
+      const made = change(
+        () => window.infinitary.browser.addPrivateSite(typed),
+        entry.ok
+          ? (list) =>
+              list.sites.includes(entry.site)
+                ? list
+                : { ...list, sites: [...list.sites, entry.site] }
+          : undefined,
+        ADDING,
+      );
+      try {
+        await orSay(made, ADDING);
+        return true;
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : m.settingsSaveFailed());
         return false;
       }
-      setView({ available: true, sites: result.sites });
-      return true;
-    } catch {
-      setError(`${HERE.This} could not add that site right now. Try again.`);
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  }, []);
+    },
+    [change, orSay],
+  );
+  const remove = (site: string) =>
+    change(
+      () => window.infinitary.browser.removePrivateSite(site),
+      (list) => ({ ...list, sites: list.sites.filter((listed) => listed !== site) }),
+      rowAt("", site),
+    );
   useEffect(() => {
-    void load();
-  }, [load]);
+    void refresh();
+  }, [refresh]);
   // The captain's Allow click on the app's card: the site it names is added once,
   // and the box comes into view with the focus on it.
   useEffect(() => {
@@ -233,19 +278,8 @@ export function PrivateSitesSection() {
     useShellStore.setState({ pendingPrivateSite: null });
     if (!disabled) void add(arriving).then(() => setArrived((count) => count + 1));
   }, [arriving, add, disabled]);
-  const remove = async (site: string) => {
-    setBusy(site);
-    setError(null);
-    try {
-      const result = await window.infinitary.browser.removePrivateSite(site);
-      if (!result.ok) setError(result.text);
-      else setView({ available: true, sites: result.sites });
-    } catch {
-      setError(`${HERE.This} could not remove that site right now. Try again.`);
-    } finally {
-      setBusy(null);
-    }
-  };
+  // The form says why its own site was not added, and the list the rest, whether or not it is open.
+  const refused = allSaid(notMade, adding ? null : error);
   const close = () => {
     setAdding(false);
     setDraft("");
@@ -257,7 +291,8 @@ export function PrivateSitesSection() {
       adding={adding}
       draft={draft}
       busy={busy}
-      error={error && here(error)}
+      refused={refused && here(refused)}
+      error={adding && error ? here(error) : null}
       arrived={arrived}
       {...(!disabled
         ? {
@@ -275,7 +310,9 @@ export function PrivateSitesSection() {
       onAdd={() => {
         const site = draft.trim();
         if (!site) return;
+        setBusy(site);
         void add(site).then((added) => {
+          setBusy(null);
           if (added) close();
         });
       }}

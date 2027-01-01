@@ -135,8 +135,9 @@ struct PhoneRowMovesTests {
                 let entry = try #require(entries.first { $0.id == .rowStart }, "\(name): the row's Start")
                 #expect(entry.label == start.label, "\(name): Start, or Try again after a start that failed")
                 #expect(entry.disabled == (start.reason != nil), "\(name): dim exactly when the Mac's row says it cannot start")
-                #expect(entry.detail == (start.reason ?? PhoneMessages.phoneRowMoveRowStartDetail()),
-                        "\(name): the Mac's reason, or that it starts at once as the board's moves say")
+                let does = reading.row.savedPlan == true ? PhoneMessages.taskReopenPlanDetail() : PhoneMessages.phoneRowMoveRowStartDetail()
+                #expect(entry.detail == (start.reason ?? does),
+                        "\(name): the Mac's reason, that it starts at once, or that a saved plan's card comes back")
                 #expect(!entries.contains { $0.id == .start }, "\(name): one Start, the row's, in Start now's place")
             } else {
                 #expect(!entries.contains { $0.id == .rowStart }, "\(name): the Mac's row shows no Start")
@@ -154,6 +155,21 @@ struct PhoneRowMovesTests {
             #expect(press.filter { $0 == .separator }.count == reading.menu.filter { $0.separator == true }.count,
                     "\(name): the line before Drop task")
         }
+    }
+
+    /// INF-18586: a shortage a newer Mac names has no words here, so the phone offers no Start now it could not ask about,
+    /// and the row still reads.
+    @Test func aShortageThePhoneCannotWordOffersNoStartNow() throws {
+        let text = try #require(String(data: fixtureData(), encoding: .utf8))
+        let known = try JSONDecoder().decode(Fixture.self, from: Data(text.utf8))
+        let newer = try JSONDecoder().decode(Fixture.self, from: Data(text.replacing(#/"short": ?"critical"/#, with: #""short":"disk""#).utf8))
+        let name = "queued, waiting for room: critical"
+        let before = try #require(known.readings.first { $0.name == name }).row
+        let row = try #require(newer.readings.first { $0.name == name }).row
+        #expect(before.queueWait?.startNow?.short == .critical)
+        #expect(row.queueWait?.line == before.queueWait?.line, "The wait still reads")
+        #expect(row.queueWait?.startNow == nil)
+        #expect(PhoneRecord.bar(row)?.next == nil, "The record offers no Start now")
     }
 
     @Test func dropTaskAsksInTheRecordsWords() throws {

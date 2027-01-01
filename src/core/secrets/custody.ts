@@ -15,23 +15,29 @@ import { hostPlatform } from "../platform";
  * runs work seals its own sign-ins where projects live with
  * (`src/core/forge/signInValues.ts`, docs/helper.md, "Its own sign-ins").
  * `task-uses-head` does for the saved task allowances what `authority-head`
- * does for the rules (`savedTaskUses.ts`); it is absent until the first one.
+ * does for the rules (`savedYeses.ts`), and `project-uses-head` does it for the
+ * saved project yeses; each is absent until the first one.
+ * `standby-locks-head` marks the locks confirmed for the computers that keep a
+ * copy, for the time an older version drops their list (`confirmedLocks.ts`).
  */
 export type CustodySlot =
   | "root"
   | "authority-head"
   | "task-uses-head"
+  | "project-uses-head"
+  | "standby-locks-head"
   | "post-quantum"
   | "forge-sign-ins";
 
 export type CustodyRead =
   | { kind: "value"; bytes: Buffer }
   | { kind: "absent" }
-  /** The store exists but is locked; reading it would need the person. */
-  | { kind: "locked" }
+  /** The store exists but is locked; reading it would need the person. `status` is a Mac's OSStatus. */
+  | { kind: "locked"; status?: number }
   /** A store that cannot be reached or a seal that cannot be opened is not an absent slot. */
   | {
       kind: "unavailable";
+      status?: number;
       cause?: "seal";
       sealDigest?: string;
       /** Standby only: a new lock request or sign-in can supersede this exact failed seal. */
@@ -101,7 +107,19 @@ export type LinuxSeal = {
  */
 export interface SecretCustody {
   seal?: LinuxSeal;
-  read(slot: CustodySlot): Promise<CustodyRead>;
+  /**
+   * Whether the store gave no answer the last time it was asked, as a stalled
+   * keyring does; only a store with its own time limit can say so. It is a
+   * fact about the wait, never a reason to use anything but a fresh read.
+   */
+  silent?(): boolean;
+  /** Hears each time `silent` changes, once the asking that changed it is over. */
+  onSilent?(hear: (silent: boolean) => void): void;
+  /**
+   * `leave` ends this caller's wait for its turn once the work it reads for
+   * was given up; it answers unavailable then.
+   */
+  read(slot: CustodySlot, leave?: AbortSignal): Promise<CustodyRead>;
   /** A lost write reply rejects; it is not a definite locked/unavailable refusal. */
   write(slot: CustodySlot, bytes: Buffer): Promise<CustodyWrite>;
   /**
@@ -120,14 +138,15 @@ export interface SecretCustody {
 export type CustodyRefusal = "locked" | "unavailable" | "uninitialized" | "lost";
 
 /** What each derived key protects. One root, separate keys, so no key does two jobs. */
-type Purpose = "values" | "entries" | "authority" | "journal" | "task-uses";
+export type Purpose = "values" | "entries" | "authority" | "journal" | "task-uses" | "project-uses";
 
 const ROOT_BYTES = 32;
 
 /**
  * The root key, read from custody once per open and never written anywhere
  * else. Subkeys are derived (HKDF-SHA256) so a value seal, an entry check, the
- * authority record, the journal and the saved task allowances never share a key.
+ * authority record, the journal and the saved task and project yeses never share
+ * a key.
  */
 export class RootKeys {
   private readonly keys: Map<Purpose, Buffer>;
@@ -135,7 +154,14 @@ export class RootKeys {
   readonly fingerprint: string;
 
   private constructor(root: Buffer) {
-    const purposes: Purpose[] = ["values", "entries", "authority", "journal", "task-uses"];
+    const purposes: Purpose[] = [
+      "values",
+      "entries",
+      "authority",
+      "journal",
+      "task-uses",
+      "project-uses",
+    ];
     this.keys = new Map(
       purposes.map((purpose) => [
         purpose,

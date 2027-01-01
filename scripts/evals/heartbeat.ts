@@ -159,6 +159,7 @@ async function serveBeat(
     ending: host.supervisor.askEnding,
     inbox: host.inbox,
     waits: host.supervisor.waits,
+    savedPlans: () => host.supervisor.cards.putOffs.savedTasks(),
     repos: { list: () => [] },
     capacity: { plans: () => [], computers: () => [] },
   };
@@ -182,8 +183,8 @@ async function serveBeat(
       title: "A release part waits for you",
       body: "<p>Write the release checklist is the last part Ship the 2.0 release waits on. You asked it to wait.</p>",
       actions: [
-        { id: "start", label: "Start it now", default: true },
-        { id: "wait", label: "Keep it waiting", declines: true },
+        { id: "start", label: "Start it now", follows: "Its author takes it from here.", default: true },
+        { id: "wait", label: "Keep it waiting", follows: "Its author takes it from here.", declines: true },
       ],
       asking: true,
       related: ["checklist"],

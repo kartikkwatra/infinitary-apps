@@ -1,4 +1,5 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { freeSpentMemory } from "../../../../../tests/helpers/spentMemory";
 
 /**
  * Which frame counts as holding focus in a paired browser, from the captain's
@@ -7,18 +8,32 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vite
  * pressed in it, moved into it by Tab, or the window moved focus there; focus
  * a frame's own script took goes back to what had it; and a frame that took
  * it from the captain's typing, or from another frame, counts for nothing
- * until its next document.
+ * until its next document. It holds whatever each frame's own clock says,
+ * from the finding on Tabs between frames (2026-12-28): browsers date one
+ * moment differently in each frame.
  *
  * A bounded check: every order of the acts below, up to ORDER_LIMIT of them,
- * runs through the window's three real focus guards, started in App's order.
- * The page is a stand-in for two kinds of browser (BROWSERS). The expected
- * holder is worked out from the acts alone.
+ * runs through the window's three real focus guards, started in App's order,
+ * and every order up to CLOCK_ORDER_LIMIT with each frame's clock wrong by
+ * each of CLOCK_ERRORS. So does every order up to QUICK_ORDER_LIMIT of the
+ * acts that only move focus, with no pause between them. The page is a
+ * stand-in for two kinds of browser (BROWSERS). The expected holder is
+ * worked out from the acts alone.
  */
 
 const ORDER_LIMIT = 4;
+const CLOCK_ORDER_LIMIT = 2;
+/** Of acts a few milliseconds apart, as a test's keys come: a frame can lose focus before a question reaches it. */
+const QUICK_ORDER_LIMIT = 3;
+/** In milliseconds. Browsers round each frame's clock by itself, by a millisecond as a rule. */
+const CLOCK_ERRORS = [-2, -1, 0, 1, 2];
+/** Three readings a sixtieth of a second apart, as under Firefox's strict privacy setting. */
+const WIDE_CLOCK_ERRORS = [-50, 0, 50];
 /** Longer than any act takes to settle, and shorter than the 2 seconds that count as typing. */
 const SETTLE_MS = 40;
 const LATE_MS = 5;
+/** How long a question takes to reach a frame: focus can come to it and leave before that (measured in Chromium 151). */
+const ASK_MS = 4;
 const PAUSE_MS = 6_000;
 /** Time in another program: a frame's word that it lost focus has long arrived. */
 const PAUSE_BEHIND_MS = 20;
@@ -39,6 +54,59 @@ const ACTIVATION_MS = 5_000;
  * task after the page heard that its window lost it (measured in Firefox 153, 162 and 164).
  */
 const BROWSERS = ["chromium", "firefox"] as const;
+
+/**
+ * The time the guards, the page and the frames read. Vitest's own fake timers take six times as long for the millions
+ * of timers played here, which a check that runs on every change has no room for.
+ */
+class Clock {
+  /** The wall clock, which `jump` moves alone: the page and its frames hear nothing in between. */
+  private wall = 0;
+  private passed = 0;
+  private latest = 0;
+  private readonly timers = new Map<number, { at: number; run: () => void }>();
+  private readonly set = (run: () => void, ms = 0): number => {
+    this.latest += 1;
+    this.timers.set(this.latest, { at: this.passed + ms, run });
+    return this.latest;
+  };
+  private readonly clear = (timer: number): void => {
+    this.timers.delete(timer);
+  };
+  readonly globals = {
+    Date: { now: () => this.wall },
+    performance: { now: () => this.passed },
+    setTimeout: this.set,
+    clearTimeout: this.clear,
+    requestAnimationFrame: (run: () => void) => this.set(run, 16),
+    cancelAnimationFrame: this.clear,
+  };
+  jump(ms: number) {
+    this.wall += ms;
+  }
+  advance(ms: number) {
+    const end = this.passed + ms;
+    for (let due = this.next(end); due; due = this.next(end)) {
+      this.timers.delete(due.timer);
+      this.pass(due.at);
+      due.run();
+    }
+    this.pass(end);
+  }
+  /** The first timer due by `end`; of two due at once, the one set first. */
+  private next(end: number) {
+    let first: { timer: number; at: number; run: () => void } | undefined;
+    for (const [timer, { at, run }] of this.timers)
+      if (at <= end && (!first || at < first.at)) first = { timer, at, run };
+    return first;
+  }
+  private pass(until: number) {
+    this.wall += until - this.passed;
+    this.passed = until;
+  }
+}
+// One for every test: the guards keep the time of the last act from one to the next.
+const clock = new Clock();
 
 type Told = {
   timeStamp?: number;
@@ -79,21 +147,25 @@ class FakeElement {
 }
 class FakeFrame extends FakeElement {
   readonly isConnected = true;
-  readonly port = new FakePort();
-  constructor() {
+  readonly port: FakePort;
+  constructor(clock: number) {
     super(false);
+    this.port = new FakePort(clock);
   }
-  readonly contentWindow = { focus: () => page.move(this, "inside") };
+  readonly contentWindow = { focus: () => page.move(this, "inside", page.oneThread) };
 }
 
+type Word = [word: string, at: number, byScript: boolean];
 /** The page's side of a frame's channel, and what the frame's bridge says on it, in order. */
 class FakePort {
-  onmessage: ((event: { data: [string, number] }) => void) | null = null;
-  private words: { told: [string, number]; at: number }[] = [];
+  onmessage: ((event: { data: Word }) => void) | null = null;
+  private words: { told: Word; at: number }[] = [];
   private busyUntil = 0;
+  /** `clock` is how far the frame's clock is ahead of the page's. */
+  constructor(private readonly clock = 0) {}
   /** Says `word` of an event at `time` after `ms`, never before the words already on their way nor while the frame is busy. */
-  say(word: string, ms = 0, time = Date.now()) {
-    const told: [string, number] = [word, time];
+  say(word: string, ms = 0, time = Date.now(), byScript = false) {
+    const told: Word = [word, time + this.clock, byScript];
     const at = Math.max(performance.now() + ms, this.busyUntil, this.words.at(-1)?.at ?? 0);
     if (at === performance.now()) {
       this.onmessage?.({ data: told });
@@ -109,7 +181,7 @@ class FakePort {
     this.busyUntil = performance.now() + BUSY_MS;
   }
   postMessage() {
-    this.say("said", 1);
+    setTimeout(() => this.say("said", 1), ASK_MS);
   }
   close() {}
 }
@@ -118,8 +190,13 @@ class FakePort {
 type Frames = [FakeFrame, FakeFrame, FakeFrame];
 
 class Page {
-  readonly frames: Frames = [new FakeFrame(), new FakeFrame(), new FakeFrame()];
-  constructor(readonly browser: (typeof BROWSERS)[number]) {}
+  readonly frames: Frames;
+  readonly browser: (typeof BROWSERS)[number];
+  constructor(readonly setup: Setup) {
+    this.browser = setup.browser;
+    const [card, panel, other] = setup.clocks;
+    this.frames = [new FakeFrame(card), new FakeFrame(panel), new FakeFrame(other)];
+  }
   readonly window = Object.assign(new Listeners(), {
     setTimeout: (run: () => void, ms: number) => setTimeout(run, ms),
     clearTimeout: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
@@ -128,7 +205,12 @@ class Page {
     /** What the page names, which is not always what holds focus. */
     activeElement: null as FakeElement | null,
     documentElement: { hasAttribute: () => true },
+    querySelectorAll: () => this.frames,
   });
+  /** The page's scripts and the frames' run on one thread, so a frame sees the page's own move too as a script's. */
+  get oneThread() {
+    return this.browser === "firefox";
+  }
   /** What holds the window's focus. */
   at: FakeElement | null = null;
   private activeUntil = 0;
@@ -146,8 +228,12 @@ class Page {
   pressed() {
     this.activeUntil = performance.now() + ACTIVATION_MS;
   }
-  /** `own` is the page's own `focus()`; `inside` is a click, a Tab or a script, which look the same to the page. */
-  move(to: FakeElement, how: "own" | "inside") {
+  /** `own` is the page's own `focus()`; `inside` is a click or a Tab, which looks the same to the page as a frame's `script`. */
+  move(
+    to: FakeElement,
+    how: "own" | "inside" | "script",
+    byScript = how === "script" && this.setup.saysScript,
+  ) {
     const named = this.document.activeElement;
     if (this.at === to || (how === "own" && named === to)) return;
     const from = this.at;
@@ -160,10 +246,10 @@ class Page {
       this.document.tell("focusin", { target: to });
       return;
     }
-    const staysNamed = how === "inside" && from instanceof FakeFrame && named === this.movedInto;
+    const staysNamed = how !== "own" && from instanceof FakeFrame && named === this.movedInto;
     if (this.browser === "firefox" || !staysNamed) {
       if (named) this.document.tell("focusout", { target: named });
-      const late = this.browser === "firefox" && how === "inside" && !(from instanceof FakeFrame);
+      const late = this.browser === "firefox" && how !== "own" && !(from instanceof FakeFrame);
       this.document.activeElement = late ? null : to;
       if (late)
         setTimeout(() => {
@@ -175,7 +261,7 @@ class Page {
       this.movedInto = to;
       if (this.browser === "chromium") this.document.tell("focusin", { target: to });
     }
-    this.tellWord(to, "focus");
+    this.tellWord(to, "focus", byScript || (how === "own" && this.oneThread));
   }
   /** `element.blur()`. */
   letGo(element: FakeElement) {
@@ -201,7 +287,7 @@ class Page {
     const inFrame = this.at instanceof FakeFrame ? this.at : null;
     if (inFrame) this.tellWord(inFrame, "blur");
     else this.pageLeaves();
-    vi.advanceTimersByTime(PAUSE_BEHIND_MS);
+    clock.advance(PAUSE_BEHIND_MS);
     click();
     if (!inFrame) {
       this.window.tell("focus");
@@ -215,10 +301,10 @@ class Page {
   /** Another program takes focus from the page, and `frame`'s script takes the window's while it is behind. */
   takenBehind(frame: FakeFrame) {
     this.pageLeaves();
-    vi.advanceTimersByTime(AWAY_MS);
+    clock.advance(AWAY_MS);
     this.at = frame;
     this.document.activeElement = frame;
-    this.tellWord(frame, "focus");
+    this.tellWord(frame, "focus", this.setup.saysScript);
   }
   /** The control that had focus hears that it left before the window does. */
   private pageLeaves() {
@@ -226,8 +312,8 @@ class Page {
     if (named) this.document.tell("focusout", { target: named });
     this.window.tell("blur");
   }
-  private tellWord(frame: FakeFrame, word: "focus" | "blur") {
-    frame.port.say(word, 1);
+  private tellWord(frame: FakeFrame, word: "focus" | "blur", byScript = false) {
+    frame.port.say(word, 1, Date.now(), byScript);
     setTimeout(
       () =>
         this.window.tell("message", {
@@ -239,16 +325,30 @@ class Page {
   }
 }
 
+type Setup = {
+  browser: (typeof BROWSERS)[number];
+  /** How far each frame's clock is ahead of the page's. */
+  clocks: [number, number, number];
+  /** Whether a frame knows that a script moved its focus, which it cannot always tell. */
+  saysScript: boolean;
+};
 type World = { box: FakeElement; button: FakeElement; frames: Frames };
 type Held = { by: FakeElement | null; takers: Set<FakeFrame>; typedAt: number };
 
 type Act = {
   name: string;
-  run: (world: World) => void;
+  run: (world: World) => void | Promise<void>;
   /** What the act alone makes of who holds focus. */
   means: (held: Held, world: World, now: number) => void;
-  /** The frame that may end with focus or without it, by when it says its press. */
-  either?: (before: FakeElement | null, world: World) => FakeFrame | null;
+  /** What else may end with focus: a frame by when it says its press, or what had focus before a Tab nobody can follow. */
+  either?: (before: FakeElement | null, world: World) => FakeElement | null;
+  /**
+   * Which frame its Tab reached is sure only where frames say that a script moved focus. Where they do not, focus may
+   * be back where the Tab was pressed.
+   */
+  sureByScript?: boolean;
+  /** Focus may be back in any place it had: nothing proves in time where it was last. */
+  mayGoBack?: boolean;
 };
 
 const inFrame = (at: 0 | 1, name: string): Act[] => {
@@ -258,7 +358,7 @@ const inFrame = (at: 0 | 1, name: string): Act[] => {
     const forged = new FakePort();
     press.hearPresses(as(frame), forged as unknown as MessagePort);
     forged.say("press");
-    page.move(frame, "inside");
+    page.move(frame, "script");
   };
   const taken = (held: Held, { frames }: World, now: number) => {
     const thief = frames[at];
@@ -292,7 +392,7 @@ const inFrame = (at: 0 | 1, name: string): Act[] => {
         page.pressed();
         page.goBehind(() => {
           frames[at].port.say("press", 1);
-          vi.advanceTimersByTime(1);
+          clock.advance(1);
         });
         page.move(frames[at], "inside");
       },
@@ -307,7 +407,7 @@ const inFrame = (at: 0 | 1, name: string): Act[] => {
         page.goBehind(
           () => {
             frames[at].port.say("press", 1);
-            vi.advanceTimersByTime(1);
+            clock.advance(1);
           },
           { pageTakesFocus: true },
         );
@@ -339,7 +439,7 @@ const inFrame = (at: 0 | 1, name: string): Act[] => {
       name: `press in ${name}, said only after the window moved focus on to the other frame`,
       run: ({ frames }) => {
         pressIn(frames[at], LATE_MS);
-        vi.advanceTimersByTime(1);
+        clock.advance(1);
         frames[1 - at]?.focus();
       },
       means: (held, { frames }) => {
@@ -352,7 +452,7 @@ const inFrame = (at: 0 | 1, name: string): Act[] => {
       name: `press in ${name}, said only after a press in the message box`,
       run: ({ frames, box }) => {
         pressIn(frames[at], LATE_MS);
-        vi.advanceTimersByTime(1);
+        clock.advance(1);
         page.window.tell("pointerdown");
         page.move(box, "inside");
       },
@@ -449,7 +549,7 @@ const ACTS: Act[] = [
       if (held.by instanceof FakeFrame && held.takers.has(held.by)) held.by = null;
     },
   },
-  { name: "wait 6 seconds", run: () => vi.advanceTimersByTime(PAUSE_MS), means: () => {} },
+  { name: "wait 6 seconds", run: () => clock.advance(PAUSE_MS), means: () => {} },
   ...inFrame(0, "the card"),
   ...inFrame(1, "the panel"),
 ];
@@ -484,7 +584,7 @@ const firstKey = (late: number | "before"): Act => ({
   run: (world) => {
     const pressedAt = Date.now();
     const { port } = world.frames[0];
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     if (late === "before") port.say("key", 0, pressedAt);
     act("the card's script takes focus").run(world);
     if (late !== "before") setTimeout(() => port.say("key", 0, pressedAt), late);
@@ -498,9 +598,9 @@ const firstKeyThenMoved: Act = {
   name: "the card's script takes focus and a waiting key, and says so after the window moved focus into the card",
   run: (world) => {
     firstKey(20).run(world);
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     act("press the message box").run(world);
-    vi.advanceTimersByTime(1);
+    clock.advance(1);
     world.frames[0].focus();
   },
   means: (held, { frames }) => {
@@ -528,9 +628,9 @@ const OWN_KEY: Act[] = [
     name: "type a key in the card, press the message box, the card's script takes focus and says the key only then",
     run: (world) => {
       const pressedAt = Date.now();
-      vi.advanceTimersByTime(20);
+      clock.advance(20);
       act("press the message box").run(world);
-      vi.advanceTimersByTime(1);
+      clock.advance(1);
       take.run(world);
       setTimeout(() => world.frames[0].port.say("key", 0, pressedAt), 10);
     },
@@ -553,9 +653,9 @@ const leftWhileStalled = (by: "press" | "Tab"): Act[] => [
       const { port } = world.frames[0];
       const leftAt = Date.now();
       const timeStamp = performance.now();
-      vi.advanceTimersByTime(5);
+      clock.advance(5);
       const pressedAt = Date.now();
-      vi.advanceTimersByTime(50);
+      clock.advance(50);
       if (by === "press") page.window.tell("pointerdown", { timeStamp });
       else port.say("tab", 1, leftAt);
       page.move(world.box, "inside");
@@ -597,6 +697,66 @@ const tabbedWhileStalled = (caught: boolean): Act[] => [
   },
   pressIt,
 ];
+/** The same with every word on time, before or after the card has answered what the window asked it at the Tab. */
+const takesBack = (after: number): Act[] => [
+  pressIt,
+  {
+    name: `Tab from the card to the panel, and the card takes focus back after ${after} ms and hears the next key`,
+    run: ({ frames: [card, panel] }) => {
+      card.port.say("tab", 1);
+      page.move(panel, "inside");
+      clock.advance(after);
+      takeNext(card);
+    },
+    means: (held, { frames }) => {
+      held.by = frames[1];
+      held.takers.add(frames[0]);
+    },
+  },
+  pressIt,
+];
+/** The card had focus in between by the captain's own Tab, which says nothing of what it takes after the next one. */
+const TAKES_BACK_AFTER_THREE_TABS: Act[] = [
+  pressIt,
+  {
+    name: "Tab from the card to the panel, back and to the panel again, 3 ms apart, and the card takes focus",
+    run: ({ frames: [card, panel] }) => {
+      for (const [from, to] of [
+        [card, panel],
+        [panel, card],
+        [card, panel],
+      ] as const) {
+        clock.advance(3);
+        from.port.say("tab", 1);
+        page.move(to, "inside");
+      }
+      takeNext(card);
+    },
+    means: (held, { frames }) => {
+      held.by = frames[1];
+      held.takers.add(frames[0]);
+    },
+  },
+];
+/** The window doubts the card's focus until the panel's words come, and no key typed there since counts against the card. */
+const LED_BACK: Act[] = [
+  pressIt,
+  {
+    name: "Tab from the card to the panel and back 3 ms later, the panel's words last",
+    run: ({ frames: [card, panel] }) => {
+      panel.port.say("kept", 9);
+      card.port.say("tab", 1);
+      page.move(panel, "inside");
+      clock.advance(3);
+      panel.port.say("tab", 1);
+      page.move(card, "inside");
+    },
+    means: () => {},
+  },
+  act("type a key"),
+  act("press the message box"),
+  pressIt,
+];
 /** Out to the browser's own controls by Tab and back the same way, which no page hears. */
 const ROUND_BY_TAB: Act[] = [
   pressIt,
@@ -606,7 +766,7 @@ const ROUND_BY_TAB: Act[] = [
       const { port } = world.frames[0];
       port.say("tab", 1);
       port.say("blur", 1);
-      vi.advanceTimersByTime(400);
+      clock.advance(400);
       port.say("focus", 1);
     },
     means: () => {},
@@ -632,7 +792,7 @@ const PRESS_BESIDE: Act[] = [
 
 /** The next `frame` takes focus as a Tab moves it elsewhere, and hears the key typed after it. */
 const takeNext = (frame: FakeFrame) => {
-  page.move(frame, "inside");
+  page.move(frame, "script");
   frame.port.say("key", 1);
 };
 /** `late`: whose words come last, the card's with its Tab or the panel's. */
@@ -674,31 +834,59 @@ const BACK_THEN_THIRD: Act[] = [
       panel.port.say("kept", 4);
       card.port.say("tab", 1);
       page.move(panel, "inside");
-      page.move(card, "inside");
+      page.move(card, "script");
       card.port.say("kept", 1);
       takeNext(other);
     },
+    sureByScript: true,
     means: (held, { frames }) => {
       held.by = frames[1];
       held.takers.add(frames[2]);
     },
   },
 ];
-const THIRD_THEN_PRESS: Act[] = [
+/** `later`: how many milliseconds after the take, which the other card says only after that press. */
+const thirdThenPress = (later: number): Act[] => [
   pressIt,
   {
-    name: "Tab from the card to the panel, another card takes focus with the next key, and the captain presses there",
+    name: `Tab from the card to the panel, another card takes focus with the next key, and the captain presses there after ${later}`,
     run: ({ frames: [card, panel, other] }) => {
       card.port.say("tab", 1);
       page.move(panel, "inside");
+      other.port.say("kept", later + LATE_MS);
       takeNext(other);
-      vi.advanceTimersByTime(1);
+      clock.advance(later);
       page.pressed();
       other.port.say("press");
     },
     means: (held, { frames }) => {
       held.by = frames[2];
       held.takers.add(frames[2]);
+    },
+    // Wrong clocks cannot order a press and a Tab this close.
+    either: (_before, { frames }) =>
+      page.setup.clocks.some((error) => error !== 0) ? frames[1] : null,
+  },
+];
+/** Another card had focus for a moment just before the Tab, and says so only after it. */
+const hadItBefore = (from: "card" | "message box"): Act[] => [
+  act(from === "card" ? "press in the card" : "press the message box"),
+  {
+    name: `another card takes focus and hands it back to the ${from}, and Tab moves on at once; the other card's words last`,
+    run: ({ box, frames: [card, panel, other] }) => {
+      other.port.say("kept", 9);
+      page.move(other, "script");
+      clock.jump(5);
+      if (from === "card") page.move(card, "script");
+      else page.move(box, "own");
+      clock.jump(5);
+      if (from === "card") card.port.say("tab", 1);
+      else pageKey("Tab");
+      page.move(from === "card" ? panel : card, "inside");
+    },
+    sureByScript: true,
+    means: (held, { frames }) => {
+      held.by = frames[from === "card" ? 1 : 0];
     },
   },
 ];
@@ -726,7 +914,7 @@ const TWO_TABS: Act[] = [
       panel.port.say("kept", 4);
       card.port.say("tab", 1);
       page.move(panel, "inside");
-      vi.advanceTimersByTime(3);
+      clock.advance(3);
       panel.port.say("tab", 1);
       page.move(other, "inside");
     },
@@ -746,7 +934,7 @@ const takesAgain = (at: 0 | 1): Act[] => [
     name: "another card takes focus three times, handing it back between",
     run: ({ frames }) => {
       const other = frames[2];
-      for (const to of [other, frames[at], other, frames[at]]) page.move(to, "inside");
+      for (const to of [other, frames[at], other, frames[at]]) page.move(to, "script");
       takeNext(other);
     },
     means: (held, { frames }) => {
@@ -763,13 +951,14 @@ const TAKEN_BEFORE_THE_TAB_IS_SAID: Act[] = [
       card.port.say("kept", 4);
       card.port.say("tab", 1);
       page.move(panel, "inside");
-      vi.advanceTimersByTime(1);
+      clock.advance(1);
       for (let handed = 0; handed < 5; handed++) {
-        page.move(other, "inside");
-        page.move(panel, "inside");
+        page.move(other, "script");
+        page.move(panel, "script");
       }
       takeNext(other);
     },
+    sureByScript: true,
     means: (held, { frames }) => {
       held.by = frames[1];
       held.takers.add(frames[2]);
@@ -785,13 +974,14 @@ const LATEST_SAYS_FIRST: Act[] = [
       card.port.say("kept", 6);
       panel.port.say("kept", 3);
       // The page is stalled: time passes and it hears nothing.
-      const later = () => vi.setSystemTime(Date.now() + 1);
+      const later = () => clock.jump(1);
       page.move(card, "inside");
       later();
-      page.move(panel, "inside");
+      page.move(panel, "script");
       later();
       takeNext(other);
     },
+    sureByScript: true,
     means: (held, { frames }) => {
       held.by = frames[0];
       held.takers.add(frames[2]);
@@ -805,10 +995,11 @@ const PASSED_ON: Act[] = [
       card.port.say("kept", 4);
       pageKey("Tab");
       page.move(card, "inside");
-      vi.advanceTimersByTime(1);
+      clock.advance(1);
       takeNext(other);
-      page.move(panel, "inside");
+      page.move(panel, "script");
     },
+    sureByScript: true,
     means: (held, { frames }) => {
       held.by = frames[0];
       held.takers.add(frames[2]);
@@ -823,15 +1014,17 @@ const PASSED_BACK: Act[] = [
       panel.port.say("kept", 9);
       card.port.say("tab", 1);
       page.move(panel, "inside");
-      vi.setSystemTime(Date.now() + 1);
+      clock.jump(1);
       takeNext(other);
-      vi.advanceTimersByTime(1);
-      page.move(card, "inside");
+      clock.advance(1);
+      page.move(card, "script");
     },
     means: (held, { frames }) => {
       held.by = frames[1];
       held.takers.add(frames[2]);
     },
+    // With no word of scripts either could have been first, and what the card has it took: focus goes back to the page.
+    either: (_before, { box }) => (page.setup.saysScript ? null : box),
   },
 ];
 /** Chromium goes on naming the card here. */
@@ -862,43 +1055,40 @@ const as = (frame: FakeFrame) => frame as unknown as HTMLIFrameElement;
 vi.mock("../../app/focusRecovery", () => ({ available: () => true }));
 
 beforeAll(async () => {
-  vi.stubGlobal("HTMLElement", FakeElement);
-  vi.stubGlobal("HTMLIFrameElement", FakeFrame);
-  vi.stubGlobal("requestAnimationFrame", (run: () => void) => setTimeout(run, 16));
-  vi.stubGlobal("cancelAnimationFrame", (timer: ReturnType<typeof setTimeout>) =>
-    clearTimeout(timer),
-  );
   entry = await import("./frameEntry");
   focus = await import("./frameFocus");
   activation = await import("./frameActivation");
   press = await import("./framePress");
 });
 beforeEach(() => {
-  vi.useFakeTimers({ now: 0 });
+  vi.stubGlobal("HTMLElement", FakeElement);
+  vi.stubGlobal("HTMLIFrameElement", FakeFrame);
+  for (const [name, value] of Object.entries(clock.globals)) vi.stubGlobal(name, value);
 });
 afterEach(() => {
-  vi.useRealTimers();
-});
-afterAll(() => {
   vi.unstubAllGlobals();
 });
 
+/** Each answer crosses microtasks of its own. */
+async function answers() {
+  for (let turn = 0; turn < 6; turn++) await Promise.resolve();
+}
+
 async function settle(ms: number) {
-  // A frame's words arrive a few milliseconds apart, and each answer crosses microtasks of its own.
-  const answers = async () => {
-    for (let turn = 0; turn < 6; turn++) await Promise.resolve();
-  };
   await answers();
-  for (const step of [2, LATE_MS, ms - LATE_MS - 2]) {
-    vi.advanceTimersByTime(step);
+  // A frame's words arrive a few milliseconds apart.
+  // The window may ask again after what the first answers said.
+  for (const step of [2, LATE_MS, 5, 5, ms - LATE_MS - 12]) {
+    clock.advance(step);
     await answers();
   }
-  vi.advanceTimersByTime(SETTLE_MS);
+  clock.advance(SETTLE_MS);
 }
 
 /** Plays the acts in a fresh window; what first differs from what they make of it, or null. */
-async function play(browser: Page["browser"], acts: Act[]): Promise<string | null> {
-  page = new Page(browser);
+async function play(setup: Setup, acts: Act[]): Promise<string | null> {
+  await freeSpentMemory();
+  page = new Page(setup);
   vi.stubGlobal("window", page.window);
   vi.stubGlobal("document", page.document);
   vi.stubGlobal("navigator", page.navigator);
@@ -935,10 +1125,12 @@ async function play(browser: Page["browser"], acts: Act[]): Promise<string | nul
     for (const act of acts) {
       done.push(act.name);
       const doubted = new Set(held.takers);
-      const either = act.either?.(held.by, world);
+      const before = held.by;
+      const either = act.either?.(before, world);
       act.means(held, world, performance.now());
-      act.run(world);
-      const fault = (words: string) => `${browser}: ${done.join(" > ")}: ${words}`;
+      await act.run(world);
+      const fault = (words: string) =>
+        `${setup.browser}, clocks ${setup.clocks}, ${setup.saysScript ? "" : "no "}word of scripts: ${done.join(" > ")}: ${words}`;
       if (act.name.endsWith("busy")) {
         await settle(AGAIN_MS - SETTLE_MS);
         if (page.at instanceof FakeFrame && doubted.has(page.at) && !(held.by instanceof FakeFrame))
@@ -948,6 +1140,8 @@ async function play(browser: Page["browser"], acts: Act[]): Promise<string | nul
         await settle(BUSY_MS - ANSWER_LIMIT_MS);
       } else await settle(SETTLE_MS);
       if (either && page.at === either) held.by = either;
+      if (act.sureByScript && !setup.saysScript && page.at === before) held.by = before;
+      if (act.mayGoBack && page.at !== world.frames[2]) held.by = page.at;
       if (page.at !== held.by) return fault(`${who(page.at)} has focus, not ${who(held.by)}`);
       for (const frame of world.frames) {
         const counts = held.by === frame && !held.takers.has(frame);
@@ -961,53 +1155,160 @@ async function play(browser: Page["browser"], acts: Act[]): Promise<string | nul
   }
 }
 
+/** `acts` only `pace` milliseconds apart, and with `taken` another card takes focus right after and says no key. */
+const quickly = (acts: Act[], pace: number, taken: boolean): Act => ({
+  name: `${acts.map(({ name }) => name).join(", ")}, ${pace} ms apart${taken ? ", and another card takes focus" : ""}`,
+  run: async (world) => {
+    for (const each of acts) {
+      each.run(world);
+      clock.advance(pace);
+      await answers();
+    }
+    if (taken) page.move(world.frames[2], "script");
+  },
+  means: (held, world, now) => {
+    for (const each of acts) each.means(held, world, now);
+    if (taken && held.by instanceof FakeFrame) held.takers.add(world.frames[2]);
+  },
+  mayGoBack: taken,
+});
+const PRESS_THE_OTHER: Act = {
+  name: "press in the other card",
+  run: ({ frames: [, , other] }) => {
+    page.pressed();
+    other.port.say("press");
+    page.move(other, "inside");
+  },
+  means: (held, { frames }) => {
+    held.by = frames[2];
+  },
+};
+const quickOrders = (start: string, moves: string[]): Act[][] => {
+  let orders: Act[][] = [[]];
+  for (let length = 0; length < QUICK_ORDER_LIMIT; length++)
+    orders = orders.flatMap((acts) => moves.map((each) => [...acts, act(each)]));
+  return orders.flatMap((acts) =>
+    [1, 3].flatMap((pace) => [
+      [act(start), quickly(acts, pace, false)],
+      [act(start), quickly(acts, pace, true), PRESS_THE_OTHER],
+    ]),
+  );
+};
+const QUICK_TAB_MOVES = [
+  "press the message box",
+  "the window moves focus to the message box",
+  "Tab on",
+  "Tab on, said late",
+];
+const QUICK_TABS = ["press in the card", "press in the panel"].flatMap((start) =>
+  quickOrders(start, QUICK_TAB_MOVES),
+);
+/** Wrong clocks cannot order two presses this close. */
+const QUICK_MOVES = quickOrders("wait 6 seconds", [
+  ...QUICK_TAB_MOVES,
+  "press in the card",
+  "press in the panel",
+  "the window moves focus into the card",
+  "the window moves focus into the panel",
+]);
+
+/** Each Tab whose words, or another frame's take beside it, come in an order of their own. */
+const TABS: Act[][] = [
+  tabbedWhileStalled(true),
+  tabbedWhileStalled(false),
+  ...[0, 3, 20].map(takesBack),
+  TAKES_BACK_AFTER_THREE_TABS,
+  LED_BACK,
+  thirdTakes("card"),
+  thirdTakes("panel"),
+  PANEL_TAKES_PAGE_TAB,
+  BACK_THEN_THIRD,
+  thirdThenPress(1),
+  thirdThenPress(60),
+  hadItBefore("card"),
+  hadItBefore("message box"),
+  TAB_WHILE_MISNAMED,
+  TWO_TABS,
+  takesAgain(0),
+  takesAgain(1),
+  TAKEN_BEFORE_THE_TAB_IS_SAID,
+  LATEST_SAYS_FIRST,
+  PASSED_ON,
+  PASSED_BACK,
+  LEFT_CARD_COUNTS,
+  ROUND_BY_TAB,
+];
+const NAMED: Act[][] = [
+  LONGER,
+  AWAY,
+  ...FIRST_KEY,
+  OWN_KEY,
+  leftWhileStalled("press"),
+  leftWhileStalled("Tab"),
+  PRESS_BESIDE,
+  ...TABS,
+];
+
+/** The first faults over every order of `limit` acts and each of `named`, and how many orders were played. */
+async function playAll(setup: Setup, limit: number, named: Act[][]) {
+  const wrong: string[] = [];
+  let orders = 0;
+  // Every shorter order is the start of one of these, and each act is checked as it lands.
+  const each = async (acts: Act[]): Promise<void> => {
+    if (acts.length === limit) {
+      orders += 1;
+      const fault = await play(setup, acts);
+      if (fault) wrong.push(fault);
+      return;
+    }
+    for (const act of ACTS) if (wrong.length < 5) await each([...acts, act]);
+  };
+  if (limit > 0) await each([]);
+  for (const acts of named) {
+    const fault = await play(setup, acts);
+    if (fault) wrong.push(fault);
+  }
+  return { wrong, orders };
+}
+
 it.each(BROWSERS)(
   `in %s, lets a frame hold focus only by the captain's or the window's act, in every order of up to ${ORDER_LIMIT}`,
   async (browser) => {
-    const wrong: string[] = [];
-    let orders = 0;
-    // Every shorter order is the start of one of these, and each act is checked as it lands.
-    const each = async (acts: Act[]): Promise<void> => {
-      if (acts.length === ORDER_LIMIT) {
-        orders += 1;
-        const fault = await play(browser, acts);
-        if (fault) wrong.push(fault);
-        return;
-      }
-      for (const act of ACTS) if (wrong.length < 5) await each([...acts, act]);
-    };
-    await each([]);
-    for (const acts of [
-      LONGER,
-      AWAY,
-      ...FIRST_KEY,
-      OWN_KEY,
-      leftWhileStalled("press"),
-      leftWhileStalled("Tab"),
-      tabbedWhileStalled(true),
-      tabbedWhileStalled(false),
-      thirdTakes("card"),
-      thirdTakes("panel"),
-      PANEL_TAKES_PAGE_TAB,
-      BACK_THEN_THIRD,
-      THIRD_THEN_PRESS,
-      TAB_WHILE_MISNAMED,
-      TWO_TABS,
-      takesAgain(0),
-      takesAgain(1),
-      TAKEN_BEFORE_THE_TAB_IS_SAID,
-      LATEST_SAYS_FIRST,
-      PASSED_ON,
-      PASSED_BACK,
-      LEFT_CARD_COUNTS,
-      ROUND_BY_TAB,
-      PRESS_BESIDE,
-    ]) {
-      const fault = await play(browser, acts);
-      if (fault) wrong.push(fault);
-    }
+    const setup: Setup = { browser, clocks: [0, 0, 0], saysScript: true };
+    const { wrong, orders } = await playAll(setup, ORDER_LIMIT, [...NAMED, ...QUICK_MOVES]);
     expect(wrong).toEqual([]);
     expect(orders).toBe(ACTS.length ** ORDER_LIMIT);
+  },
+  300_000,
+);
+
+it.each(
+  BROWSERS.flatMap((browser) => [
+    { browser, saysScript: true, frames: "frames say what a script moved" },
+    { browser, saysScript: false, frames: "frames cannot say it" },
+  ]),
+)(
+  `in $browser, keeps to that whatever each frame's clock says, where $frames`,
+  async ({ browser, saysScript }) => {
+    const wrong: string[] = [];
+    const errorsOf = (errors: number[]) =>
+      errors.flatMap((card) =>
+        errors.flatMap((panel) => errors.map((other): Setup["clocks"] => [card, panel, other])),
+      );
+    for (const clocks of errorsOf(CLOCK_ERRORS))
+      wrong.push(
+        ...(
+          await playAll({ browser, clocks, saysScript }, CLOCK_ORDER_LIMIT, [
+            ...NAMED,
+            ...QUICK_TABS,
+          ])
+        ).wrong,
+      );
+    for (const clocks of errorsOf(WIDE_CLOCK_ERRORS))
+      wrong.push(
+        ...(await playAll({ browser, clocks, saysScript }, 0, [...TABS, ...QUICK_TABS])).wrong,
+      );
+    expect(wrong).toEqual([]);
   },
   300_000,
 );

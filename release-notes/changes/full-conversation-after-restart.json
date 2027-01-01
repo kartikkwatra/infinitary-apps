@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "full-conversation-after-restart",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate stopped at a full conversation starts again after a restart",
+      "body": "When a crewmate's conversation grew too long for its model twice, it stopped, but the app said it went on in a new conversation. After the app restarted, your first mate's restart of that crewmate was refused, and its next message went into the full conversation once more. The app now remembers the full conversation across a restart, so a restart or any message starts a new one. The task's line says the crewmate stopped and that a message or Nudge starts a new conversation, and the stall card says Nudge starts it again with its saved work.",
+      "picture": {
+        "dark": "full-conversation-after-restart-dark.webp",
+        "light": "full-conversation-after-restart-light.webp",
+        "alt": "A stall card for Read the big logs: its last try ended because the conversation grew too long for the model, so it stopped, and Nudge starts it again in a new conversation, with its saved work"
+      },
+      "noDocsSite": "No docs site page describes what happens when a crewmate's conversation fills up.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

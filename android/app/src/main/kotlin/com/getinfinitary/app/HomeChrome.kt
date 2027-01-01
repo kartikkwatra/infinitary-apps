@@ -150,16 +150,18 @@ class HomeChrome {
 
     /**
      * Scrolls the words by the top bar's own moves ([topMoved]) for as long as it is collected, both rules measuring travel
-     * afresh from there; [follows] says whether the words can take one now.
+     * afresh from there; [follows] says whether the words can take this one, in dp, now.
      */
-    suspend fun holdWords(scroll: ScrollState, density: Float, follows: () -> Boolean = { true }) {
+    suspend fun holdWords(scroll: ScrollState, density: Float, follows: (by: Float) -> Boolean = { true }) {
         var seen = topMoved
         snapshotFlow { topMoved }.collect { moved ->
             val by = moved - seen
             seen = moved
-            if (by != 0f && follows()) {
+            if (by != 0f && follows(by)) {
                 change { rebase() }
                 panels { rebase() }
+                // The app's own scroll is no reader's flick: timed against the reading before it, it showed the bars again.
+                lastReading = null
                 scroll.dispatchRawDelta(by * density)
             }
         }

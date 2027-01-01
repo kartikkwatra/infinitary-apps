@@ -10,17 +10,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.getinfinitary.app.LinkInputSheetBody
 import com.getinfinitary.app.LocalPalette
 import com.getinfinitary.app.PhoneFonts
 import com.getinfinitary.app.PhoneLook
 import com.getinfinitary.app.PhoneTheme
+import com.getinfinitary.app.PostSection
 import com.getinfinitary.app.ShareDays
 import com.getinfinitary.app.ShareSheetActions
 import com.getinfinitary.app.ShareSheetBody
 import com.getinfinitary.app.ShareSheetState
 import com.getinfinitary.kit.PhoneCardLinks
 import kotlinx.serialization.json.JsonObject
+import java.io.File
+import java.util.Base64
 
 /** The card the phone test home's `share-card` puts up, as the computer's Share preview finds it. */
 private const val TITLE = "How often the reading group meets"
@@ -40,7 +45,7 @@ private val PREVIEW = PhoneCardLinks.Preview(
 )
 
 private val NO_ACTIONS = ShareSheetActions(
-    change = {}, name = {}, nameDone = {}, hideSelection = {}, showDecision = {}, create = {}, update = {}, end = {}, copy = {}, close = {},
+    change = {}, name = {}, nameDone = {}, hideSelection = {}, showDecision = {}, switchPosts = {}, create = {}, update = {}, end = {}, copy = {}, close = {},
 )
 
 /**
@@ -76,6 +81,25 @@ fun ShareDaysPicture() = PhoneLook {
         ShareDays(PhoneCardLinks.Allowance(0, 3, 7, null), days = 7) {}
         ShareDays(PhoneCardLinks.Allowance(1, 3, 7, WEEK_ENDS), days = 7) {}
         ShareDays(PhoneCardLinks.Allowance(1, 10, 30, null), days = 30) {}
+    }
+}
+
+private fun post(title: String, description: String, picture: String) = PhoneCardLinks.Post(
+    on = true, sealed = null, id = "post-1", title = title, description = description,
+    picture = Base64.getEncoder().encodeToString(File("../../tests/fixtures/pictures/$picture").readBytes()),
+)
+
+/** The phone asks for a preview in its own language, so Arabic shows the computer's words for Sam, led by its right-to-left mark. */
+@Composable
+private fun samplePost() =
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) post("\u200FSam بانتظار رأيك", "خياران\u2003مفتوح حتى 14 يناير", "link-preview-ar.jpg")
+    else post("Someone wants your input", "2 choices\u2003Open until January 14", "link-preview.jpg")
+
+/** Preview in posts and chats on a link made before previews: the switch, the picture and title, who sees them, and what Update link adds. */
+@Composable
+fun SharePostsPicture() = PhoneLook {
+    Column(Modifier.fillMaxSize().background(LocalPalette.current.panel).padding(PhoneTheme.space4)) {
+        PostSection(samplePost(), on = true, owed = PhoneCardLinks.PostOwed.Add) {}
     }
 }
 

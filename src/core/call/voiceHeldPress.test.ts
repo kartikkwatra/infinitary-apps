@@ -404,15 +404,16 @@ describe("a call's voice pressing a button held for the captain's click", () => 
   });
 
   // INF-15533's plan, part voice-phone-calls: on a phone's call the voice does
-  // what the phone's own tap could, which leaves Settings and a task's browser
-  // to the computer (docs/live-voice.md, "From a phone").
+  // what the phone's own tap could, which leaves Settings to the computer.
+  // INF-18577: a task's browser is the captain's tap on the phone, which asks
+  // for a face, a fingerprint or the passcode first (docs/live-voice.md, "From a phone").
   it("on a phone's call, leaves to the computer what the phone's tap leaves there and still arms a held button", async () => {
     await startOn("card-footer", true, true);
     expect(standIn.instructions()).toContain(
       'monday "Ask me Monday" (needs the captain\'s yes); merge "Merge" (needs the captain\'s yes); settings "Open Settings" (stays the captain\'s click); browser "Open browser and sign in" (stays the captain\'s click)',
     );
     expect(await pressOf("browser")).toBe(
-      cardActRefusedResult(CARD_ACT_REFUSALS.onTheComputer("Open browser and sign in")),
+      cardActRefusedResult(CARD_ACT_REFUSALS.clickOnly("Open browser and sign in")),
     );
     expect(await pressOf("settings")).toBe(
       cardActRefusedResult(CARD_ACT_REFUSALS.onTheComputer("Open Settings")),

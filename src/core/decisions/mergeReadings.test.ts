@@ -247,7 +247,7 @@ describe("what the words say about merging, beside the risk reading", () => {
       unreadable,
     };
   }
-  const ask = (id: string) => Array<string>(READING_VOTES).fill(id);
+  const ask = (id: string) => new Array<string>(READING_VOTES).fill(id);
 
   it("asks each question on its own and keeps the two answers apart", async () => {
     const { radar, words, asked, ledger } = both({ reading: "merge-all-low", words: "permits" });

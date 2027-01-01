@@ -1,6 +1,6 @@
 import { forgeSignInStateSchema } from "@shared/forges";
 import { z } from "zod";
-import { readSaved, saveWhile, saveWhole } from "./savedFile";
+import { readSaved, saveWhile, saveWhole } from "../../savedFile";
 
 /**
  * The MCP servers the person added (docs/integrations.md, "Where it
@@ -43,6 +43,8 @@ const destructiveSchema = z
   })
   .strict();
 
+const networkSchema = z.enum(["public", "private", "local"]);
+
 const toolSchema = z
   .object({
     /** The server's own name for the tool, which a call sends. */
@@ -76,7 +78,7 @@ const serverSchema = z
     name: z.string().min(1).max(64),
     runs: z.string().min(1).max(2048),
     /** An address's network class, read when it was added and held on every request. */
-    network: z.enum(["public", "private", "local"]).optional(),
+    network: networkSchema.optional(),
     health: forgeSignInStateSchema,
     tools: z.array(toolSchema),
     resources: z.array(resourceSchema),
@@ -233,6 +235,31 @@ const accountsSchema = z
   .strict();
 
 /**
+ * The sign-ins no server has that are still to be ended (`endLeft` in
+ * `mcpSignIns.ts`), by the id of their own each has, with what their server
+ * was: a file of its own, as `OWN_APPS_FILE` is, so a build that does not know
+ * it still reads `SIGN_INS_FILE` whole and forgets their keys, asking no
+ * server. A missing or unreadable file names none, and a sign-in no server
+ * has is then ended under the rules for a public address.
+ */
+const ENDING_FILE = "mcp-sign-ins-ending.json";
+const endingSchema = z
+  .object({
+    signIns: z.array(
+      z
+        .object({
+          id: z.string().min(1).max(48),
+          /** Its server's name, or its sign-in's host when no server says, for the words Secrets keeps of the revoke. */
+          name: z.string().max(2048),
+          network: networkSchema,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+type SavedEnding = z.infer<typeof endingSchema>["signIns"][number];
+
+/**
  * The longest scope this file keeps. An older build rejects the whole file
  * when a scope is longer, so this build never writes one past it, and a
  * longer scope already in the file is left out on read rather than failing
@@ -242,7 +269,7 @@ const SCOPE_MAX = 2048;
 
 const signInSchema = z
   .object({
-    /** The server's id in `mcp.json`. */
+    /** The server's id in `mcp.json`, or, for a sign-in being tried or ended, one no server has (`ending`). */
     id: z.string().min(1).max(48),
     /** The sign-in's own address (its issuer), from the server's documents. */
     issuer: z.string().min(1).max(2048),
@@ -278,7 +305,15 @@ export type McpSavedSignIn = z.infer<typeof signInSchema> & {
    * the sign-in. Kept in `ACCOUNTS_FILE`, never in `SIGN_INS_FILE`.
    */
   account?: string;
+  /**
+   * The server it was made for, when no server has it: one being tried, or
+   * removed or replaced and not ended yet. Kept in `ENDING_FILE`, never in
+   * `SIGN_INS_FILE`.
+   */
+  ending?: { name: string; network: z.infer<typeof networkSchema> };
 };
+/** A sign-in no server has, with what ending it takes. */
+export type McpEndingSignIn = McpSavedSignIn & Required<Pick<McpSavedSignIn, "ending">>;
 
 const UNREADABLE = "[integrations] the MCP sign-ins file could not be read; using none";
 
@@ -310,6 +345,8 @@ export class McpSignInStore {
    * empty, so a newer build's sign-ins are not replaced for seeming absent.
    */
   private unread: unknown[] = [];
+  /** What `ENDING_FILE` holds. */
+  private ending: SavedEnding[] = [];
 
   constructor(readonly root: string) {}
 
@@ -365,15 +402,31 @@ export class McpSignInStore {
     const marked = this.readMarked(OWN_APPS_FILE);
     const rawKeys = this.readMarked(RAW_KEYS_FILE);
     const accounts = this.readAccounts();
+    this.ending = this.readEnding();
+    const endings = new Map(this.ending.map(({ id, ...ending }) => [id, ending]));
     return kept.map((signIn) => {
       const account = accounts.get(signIn.id);
+      const ending = endings.get(signIn.id);
       return {
         ...signIn,
         ...(marked.has(signIn.id) ? { ownApp: true as const } : {}),
         ...(rawKeys.has(signIn.id) ? { rawKey: true as const } : {}),
         ...(account ? { account } : {}),
+        ...(ending ? { ending } : {}),
       };
     });
+  }
+
+  private readEnding(): SavedEnding[] {
+    try {
+      return endingSchema.parse(JSON.parse(readSaved(this.root, ENDING_FILE))).signIns;
+    } catch {
+      return [];
+    }
+  }
+
+  private writeEnding(signIns: SavedEnding[]): void {
+    saveWhile(signIns.length > 0, this.root, ENDING_FILE, { signIns });
   }
 
   private readAccounts(): Map<string, string> {
@@ -399,20 +452,28 @@ export class McpSignInStore {
   /**
    * The sign-ins first, then the mark file (or its removal when none is
    * marked), as `McpServerStore.write` does: a stop between them leaves the
-   * earlier mark file, which the next write replaces.
+   * earlier mark file, which the next write replaces. `ENDING_FILE` holds the
+   * sign-ins of both sides while they are replaced: a stop there leaves ids
+   * no sign-in has, never a sign-in to end whose server's network class is lost.
    */
   write(signIns: readonly McpSavedSignIn[]): void {
     const accounts = signIns.flatMap((signIn) =>
       signIn.account ? [{ id: signIn.id, account: signIn.account }] : [],
     );
+    const ending = signIns.flatMap(({ id, ending }) => (ending ? [{ id, ...ending }] : []));
+    const both = new Map([...this.ending, ...ending].map((entry) => [entry.id, entry]));
+    this.writeEnding([...both.values()]);
     saveWhole(this.root, SIGN_INS_FILE, {
       signIns: [
-        ...signIns.map(({ ownApp: _mark, rawKey: _raw, account: _account, ...signIn }) =>
-          storedSignIn(signIn),
+        ...signIns.map(
+          ({ ownApp: _mark, rawKey: _raw, account: _account, ending: _ending, ...signIn }) =>
+            storedSignIn(signIn),
         ),
         ...this.unread,
       ],
     });
+    if (both.size > ending.length) this.writeEnding(ending);
+    this.ending = ending;
     for (const [file, marked] of [
       [OWN_APPS_FILE, signIns.filter((signIn) => signIn.ownApp)],
       [RAW_KEYS_FILE, signIns.filter((signIn) => signIn.rawKey)],

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { recordLooksHere, recordPlaces } from "../standby/lookThread";
 import { keptJobsFile } from "../tasks/keptJobs";
+import { keepLeftovers } from "../tasks/leftBehind";
 import { taskStopsCommand } from "../tasks/taskStops";
 import { crossesInMove, hashFile, listRecord, toRecordPath } from "./record";
 
@@ -62,8 +63,9 @@ describe("the record a move carries", () => {
  * recorded kept job under the computer it runs on, each kept folder stays at
  * its path, and each task's stops and keeps run on the computer that holds
  * them. So the record a move carries holds the home's record of kept jobs,
- * but neither a kept job's folder nor a task's stops file, which stay on the
- * computer the move leaves; and a copy kept for a takeover, whose computer is
+ * but neither a kept job's folder nor a task's stops file, nor what a close
+ * could not stop there (`leftovers.json`), which stay on the computer the
+ * move leaves; and a copy kept for a takeover, whose computer is
  * not the one the old home's own jobs run on, leaves the record of kept jobs.
  */
 describe("the kept jobs and stops in the record", () => {
@@ -82,6 +84,17 @@ describe("the kept jobs and stops in the record", () => {
     }).kept;
     if (!kept) throw new Error("the keep was refused");
     writeFileSync(join(kept.folder, "backup.log"), "backed up 112 files\n");
+    // What a close could not stop, which only this computer can clear.
+    keepLeftovers(
+      task,
+      [
+        {
+          stop: { id: "s3", label: "the scratch machine", command: "tart stop scratch", at: 1 },
+          outcome: { label: "the scratch machine", outcome: "timed-out" },
+        },
+      ],
+      [],
+    );
     const jobs = keptJobsFile(crewmates);
     writeFileSync(jobs, '{"jobs":[]}\n');
     return {
@@ -91,10 +104,12 @@ describe("the kept jobs and stops in the record", () => {
     };
   }
 
-  it("crosses in a move with the record of kept jobs, leaving each task's stops and each kept folder", () => {
+  it("crosses in a move with the record of kept jobs, leaving each task's stops and leftovers and each kept folder", () => {
     const { userData, jobs, folder } = home();
     const all = listRecord(userData, null, { kinds: false }).map(({ path }) => path);
     expect(all.sort()).toEqual([
+      "crewmates/.left-behind/task-1",
+      "crewmates/task-1/leftovers.json",
       "crewmates/task-1/sessions/one.jsonl",
       "crewmates/task-1/stops.json",
       jobs,
@@ -103,11 +118,16 @@ describe("the kept jobs and stops in the record", () => {
     expect(all.filter(crossesInMove).sort()).toEqual(["crewmates/task-1/sessions/one.jsonl", jobs]);
   });
 
-  it("is kept in a copy with each task's stops, but without the record of kept jobs", () => {
-    const { userData } = home();
-    expect(recordLooksHere(recordPlaces(userData, null)).look([]).sort()).toEqual([
+  it("is kept in a copy with each task's stops and the record of kept jobs", () => {
+    const { userData, jobs, folder } = home();
+    const copied = recordLooksHere(recordPlaces(userData, null)).look([]);
+    expect(copied.sort()).toEqual([
+      "crewmates/.left-behind/task-1",
+      "crewmates/task-1/leftovers.json",
       "crewmates/task-1/sessions/one.jsonl",
       "crewmates/task-1/stops.json",
+      jobs,
     ]);
+    expect(copied.some((path) => path.startsWith(`${folder}/`))).toBe(false);
   });
 });

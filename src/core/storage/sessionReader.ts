@@ -85,15 +85,25 @@ export const CLAUDE_SEAT_TOOL_SERVER = "infinitary";
 
 export const CLAUDE_SEAT_TOOL_PREFIX = `mcp__${CLAUDE_SEAT_TOOL_SERVER}__`;
 
+/** The server a Claude crewmate's own file and command tools are on while its working copy is inside an environment. */
+export const CLAUDE_INSIDE_TOOL_SERVER = "inside";
+
+export const CLAUDE_INSIDE_TOOL_PREFIX = `mcp__${CLAUDE_INSIDE_TOOL_SERVER}__`;
+
 /**
  * Every prefix a Claude transcript names the app's tools by: Infinitary's,
- * and `mcp__firstmate__`, the server's name before the Infinitary rename,
- * which a conversation recorded or resumed from then still carries.
+ * `mcp__firstmate__`, the server's name before the Infinitary rename,
+ * which a conversation recorded or resumed from then still carries, and the
+ * one of the tools that stand in for the client's own inside an environment.
  */
-const CLAUDE_SEAT_TOOL_PREFIXES = [CLAUDE_SEAT_TOOL_PREFIX, "mcp__firstmate__"] as const;
+const CLAUDE_APP_TOOL_PREFIXES = [
+  CLAUDE_SEAT_TOOL_PREFIX,
+  "mcp__firstmate__",
+  CLAUDE_INSIDE_TOOL_PREFIX,
+] as const;
 
 export function bareToolName(name: string): string {
-  const prefix = CLAUDE_SEAT_TOOL_PREFIXES.find((candidate) => name.startsWith(candidate));
+  const prefix = CLAUDE_APP_TOOL_PREFIXES.find((candidate) => name.startsWith(candidate));
   return prefix ? name.slice(prefix.length) : name;
 }
 

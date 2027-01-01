@@ -9,7 +9,7 @@ import * as m from "@shared/i18n/messages.generated";
 export function FirstmateChoice({ view, onDone }: { view: CustomApiView; onDone: () => void }) {
   const [provider, setProvider] = useState("");
   const [error, setError] = useState("");
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState<string | null>(null);
   useEffect(() => {
     void window.infinitary.accounts
       .list()
@@ -30,9 +30,10 @@ export function FirstmateChoice({ view, onDone }: { view: CustomApiView; onDone:
               key={model.id}
               variant="secondary"
               size="sm"
-              disabled={!provider || choosing}
+              disabled={!provider || (choosing !== null && choosing !== model.id)}
+              pending={choosing === model.id}
               onClick={() => {
-                setChoosing(true);
+                setChoosing(model.id);
                 void window.infinitary.settings
                   .setFirstmateModel({ provider, id: model.id })
                   .then(() => {
@@ -40,7 +41,7 @@ export function FirstmateChoice({ view, onDone }: { view: CustomApiView; onDone:
                     onDone();
                   })
                   .catch((caught: unknown) => {
-                    setChoosing(false);
+                    setChoosing(null);
                     setError(
                       caught instanceof Error ? caught.message : m.accountsCustomApiChooseFailed(),
                     );

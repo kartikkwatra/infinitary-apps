@@ -12,20 +12,18 @@ import { openSize, openWindow } from "./window";
  * Focus stays on a repository just added to a project of one in Settings ->
  * Projects (INF-4378; tests/e2e/add-project.spec.ts's add-a-second-repository
  * journey): the project's page chooses the new repository's tab and focuses
- * it. The add asks the app for three lists: the repositories and the
- * projects when the app says a repository was set up, and the projects once
- * the add answers. When the repository
- * list draws on its own first, the new repository shows for a moment as its
- * own project outside the open one, and the page must still focus the new
- * tab once the projects answer. On Linux the order the lists answer in lost
- * focus to the page in some of the journey's runs; this test answers the
- * repository list first.
+ * it. The add asks the app for the repositories and the projects twice: when
+ * the app says a repository was set up, and once the add answers. Were the
+ * repository lists drawn on their own first, the new repository would show for
+ * a moment as its own project outside the open one. On Linux the order the
+ * lists answer in lost focus to the page in some of the journey's runs; this
+ * test answers the repository lists first.
  */
 
 const PROJECT = { name: "wallet", key: "WAL" } as const;
 const ADDED = "wallet-api";
 
-test("a repository added to a project of one keeps focus when the repository list draws before the projects answer", async () => {
+test("a repository added to a project of one keeps focus when the repository lists answer before the projects do", async () => {
   // The app's own reading of the project once the new repository joined it.
   const home = await seededHome({ project: PROJECT, added: ADDED });
   const after = {
@@ -96,13 +94,12 @@ test("a repository added to a project of one keeps focus when the repository lis
   });
   // The app says the repository was set up: the tab asks both lists again.
   await expect.poll(() => [repoLists.length, projectLists.length]).toEqual([1, 1]);
-  // The add answers: the tab asks the projects once more.
+  // The add answers: the tab asks both once more.
   setup.resolve({ repo: added, created: true });
-  await expect.poll(() => projectLists.length).toBe(2);
+  await expect.poll(() => [repoLists.length, projectLists.length]).toEqual([2, 2]);
 
-  // The repository list draws alone, the new repository outside the open
-  // project; every project list answers only after that drawing.
-  repoLists[0]?.resolve(after.repos);
+  // Every project list answers only once the window could have drawn the repositories alone.
+  for (const list of repoLists) list.resolve(after.repos);
   await afterNextFrame();
   for (const list of projectLists) list.resolve(after.projects);
 

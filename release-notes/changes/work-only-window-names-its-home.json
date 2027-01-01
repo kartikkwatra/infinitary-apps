@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "work-only-window-names-its-home",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A computer that only takes work names your first mate's computer",
+      "body": "On a computer with Can control your first mate off, the window, its notices and its row in Settings → Devices named your first mate's computer by its network address. They now use that computer's name once the work running here has heard from it.",
+      "picture": {
+        "dark": "work-only-window-names-its-home-dark.webp",
+        "light": "work-only-window-names-its-home-light.webp",
+        "alt": "A note saying this computer takes work for your first mate on MacBook Pro and cannot control it"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

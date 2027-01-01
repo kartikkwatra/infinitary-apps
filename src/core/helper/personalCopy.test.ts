@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -118,6 +119,29 @@ describe("the personal set a computer keeps", () => {
       expect(() => new PersonalCopy(dir).keep(set(files)), path).toThrow(/outside its folders/);
       expect(new PersonalCopy(dir).held(), path).toBeUndefined();
     }
+  });
+
+  // Issue #2693: a computer whose kept folder was emptied said it kept the
+  // set, so nothing ever filled it again and calls under its hooks stopped.
+  it("asks for a set whose kept folder is empty again, and fills it when it is sent", () => {
+    const copy = new PersonalCopy(scratchDir("infinitary-personal-copy-"));
+    const sent = set(skill("Rule one.\n"), 42);
+    copy.keep(sent);
+    for (const name of readdirSync(copy.root()))
+      rmSync(join(copy.root(), name), { recursive: true });
+    expect(copy.held()).toBeUndefined();
+    expect(copy.keep(sent)).toEqual({ version: sent.version, since: 42, files: 3 });
+    expect(copy.held()?.version).toBe(sent.version);
+    expect(readFileSync(join(copy.root(), "AGENTS.md"), "utf8")).toBe("Rule one.\n");
+  });
+
+  it("fills a kept set that lost one of its files when it is sent", () => {
+    const copy = new PersonalCopy(scratchDir("infinitary-personal-copy-"));
+    const sent = set(skill("Rule one.\n"));
+    copy.keep(sent);
+    rmSync(join(copy.root(), "AGENTS.md"));
+    copy.keep(sent);
+    expect(readFileSync(join(copy.root(), "AGENTS.md"), "utf8")).toBe("Rule one.\n");
   });
 
   // INF-11292's plan, part personal-hooks: the approved copies of a hook's

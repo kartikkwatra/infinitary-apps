@@ -5,7 +5,7 @@ import {
   IdleClaudeQueryTimeout,
   withIdleClaudeQuery,
 } from "./claudeIdleQuery";
-import type { ClaudeNetwork } from "./claudeNetwork";
+import type { ClaudePersonEnv } from "./claudePersonEnv";
 import type { RenewalStepEnd } from "./claudeRenewalRecord";
 
 /**
@@ -13,7 +13,10 @@ import type { RenewalStepEnd } from "./claudeRenewalRecord";
  * plan-usage read, asked once in an idle session in the account's folder.
  * The client refreshes its saved sign-in before it sends that read, and again
  * once after a 401, through its own sign-in code; no model turn runs, so it
- * spends no allowance. Renewal keeps only whether the answer carried plan windows;
+ * spends no allowance. A client whose person turned off nonessential traffic
+ * never sends that read, so a sign-in refused before its expiry stays as it was
+ * (docs/claude-client.md, "What a person turned off").
+ * Renewal keeps only whether the answer carried plan windows;
  * the allowance sensor also reads the windows themselves; the caller judges
  * renewal only by whether the saved sign-in changed (`ClaudeAuthBackend.renew`,
  * docs/claude-renew-probe.md).
@@ -42,8 +45,8 @@ export async function askClaudeUsage(options: {
   timeoutMs?: number;
   factory?: IdleClaudeQueryFactory<ClaudeUsageQuery>;
   utilityQos?: boolean;
-  /** Absent, the person's own settings file is read (`claudeIdleQuery.ts`). */
-  network?: () => Promise<ClaudeNetwork>;
+  /** Absent, the person's own settings file and shell are read (`claudeIdleQuery.ts`). */
+  personEnv?: () => Promise<ClaudePersonEnv>;
   env?: NodeJS.ProcessEnv;
   output?: (text: string) => void;
 }): Promise<{

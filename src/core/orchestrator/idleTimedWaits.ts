@@ -29,8 +29,9 @@ export type TimedWaitsHost = {
 
 /**
  * The end of a started task's timed wait - a crewmate's check-back or the
- * first mate's hold - and the one steer it sends. The ladder
- * (`idleLadder.ts`) calls it from its sweep and when a hold's event comes.
+ * first mate's hold - and the one steer it sends, and of queued work's start
+ * time. The ladder (`idleLadder.ts`) calls it from its sweep and when a
+ * hold's event comes.
  */
 export class TimedWaits {
   /**
@@ -62,6 +63,21 @@ export class TimedWaits {
   private checkBackTold(taskId: string, back: { at: number }): boolean {
     const once = checkBackOnce(taskId, back);
     return this.checkBacksTried.has(once) || this.host.inbox.woken(taskId, once);
+  }
+
+  /**
+   * Whether queued work whose start time has come starts now. The clock ends
+   * only its own wait: when-ready work that still waits on other work, or on
+   * the first mate's go, loses that gate alone and is left to the ready query.
+   */
+  startIsDue(record: TaskRecord): boolean {
+    const { graph, placement } = this.host.tasks;
+    const waits =
+      graph.requestedStartHolds(record, "tool").holds.length > 0 ||
+      graph.awaitsFirstmateGo(record) !== undefined;
+    if (record.startPolicy !== "when-ready" || !waits) return true;
+    placement.setGate(record.id, null);
+    return false;
   }
 
   /**

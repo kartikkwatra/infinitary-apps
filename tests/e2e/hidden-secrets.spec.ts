@@ -112,11 +112,11 @@ test("a secret hidden in a crewmate's words shows on a click or Enter, and every
     await test.step("each secret is one bar of one width, and no answer the window read holds a value", async () => {
       // Its words, the command, the output's two, the edit, the report's headline and its text.
       await expect(bars(view)).toHaveCount(7);
-      expect(await wordsOf(bars(view))).toEqual(Array(7).fill(MARK));
+      expect(await wordsOf(bars(view))).toEqual(new Array(7).fill(MARK));
       const widths = await bars(view).evaluateAll((all) =>
         all.map((bar) => bar.getBoundingClientRect().width),
       );
-      expect(widths).toEqual(Array(7).fill(92));
+      expect(widths).toEqual(new Array(7).fill(92));
       const read = await answers(page, SECRETS_TASK);
       expect(VALUES.filter((value) => read.includes(value))).toEqual([]);
       await shoot(view, "after-crewmate-dark.png");
@@ -139,7 +139,7 @@ test("a secret hidden in a crewmate's words shows on a click or Enter, and every
       await expect(bars(view, "shown")).toHaveCount(0);
       await page.mouse.click(bar.middle.x, bar.middle.y);
       await expect(bars(view, "shown")).toHaveCount(6);
-      expect(await wordsOf(bars(view, "shown"))).toEqual(Array(6).fill(PASSWORD_PIECE));
+      expect(await wordsOf(bars(view, "shown"))).toEqual(new Array(6).fill(PASSWORD_PIECE));
       // The other secret, in the same output, waits for a press of its own.
       await expect(bars(view)).toHaveCount(1);
       await expect(view).not.toContainText(TOKEN);

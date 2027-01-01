@@ -1,5 +1,5 @@
 {
-  "pastedFileMeta": "Datei · {lines} · {kilobytes} KB",
+  "pastedFileMeta": "Datei\u2003{lines}\u2003{kilobytes} KB",
   "pastedFileRemove": "Datei entfernen, {lines}",
   "pastedFileRemoveNamed": "{name} entfernen"
 }

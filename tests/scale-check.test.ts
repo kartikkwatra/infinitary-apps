@@ -17,6 +17,7 @@ import { InboxStore } from "@core/storage/inboxStore";
 import { ScheduleStore } from "@core/storage/scheduleStore";
 import { SettingsStore } from "@core/storage/settingsStore";
 import { TaskEventStore } from "@core/storage/taskEventStore";
+import { UsageStore } from "@core/storage/usageStore";
 import { ClosedTaskFiles } from "@core/tasks/closedTaskFiles";
 import { seedTask } from "@core/tasks/seedTask";
 import { BOARD_PUSH_COALESCE_MS, TaskProtocol } from "@core/tasks/taskProtocol";
@@ -34,6 +35,7 @@ import { computerSelectors } from "./helpers/accountSelectors";
 import { freshDatabase } from "./helpers/database";
 import { fakeBinding, fakeSessionFactory } from "./helpers/fakeSession";
 import { type BatchSample, lineGrowth, measureBatches } from "./helpers/scaleBatches";
+import { seedClosedReadings, seedWaitingCrew, seedWaitingReviews } from "./helpers/scaleLooks";
 import { measureLogins, measureTracker } from "./helpers/scaleOutside";
 import { measureProjects } from "./helpers/scaleProjects";
 import { growth, liveDebt, scaleMeter } from "./helpers/scaleWork";
@@ -84,6 +86,13 @@ const READER = { id: "reader", repoId: "reader-project" };
  */
 const RUN_FILED_EVERY = 10;
 const ROUND_QUEUED = 2;
+/**
+ * The quiet looks' population among the running crew (`quietLook.ts`):
+ * Claude crewmates held until a time, and builders with reviewers waiting on
+ * them, each about a fifth of the large record's started tasks.
+ */
+const WAITING_CREW = { small: 4, large: 16 };
+const REVIEW_PAIRS = { small: 2, large: 8 };
 
 /** Closed tasks seeded per transaction; see addClosedHistory. */
 const SEED_BATCH = 200;
@@ -136,6 +145,7 @@ async function sample(large: boolean, closed: number) {
   const inbox = new InboxStore(db, { now });
   const settings = new SettingsStore(db);
   const taskEvents = new TaskEventStore(db);
+  const usage = new UsageStore(db);
   vi.setSystemTime(NOW);
   const scheduler = new Scheduler({
     store: new ScheduleStore(db),
@@ -210,6 +220,7 @@ async function sample(large: boolean, closed: number) {
           cardStore.appendMessage({ cardId, who: "captain", text: "Looks good." });
           cardStore.resolve(cardId, "merge");
           tasks.capture.markAnswered(askId, cardId);
+          seedClosedReadings(usage, id, Date.now());
           tasks.close(id, { status: "done", reason: "merged", actor: "host" });
         }
       }),
@@ -267,7 +278,14 @@ async function sample(large: boolean, closed: number) {
       status: "completed",
       sessionFile: join(paths.userData, `${id}.jsonl`),
     });
-  const active = large ? LONG.active : RUNNING + quiet.length;
+  const waiting = Array.from(
+    { length: large ? WAITING_CREW.large : WAITING_CREW.small },
+    (_, i) => `waiting-${i}`,
+  );
+  const pairs = large ? REVIEW_PAIRS.large : REVIEW_PAIRS.small;
+  const looking = waiting.length + 2 * pairs;
+  const active = large ? LONG.active : RUNNING + quiet.length + looking;
+  const running = active - quiet.length - looking;
   const queued = large ? LONG.live - active - ROUND_QUEUED - 2 : QUEUED;
   const live = active + queued + ROUND_QUEUED + 2;
   const openCards = large ? LONG.openCards : OPEN_CHAINS;
@@ -295,7 +313,7 @@ async function sample(large: boolean, closed: number) {
   // The open messages: each chain's work is a running task, and the
   // messages after a chain's first join it.
   let message = 0;
-  for (let chain = 0; chain < active - quiet.length; chain += 1) {
+  for (let chain = 0; chain < running; chain += 1) {
     const id = `running-${chain}`;
     seedTask(tasks, { id, title: `Running work ${chain}`, status: "idle" });
     const members =
@@ -314,6 +332,8 @@ async function sample(large: boolean, closed: number) {
       cardStore.upsert(card(`card-${id}`, id, `Running work ${chain} has a question`));
   }
   vi.setSystemTime(NOW);
+  seedWaitingCrew(tasks, usage, waiting, NOW);
+  const reviews = seedWaitingReviews(tasks, usage, inbox, pairs, NOW);
 
   if (large) {
     const notes = Math.round(LONG.taskEvents / LONG.tasks) - 2;
@@ -324,7 +344,9 @@ async function sample(large: boolean, closed: number) {
       ...quiet,
       ...Array.from({ length: ROUND_QUEUED }, (_, i) => `round-${i}`),
       ...Array.from({ length: queued }, (_, i) => `queued-${i}`),
-      ...Array.from({ length: active - quiet.length }, (_, i) => `running-${i}`),
+      ...Array.from({ length: running }, (_, i) => `running-${i}`),
+      ...waiting,
+      ...reviews.ids,
     ];
     for (let i = 0; i < ids.length; i += SEED_BATCH) {
       await new Promise((resolve) => setImmediate(resolve));
@@ -364,6 +386,7 @@ async function sample(large: boolean, closed: number) {
     now,
     broadcastEvent: payload,
     broadcastCards: payload,
+    cacheReadings: (taskId, limit) => usage.cacheReadings(taskId, limit),
   });
   const selfSourceDir = join(paths.userData, "self-source");
   mkdirSync(selfSourceDir, { recursive: true });
@@ -581,6 +604,25 @@ async function sample(large: boolean, closed: number) {
       await refreshed(() => ticker.tick());
       return live;
     });
+    // The looks' own pass, apart from the rest of the minute: each waiting
+    // task reads its ledger rows, and the reviewer whose look is due finds it
+    // already went for that request.
+    await measure("quiet looks", () => {
+      supervisor.watch.sendQuietLooks();
+      return looking;
+    });
+    const looked = readings["quiet looks"]?.statements ?? new Map();
+    const runsOf = (from: string) =>
+      [...looked].filter(([sql]) => sql.includes(from)).reduce((sum, [, c]) => sum + c.runs, 0);
+    // Each waiting crewmate reads its newest rows once. Each reviewer reads
+    // them once, and once more for each of itself and its builder to tell a
+    // stopped turn (`CrewFacts.stopped`). The reviewer whose look is due finds
+    // it already went.
+    expect({
+      ledgerReads: runsOf("FROM usage_events"),
+      onceReads: runsOf("FROM inbox_once WHERE ref = ? AND once_key = ?"),
+      looksSent: [...waiting, ...reviews.ids].flatMap((id) => inbox.allFor(id)),
+    }).toEqual({ ledgerReads: waiting.length + 3 * pairs, onceReads: reviews.due, looksSent: [] });
     await measure("task board update", () => {
       const board = protocol.board();
       payload(board);

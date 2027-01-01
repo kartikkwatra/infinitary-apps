@@ -92,7 +92,7 @@
   "panelCommandRecording": "録音中です",
   "panelCouldNotOpen": "このパネルを開けませんでした。{failure}",
   "panelExpand": "{title} を展開",
-  "panelExpandFolded": "{title} を展開 · スペースが足りないため折りたたみ中",
+  "panelExpandFolded": "{title} を展開、スペースが足りないため折りたたみ中",
   "panelFailingAsk": "一等航海士に聞く",
   "panelFailingAsked": "聞きました",
   "panelFailingClears": "自動でもう一度試し、読み込みが一度成功するとこの表示は消えます。",

@@ -116,7 +116,7 @@ export function returnPath(address: string): string {
   } catch {
     throw new Error(SIGN_IN_RETURN_WORDS.notAnAddress);
   }
-  if (url.protocol !== "http:" || !LOOPBACK_HOSTS.has(url.hostname))
+  if (!["http:", "https:"].includes(url.protocol) || !LOOPBACK_HOSTS.has(url.hostname))
     throw new Error(SIGN_IN_RETURN_WORDS.notAnAddress);
   return `${url.pathname}${url.search}`;
 }

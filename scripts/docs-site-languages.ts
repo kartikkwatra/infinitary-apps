@@ -5,6 +5,7 @@ import {
   catalogLanguages,
   headingId,
   KEYBOARD_WORDS,
+  NOT_IN_STABLE_WORDS,
   pagesFolder,
   SITE_ORIGIN,
   SCOPE_WORD_KEYS,
@@ -252,6 +253,7 @@ const KNOWN_WORDS = new Set<string>([
   ...SIDEBAR_WORDS,
   SHARE_IMAGE_ALT,
   ...KEYBOARD_WORDS,
+  ...NOT_IN_STABLE_WORDS,
   ...Object.values(SCOPE_WORD_KEYS),
 ]);
 

@@ -120,7 +120,7 @@ private fun SentPictureRow(session: PhoneSession, sent: PhoneSentPictures) {
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(name, style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(PhoneMessages.`sentPictureGone`(), style = PhoneFonts.micro, color = palette.small, maxLines = 2)
+                    Text(PhoneMessages.`sentPictureGone`(), style = PhoneFonts.caption, color = palette.small, maxLines = 2)
                 }
             } else {
                 val image = shown[index]

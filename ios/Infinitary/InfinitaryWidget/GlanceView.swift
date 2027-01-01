@@ -251,7 +251,7 @@ struct GlanceCardRow: View {
         case .decision: PhoneMessages.phoneRecordCardDecision()
         case .note: PhoneMessages.phoneRecordCardNote()
         }
-        return card.project.map { "\(ask) · \($0)" } ?? ask
+        return card.project.map { "\(ask)\(PhoneWords.factGap)\($0)" } ?? ask
     }
 }
 

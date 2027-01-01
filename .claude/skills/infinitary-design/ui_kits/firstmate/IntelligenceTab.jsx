@@ -10,7 +10,7 @@ const {RowMenu}=window.RowMenu;
 const {QuotaMicroMeter}=window.QuotaMicroMeter;
 const {ConnectChips}=window.ConnectChips;
 const {SlotBadge}=window.SlotBadge;
-const label={fontSize:"var(--text-xs)",fontWeight:500,letterSpacing:"var(--tracking-label)",textTransform:"uppercase",color:"var(--fg-3)"};
+const label={fontSize:"var(--text-xs)",fontWeight:500,color:"var(--fg-3)"};
 const box={background:"var(--bg-1)",border:"1px solid var(--line-1)",borderRadius:"var(--radius-m)"};
 const mono={fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"};
 const tones={danger:"var(--danger)",warn:"var(--warn)",accent:"var(--accent)",quiet:"var(--fg-3)"};
@@ -27,13 +27,13 @@ const providerOf=(name)=>PROVIDERS.find(p=>p.name===name);
 // A window: label, percent left, pace and the linear-pace clock.
 const w=(l,pct,pace,clock)=>({label:l,percentRemaining:pct,pace,clockPercent:clock});
 const START_ACCOUNTS=[
-  {id:"cx1",provider:"Codex",label:"Personal",sub:"Plus · kun@example.com",enabled:true,pinned:true,windows:[w("session",74,"behind",40),w("weekly",9,"ahead",30)],verdict:{text:"empty in 4h 45m",tone:"danger"}},
+  {id:"cx1",provider:"Codex",label:"Personal",sub:"Plus kun@example.com",enabled:true,pinned:true,windows:[w("session",74,"behind",40),w("weekly",9,"ahead",30)],verdict:{text:"empty in 4h 45m",tone:"danger"}},
   {id:"cx2",provider:"Codex",label:"Work #2",sub:"Pro",enabled:true,windows:[w("session",100,"behind",10),w("weekly",38,"ahead",55)],verdict:{text:"empty in 2d 10h",tone:"warn"}},
   {id:"cx3",provider:"Codex",label:"Old team",sub:"Plus",enabled:false,windows:[w("session",100,"unknown"),w("weekly",91,"behind",20)]},
   {id:"gk1",provider:"Grok",label:"Rejected",sub:"subscription",enabled:true,signIn:true},
-  {id:"gk2",provider:"Grok",label:"Team",sub:"SuperGrok Heavy · kun@example.com",enabled:true,windows:[w("monthly credits",40,"on_pace",62)],verdict:{text:"on pace ✓",tone:"accent"}},
-  {id:"cl1",provider:"Claude",label:"Personal Max",sub:"Max · kun@example.com",enabled:true,windows:[w("session",68,"on_pace",35),w("weekly",41,"on_pace",60),w("weekly (opus)",55,"on_pace",50)],verdict:{text:"on pace ✓",tone:"accent"}},
-  {id:"cl2",provider:"Claude",label:"Work",sub:"Max · kun@example.com",enabled:true,stale:true,windows:[w("session",22,"unknown",60),w("weekly",64,"unknown",40),w("weekly (opus)",70,"unknown",50)],verdict:{text:"as of 3h ago",tone:"warn"}},
+  {id:"gk2",provider:"Grok",label:"Team",sub:"SuperGrok Heavy kun@example.com",enabled:true,windows:[w("monthly credits",40,"on_pace",62)],verdict:{text:"on pace ✓",tone:"accent"}},
+  {id:"cl1",provider:"Claude",label:"Personal Max",sub:"Max kun@example.com",enabled:true,windows:[w("session",68,"on_pace",35),w("weekly",41,"on_pace",60),w("weekly (opus)",55,"on_pace",50)],verdict:{text:"on pace ✓",tone:"accent"}},
+  {id:"cl2",provider:"Claude",label:"Work",sub:"Max kun@example.com",enabled:true,stale:true,windows:[w("session",22,"unknown",60),w("weekly",64,"unknown",40),w("weekly (opus)",70,"unknown",50)],verdict:{text:"as of 3h ago",tone:"warn"}},
   {id:"or1",provider:"OpenRouter",label:"Limited",sub:"API key",enabled:true,note:"Your allowance can't be read right now - the provider asked us to slow down."}
 ];
 const dotFor=(a)=>a.signIn?{tone:"danger",label:"sign in again"}:!a.enabled?{tone:"idle",label:"paused"}:a.stale?{tone:"warn",label:"last reading is old"}:a.note||a.unread?{tone:"ring",label:"no reading yet"}:{tone:"ok",label:"signed in"};
@@ -82,7 +82,7 @@ function AccountRow({a,first,firstmate,onMenu,onSignIn,renaming,onRename,onCance
       <span style={{display:"flex",alignItems:"center",gap:6,fontSize:"var(--text-sm)",color:"var(--fg-1)"}}>
         {a.label}
         {a.pinned&&<span title="Crew work prefers this account" style={{fontFamily:"var(--font-mono)",color:"var(--accent)"}}>✱</span>}
-        {firstmate&&<span title="Your first mate runs on this account" style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",letterSpacing:"var(--tracking-label)",textTransform:"uppercase",color:"var(--accent)",border:"1px solid var(--line-2)",borderRadius:"var(--radius-s)",padding:"0 6px",lineHeight:1.4}}>first mate</span>}
+        {firstmate&&<span title="Your first mate runs on this account" style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--accent)",border:"1px solid var(--line-2)",borderRadius:"var(--radius-s)",padding:"0 6px",lineHeight:1.4}}>first mate</span>}
       </span>
       <span style={mono}>{a.sub}</span>
     </div>}
@@ -135,7 +135,7 @@ function FirstmateModelRow({accounts,chosen,onChoose}){
       </select>}
       {withAccount&&<select aria-label="First mate account" style={{...select,width:128}} value={chosen??""} onChange={(e)=>onChoose(e.target.value)}>
         {!chosen&&<option value="">Not chosen yet</option>}
-        {choices.map(a=><option key={a.id} value={a.id} disabled={!a.enabled||a.signIn}>{a.label}{!a.enabled?" · paused":a.signIn?" · sign in again":""}</option>)}
+        {choices.map(a=><option key={a.id} value={a.id} disabled={!a.enabled||a.signIn}>{a.label}{!a.enabled?" paused":a.signIn?" sign in again":""}</option>)}
       </select>}
     </span>}/>;
 }
@@ -174,7 +174,7 @@ function ModelsBoard({open,onToggle,levels,setLevels,onReset}){
   const placed=new Set(LEVELS.flatMap(l=>levels[l]));
   const notInUse=MODELS.filter(m=>isListed(m)&&!placed.has(m.id));
   const count=(l)=>levels[l].length;
-  const summary=`premium ${count("premium")} · high ${count("high")} · medium ${count("medium")} · low ${count("low")} · ${notInUse.length} not in use · decisions ${decision?model(decision).label:"auto"}`;
+  const summary=`premium ${count("premium")} high ${count("high")} medium ${count("medium")} low ${count("low")} ${notInUse.length} not in use decisions ${decision?model(decision).label:"auto"}`;
   const lane={background:"var(--bg-2)",border:"1px solid var(--line-1)",borderRadius:"var(--radius-m)",padding:"10px 12px",display:"flex",flexDirection:"column",gap:8,minWidth:0};
   const place=(level,id)=>{setLevels({...levels,[level]:[...levels[level],id]});setKept(k=>k.includes(id)?k:[...k,id]);setAdding(null);};
   return <div data-mock-models style={{...box,overflow:"hidden"}}>
@@ -206,15 +206,15 @@ function ModelsBoard({open,onToggle,levels,setLevels,onReset}){
           <StatusDot tone={decision?"ok":"ring"} label={decision?"on":"auto"}/>
           {pickingDecision?<select aria-label="Choose the model that answers decisions" style={{...select,flex:1}} value={decision??""} onChange={(e)=>{setDecision(e.target.value||null);setPickingDecision(false);}}>
             <option value="">Choose</option>{MODELS.filter(m=>placed.has(m.id)).map(m=><option key={m.id} value={m.id}>{m.label}</option>)}
-          </select>:<span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-sm)",color:"var(--fg-2)",flex:1}}>{decision?model(decision).label:"auto · your cheapest slotted model"}</span>}
+          </select>:<span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-sm)",color:"var(--fg-2)",flex:1}}>{decision?model(decision).label:"auto your cheapest slotted model"}</span>}
         </div>
         {/* Every choice in the open, as components/core/SupportedChoices.prompt.md lays it out. */}
         <div role="radiogroup" aria-label="Decisions" style={{display:"flex",flexDirection:"column",gap:2}}>
-          <Button variant="ghost" size="sm" role="radio" aria-checked={!decision} onClick={()=>{setDecision(null);setPickingDecision(false);}}>Auto · Your cheapest placed model answers</Button>
-          <Button variant="ghost" size="sm" role="radio" aria-checked={Boolean(decision)} onClick={()=>setPickingDecision(v=>!v)}>A specific model · Pick one of your placed models</Button>
+          <Button variant="ghost" size="sm" role="radio" aria-checked={!decision} onClick={()=>{setDecision(null);setPickingDecision(false);}}>Auto Your cheapest placed model answers</Button>
+          <Button variant="ghost" size="sm" role="radio" aria-checked={Boolean(decision)} onClick={()=>setPickingDecision(v=>!v)}>A specific model Pick one of your placed models</Button>
           <div style={{borderTop:"1px solid var(--line-1)",paddingTop:6,display:"flex",alignItems:"center",gap:10}}>
             <span style={label}>OpenRouter</span><span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"}}>not connected</span>
-            <span style={{fontSize:"var(--text-xs)",color:"var(--fg-3)",flex:1}}>48 decision models · Needs a sign-in to OpenRouter</span>
+            <span style={{fontSize:"var(--text-xs)",color:"var(--fg-3)",flex:1}}>48 decision models Needs a sign-in to OpenRouter</span>
             <Button variant="secondary" size="sm">Connect OpenRouter</Button>
           </div>
         </div>

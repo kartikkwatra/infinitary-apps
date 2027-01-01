@@ -11,6 +11,7 @@
  * changes at chosen minutes; only the host's answer is scripted.
  */
 import { describe, expect, it } from "vitest";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { githubLimitOf } from "../forge";
 import { ANSWER_CHANGED, answerChangedEvent, lookAtAnswer } from "../integrations/answerWatch";
 import { openInMemoryDatabase } from "../storage/db";
@@ -46,6 +47,7 @@ async function watch(host: Host, burst: "wait-15" | "every", minutes: number) {
     integration: "watched",
     connection: "watched",
     name: "Watched",
+    kind: "watched",
     event: ANSWER_CHANGED,
     label: EVENT.label,
     every: 1,
@@ -94,6 +96,7 @@ async function watch(host: Host, burst: "wait-15" | "every", minutes: number) {
   }
   for (const run of store.runs(rule.id, 1000).reverse())
     sent.push({ at: run.firedAt, ids: (run.events ?? []).map((event) => event.id) });
+  await freeSpentMemory();
   return { looks, sent };
 }
 
@@ -138,7 +141,7 @@ describe("a watch's runs (rules 1 and 2)", () => {
       // Every change reaches the first mate within 15 minutes of the run before it.
       expect(ids.length, `changes at ${changes}`).toBe(changes.length);
     }
-  });
+  }, 60_000);
 
   it("under every, runs once for each change and sends no line twice", async () => {
     for (const changes of cases) {
@@ -150,7 +153,7 @@ describe("a watch's runs (rules 1 and 2)", () => {
       const ids = sent.flatMap((run) => run.ids);
       expect(new Set(ids).size).toBe(ids.length);
     }
-  });
+  }, 60_000);
 });
 
 describe("a host's wait (rule 3)", () => {

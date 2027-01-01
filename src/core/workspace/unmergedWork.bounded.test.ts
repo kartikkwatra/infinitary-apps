@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { copiesThere, THERE } from "../../../tests/helpers/copiesThere";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type ComputerCopiesSide, retireCopy } from "../computers/copies";
@@ -29,12 +29,11 @@ import { keptRefFor, WorkspaceService } from "./workspaceService";
  */
 
 // Integration budget (docs/test-cohorts.md): real git on every case, about
-// thirty gits a fresh case and sixty a pooled one, 84 cases a side in four
-// lanes at once. Each side's sweep is one test, so its budget is five times
-// that sweep's run on a busy Mac mini with both sweeps at once: 61 s at the
-// home and 78 s on the computer.
-const HOME_BUDGET = 305_000;
-const THERE_BUDGET = 390_000;
+// 250 gits a case, nearly all of them the product's own. Each test is one
+// side's six cases for one kind of copy and one way it takes in commits, in
+// three lanes: a side's 84 cases in one test can pass a limit's ten-minute
+// wall cap on a slow hosted Linux machine.
+vi.setConfig({ testTimeout: 90_000 });
 
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
@@ -70,6 +69,31 @@ function cases(): Case[] {
   return all;
 }
 
+const HOW_WORDS: Record<Case["how"], string> = {
+  detached: "on a detached checkout",
+  "local branch": "on a local branch",
+  reset: "by a reset",
+};
+
+/**
+ * The copy a case runs in and what its checkout takes in, by which move: the
+ * group its tests run, six cases each.
+ */
+function standing(c: Case): string {
+  const takes =
+    c.take === "nothing"
+      ? "takes nothing in"
+      : `takes in ${c.take === "merged pull request" ? "a merged pull request" : "another branch"} ${HOW_WORDS[c.how]}`;
+  return `for a ${c.copy} copy that ${takes}, in every combination of commits and revisit`;
+}
+
+/** Every case, each in the one group its standing names. */
+function groups(): Map<string, Case[]> {
+  const by = new Map<string, Case[]>();
+  for (const c of cases()) by.set(standing(c), [...(by.get(standing(c)) ?? []), c]);
+  return by;
+}
+
 function named(c: Case): string {
   return [
     c.copy,
@@ -102,9 +126,10 @@ async function commitFile(
  * Where the project lives, as #1600's reporter had it: pull request #7's
  * two commits squash-merged into `main` as GitHub merges one, its branch
  * deleted and its head kept at `refs/pull/7/head`, and a `develop` branch
- * three commits past `main`; with the home's clone of it.
+ * three commits past `main`. Every lane reads this one repository and none
+ * writes to it: the cases only fetch and clone from it.
  */
-async function project() {
+async function projectOrigin(): Promise<string> {
   const root = scratchDir("infinitary-taken-in-");
   const origin = join(root, "origin.git");
   await git(root, ["init", "--quiet", "--bare", "--initial-branch=main", origin]);
@@ -125,9 +150,19 @@ async function project() {
   for (const n of [1, 2, 3])
     await commitFile(seed, `develop-${n}.txt`, `${n}\n`, `feat: develop step ${n}`, MAINTAINER);
   await git(seed, ["push", "--quiet", "origin", "develop"]);
-  const home = join(root, "home");
-  await git(root, ["clone", "--quiet", origin, home]);
-  return { origin, home };
+  return origin;
+}
+
+let origin: string;
+beforeAll(async () => {
+  origin = await projectOrigin();
+});
+
+/** The home's clone of the project, one for each lane. */
+async function homeClone(): Promise<string> {
+  const home = scratchDir("infinitary-taken-in-home-");
+  await git(home, ["clone", "--quiet", origin, "."]);
+  return home;
 }
 
 /** Fetches what a case takes in, as a crewmate reads a pull request or a branch, and names it. */
@@ -230,69 +265,77 @@ async function check(
     ).resolves.toBe("");
 }
 
-/** The cases split into lanes that each run on a project of their own. */
-async function inLanes(run: (lane: Case[], index: number) => Promise<void>): Promise<void> {
-  const all = cases();
-  await Promise.all(
-    Array.from({ length: LANES }, (_, index) => all.filter((_, at) => at % LANES === index)).map(
-      run,
-    ),
+/** A group's cases, split into lanes that each run on a home's clone and working copies of their own. */
+async function inLanes(
+  group: readonly Case[],
+  run: (lane: Case[], index: number) => Promise<void>,
+): Promise<void> {
+  const lanes = Array.from({ length: LANES }, (_, index) =>
+    group.filter((_, at) => at % LANES === index),
   );
+  await Promise.all(lanes.map(run));
 }
 
-const LANES = 4;
+const LANES = 3;
 
 describe("#1600: a working copy's unmerged commits are those it made, never those it only took in, and its removal keeps both", () => {
-  it.concurrent("holds at the home", { timeout: HOME_BUDGET }, async () => {
-    await inLanes(async (lane, index) => {
-      const { home } = await project();
-      const fresh = new WorkspaceService(appPathsFor(scratchDir("infinitary-taken-in-fresh-")), {
-        pool: false,
+  // The groups run one after another, each group's two sides at once.
+  for (const [title, group] of groups())
+    describe(title, () => {
+      it.concurrent("holds at the home", async () => {
+        await inLanes(group, async (lane, index) => {
+          const home = await homeClone();
+          const fresh = new WorkspaceService(
+            appPathsFor(scratchDir("infinitary-taken-in-fresh-")),
+            { pool: false },
+          );
+          const pooled = new WorkspaceService(appPathsFor(scratchDir("infinitary-taken-in-pool-")));
+          let n = 0;
+          for (const c of lane) {
+            const task = `h${index}-${++n}`;
+            const workspace = c.copy === "fresh" ? fresh : pooled;
+            const sideOf = (made: Awaited<ReturnType<WorkspaceService["createTaskWorktree"]>>) =>
+              homeCopies(workspace, async () => made);
+            let primer: string | null = null;
+            if (c.copy === "pooled") {
+              primer = `hp${index}-${n}`;
+              const made = await workspace.createTaskWorktree(primer, home);
+              await primeAndRetire(made.cwd, primer, sideOf(made), home, () =>
+                workspace.poolSettled(),
+              );
+            }
+            const made = await workspace.createTaskWorktree(task, home);
+            await check(c, task, made.cwd, sideOf(made), home, primer);
+            await workspace.poolSettled();
+          }
+        });
       });
-      const pooled = new WorkspaceService(appPathsFor(scratchDir("infinitary-taken-in-pool-")));
-      let n = 0;
-      for (const c of lane) {
-        const task = `h${index}-${++n}`;
-        const workspace = c.copy === "fresh" ? fresh : pooled;
-        const sideOf = (made: Awaited<ReturnType<WorkspaceService["createTaskWorktree"]>>) =>
-          homeCopies(workspace, async () => made);
-        let primer: string | null = null;
-        if (c.copy === "pooled") {
-          primer = `hp${index}-${n}`;
-          const made = await workspace.createTaskWorktree(primer, home);
-          await primeAndRetire(made.cwd, primer, sideOf(made), home, () => workspace.poolSettled());
-        }
-        const made = await workspace.createTaskWorktree(task, home);
-        await check(c, task, made.cwd, sideOf(made), home, primer);
-        await workspace.poolSettled();
-      }
-    });
-  });
 
-  it.concurrent("holds on a computer that runs work", { timeout: THERE_BUDGET }, async () => {
-    await inLanes(async (lane, index) => {
-      const { origin, home } = await project();
-      const freshDir = scratchDir("infinitary-taken-in-there-fresh-");
-      const pooledDir = scratchDir("infinitary-taken-in-there-pool-");
-      const there = {
-        fresh: { dataDir: freshDir, copies: new WorkingCopies(freshDir, { pool: false }) },
-        pooled: { dataDir: pooledDir, copies: new WorkingCopies(pooledDir) },
-      };
-      let n = 0;
-      for (const c of lane) {
-        const task = `t${index}-${++n}`;
-        const { dataDir, copies } = there[c.copy];
-        const side = copiesThere({ dataDir, copies }).copiesOn(THERE);
-        let primer: string | null = null;
-        if (c.copy === "pooled") {
-          primer = `tp${index}-${n}`;
-          const { dir } = await copies.prepare(primer, { origin });
-          await primeAndRetire(dir, primer, side, home, () => copies.poolSettled());
-        }
-        const { dir } = await copies.prepare(task, { origin });
-        await check(c, task, dir, side, home, primer);
-        await copies.poolSettled();
-      }
+      it.concurrent("holds on a computer that runs work", async () => {
+        await inLanes(group, async (lane, index) => {
+          const home = await homeClone();
+          const freshDir = scratchDir("infinitary-taken-in-there-fresh-");
+          const pooledDir = scratchDir("infinitary-taken-in-there-pool-");
+          const there = {
+            fresh: { dataDir: freshDir, copies: new WorkingCopies(freshDir, { pool: false }) },
+            pooled: { dataDir: pooledDir, copies: new WorkingCopies(pooledDir) },
+          };
+          let n = 0;
+          for (const c of lane) {
+            const task = `t${index}-${++n}`;
+            const { dataDir, copies } = there[c.copy];
+            const side = copiesThere({ dataDir, copies }).copiesOn(THERE);
+            let primer: string | null = null;
+            if (c.copy === "pooled") {
+              primer = `tp${index}-${n}`;
+              const { dir } = await copies.prepare(primer, { origin });
+              await primeAndRetire(dir, primer, side, home, () => copies.poolSettled());
+            }
+            const { dir } = await copies.prepare(task, { origin });
+            await check(c, task, dir, side, home, primer);
+            await copies.poolSettled();
+          }
+        });
+      });
     });
-  });
 });

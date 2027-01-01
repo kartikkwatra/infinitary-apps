@@ -8,6 +8,7 @@ It reads the outputs saved apart from the conversation too:
 a command's,
 a long tool answer's and those of the Claude client's background commands,
 in the task's folder and in its kept working files (`taskWordFiles.ts`).
+A home also sends the order for a task whose record names another computer, or none, while this one lists kept working files of it.
 Due words in an output alone let go of no conversation.
 An output a command still running writes keeps its words, since the rest of a passage may still come, and the answer is `waiting`.
 The home asks again on a later pass, which reads again only what changed since.

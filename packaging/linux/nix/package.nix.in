@@ -160,7 +160,7 @@ stdenv.mkDerivation {
     substituteInPlace "$out/share/applications/infinitary.desktop" \
       --replace-fail "/opt/infinitary/infinitary" "$out/bin/infinitary"
     # What the app's update notice reads (src/core/update/linuxInstall.ts): a
-    # Nix package of its own channel, updated with nix-env.
+    # Nix package of its own channel, updated in the Nix profile that holds it.
     printf 'nix\n' > "$out/lib/infinitary/resources/package-type"
     printf '%s\n' '@MARKER@' > "$out/lib/infinitary/resources/update-channel.json"
     runHook postInstall

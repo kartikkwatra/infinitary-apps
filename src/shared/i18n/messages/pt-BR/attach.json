@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "{name} cancelado"
+  "attachCancelled": "{name} cancelado",
+  "attachTextGone": "A cópia salva de um texto anexado sumiu ou mudou: {files}. Envie o texto de novo para que um tripulante possa lê-lo."
 }

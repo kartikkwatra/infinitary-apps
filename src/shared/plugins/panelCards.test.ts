@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { panelCommandId } from "../keyboard";
 import { personalManifestSchema } from "../personal/manifest";
+import { PANEL_CARD_DATA_MAX_BYTES, panelCardEmitSchema } from "./panelCardEmit";
 import {
-  PANEL_CARD_DATA_MAX_BYTES,
-  panelCardEmitSchema,
   panelCardsProblem,
   panelCommandDeclarationSchema,
   parseSuggestedKey,

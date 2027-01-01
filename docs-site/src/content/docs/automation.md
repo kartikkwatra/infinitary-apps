@@ -131,6 +131,7 @@ An automation shows its tasks' questions on one card, named for the automation a
 Each row names the task that asks, with your crew's pick already marked.
 Change any pick, then choose **Send my picks**, or **Not now** to answer no to every row.
 A later run adds its rows to the same card while you have not answered it.
+A question that came out of a separate change one of its tasks made, or that a task asks after you reply on its card, gets a card of its own.
 The card takes up to eight answers at a time, fewer when the questions are long; the rest wait in a fold and come up next.
 
 If you want one task's result as a card, such as a morning briefing, say so in the automation's prompt.

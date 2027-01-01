@@ -1,8 +1,5 @@
-import {
-  INSTALLED_PLUGIN_PREFIX,
-  PERSONAL_PLUGIN_PREFIX,
-  type PersonalExtensionView,
-} from "@shared/personal/manifest";
+import type { PersonalExtensionView } from "@shared/personal/manifest";
+import { INSTALLED_PLUGIN_PREFIX, PERSONAL_PLUGIN_PREFIX } from "@shared/personal/storeRequest";
 import type { FramedPanelContent } from "./FramedPanelBody";
 
 /**

@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "{name} abgebrochen"
+  "attachCancelled": "{name} abgebrochen",
+  "attachTextGone": "Die gespeicherte Kopie eines angehängten Textes fehlt oder wurde geändert: {files}. Sende den Text noch einmal, damit ein Crewmitglied ihn lesen kann."
 }

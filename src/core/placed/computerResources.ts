@@ -2,12 +2,16 @@ import { speaksResources } from "@shared/contractFeatures";
 import {
   type DiskObservation,
   type DiskReceipt,
+  type DiskTaskSpace,
+  type DiskTasksRequest,
   diskObservationSchema,
+  diskTasksSchema,
 } from "@shared/diskResources";
 import * as m from "@shared/i18n/messages.generated.ts";
 import {
   type ComputerResourceReading,
   DISK_ORDER,
+  DISK_TASKS_ORDER,
   RESOURCE_MAX_AGE_MS,
   RESOURCE_ORDER,
   RESOURCE_READ_TIMEOUT_MS,
@@ -18,13 +22,18 @@ import {
 import { contractChange, listsChange } from "../connection/contractChanges";
 import { memoryUsedBytes } from "./memoryUsed";
 import type { ResourceSampler } from "./resourceSampler";
+import { TASK_SPACE_LIMIT_MS } from "./taskSpace";
 import type { WorkDevices } from "./workDevices";
 
 export type { ComputerResourceReading } from "@shared/resources";
 
 const IDLE_DISK = contractChange("idle-disk-observation");
+const DISK_TASKS = contractChange("disk-tasks");
 /** A computer that lists this skips its file change service reading when asked to. */
 const UNWATCHED_FSEVENTSD = contractChange("resource-read-without-fseventsd");
+
+/** Past the computer's own time limit, for its answer to travel. */
+const TASK_SPACE_ANSWER_MS = TASK_SPACE_LIMIT_MS + 15_000;
 
 type UnknownReading = Extract<ComputerResourceReading, { status: "unknown" }>;
 
@@ -51,7 +60,8 @@ export class ComputerResources {
 
   constructor(
     private readonly options: {
-      local: Pick<ResourceSampler, "read"> & Partial<Pick<ResourceSampler, "readDisk" | "dispose">>;
+      local: Pick<ResourceSampler, "read"> &
+        Partial<Pick<ResourceSampler, "readDisk" | "readTaskSpace" | "dispose">>;
       work: Pick<WorkDevices, "ask" | "inReach" | "version" | "onWorkDevice">;
       now?: () => number;
       /**
@@ -248,6 +258,40 @@ export class ComputerResources {
         clearTimeout(deadline);
         if (this.idle.get(deviceId) === request) this.idle.delete(deviceId);
       });
+  }
+
+  /**
+   * The open tasks whose own files hold the most of a computer's volumes, measured there. It reads
+   * every open task's folders, so its one caller asks only while a warning is open
+   * (`LowDiskTasks`). Undefined where nothing could be measured.
+   */
+  async taskSpace(
+    deviceId: string | null,
+    request: DiskTasksRequest,
+  ): Promise<DiskTaskSpace[] | undefined> {
+    if (
+      this.unavailable(deviceId) ||
+      (deviceId !== null && !listsChange(this.options.work.version(deviceId)?.changes, DISK_TASKS))
+    )
+      return undefined;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const raw = await Promise.race([
+        deviceId === null
+          ? this.options.local.readTaskSpace?.(request)
+          : this.options.work.ask(deviceId, DISK_TASKS_ORDER, [request]),
+        new Promise<undefined>((resolve) => {
+          deadline = setTimeout(() => resolve(undefined), TASK_SPACE_ANSWER_MS);
+          deadline.unref();
+        }),
+      ]);
+      const parsed = diskTasksSchema.safeParse(raw);
+      return parsed.success ? parsed.data : undefined;
+    } catch {
+      return undefined;
+    } finally {
+      clearTimeout(deadline);
+    }
   }
 
   acknowledgeDisk(computerId: string | null, receipt: DiskReceipt): void {

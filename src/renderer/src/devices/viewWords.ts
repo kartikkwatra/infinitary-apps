@@ -2,8 +2,9 @@ import { needsOwnSettings, opensSettings, takesTaskBrowser } from "@shared/cardS
 import type { CardAction } from "@shared/cards";
 import type { ComposerNotice } from "@shared/composer";
 import type { JoinOutcome, ThisMac } from "@shared/devices";
-import { formatDate, formatTime } from "@shared/i18n/format";
+import { formatDate, formatNumber, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { type ReturnRefusal, SIGN_IN_ADDRESS_MAX } from "@shared/signInAddress";
 import { HERE, hereWords } from "../../../shared/deviceNames";
 
 /**
@@ -125,6 +126,17 @@ export function googleUpdateThereWords(mac: ViewMac): string {
  */
 export const RETURN_PASTE_WORDS = {
   lead: (name: string) => m.viewReturnPasteLead({ name }),
+  /** While this computer still listens for the browser, which may yet end on a page that did not work. */
+  get stuck() {
+    return m.viewReturnPasteStuck();
+  },
+  /** Why the first mate's computer did not take what the browser brought back. */
+  notTaken: (mac: ViewMac, why: ReturnRefusal) =>
+    why === "older-there"
+      ? m.viewReturnOlderThere({ mac: mac.name })
+      : why === "too-long"
+        ? m.viewReturnTooLong({ max: formatNumber(SIGN_IN_ADDRESS_MAX) })
+        : m.viewReturnNotTaken({ mac: mac.name }),
   label: (name: string) => m.viewReturnPasteLabel({ name }),
   get placeholder() {
     return m.viewReturnPastePlaceholder();
@@ -249,9 +261,9 @@ export function sinceWhen(at: number, now: number): string {
 
 /**
  * The top line's parts: the dot, the name, what follows it while this
- * window is not simply live - "· catching up" while missed changes arrive
- * or it reads everything again, "· read only" while the Firstmates are too
- * far apart, or "is out of reach · since" - and the time, in mono, that
+ * window is not simply live - "catching up" while missed changes arrive
+ * or it reads everything again, "read only" while the Firstmates are too
+ * far apart, or "is out of reach since" - and the time, in mono, that
  * names the day when it was not today. Live says nothing more than its `ok`
  * dot, whose words say this window controls that computer.
  */

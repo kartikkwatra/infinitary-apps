@@ -331,11 +331,12 @@ describe("scoring a session", () => {
 
   // INF-3749, the captain: long text should "be hidden in an expand", so the
   // report counts the words a reader meets before opening anything.
-  it("counts a card's open words, leaving out folded text, drawings and scripts, and grades nothing", () => {
+  it("counts a card's open words, leaving out folded and hidden text, drawings and scripts, and grades nothing", () => {
     const body = [
       "<p>Cards now open with a picture and fold the rest.</p>",
       '<figure aria-label="Open words before and after"><svg viewBox="0 0 750 120"><text x="10" y="40">945 words</text><text x="400" y="40">207 words</text></svg><figcaption>The plan card, before and after.</figcaption></figure>',
       "<details><summary>Why cards ran long</summary><p>The rules kept names, numbers, quotes and caveats in the open and let the expand hold only evidence.</p></details>",
+      '<span class="inf-plan-careful-rest" id="rest-1" hidden>Shown once the keyboard is on the tick.</span>',
       "<script>document.title = 'not counted';</script>",
     ].join("");
     // 10 lead words + 6 caption words + 4 summary words.

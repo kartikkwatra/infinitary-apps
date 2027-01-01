@@ -5,12 +5,14 @@ import { once } from "node:events";
 import {
   appendFileSync,
   createReadStream,
+  createWriteStream,
   existsSync,
   readFileSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext, runInThisContext } from "node:vm";
 import { Worker } from "node:worker_threads";
@@ -47,12 +49,6 @@ import { armWatchdog } from "./watchdog";
 vi.setConfig({ testTimeout: 10_000 });
 
 let recorder: FreezeRecorder | undefined;
-afterEach(() => {
-  recorder?.stop();
-  recorder = undefined;
-  vi.restoreAllMocks();
-});
-
 /**
  * Starts a recorder on a scratch record, on a watchdog armed first, as the
  * app's entry arms it (src/main/index.ts): arming returns once the watchdog
@@ -325,6 +321,38 @@ function fillRecord(recordPath: string): void {
   writeFileSync(recordPath, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
 }
 
+/**
+ * Holds the recorder's first write of its record until `release`: a pipe
+ * stands where that write goes, and opening a pipe to write waits for a reader.
+ *
+ * The write then renames the pipe onto the record's own path, where it stays
+ * until the next write puts a file there. A record's thread that a busy runner
+ * starts late takes every line in that one write, so no next one comes, and
+ * opening the pipe to read then waits forever for a writer, holding the main
+ * thread where no test limit reaches (INF-20892). So a case reads its record
+ * through `record`, which answers what the pipe carried while it stands there.
+ * Once a file stands there, a pipe never does again.
+ */
+function holdFirstWrite(recordPath: string): {
+  release: () => void;
+  record: () => Promise<FreezeIncident[]>;
+} {
+  const pipe = `${recordPath}.next`;
+  const carriedPath = `${recordPath}.carried`;
+  let carried: Promise<void> | undefined;
+  execFileSync("mkfifo", [pipe]);
+  return {
+    release: () => {
+      carried = pipeline(createReadStream(pipe), createWriteStream(carriedPath));
+    },
+    record: async () => {
+      if (!statSync(recordPath).isFIFO()) return readFreezes(recordPath);
+      await carried;
+      return readFreezes(carriedPath);
+    },
+  };
+}
+
 /** Busy work on the main thread, the way a long synchronous database walk is. */
 function walkEveryRow(ms: number): number {
   // Use PassSteps' clock so whole wall-clock milliseconds cannot shorten the hold it measures.
@@ -350,6 +378,9 @@ function renderNested(depth: number, ms: number): number {
 let appCode: unknown[] = [];
 afterEach(() => {
   appCode = [];
+  recorder?.stop();
+  recorder = undefined;
+  vi.restoreAllMocks();
 });
 
 /**
@@ -419,6 +450,7 @@ describe("the freeze recorder", () => {
   // kind a read from the disk makes, and never for a lock or Atomics.wait.
   // The child opens the pipe first, which waits for this reader, and sleeps
   // only then, so a slow start cannot have the byte waiting before the read.
+  // A child that never started would leave the read waiting forever.
   it("notes the process's file system reads and the times it waited off the processor during a stall", async () => {
     const dir = scratchDir("infinitary-freeze-waits-");
     const recordPath = join(dir, "freezes.jsonl");
@@ -431,9 +463,12 @@ describe("the freeze recorder", () => {
     const seen = await recordStall(recordPath, () => {
       read = readFileSync(rowsPath).length;
       const sleepS = (FREEZE_THRESHOLD_MS * 4) / 1000;
-      spawn("/bin/sh", ["-c", `exec 3> "$0"; sleep ${sleepS}; printf x >&3`, pipePath], {
-        env: hostEnv(),
-      });
+      const child = spawn(
+        "/bin/sh",
+        ["-c", `exec 3> "$0"; sleep ${sleepS}; printf x >&3`, pipePath],
+        { env: hostEnv() },
+      );
+      assert(child.pid, "Expected the child that writes the pipe to start");
       piped = readFileSync(pipePath, "utf8");
     });
 
@@ -805,13 +840,10 @@ describe("the freeze recorder", () => {
   it.runIf(process.platform !== "win32")(
     "asks for the call path before the record's rewrite, so a rewrite outlasting the stall still names it",
     async () => {
-      const dir = scratchDir("infinitary-freeze-slow-rewrite-");
-      const recordPath = join(dir, "freezes.jsonl");
-      execFileSync("mkfifo", [`${recordPath}.next`]);
+      const recordPath = join(scratchDir("infinitary-freeze-slow-rewrite-"), "freezes.jsonl");
+      const held = holdFirstWrite(recordPath);
       const seen = await recordStall(recordPath, () => {
-        setTimeout(() => {
-          createReadStream(`${recordPath}.next`).resume();
-        }, FREEZE_THRESHOLD_MS);
+        setTimeout(held.release, FREEZE_THRESHOLD_MS);
         renderOpenMessages(FREEZE_THRESHOLD_MS * 4);
       });
 
@@ -819,7 +851,7 @@ describe("the freeze recorder", () => {
       expect(names).toContain("walkEveryRow");
       expect(names.indexOf("walkEveryRow")).toBeLessThan(names.indexOf("renderOpenMessages"));
       expect(seen.uncertain).not.toBe("late");
-      expect(readFreezes(recordPath)).toContainEqual(seen);
+      expect(await held.record()).toContainEqual(seen);
     },
   );
 
@@ -831,7 +863,7 @@ describe("the freeze recorder", () => {
     "names a stall that comes and goes while the record's write waits on the disk",
     async () => {
       const recordPath = join(scratchDir("infinitary-freeze-held-write-"), "freezes.jsonl");
-      execFileSync("mkfifo", [`${recordPath}.next`]);
+      const held = holdFirstWrite(recordPath);
       const beats = watchBeats();
       const lines = startRecording(recordPath);
       renderOpenMessages(FREEZE_THRESHOLD_MS * 4);
@@ -839,7 +871,7 @@ describe("the freeze recorder", () => {
       holdAfterRest(FREEZE_THRESHOLD_MS * 4);
       await beats.next();
       expect(lines).toEqual([]);
-      createReadStream(`${recordPath}.next`).resume();
+      held.release();
 
       // By name: a busy runner can stall the main thread itself between the two.
       const of = (name: string) =>
@@ -850,7 +882,7 @@ describe("the freeze recorder", () => {
         return both;
       });
       expect(second?.uncertain).not.toBe("late");
-      expect(readFreezes(recordPath)).toEqual(expect.arrayContaining([first, second]));
+      expect(await held.record()).toEqual(expect.arrayContaining([first, second]));
     },
   );
 

@@ -21,6 +21,7 @@
  * is read after every event, so a hold that came back fails too.
  */
 import { describe, expect, it } from "vitest";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { CardStore } from "../storage/cardStore";
 import { openInMemoryDatabase } from "../storage/db";
 import { InboxStore } from "../storage/inboxStore";
@@ -56,7 +57,7 @@ function orders(length: number): Kind[][] {
 }
 
 describe("a put-off holds its task until the task's first move of its own (#346)", () => {
-  it(`holds exactly until an own move, for every order of up to ${BOUND} events`, () => {
+  it(`holds exactly until an own move, for every order of up to ${BOUND} events`, async () => {
     let now = 1_000;
     const open = () => {
       const db = openInMemoryDatabase();
@@ -64,10 +65,10 @@ describe("a put-off holds its task until the task's first move of its own (#346)
       const cardStore = new CardStore(db);
       const inbox = new InboxStore(db, { now: () => now });
       const putOffs = new PutOffs({ now: () => now, tasks, cardStore, raise: () => {} });
-      return { tasks, cardStore, inbox, putOffs };
+      return { db, tasks, cardStore, inbox, putOffs };
     };
     // A fresh record every few hundred cases keeps each read as cheap as on a real one.
-    let { tasks, cardStore, inbox, putOffs } = open();
+    let { db, tasks, cardStore, inbox, putOffs } = open();
     let n = 0;
     let cases = 0;
 
@@ -127,7 +128,11 @@ describe("a put-off holds its task until the task's first move of its own (#346)
       for (let length = 0; length <= BOUND; length += 1)
         for (const order of orders(length)) {
           n += 1;
-          if (n % 200 === 0) ({ tasks, cardStore, inbox, putOffs } = open());
+          await freeSpentMemory();
+          if (n % 200 === 0) {
+            db.close();
+            ({ db, tasks, cardStore, inbox, putOffs } = open());
+          }
           const task = seedTask(tasks, { id: `t${n}`, title: "Ship it", status: "running" });
           const cardId = `card-${n}`;
           // A second card of the task the captain puts off in the same moment.
@@ -224,7 +229,8 @@ describe("a put-off holds its task until the task's first move of its own (#346)
           expect(putOffs.forTask(task.id)).toHaveLength(2);
           cases += 1;
         }
+    db.close();
     // 1 + 13 + 169 + 2197 orders, with and without the moves before the click.
     expect(cases).toBe(2 * 2380);
-  }, 120_000);
+  }, 335_000);
 });

@@ -10,19 +10,33 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 export async function withLock<T>(path: string, work: () => T | Promise<T>): Promise<T> {
   mkdirSync(dirname(path), { recursive: true });
-  for (;;) {
-    try {
-      writeFileSync(path, String(process.pid), { flag: "wx" });
-      break;
-    } catch {
-      if (!ownerAlive(path)) rmSync(path, { force: true });
-      else await sleep(250);
-    }
-  }
+  while (!taken(path)) await sleep(250);
   try {
     return await work();
   } finally {
     rmSync(path, { force: true });
+  }
+}
+
+/** `withLock` for a caller that cannot wait on a promise: it holds its whole process still until the lock is free. */
+export function withLockSync<T>(path: string, work: () => T): T {
+  const still = new Int32Array(new SharedArrayBuffer(4));
+  while (!taken(path)) Atomics.wait(still, 0, 0, 250);
+  try {
+    return work();
+  } finally {
+    rmSync(path, { force: true });
+  }
+}
+
+/** Takes the lock when nobody holds it; one whose owner is gone is removed for the next try. */
+function taken(path: string): boolean {
+  try {
+    writeFileSync(path, String(process.pid), { flag: "wx" });
+    return true;
+  } catch {
+    if (!ownerAlive(path)) rmSync(path, { force: true });
+    return false;
   }
 }
 

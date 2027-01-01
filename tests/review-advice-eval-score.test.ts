@@ -1,5 +1,5 @@
 /**
- * The scores the approved plan and the standing ask name for the advisor's
+ * The scores the approved plan and the standing ask name for the adviser's
  * eval: "always show me precision/recall/f1/accuracy as metrics", worked out
  * by hand here from eight questions.
  */

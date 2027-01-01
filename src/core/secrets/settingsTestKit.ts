@@ -7,7 +7,7 @@ import { expect, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type RowsDecisionKind, rowsDecisionMessage } from "./approvals";
-import { ProtectedSecrets } from "./protected";
+import { ProtectedSecrets, type ProtectedSecretsOptions } from "./protected";
 import { SecretsSettings, type SecretsSettingsOptions } from "./settings";
 
 /**
@@ -27,6 +27,12 @@ export function fixture(
     canConfirm?: boolean;
     /** What a test joins to the controller, such as the connections a give reaches. */
     joined?: Partial<SecretsSettingsOptions>;
+    /** Where a task's runs start, when that is not this computer. */
+    environmentOf?: ProtectedSecretsOptions["environmentOf"];
+    /** Whether the policy lets Always allowed apply, which it does unless said. */
+    standing?: ProtectedSecretsOptions["standing"];
+    /** The project a task is in, for For this project. */
+    projectOf?: ProtectedSecretsOptions["projectOf"];
   } = {},
 ) {
   let owner: ProtectedSecrets | undefined;
@@ -46,6 +52,9 @@ export function fixture(
           custody,
           initialize,
           environment: () => ({}),
+          ...(options.standing ? { standing: options.standing } : {}),
+          ...(options.environmentOf ? { environmentOf: options.environmentOf } : {}),
+          ...(options.projectOf ? { projectOf: options.projectOf } : {}),
           authentication: {
             available: async () => options.canConfirm !== false,
             confirm: async (reason) => {
@@ -113,6 +122,12 @@ export function fixture(
       settings = make();
       await settings.view();
     },
+    /** The owner behind the controller, once its first read opened it. */
+    owner: () => {
+      if (!owner) throw new Error("Secrets was not opened.");
+      return owner;
+    },
+    custody,
     cards,
     up,
     put,
@@ -187,11 +202,11 @@ export async function enrolled(f: Fixture) {
   return key.privateKey;
 }
 
-/** The pass of the card's answer as drawn now: Only this time, or Allow for this task (or for each task). */
+/** The pass of the card's answer as drawn now: Only this time, or Allow for this task or project (or for each). */
 export const passOf = (
   f: Fixture,
   card: string,
-  answer: "allow-once" | "allow-task" = "allow-once",
+  answer: "allow-once" | "allow-task" | "allow-project" = "allow-once",
 ) =>
   f
     .up()
@@ -225,7 +240,7 @@ export async function signRows(
         device: DEVICE,
         generation: approvals.device.generation,
         uses: rows,
-        ...(kind === "task" ? { kind } : {}),
+        ...(kind === "once" ? {} : { kind }),
       }),
     ),
     key,
@@ -236,13 +251,15 @@ export async function signRows(
       ({
         kind: "allow-rows",
         card,
-        pass: pass ?? passOf(f, card, kind === "task" ? "allow-task" : "allow-once"),
+        pass:
+          pass ??
+          passOf(f, card, kind === "task" || kind === "project" ? `allow-${kind}` : "allow-once"),
         device: DEVICE,
         generation: approvals.device?.generation ?? 0,
         uses: rows.map(({ request, nonce }) => ({ request, nonce })),
         refused,
         signature,
-        ...(kind === "task" ? { allows: "task" as const } : {}),
+        ...(kind === "task" || kind === "project" ? { allows: kind } : {}),
       }) as const,
   };
 }

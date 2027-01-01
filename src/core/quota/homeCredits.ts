@@ -111,8 +111,8 @@ export function startHomeCredits(options: {
     note: (text) => broadcastEvent({ type: "firstmate_note", text }),
     now: Date.now,
   });
-  const onSpentAt = (piProviders: string[], deviceId?: string) => {
-    creditsCards.spentAt(piProviders, deviceId);
+  const onSpentAt = (piProviders: string[], deviceId?: string, accountId?: string) => {
+    creditsCards.spentAt(piProviders, deviceId, accountId);
     // i18n-exempt: a fact served to the decision model, not shown to a person
     void autoSavedResets.spentAt(piProviders, "crew task", deviceId);
   };
@@ -146,8 +146,8 @@ export function lateHomeCredits() {
   const setKeepGoingOnCredits: CoreServices["setKeepGoingOnCredits"] = async (...args) =>
     started?.setKeepGoingOnCredits(...args);
   return {
-    onSpentAt: (piProviders: string[], deviceId?: string): void =>
-      started?.onSpentAt(piProviders, deviceId),
+    onSpentAt: (piProviders: string[], deviceId?: string, accountId?: string): void =>
+      started?.onSpentAt(piProviders, deviceId, accountId),
     onCreditsAt: (piProviders: string[], deviceId?: string): void =>
       started?.onCreditsAt(piProviders, deviceId),
     savedResetsSpent: (accountId: string): void => started?.savedResetsSpent(accountId),

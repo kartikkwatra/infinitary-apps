@@ -5,7 +5,6 @@ import {
   type IntegrationActionView,
   type IntegrationEffect,
   type IntegrationPlacesView,
-  type IntegrationRule,
   type IntegrationView,
 } from "@shared/integrations";
 import { memo, useRef, useState } from "react";
@@ -15,18 +14,14 @@ import { GroupedActions } from "./IntegrationGroups";
 import { ActionPlaceKept, ActionPlaces, DirectionYeses, TaskYeses } from "./IntegrationPlaces";
 import { ActionRule, AskerLine } from "./IntegrationRule";
 
-export const pressKey = (id: string, action: string) => `${id}\n${action}`;
-
 /**
  * An open row's actions: what each does, its rule, and its switch; then
  * what it can tell - an MCP server's "A resource changed" - which a rule
- * in Automation listens to. A pressed rule shows the rule it asked for
- * until the core answers.
+ * in Automation listens to.
  */
 export function IntegrationActions({
   integration,
   places,
-  pressed,
   onForget,
   onAction,
   onRule,
@@ -34,11 +29,10 @@ export function IntegrationActions({
 }: {
   integration: IntegrationView;
   places: IntegrationPlacesView;
-  pressed: ReadonlyMap<string, IntegrationRule>;
   onForget: (action: string, scope: string) => void;
   onAction: (name: string, enabled: boolean) => void;
   onRule: (name: string, allowed: boolean) => void;
-  onGroupRule: (effect: IntegrationEffect, allowed: boolean) => Promise<unknown>;
+  onGroupRule: (effect: IntegrationEffect, allowed: boolean) => void;
 }) {
   // The same three functions on every draw, calling the newest ones given, so
   // an action whose line did not change is not drawn again.
@@ -51,20 +45,17 @@ export function IntegrationActions({
   }));
   const asker = integration.asker;
   const groupRules = integration.groupRules;
-  const line = (action: IntegrationActionView) => {
-    const rule = action.enabled ? pressed.get(pressKey(integration.id, action.name)) : undefined;
-    return (
-      <IntegrationActionLine
-        key={action.name}
-        action={rule && rule !== action.rule ? { ...action, rule } : action}
-        asker={asker}
-        places={places.places.filter(
-          (place) => place.integration === integration.id && place.action === action.name,
-        )}
-        {...calls}
-      />
-    );
-  };
+  const line = (action: IntegrationActionView) => (
+    <IntegrationActionLine
+      key={action.name}
+      action={action}
+      asker={asker}
+      places={places.places.filter(
+        (place) => place.integration === integration.id && place.action === action.name,
+      )}
+      {...calls}
+    />
+  );
   return (
     <>
       <AskerLine integration={integration} />

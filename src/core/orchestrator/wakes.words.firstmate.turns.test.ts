@@ -124,7 +124,23 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
         },
       },
       words:
-        "[fm-op] crewmate 61's turn on task 479823ee \"Restructure the wakes file\" failed: This request exceeds the context window. Shorten it before trying again.. Its conversation is over the model's context limit, so it has to be replaced: whatever wakes it next, such as steer_crewmate, starts it in a new conversation from its brief; update_task task INF-12 unstick restart starts one now.",
+        "[fm-op] crewmate 61's turn on task 479823ee \"Restructure the wakes file\" failed: This request exceeds the context window. Shorten it before trying again.. Its conversation is over the model's context limit, so it has to be replaced: whatever wakes it next, such as infinitary-crew-axi steer, starts it in a new conversation from its brief; infinitary-task-axi update task INF-12 unstick restart starts one now.",
+    },
+    {
+      // Outside issues #2815 and #3701: its length is not what ended it.
+      name: "a conversation the provider refuses to summarize, after one fresh start",
+      wake: {
+        facts: {
+          kind: "turn-failed",
+          task: TASK,
+          crewmate: "crewmate 61",
+          error: "Summarization failed: 400 status code (no body)",
+          conversationFull: "INF-12",
+          summaryRefused: true,
+        },
+      },
+      words:
+        '[fm-op] crewmate 61\'s turn on task 479823ee "Restructure the wakes file" failed: Summarization failed: 400 status code (no body). The provider refuses to summarize its conversation, so it has to be replaced: whatever wakes it next, such as infinitary-crew-axi steer, starts it in a new conversation from its brief; infinitary-task-axi update task INF-12 unstick restart starts one now.',
     },
   ],
   "commit-failed": [
@@ -212,7 +228,7 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
         },
       },
       words:
-        "[fm-op] guidance for task 479823ee \"Restructure the wakes file\" could not be delivered after 5 attempts and was set aside: Rebase onto main and push.. It carried the captain's words under their kept merge approval, so that merge waits until the task's crewmate reads them: your next steer_crewmate message to this task puts back on its lane, ahead of your message, those its computer can take by the time it goes, so send it once the task can take messages again, and never send those words yourself. You can interrupt the task or spawn a follow-up.",
+        "[fm-op] guidance for task 479823ee \"Restructure the wakes file\" could not be delivered after 5 attempts and was set aside: Rebase onto main and push.. It carried the captain's words under their kept merge approval, so that merge waits until the task's crewmate reads them: your next infinitary-crew-axi steer message to this task puts back on its lane, ahead of your message, those its computer can take by the time it goes, so send it once the task can take messages again, and never send those words yourself. You can interrupt the task or spawn a follow-up.",
     },
     {
       name: "too long for the computer the task runs on",
@@ -227,7 +243,7 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
         },
       },
       words:
-        "[fm-op] guidance for task 479823ee \"Restructure the wakes file\" could not be delivered after 3 attempts and was set aside: Rebase onto main and push.. It carried the captain's words under their kept merge approval, so that merge waits until the task's crewmate reads them: your next steer_crewmate message to this task puts back on its lane, ahead of your message, those its computer can take by the time it goes, so send it once the task can take messages again, and never send those words yourself. Some of them were too long for one order to the computer the task runs on with what it carried beside them, such as pending answers listed beside them or the summary rule, or with the way that computer's link frames the order: your message puts back only those the order that would carry them then can take, as a steer into a turn running there carries the words alone, a prompt fits once less rides beside them, and that computer's link frames the order shorter once it speaks a shorter spelling or this app starts again and counts its orders from one, and leaves the rest set aside until a later message finds an order that fits; move_task it to this computer, whose orders have no such limit, if they must go sooner. You can interrupt the task or spawn a follow-up.",
+        "[fm-op] guidance for task 479823ee \"Restructure the wakes file\" could not be delivered after 3 attempts and was set aside: Rebase onto main and push.. It carried the captain's words under their kept merge approval, so that merge waits until the task's crewmate reads them: your next infinitary-crew-axi steer message to this task puts back on its lane, ahead of your message, those its computer can take by the time it goes, so send it once the task can take messages again, and never send those words yourself. Some of them were too long for one order to the computer the task runs on with what it carried beside them, such as pending answers listed beside them or the summary rule, or with the way that computer's link frames the order: your message puts back only those the order that would carry them then can take, as a steer into a turn running there carries the words alone, a prompt fits once less rides beside them, and that computer's link frames the order shorter once it speaks a shorter spelling or this app starts again and counts its orders from one, and leaves the rest set aside until a later message finds an order that fits; infinitary-task-axi move it to this computer, whose orders have no such limit, if they must go sooner. You can interrupt the task or spawn a follow-up.",
     },
     {
       name: "longer alone than one order to a computer that runs work",
@@ -242,7 +258,7 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
         },
       },
       words:
-        "[fm-op] guidance for task 479823ee \"Restructure the wakes file\" could not be delivered after 3 attempts and was set aside: Rebase onto main and push.. It carried the captain's words under their kept merge approval, so that merge waits until the task's crewmate reads them: your next steer_crewmate message to this task puts back on its lane, ahead of your message, those its computer can take by the time it goes, so send it once the task can take messages again, and never send those words yourself. Some of them, alone, are longer than one order to a computer that runs work can carry, so your message leaves them set aside while the task runs on such a computer: move_task it to this computer, whose orders have no such limit, before that message, or tell the captain their kept merge waits on words such a computer cannot take. You can interrupt the task or spawn a follow-up.",
+        "[fm-op] guidance for task 479823ee \"Restructure the wakes file\" could not be delivered after 3 attempts and was set aside: Rebase onto main and push.. It carried the captain's words under their kept merge approval, so that merge waits until the task's crewmate reads them: your next infinitary-crew-axi steer message to this task puts back on its lane, ahead of your message, those its computer can take by the time it goes, so send it once the task can take messages again, and never send those words yourself. Some of them, alone, are longer than one order to a computer that runs work can carry, so your message leaves them set aside while the task runs on such a computer: infinitary-task-axi move it to this computer, whose orders have no such limit, before that message, or tell the captain their kept merge waits on words such a computer cannot take. You can interrupt the task or spawn a follow-up.",
     },
   ],
   quiet: [
@@ -444,7 +460,7 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
         },
       },
       words:
-        '[fm-op] the files from INF-1109 for your message to task 479823ee "Restructure the wakes file" were not handed over: Kun’s Mac mini is out of reach. No file reached its hand-over folder. Your message is kept, and its crewmate reads it with a line saying the files did not arrive; hand them again with steer_crewmate files_from if they are still needed.',
+        '[fm-op] the files from INF-1109 for your message to task 479823ee "Restructure the wakes file" were not handed over: Kun’s Mac mini is out of reach. No file reached its hand-over folder. Your message is kept, and its crewmate reads it with a line saying the files did not arrive; hand them again with infinitary-crew-axi steer files_from if they are still needed.',
     },
     {
       name: "the copy failed part way",
@@ -459,7 +475,7 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
         },
       },
       words:
-        '[fm-op] the files from INF-1109 for your message to task 479823ee "Restructure the wakes file" were not handed over: Kun’s Mac mini is out of reach. 1 of 2 files reached its hand-over folder before the failure, with no receipt; its crewmate was not told about them. Your message is kept, and its crewmate reads it with a line saying the files did not arrive; hand them again with steer_crewmate files_from if they are still needed.',
+        '[fm-op] the files from INF-1109 for your message to task 479823ee "Restructure the wakes file" were not handed over: Kun’s Mac mini is out of reach. 1 of 2 files reached its hand-over folder before the failure, with no receipt; its crewmate was not told about them. Your message is kept, and its crewmate reads it with a line saying the files did not arrive; hand them again with infinitary-crew-axi steer files_from if they are still needed.',
     },
     {
       name: "every file arrived and the hand-over did not finish",
@@ -474,7 +490,7 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
         },
       },
       words:
-        '[fm-op] the files from INF-1109 for your message to task 479823ee "Restructure the wakes file" were not handed over: Its receipt could not be recorded. All 2 files reached its hand-over folder, verified, but its crewmate was not told about them. Your message is kept, and its crewmate reads it with a line saying the files did not arrive; hand them again with steer_crewmate files_from if they are still needed.',
+        '[fm-op] the files from INF-1109 for your message to task 479823ee "Restructure the wakes file" were not handed over: Its receipt could not be recorded. All 2 files reached its hand-over folder, verified, but its crewmate was not told about them. Your message is kept, and its crewmate reads it with a line saying the files did not arrive; hand them again with infinitary-crew-axi steer files_from if they are still needed.',
     },
   ],
 };

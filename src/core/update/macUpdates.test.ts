@@ -23,6 +23,7 @@ import {
   saveMacUpdateChannel,
 } from "./macUpdates";
 import { releaseSource } from "./releaseSource";
+import { UnsentWords } from "./unsentWords";
 import {
   buildUpdateTarget,
   FIRSTMATE_TAP,
@@ -54,6 +55,7 @@ function fixture(
   dataRoot = scratchDir("inf-mac-updates-"),
   work?: CrewWorkForUpdate,
   policy?: ChannelPolicy,
+  words?: UnsentWords,
 ) {
   const driver = {
     installation: { kind: "direct" as const },
@@ -67,7 +69,7 @@ function fixture(
     driver,
     releasesUrl: releaseSource.releasesUrl,
     openExternal: vi.fn(),
-    ...(work ? { saving: createUpdateSaving(work) } : {}),
+    ...(work || words ? { saving: createUpdateSaving(work, Date.now, words) } : {}),
     ...(policy ? { policy } : {}),
   });
   return { checker, driver, dataRoot };
@@ -118,6 +120,29 @@ describe("INF-640 Mac update consent and channel ownership", () => {
       expect(f.driver.install).not.toHaveBeenCalled();
     },
   );
+
+  // Intent: the approved plan for outside request #679. The first mate's facts
+  // carry the channel and its offer every turn, "with no network read per turn".
+  it("tells the followed channel and its found offer without asking the release source", async () => {
+    const f = fixture("0.5.0-alpha.9");
+    expect(f.checker.known()).toEqual({ channel: "alpha", offered: null });
+    expect(f.driver.check).not.toHaveBeenCalled();
+    await f.checker.getStatus();
+    expect(f.checker.known()).toEqual({ channel: "alpha", offered: "0.5.0-alpha.10" });
+    // The window beside a first mate that a command started saves the choice from its own process.
+    writeFileSync(
+      join(f.dataRoot, UPDATE_CHANNEL_MARKER),
+      JSON.stringify({ schemaVersion: 1, channel: "stable" }),
+    );
+    expect(f.checker.known()).toEqual({ channel: "stable", offered: null });
+    expect(f.driver.check).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no version that is not newer than the running one", async () => {
+    const f = fixture("0.5.0-alpha.10");
+    await f.checker.getStatus();
+    expect(f.checker.known()).toEqual({ channel: "alpha", offered: null });
+  });
 
   it("keeps the explicit channel and saved work during the old-cask handover", async () => {
     const root = scratchDir("inf-mac-old-cask-");
@@ -447,6 +472,79 @@ describe("saving the crew's work before a Mac update", () => {
       state: "resuming",
       tasks: ["Release notes"],
     });
+  });
+});
+
+// Intent (outside issue #3530, INF-23075): "an app update the person started
+// never replaces or restarts the app while a dictation is still recording or
+// its words are not yet safe". A window says it holds words from the moment a
+// dictation begins until they are sent or cleared.
+describe("words not yet sent as a Mac update is pressed", () => {
+  const WINDOW = 1;
+
+  it("installs nothing while a dictation that began during the save goes on, and goes on once its words are sent", async () => {
+    const words = new UnsentWords();
+    const { work, finish } = crewWork();
+    const f = fixture(undefined, undefined, work, undefined, words);
+    const pressed = f.checker.install();
+    await vi.waitFor(() => expect(work.save).toHaveBeenCalledTimes(1));
+    expect((await f.checker.getStatus()).work).toMatchObject({
+      state: "saving",
+      tasks: ["Release notes"],
+    });
+    words.say(WINDOW, true);
+    finish();
+    const { install } = f.driver;
+    await vi.waitFor(() =>
+      expect(work.release.mock.calls.length + install.mock.calls.length).toBeGreaterThan(0),
+    );
+    expect(install).not.toHaveBeenCalled();
+    // The crew's turns carry on while the update waits for the person.
+    expect(work.release).toHaveBeenCalledTimes(1);
+    expect((await f.checker.getStatus()).work).toEqual({ state: "saving", tasks: [], words: true });
+
+    words.say(WINDOW, false);
+    expect(await pressed).toEqual({ ok: true });
+    expect(work.save).toHaveBeenCalledTimes(2);
+    expect(install).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops no crew's work for an update pressed while words wait to be sent, and lets it go on Update later", async () => {
+    const words = new UnsentWords();
+    words.say(WINDOW, true);
+    const { work } = crewWork();
+    const f = fixture(undefined, undefined, work, undefined, words);
+    const pressed = f.checker.install();
+    await vi.waitFor(async () =>
+      expect((await f.checker.getStatus()).work).toEqual({
+        state: "saving",
+        tasks: [],
+        words: true,
+      }),
+    );
+    expect(await f.checker.later?.()).toMatchObject({ phase: "idle", updateAvailable: true });
+    expect(await pressed).toEqual({ ok: false, later: true, problem: UPDATE_LATER });
+    expect(work.save).not.toHaveBeenCalled();
+    expect(f.driver.install).not.toHaveBeenCalled();
+  });
+
+  it("asks again right before the copy quits, keeping what is staged until the words are sent", async () => {
+    const words = new UnsentWords();
+    const f = fixture(undefined, undefined, undefined, undefined, words);
+    // The driver asks once more when the update is staged, as the real one does (src/main/host/macUpdates.ts).
+    f.driver.install.mockImplementationOnce(async (_version, stillWanted) => {
+      words.say(WINDOW, true);
+      return stillWanted?.() === false ? "staged" : undefined;
+    });
+    const pressed = f.checker.install();
+    await vi.waitFor(async () =>
+      expect((await f.checker.getStatus()).work).toMatchObject({ words: true }),
+    );
+    expect(f.driver.install).toHaveBeenCalledTimes(1);
+    words.say(WINDOW, false);
+    expect(await pressed).toEqual({ ok: true });
+    expect(f.driver.install).toHaveBeenCalledTimes(2);
+    expect(f.driver.download).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -959,6 +1057,7 @@ describe("a Mac copy whose organization locks the update channel", () => {
     });
     expect((await f.checker.getStatus()).channelLock).toBeUndefined();
     admin.lock("stable");
+    expect(f.checker.known()).toEqual({ channel: "stable", offered: null });
     expect(await f.checker.getStatus()).toMatchObject({
       channel: "stable",
       latestVersion: "0.4.1",

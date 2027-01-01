@@ -1,4 +1,5 @@
 {
+  "mergeApprovalEnded": "應用程式對此合併的核准已結束：{why}。",
   "mergeButtonAfterFixing": "修正錯誤後合併",
   "mergeButtonAnyway": "仍然合併",
   "mergeButtonBatch": "隨下一個批次合併",
@@ -11,6 +12,7 @@
   "mergeButtonSendForReview": "送交審查",
   "mergeButtonSkippingRules": "略過規則合併",
   "mergeButtonWhenChecksPass": "檢查通過後合併",
+  "mergeButtonWithoutApproval": "不經核准直接合併",
   "mergeContinues": "這次合併後，任務會繼續進行。",
   "mergeDirectionAsk": "根據你的指示 {id}，這次合併由你決定。",
   "mergeDirectionAtVersion": "版本 {head}：{answer}",
@@ -20,7 +22,7 @@
   "mergeDirectionNone": "沒有適用於這次合併的長期指示。",
   "mergeDirectionPermit": "你的指示 {id} 允許此次合併。",
   "mergeDirectionReadingStopped": "你的指示 {id} 適用於這次合併，但決策模型無法清楚讀出它對合併的說法，因此這次合併需要詢問你。",
-  "mergeDirectionSource": "依據你的指示 {id}：「{words}」",
+  "mergeDirectionSource": "依據你的指示 {id}。",
   "mergeDirectionStale": "版本或核准狀態已變更，需要重新提議合併。",
   "mergeDirectionUnread": "決策模型無法清楚讀出你的指示 {id} 對合併的說法，因此這次合併需要詢問你。",
   "mergeDirectionUnsure": "決策模型無法確定是否有適用於這次合併的指示。",

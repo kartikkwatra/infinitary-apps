@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SHARED_NAME_MAX, SHARED_NOTE_MAX } from "./share/sharedCard";
+import { SHARED_NAME_MAX, SHARED_NOTE_MAX } from "./share/noteLimits";
 
 /**
  * Votes and notes people left on a card shared as a link, as the author's windows read them (docs/card-links.md,

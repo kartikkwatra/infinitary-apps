@@ -131,6 +131,7 @@ Uma automação mostra as perguntas das tarefas dela em um único cartão, com o
 Cada linha nomeia a tarefa que pergunta, com a escolha da sua tripulação já marcada.
 Mude o que quiser e escolha **Enviar minhas escolhas**, ou **Agora não** para responder não a cada linha.
 Uma execução seguinte adiciona as linhas dela ao mesmo cartão enquanto você não o responder.
+Uma pergunta que surgiu de uma mudança separada feita por uma das tarefas, ou que uma tarefa faz depois que você responde no cartão dela, ganha um cartão próprio.
 O cartão aceita até oito respostas por vez, menos quando as perguntas são longas; o resto espera recolhido e aparece em seguida.
 
 Se quiser o resultado de uma tarefa como cartão, como um resumo da manhã, diga isso no prompt da automação.

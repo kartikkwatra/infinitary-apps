@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "note-in-a-preview-names-its-place",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A note on a playable preview says what you pointed at",
+      "body": "When you write a note on something a card's preview draws, such as the caption under a picture, your first mate or crewmate now reads what was around it when you picked it: the picture or button beside it, the heading above it, the preview's name and what its controls were set to. Before, it was told the place could not be found, so it had to ask which of several like words you meant. A note on a demo's caption now finds its place too. Selected words and whole parts work the same from the iPhone, iPad and Android apps; a mark in a picture is made in the desktop window.",
+      "noPicture": "No screen changes: the words your first mate or crewmate reads with your note change.",
+      "noDocsSite": "Cards and decisions already says a note reaches its author with where it sits in words; this fix makes that hold in a playable preview.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

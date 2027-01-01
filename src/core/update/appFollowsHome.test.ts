@@ -515,6 +515,22 @@ describe("a try that did not go through", () => {
     expect(a.told.map((report) => report.step)).not.toContain("failed");
   });
 
+  // A MacBook's row stayed on Restarting with no end, and no later connection tried again.
+  it("tells the home at once of an install only opening the app again gets past, and tries again at the next connection", async () => {
+    const a = app({ nobody: true });
+    const problem = "Quit Infinitary on the computer that was updating and open it again.";
+    a.install.mockResolvedValueOnce({ ok: false, problem, reopen: true });
+    a.follows.connected();
+    await a.settle();
+    await a.ready({ ok: true });
+    expect(a.told.map((report) => report.step)).toEqual(["getting", "restarting", "failed"]);
+    expect(a.told.at(-1)).toEqual({ version: "0.8.4-alpha.649", step: "failed", problem });
+    expect(a.waits).toEqual([]);
+    a.follows.connected();
+    await a.settle();
+    expect(a.follow).toHaveBeenCalledTimes(2);
+  });
+
   it("starts the waiting try at once on Update app, and keeps counting the tries", async () => {
     const a = app();
     a.follows.connected();

@@ -635,7 +635,7 @@ async function runBoxedPair(
   writeFileSync(patch, `${git("diff", "--cached", "--binary")}\n`);
   git("reset", "-q", "HEAD", "--", "handbook-check.sh");
   unlinkSync(join(mirror, "handbook-check.sh"));
-  const opts = { ...options(root, "claude"), arm: "commands" as const };
+  const opts = { ...options(root, "claude") };
   const story = restartStory(base, { noPicture: "Only handbook text changes." });
   let turns = 0;
   const api = createServer(async (req, res) => {
@@ -1114,7 +1114,7 @@ it("refuses a comparison sheet whose named client is gone or reports another ver
     patch,
     "diff --git a/handbook-check.sh b/handbook-check.sh\nnew file mode 100644\n--- /dev/null\n+++ b/handbook-check.sh\n@@ -0,0 +1 @@\n+grep -Fx 'Journey stand-ins live beside the journey.' handbook.md\n",
   );
-  const opts = { ...options(root, "claude"), arm: "commands" as const };
+  const opts = { ...options(root, "claude") };
   const sheet = (executable: string) =>
     runEvaluation(opts, {
       module: comparisonEvaluation(
@@ -1227,7 +1227,7 @@ async function firstmateSeatFor(words: string) {
     module,
     firstmate,
     scratchDir("compare-firstmate-seat-"),
-    { ...options(root, "claude"), arm: "commands" as const },
+    { ...options(root, "claude") },
     [],
     module.comparison?.cases[index],
   );
@@ -1257,12 +1257,13 @@ it("serves the first mate seat its case project's repos row and projects read, s
     ]);
     expect(captain?.kind).toBe("user");
     expect(withoutWordsMarks(captain?.body ?? "")).toContain(SHAKEDOWN_WORDS);
-    const projects = await command.run({ command: "infinitary-app-axi state --area projects" });
-    const lines = JSON.parse(projects.text.slice(projects.text.indexOf("\n") + 1)) as {
-      action: string;
+    const projects = await command.run({
+      command: "infinitary-app-axi state --action project-settings",
+    });
+    const page = JSON.parse(projects.text.slice(projects.text.indexOf("\n") + 1)) as {
       current: { projects?: unknown };
-    }[];
-    expect(lines.find(({ action }) => action === "project-settings")?.current.projects).toEqual([
+    };
+    expect(page.current.projects).toEqual([
       expect.objectContaining({ id: project.id, name: "infinitary" }),
     ]);
     await command.run({
@@ -1312,7 +1313,7 @@ it("lets the first mate seat name the message its served turn carries, and still
 it("starts the work from the one command line the first mate's fixed text shows, whole words and all", async () => {
   const { seat, project, command, block } = await firstmateSeatFor(SHAKEDOWN_WORDS);
   try {
-    const shown = /infinitary-crew-axi spawn (?:--[a-z-]+ "<[a-z_]+>" ?)+/.exec(
+    const shown = /infinitary-crew-axi spawn (?:--[a-z-]+ (?:"<[a-z_]+>"|'\{[^']+\}') ?)+/.exec(
       seat.spec.instructions?.base ?? "",
     )?.[0];
     expect(shown?.match(/--[a-z-]+/g)).toEqual([
@@ -1320,12 +1321,14 @@ it("starts the work from the one command line the first mate's fixed text shows,
       "--short-title",
       "--goal",
       "--repo-id",
+      "--shape",
       "--ask-id",
     ]);
     const line = (shown ?? "")
       .replace("<title>", "Default new intake tasks to Start now")
       .replace("<short_title>", "Intake start now")
       .replace("<goal>", "New tasks on the intake round card default to Start now.")
+      .replace("<fix, implement or chore>", "implement")
       .replace('--repo-id "<id>"', `--repo-id "${project.id}"`)
       .replace('--ask-id "<id>"', `--ask-id "${block.open_asks?.[0]?.ask_id}"`);
     await command.run({ command: line });

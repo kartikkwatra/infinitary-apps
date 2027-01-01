@@ -6,7 +6,7 @@ import { openModuleRunner, REPO_ROOT } from "../../scripts/moduleRunner.ts";
 import type { CaseLabel } from "./score.ts";
 
 /**
- * Builds the advisor's cases from an app's record, read-only (README.md).
+ * Builds the adviser's cases from an app's record, read-only (README.md).
  * REVIEW_ADVICE_EVAL_RECORD is the app's data folder, REVIEW_ADVICE_EVAL_DIR
  * the scratch folder the cases go to, and REVIEW_ADVICE_EVAL_REPO the clone
  * that holds the reviewed versions, this one when unset.

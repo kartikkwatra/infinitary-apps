@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { decisionCardsSchema } from "./decisionCards";
 import * as m from "./i18n/messages.generated.ts";
+import { saidSchema } from "./i18n/said.ts";
 import { autonomyForRecord, deliveryForRecord, type RepoView, repoDeliverySchema } from "./repos";
 import { rigorFor, rigorSchema } from "./rigor";
 
@@ -183,8 +184,16 @@ export function effectiveTaskPolicies(
  */
 export const taskRunsOnSchema = z.object({
   label: z.string(),
+  /**
+   * `label` as a fact (docs/i18n.md, "Saved facts") when it is the app's own
+   * word, Automatic or this computer, so each reader words it; absent on a
+   * computer's name, and from an older home.
+   */
+  labelSaid: saidSchema.optional(),
   source: z.enum(["task", "parent", "project"]),
   reason: z.string().optional(),
+  /** `reason` as a fact, worded by each reader; absent from an older home. */
+  reasonSaid: saidSchema.optional(),
   candidates: z.array(z.string()).max(65).optional(),
 });
 export type TaskRunsOn = z.infer<typeof taskRunsOnSchema>;

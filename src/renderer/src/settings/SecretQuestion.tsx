@@ -1,8 +1,20 @@
 import type { SecretsView } from "@shared/secrets";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../design";
 
 type Question = NonNullable<SecretsView["question"]>;
+
+/**
+ * The view with the question just kept closed from its press: Keep changes
+ * nothing, so it waits for no answer. Once that is in, `settle` shows what
+ * the home has, which is the question again if Keep did not reach it.
+ */
+export function useKeptQuestion(home: SecretsView | null) {
+  const [kept, setKept] = useState<string | null>(null);
+  const view =
+    home?.question && home.question.keep.pass === kept ? { ...home, question: null } : home;
+  return { view, keep: setKept, settle: () => setKept(null) };
+}
 
 /**
  * The question Secrets asks on the row it is about (docs/secrets.md, "Asking
@@ -15,14 +27,17 @@ type Question = NonNullable<SecretsView["question"]>;
 export function SecretQuestion({
   question,
   answering,
+  waiting = answering,
   onAnswer,
   first = false,
 }: {
   question: Question;
   /** Nothing sits above it in its row, so the row's own divider is enough: no line or space of its own. */
   first?: boolean;
-  /** A Secrets request is still in flight; both buttons wait. */
+  /** Its danger answer is with the first mate's computer. */
   answering: boolean;
+  /** Any Secrets request is still in flight; both buttons wait. */
+  waiting?: boolean;
   onAnswer: (pass: string, confirmed: boolean) => void;
 }) {
   const keep = useRef<HTMLButtonElement>(null);
@@ -31,10 +46,10 @@ export function SecretQuestion({
   useLayoutEffect(() => {
     // A change notification can draw the question before the request that opened it finishes.
     // Focus the safe answer once per question, after the DOM enables it.
-    if (answering || focusedPass.current === keepPass || !keep.current) return;
+    if (waiting || focusedPass.current === keepPass || !keep.current) return;
     keep.current.focus();
     focusedPass.current = keepPass;
-  }, [answering, keepPass]);
+  }, [waiting, keepPass]);
   return (
     <div
       data-secret-question={question.about.kind}
@@ -67,7 +82,7 @@ export function SecretQuestion({
           variant="secondary"
           size="sm"
           ref={keep}
-          disabled={answering}
+          disabled={waiting}
           onClick={() => onAnswer(keepPass, false)}
         >
           {question.keep.label}
@@ -75,6 +90,7 @@ export function SecretQuestion({
         <Button
           variant="danger"
           size="sm"
+          disabled={waiting}
           pending={answering}
           onClick={() => onAnswer(question.confirm.pass, true)}
         >

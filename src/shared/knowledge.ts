@@ -1,5 +1,14 @@
 import { z } from "zod";
 import { directionChangeTextSchema } from "./directionText";
+import {
+  DIRECTION_ID_IN_TEXT,
+  DIRECTION_REVISION_MARK,
+  KNOWLEDGE_ID_IN_TEXT,
+  KNOWLEDGE_REFS_MAX,
+  type KnowledgeDirectionAsk,
+  knowledgeDirectionAskSchema,
+  scopeSchema,
+} from "./knowledgeReadArgs.ts";
 
 /**
  * The knowledge browser's reads (docs/knowledge.md, "The browser"): what
@@ -14,11 +23,6 @@ export const KNOWLEDGE_GRAPH_LIMITS = { concepts: 75, connections: 200 } as cons
 
 /** Rows a page of the Concepts or Findings list holds. */
 export const KNOWLEDGE_LIST_PAGE = 20;
-
-const QUERY_MAX = 200;
-
-const scopeSchema = z.string().min(1).max(64);
-const entryIdSchema = z.string().regex(/^[cf]-[a-z0-9]{6}$/);
 
 /** Why a collection cannot be read just now, in the app's words; never a zero. */
 const unavailableSchema = z.object({ state: z.literal("unavailable"), reason: z.string() });
@@ -76,16 +80,6 @@ export const knowledgeCollectionsSchema = z.discriminatedUnion("state", [
   unavailableSchema,
 ]);
 export type KnowledgeCollections = z.infer<typeof knowledgeCollectionsSchema>;
-
-export const knowledgeGraphArgsSchema = z.strictObject({
-  scope: scopeSchema,
-  /** A concept whose neighborhood alone is drawn. */
-  focus: entryIdSchema.optional(),
-  hops: z.union([z.literal(1), z.literal(2)]).optional(),
-  /** Words that narrow the graph to the concepts they find. */
-  query: z.string().max(QUERY_MAX).optional(),
-});
-export type KnowledgeGraphArgs = z.infer<typeof knowledgeGraphArgsSchema>;
 
 export const knowledgeGraphConceptSchema = z.object({
   id: z.string(),
@@ -153,13 +147,6 @@ export const knowledgeGraphSchema = z.discriminatedUnion("state", [
 ]);
 export type KnowledgeGraph = z.infer<typeof knowledgeGraphSchema>;
 
-export const knowledgeConceptsArgsSchema = z.strictObject({
-  scope: scopeSchema,
-  query: z.string().max(QUERY_MAX).optional(),
-  page: z.number().int().min(0).max(10_000).optional(),
-});
-export type KnowledgeConceptsArgs = z.infer<typeof knowledgeConceptsArgsSchema>;
-
 export const knowledgeConceptRowSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -181,18 +168,6 @@ export const knowledgeConceptsSchema = z.discriminatedUnion("state", [
   unavailableSchema,
 ]);
 export type KnowledgeConcepts = z.infer<typeof knowledgeConceptsSchema>;
-
-/** Which findings the list shows: all, those whose sources changed, or those with differing evidence. */
-export const knowledgeFindingFilterSchema = z.enum(["all", "recheck", "differing"]);
-export type KnowledgeFindingFilter = z.infer<typeof knowledgeFindingFilterSchema>;
-
-export const knowledgeFindingsArgsSchema = z.strictObject({
-  scope: scopeSchema,
-  query: z.string().max(QUERY_MAX).optional(),
-  filter: knowledgeFindingFilterSchema.optional(),
-  page: z.number().int().min(0).max(10_000).optional(),
-});
-export type KnowledgeFindingsArgs = z.infer<typeof knowledgeFindingsArgsSchema>;
 
 export const knowledgeRelationshipSchema = z.object({
   from: knowledgeNamedSchema,
@@ -283,8 +258,6 @@ export const knowledgeDirectionRowSchema = z.object({
 });
 export type KnowledgeDirectionRow = z.infer<typeof knowledgeDirectionRowSchema>;
 
-export const knowledgeDirectionsArgsSchema = knowledgeConceptsArgsSchema;
-export type KnowledgeDirectionsArgs = z.infer<typeof knowledgeDirectionsArgsSchema>;
 export const knowledgeDirectionsSchema = z.discriminatedUnion("state", [
   z.object({
     state: z.literal("ready"),
@@ -297,11 +270,6 @@ export const knowledgeDirectionsSchema = z.discriminatedUnion("state", [
 ]);
 export type KnowledgeDirections = z.infer<typeof knowledgeDirectionsSchema>;
 
-export const knowledgeDirectionArgsSchema = z.strictObject({
-  id: z.string().min(1).max(64),
-  page: z.number().int().min(0).max(10_000).optional(),
-});
-export type KnowledgeDirectionArgs = z.infer<typeof knowledgeDirectionArgsSchema>;
 export const knowledgeDirectionSchema = knowledgeDirectionRowSchema.extend({
   retired: z.boolean(),
   createdAt: z.number(),
@@ -393,13 +361,6 @@ export const knowledgeDirectionChangedSchema = z.object({
   wasHeard: z.boolean().optional(),
 });
 export type KnowledgeDirectionChanged = z.infer<typeof knowledgeDirectionChangedSchema>;
-
-export const knowledgeEntryArgsSchema = z.strictObject({
-  id: entryIdSchema,
-  /** An earlier revision to read instead of the current one. */
-  revision: z.number().int().positive().optional(),
-});
-export type KnowledgeEntryArgs = z.infer<typeof knowledgeEntryArgsSchema>;
 
 export const knowledgeOriginSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -577,20 +538,30 @@ export const KNOWLEDGE_STANDING_WORDS: Record<KnowledgeStanding, string> = {
   retired: "Retired",
 };
 
-/**
- * An entry's id as text writes it (docs/knowledge.md, "References in an
- * answer"): `c-` or `f-` and six lowercase letters or digits, a word of its
- * own - `xf-abc123` and `f-abc1234` name nothing. Shape is only a candidate:
- * a card body links an id only once the window has read an entry with
- * exactly that id.
- */
-export const KNOWLEDGE_ID_IN_TEXT = "(?<![A-Za-z0-9_-])[cf]-[a-z0-9]{6}(?![A-Za-z0-9_-])";
+const MARKED_RUN = new RegExp(
+  `<[^<>]*\\s${DIRECTION_REVISION_MARK}="(\\d{1,9})"[^<>]*>([^<]*)`,
+  "g",
+);
 
-/** One id alone, as a bridge message carries it. */
-export const KNOWLEDGE_ID_EXACT = /^[cf]-[a-z0-9]{6}$/;
+/** Every direction a card's body names: each marked host line's at its revision, then each id as written. */
+export function directionAsksIn(html: string): KnowledgeDirectionAsk[] {
+  const asks = new Map<string, KnowledgeDirectionAsk>();
+  const add = (text: string, revision?: number) => {
+    for (const [id] of text.matchAll(new RegExp(DIRECTION_ID_IN_TEXT, "g"))) {
+      const key = directionRefKey(id, revision);
+      if (asks.size < KNOWLEDGE_REFS_MAX && !asks.has(key))
+        asks.set(key, { id, ...(revision ? { revision } : {}) });
+    }
+  };
+  for (const [, revision, words] of html.matchAll(MARKED_RUN)) add(words ?? "", Number(revision));
+  add(html);
+  return [...asks.values()];
+}
 
-/** The ids one body may link; past this, later ids stay text. */
-export const KNOWLEDGE_REFS_MAX = 32;
+/** One ask's name among a body's: the id, and `@` its revision when a host line named one. */
+export function directionRefKey(id: string, revision?: number): string {
+  return revision ? `${id}@${revision}` : id;
+}
 
 export function knowledgeIdsIn(text: string): string[] {
   const ids: string[] = [];
@@ -601,11 +572,6 @@ export function knowledgeIdsIn(text: string): string[] {
   }
   return ids;
 }
-
-export const knowledgeRefsArgsSchema = z.strictObject({
-  ids: z.array(entryIdSchema).min(1).max(KNOWLEDGE_REFS_MAX),
-});
-export type KnowledgeRefsArgs = z.infer<typeof knowledgeRefsArgsSchema>;
 
 /** An entry a card body names, as its reference shows it: what it is and where it stands now. */
 export const knowledgeRefSchema = z.object({
@@ -621,22 +587,42 @@ export const knowledgeRefSchema = z.object({
 });
 export type KnowledgeRef = z.infer<typeof knowledgeRefSchema>;
 
+/** A standing direction a card body names, as its summary shows it. */
+export const knowledgeDirectionRefSchema = z.object({
+  /** What the body wrote, and the revision its host line read. */
+  asked: knowledgeDirectionAskSchema,
+  /** The direction's whole id, without its `d:`. */
+  id: z.string(),
+  scope: scopeSchema,
+  scopeName: z.string(),
+  authority: z.enum(["instruction", "advice"]),
+  /** The revision `text` is from: the asked one while the history holds it, else the current one. */
+  revision: z.number().int().positive(),
+  text: z.string(),
+  /** Whether the direction got new words, or a new scope, after `revision`. */
+  revised: z.boolean(),
+  retired: z.boolean(),
+});
+export type KnowledgeDirectionRef = z.infer<typeof knowledgeDirectionRefSchema>;
+
 /**
  * `knowledge.refs`: the entries among `ids` that a collection the window
  * reads holds, in the order asked; an id no such collection holds is left
  * out, exactly as one that does not exist.
  */
 export const knowledgeRefsSchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("ready"), refs: z.array(knowledgeRefSchema) }),
+  z.object({
+    state: z.literal("ready"),
+    refs: z.array(knowledgeRefSchema),
+    /** The asked directions the reader may see, in the order asked; absent when none was asked. */
+    directions: z.array(knowledgeDirectionRefSchema).optional(),
+  }),
   unavailableSchema,
 ]);
 export type KnowledgeRefs = z.infer<typeof knowledgeRefsSchema>;
 
 /** The most declared uses a task record lists; `total` counts them all. */
 export const KNOWLEDGE_TASK_USES = 20;
-
-export const knowledgeUsesArgsSchema = z.strictObject({ task: z.string().min(1).max(64) });
-export type KnowledgeUsesArgs = z.infer<typeof knowledgeUsesArgsSchema>;
 
 /**
  * One entry a task's work declared it relied on: the revision it used, as

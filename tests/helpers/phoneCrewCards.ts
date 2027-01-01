@@ -11,8 +11,10 @@ import type { RequiredAction } from "@shared/requiredActions";
 import { REVIEW_CAREFULLY_WORDS } from "@shared/vocabulary";
 import { AUTHOR_MEDIA, AUTHOR_URLS, authorChange, authorDescription } from "./authorStory";
 import { APPROVAL_CHOICES, approvalQuestion } from "./googleMcpStandIn";
+import { joinApprovalCard, raiseApprovalCard } from "./phoneApprovalCard";
 import { raiseCompareCard } from "./phoneCompareCard";
 import { raiseLateFontCards, reviseLateFontDecision } from "./phoneLateFontCards";
+import { raiseNewVersionCard } from "./phoneNewVersion";
 import { revisingCardCommand } from "./phoneRevisingCard";
 import { phoneSwipeCommand } from "./phoneSwipeFixture";
 import { raiseTaskFiles } from "./phoneTaskFiles";
@@ -158,6 +160,43 @@ async function raiseCopyCard(core: Core): Promise<{ title: string; text: string 
   core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
   core.services.supervisor.cards.flushBroadcast();
   return { title, text };
+}
+
+/**
+ * INF-20685: a first mate's note several screens long whose one button comes after its words, as on the card the
+ * captain scrolled to its end. A short note beside it keeps the pager in the bottom row. Answers the long one's title.
+ */
+async function raiseCardEnd(core: Core): Promise<{ title: string }> {
+  await clearPhoneCards(core);
+  const title = "The harbour survey is finished";
+  const readings = [
+    "north pier",
+    "south pier",
+    "ferry slip",
+    "fuel dock",
+    "inner basin",
+    "sea wall",
+  ]
+    .map(
+      (place) =>
+        `<h3>The ${place}</h3><p>The launch passed the ${place} twice, once on the flood and once on the ebb, and both passes agree to the nearest tenth of a metre.</p><p>The chart keeps its depth there, and the buoy beside it stays where it is until the spring survey.</p>`,
+    )
+    .join("");
+  core.services.supervisor.addFirstmateCard({
+    id: "phone-card-end-short",
+    title: "The tide table is up to date",
+    body: "<p>The harbour office posted this week's tide table.</p>",
+    actions: [],
+  });
+  core.services.supervisor.addFirstmateCard({
+    id: "phone-card-end",
+    title,
+    body: `<p>The crew sounded every berth this week, and the chart office has the readings.</p>${readings}<p>The next survey leaves after the spring tides.</p>`,
+    actions: [],
+  });
+  core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  core.services.supervisor.cards.flushBroadcast();
+  return { title };
 }
 
 /**
@@ -364,7 +403,7 @@ export async function raisePlanCarefulCard(core: Core): Promise<{
   core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
   core.services.supervisor.cards.flushBroadcast();
   const ticks = [1, 2, 3].map((part) => `Build part ${part} with a careful review`);
-  const step = `${requiredActions[0]?.title} · ${requiredActions[0]?.target}`;
+  const step = `${requiredActions[0]?.title}\u2003${requiredActions[0]?.target}`;
   return { title, opening, approaches, ticks, step, part: "Watch each task's disk use", fold };
 }
 
@@ -457,8 +496,11 @@ async function raiseBatchSetupCard(core: Core) {
 /** The crew-card fixtures the phone home raises by their command's name. */
 export const CREW_CARD_FIXTURES: Record<string, (core: Core) => Promise<unknown>> = {
   "reader-card": raiseReaderCard,
+  "approval-card": raiseApprovalCard,
+  "approval-card-joins": async (core) => joinApprovalCard(core),
   "default-card": (core) => raiseDefaultCard(core),
   "copy-card": raiseCopyCard,
+  "card-end": raiseCardEnd,
   "their-card": (core) => raiseTheirCard(core),
   "their-long-card": (core) => raiseTheirCard(core, true),
   "preview-default-card": (core) => raiseDefaultCard(core, true),
@@ -471,6 +513,7 @@ export const CREW_CARD_FIXTURES: Record<string, (core: Core) => Promise<unknown>
   "late-font-cards": (core) => raiseLateFontCards(core, clearPhoneCards),
   "late-font-revision": reviseLateFontDecision,
   "compare-card": (core) => raiseCompareCard(core, clearPhoneCards),
+  "new-version-card": (core) => raiseNewVersionCard(core, clearPhoneCards),
 };
 
 /** Answers the crew-card fixtures and the batch project-setup completion read for the phone home. */

@@ -211,7 +211,7 @@ describe("the priority notice (docs/report-sort.md)", () => {
     readPrompt(h.crewmate);
     await h.supervisor.disposeAll();
     // The next start finds the cut turn as the app's own boot does.
-    h.inbox.resetInFlight();
+    h.inbox.holds.resetInFlight();
     const tasks = new TaskService({ db: h.db, strict: true, now: () => clock.now });
     const reopened = fakeCrewmate();
     const next = reboot(h, async () => reopened, { now: () => clock.now, tasks });
@@ -275,14 +275,14 @@ describe("the priority notice (docs/report-sort.md)", () => {
       await settle();
       if (end === "first") await sweepWhenDue(h, h.taskId);
     }
-    expect(h.inbox.stuck(h.taskId)).toMatchObject({ crashes: 2 });
+    expect(h.inbox.holds.stuck(h.taskId)).toMatchObject({ crashes: 2 });
     const prompts = h.crewmate.promptCalls.length;
     for (const priority of [3, 2, 0]) {
       await h.update({ priority });
       clock.now += minutes(5);
       await h.supervisor.watch.sweepInbox(clock.now);
       await settle();
-      expect(h.inbox.stuck(h.taskId)).toMatchObject({ crashes: 2 });
+      expect(h.inbox.holds.stuck(h.taskId)).toMatchObject({ crashes: 2 });
     }
     expect(h.crewmate.promptCalls).toHaveLength(prompts);
   });

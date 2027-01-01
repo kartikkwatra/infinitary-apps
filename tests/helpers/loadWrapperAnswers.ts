@@ -81,7 +81,9 @@ const RECEIPT_ANSWERS = {
  * that takes the waiting one's place reads this file afresh and may start processes again, as
  * when a shortage ends, until the next letter.
  * Letters left when the outer wrapper hears of the start mean a refusal at the run's turn: it then
- * answers late, so the waiting shell always comes to the short pause it makes meanwhile.
+ * answers late, so the waiting shell always comes to the short pause it makes meanwhile. E, left
+ * alone then, instead refuses the outer wrapper every process from its program's start on; the
+ * first it asks for is the one that reads the run's peak after its program ends.
  */
 const REFUSALS = `
 if [ -z "\${STAND_IN_OUTER:-}" ]; then
@@ -89,10 +91,11 @@ if [ -z "\${STAND_IN_OUTER:-}" ]; then
   kill() {
     if [ "$1" = -WINCH ]; then
       IFS= read -r left < "$STAND_IN_ANSWERS"
-      [ -z "$left" ] || command sleep 0.5
+      case $left in "" | E) ;; *) command sleep 0.5 ;; esac
     fi
     command kill "$@"
   }
+  trap '[ -z "\${started:-}" ] || { IFS= read -r left < "$STAND_IN_ANSWERS"; [ "$left" != E ] || ulimit -S -u 1; }' DEBUG
 elif [ "$STAND_IN_OUTER" != $$ ]; then
   ulimit -S -u "$STAND_IN_LIMIT"
   refuse_next() {
@@ -135,10 +138,11 @@ export type AnsweredRun = {
  * four more letters have the system refuse a process start (`REFUSALS`): F for a claim's or, after
  * R, the wait's last steps, P for the pause's, S for the program's own, and U for the request's in
  * the real launcher. H holds a claim unanswered for as long as the shell that made it lives.
+ * The launcher answers the peak's request with the line `peak memory stand-in`.
  */
 export function startAnswering(
   operation: "claim" | "receipt" = "claim",
-): (answers: string) => AnsweredRun {
+): (answers: string, program?: string[]) => AnsweredRun {
   const dir = scratchDir("load-run-answers-");
   const packaged = join(dir, "resources/axi-bin");
   mkdirSync(join(packaged, "real"), { recursive: true });
@@ -155,6 +159,7 @@ export function startAnswering(
   writeFileSync(
     join(packaged, "infinitary-load-axi"),
     `#!/bin/sh
+[ "$1" != peak ] || { printf 'peak memory stand-in\\n'; exit 0; }
 [ "$1" = ${operation} ] || exit 0
 printf '%s\\n' "$*" >> "$STAND_IN_ANSWERS.asked"
 IFS= read -r left < "$STAND_IN_ANSWERS"
@@ -177,7 +182,7 @@ esac
   const key = join(dir, "key");
   writeFileSync(key, "");
   let count = 0;
-  return (answers) => {
+  return (answers, program = ["/bin/echo", "ran"]) => {
     count += 1;
     const file = join(dir, `answers-${count}`);
     writeFileSync(file, `${answers}\n`);
@@ -185,7 +190,7 @@ esac
     // The receipt worker as the supervisor starts it; this process stands for its living program.
     const argv =
       operation === "claim"
-        ? [...DECLARED, "/bin/echo", "ran"]
+        ? [...DECLARED, ...program]
         : ["_receipt", "stand-in", String(process.ppid), String(process.pid)];
     const run = startLoadRun("/bin/bash", [join(packaged, "infinitary-load-run"), ...argv], {
       STAND_IN_ANSWERS: file,

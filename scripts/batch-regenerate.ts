@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { errorLine } from "./github-errors.ts";
 import { git } from "./review-records.ts";
 
 /**
@@ -142,6 +143,28 @@ export function handOver(root: string, files: readonly string[], out: string): v
   writeFileSync(join(out, "message.txt"), commitMessage(files));
 }
 
+/**
+ * Runs the batch's generators in `root` and returns the files they changed.
+ * Throws, naming them, when one is not marked generated.
+ */
+export function regenerate(root: string): string[] {
+  // What the install or anything before it left in the checkout is not the generators'.
+  const before = new Set(changedFiles(root));
+  for (const script of BATCH_GENERATORS)
+    execFileSync(process.execPath, [script, ...(BATCH_GENERATOR_ARGUMENTS[script] ?? [])], {
+      cwd: root,
+      stdio: "inherit",
+    });
+  const files = changedFiles(root).filter((file) => !before.has(file));
+  const outside = notGenerated(root, files);
+  if (outside.length > 0) {
+    const problem = `${outside.join(", ")}. Mark it generated in .gitattributes or keep the generator to files that are.`;
+    console.error(errorLine(problem, { title: "A generator changed a file not marked generated" }));
+    throw new Error(`A generator changed a file not marked generated: ${problem}`);
+  }
+  return files;
+}
+
 function output(changed: boolean): void {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `changed=${changed}\n`);
 }
@@ -156,25 +179,11 @@ function main(): void {
     output(false);
     return;
   }
-  // What the install or anything before it left in the checkout is not the generators'.
-  const before = new Set(changedFiles(ROOT));
-  for (const script of BATCH_GENERATORS)
-    execFileSync(process.execPath, [script, ...(BATCH_GENERATOR_ARGUMENTS[script] ?? [])], {
-      cwd: ROOT,
-      stdio: "inherit",
-    });
-  const files = changedFiles(ROOT).filter((file) => !before.has(file));
+  const files = regenerate(ROOT);
   if (files.length === 0) {
     console.log("The generated files agree with the batch's sources; nothing to regenerate.");
     output(false);
     return;
-  }
-  const outside = notGenerated(ROOT, files);
-  if (outside.length > 0) {
-    console.log(
-      `::error title=A generator changed a file not marked generated::${outside.join(", ")}. Mark it generated in .gitattributes or keep the generator to files that are.`,
-    );
-    process.exit(1);
   }
   handOver(ROOT, files, out);
   console.log(`The generators changed ${files.length} file(s) on the batch: ${files.join(", ")}`);

@@ -10,9 +10,7 @@ import type { RepoView } from "@shared/repos";
 import { rigorSchema } from "@shared/rigor";
 import { RIGOR_LABELS } from "@shared/vocabulary";
 import type React from "react";
-import { useState } from "react";
 import { Button } from "../design";
-import { messageOf } from "./automationParts";
 import { ProjectFilesLink } from "./ProjectFilesLink";
 import { fileSettingWords, PROJECT_POLICY_WORDS } from "./projectsWords";
 import { ROW_GAP, SettingError } from "./settingRows";
@@ -101,25 +99,22 @@ function Shown({
  * (`inf:repos:apply-file-settings`); a change that moved since is refused,
  * so Apply never takes a value this view did not show.
  */
-export function FileSettingsWaiting({ repo }: { repo: RepoView }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export function FileSettingsWaiting({
+  repo,
+  working,
+  error,
+  onApply,
+}: {
+  repo: RepoView;
+  /** Apply waits for the first mate's computer, which alone reads the file. */
+  working: boolean;
+  error: string | undefined;
+  onApply: (commit: string) => void;
+}) {
   const file = repo.fileSettings;
   const pending = file?.pending;
   if (!file || !pending) return null;
   const changes = projectSettingChanges(file.settings, pending.settings);
-  const apply = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      // The applied repository reaches Settings as its repo_configured event.
-      await window.infinitary.repos.applyFileSettings(repo.id, pending.commit);
-    } catch (caught) {
-      setError(messageOf(caught));
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <section
       data-file-settings-pending={repo.id}
@@ -177,8 +172,8 @@ export function FileSettingsWaiting({ repo }: { repo: RepoView }) {
         <Button
           type="button"
           variant="primary"
-          disabled={busy}
-          onClick={() => void apply()}
+          pending={working}
+          onClick={() => onApply(pending.commit)}
           data-file-settings-apply=""
         >
           {m.projectFilesApply()}

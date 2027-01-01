@@ -1,6 +1,7 @@
 import type { BatchRecord } from "@shared/batches";
 import type { Card } from "@shared/cards";
 import { said } from "@shared/i18n/said";
+import { savedPlanTasks } from "@shared/putOff";
 import type Database from "better-sqlite3";
 import { expect } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
@@ -123,6 +124,7 @@ export function fixture(ladder: Partial<IdleLadderHost> = {}): StandingWorkFixtu
     ending,
     repos: { list: () => projects },
     capacity: { plans: () => capacity.plans(), computers: () => capacity.computers() },
+    savedPlans: () => savedPlanTasks(cards.listPutOff()),
   };
   const read = () => standingInventory(host, clock.now);
   const beat = () => heartbeatInventory(host, clock.now);

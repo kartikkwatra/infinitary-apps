@@ -4,6 +4,7 @@ import type { ForgeKind } from "@shared/forge";
 import { changeRequestHost } from "@shared/forgeKinds";
 import type { ForgeProject } from "@shared/forges";
 import type { PresentationDestination } from "@shared/presentationDestination";
+import type { ProjectBlock } from "@shared/projectBlocks";
 import type { ForgeApi } from "./api";
 import type { ForgeAttachments } from "./attachments";
 import type { ForgeContributions } from "./contributions";
@@ -69,6 +70,11 @@ export type ForgeChange = {
   /** Where the person can open it; null where the host has no page for it. */
   url: string | null;
   branch: string;
+  /**
+   * The app's own batch, whose record names its branch: a project may name batch branches as it
+   * likes, so `branch` alone need not tell.
+   */
+  batch?: true;
   headSha: string;
   /** Source repository when the host reports it, including when the source is a fork. */
   headRepo?: string;
@@ -151,6 +157,13 @@ export type ForgeCheck = {
    * its jobs are the checks, so nothing re-runs it by its name.
    */
   summary?: boolean;
+  /**
+   * A row for a workflow the version is expected to run and has no run of
+   * (`awaitedWorkflows.ts`), or for a job absent from a batch's newly named
+   * branch or a check skipped there (`batches/workflows.ts`): the app's own
+   * marker, never a check that ran.
+   */
+  awaited?: true;
   ref?: string;
   /** A commit status's description, as the host keeps it; the batch check's words. */
   detail?: string;
@@ -174,18 +187,49 @@ export function checkTimes(
 /** One run of a batched watch read. */
 export type WatchedRun = { run: WorkflowRun; list: WorkflowJobList };
 
+/**
+ * What one pass over a waiting pull request may answer without asking its
+ * host again (`Forge.waitingPulls`), carried to the forge's own reads by
+ * `callsByWaitingPulls`. `of` names the pull request and its project, so a
+ * read of any other goes out as it always does.
+ */
+export type KeptAnswers = {
+  readonly of: string;
+  answer<T>(call: string, read: () => Promise<T>, keeps: (value: T) => boolean): Promise<T>;
+};
+
 /** One version of a batched watch read: a change's checks there, or nothing when `checks` must read them. */
 export type WatchedChecks = (change: ForgeChange) => Promise<ForgeChecks | undefined>;
 
 export type ForgeOverall = "green" | "red" | "pending";
 
+/** One job of a batch's checks, by a name its CI gives it on any branch. */
+export type ForgeJob = {
+  name: string;
+  /** `skipped` where it did not run, and `pending` where it is still to run or waits for a person. */
+  state: ForgeCheckState;
+};
+
 export type ForgeChecks = {
   complete?: boolean;
+  /**
+   * What a batch's checks (`ForgeChange.batch`) are compared by across branch names, where no
+   * check names its workflow (docs/forge.md, "A project's batch branch name"). Absent for any
+   * other change, where the host gives no such name, and where it is not known yet.
+   */
+  jobs?: ForgeJob[];
   /** A known read refusal, preserved with partial facts rather than hidden as running. */
   problem?: string;
   /** Legacy readers may supply this; the host never uses it as a verdict. */
   overall?: ForgeOverall;
   items: ForgeCheck[];
+  /**
+   * The names of passes outside services alone gave, left out of `items`: the
+   * project runs its own pipeline and has run none at this version, so a
+   * reading with nothing else is one where no check ran, with the same ways
+   * out (docs/forge.md, "GitLab merge requests").
+   */
+  outsideOnly?: string[];
   /**
    * The host added its own "checks have not started yet" marker, not a real
    * check: the list was empty, or a pull request's own workflow runs are
@@ -221,7 +265,12 @@ export type ForgePullComment = import("@shared/pullComments").PullCommentFact & 
 /** One of the app's own comments on a pull request, with its words: an id to rewrite or delete it by. */
 export type ForgeComment = { id: number; body: string };
 
-export type ForgePullOptions = { description?: true; recipients?: true };
+export type ForgePullOptions = {
+  description?: true;
+  recipients?: true;
+  /** Read who approved an open pull request (`ForgePull.approvals`), even one its host reads clean. */
+  approvals?: true;
+};
 
 /** One pull request (a merge request on GitLab) read by its number, whatever its state (FI3-304). */
 export type ForgePull = {
@@ -267,6 +316,13 @@ export type ForgePull = {
    * failed read is `unknown`, never `none`.
    */
   review?: import("@shared/pullReview").PullReview;
+  /**
+   * The approvals and changes requests given on it, read from the host's own
+   * lists whatever its rules require, never from a merge status that reads
+   * approved when no approval is asked for. Only when asked for
+   * (`ForgePullOptions.approvals`); absent then means the host did not say.
+   */
+  approvals?: import("@shared/pullReview").PullApprovals;
   /** Reviewers actually listed on readback, not the people eligible under branch rules. */
   requestedReviewers?: import("@shared/pullReview").PullReviewer[];
   mergeable?: boolean | null;
@@ -343,6 +399,17 @@ export type ForgeSkipMerge =
 export type { ForgeProject } from "@shared/forges";
 
 /**
+ * What a host says of a sign-in and one project: it opens; an organization
+ * stops it, as the host names it; the host hides it, or has none by that
+ * name; or no answer says.
+ */
+export type ProjectReading =
+  | { reads: "opens" }
+  | { reads: "blocked"; block: ProjectBlock }
+  | { reads: "hidden" }
+  | { reads: "unknown" };
+
+/**
  * Why a forge call failed, as a typed fact rather than words to match:
  * `transient` is a network or host hiccup worth a quiet retry; `sign-in` is
  * the host refusing who the app is (a 401); `permission` is the host
@@ -374,7 +441,7 @@ export class ForgeError extends Error {
 }
 
 /**
- * GitHub answered a read with a redirect to a repository by its number,
+ * GitHub answered a read with a redirect to a repository by its id,
  * which is how it answers an address a repository moved or was renamed
  * from. The gateway follows no redirect; `path` is where it pointed,
  * relative to the API, for a caller that may read there itself.
@@ -417,7 +484,7 @@ export class ForgeWriteError extends ForgeError {
 
 /**
  * The host refused a call for its rate limit: the sign-in's hourly
- * allowance is spent (a 403 or 429 with no calls left), or GitHub's
+ * rate limit is reached (a 403 or 429 with no calls left), or GitHub's
  * secondary limit holds it (a 403 or 429 with calls left), with the time
  * the host said to call again: a wait on a fact the host gave, not a
  * verdict on what was asked. The host did nothing with the call. Its
@@ -494,7 +561,7 @@ export function allowanceResetOf(caught: unknown): number | undefined {
  */
 export const HOST_WAIT_FLOOR_MS = 60_000;
 /**
- * The longest wait a repeated refusal grows to: the hourly allowance's own
+ * The longest wait a repeated refusal grows to: the hourly rate limit's
  * window, so a host that answers again is read within the hour.
  */
 const HOST_WAIT_CAP_MS = 60 * 60_000;
@@ -627,6 +694,8 @@ export interface Forge {
   storyDestination?(): Promise<PresentationDestination>;
   /** The person's projects on this host, newest first. */
   listProjects(): Promise<ForgeProject[]>;
+  /** What the host says stops its sign-in from opening this project; absent where a host names nothing of the kind. */
+  projectAccess?(): Promise<ProjectReading>;
   /** Every project the sign-in lists, and whether that was all; absent where the host pages none. */
   listProjectsPaged?(): Promise<{ projects: ForgeProject[]; complete: boolean }>;
   /** One project by its exact owner/name, or null; absent where the host cannot look one up. */
@@ -785,6 +854,15 @@ export interface Forge {
   watchedRuns?(ids: readonly number[]): Promise<Map<number, WatchedRun>>;
   /** The same for pushed versions: each one's checks, as `checks` reads them. */
   watchedChecks?(versions: readonly string[]): Promise<Map<string, WatchedChecks>>;
+  /**
+   * How the project's open pull requests of these numbers stand, asked
+   * together (docs/forge.md, "Asking which waiting pull requests changed"):
+   * each one's pass over the reads of its state, change and checks, answered
+   * without a request while nothing about it changed. One not in the answer is
+   * read whole, and a refusal leaves every one out rather than throwing.
+   * Absent on a host that cannot say it for many at once.
+   */
+  waitingPulls?(numbers: readonly number[]): Promise<Map<number, KeptAnswers>>;
   /** Close a change with a note saying where its work went. */
   closeWithNote?(change: ForgeChange, note: string): Promise<void>;
   /**

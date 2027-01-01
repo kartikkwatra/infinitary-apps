@@ -80,6 +80,19 @@ class GoogleJourney : Journey() {
         assertEquals("Nothing is asked of the computer before Accept", 0, unasked.getInt("pages"))
         assertTrue(unasked.getBoolean("kept"))
         picture("google-notice")
+
+        // Issue 2439: before the account connects, the notice takes another client file in place of the kept one.
+        press(By.res("google-replace-client"))
+        typeInto(By.res("google-setup-file"), own.getString("file"), hidden = true)
+        press(By.res("google-setup-keep").enabled(true))
+        reveal(By.res("google-accept"), "Google's notice follows the file kept in place of the first")
+        // And it removes the file: the computer keeps none, and the setup opens for another.
+        press(By.res("google-remove-client"))
+        reveal(By.res("google-setup-file"), "The setup opens once the file is removed", 20_000)
+        assertFalse(googleState().getBoolean("kept"))
+        typeInto(By.res("google-setup-file"), own.getString("file"), hidden = true)
+        press(By.res("google-setup-keep").enabled(true))
+        reveal(By.res("google-accept"), "Google's notice follows the file kept again")
         // INF-7009, the captain's answer 2a ("Keep Gmail and Calendar; Drive waits for a new sign-in"): this first sign-in
         // leaves Drive unticked on Google's page.
         home("google-without-drive")

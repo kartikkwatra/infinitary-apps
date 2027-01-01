@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
-import type { CardNote } from "@shared/cardNotes";
+import type { CardNote, NoteWhere } from "@shared/cardNotes";
 import {
   ANYTHING_ELSE_ANSWER,
   type Card,
@@ -8,7 +8,9 @@ import {
   type CardMessage,
   type CardObservation,
   type CardQuestion,
+  type ChoiceCarriedRecord,
   cardAnswersSchema,
+  choiceCarriedRecordSchema,
 } from "@shared/cards";
 import { cardWords } from "@shared/cardWords";
 import * as m from "@shared/i18n/messages.generated";
@@ -21,6 +23,7 @@ import {
 } from "@shared/outsideData";
 import { cutText } from "@shared/textCut";
 import type { TimelineEntry } from "@shared/timeline";
+import { timelineSummaryLine } from "@shared/timelineWords";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TimelineRecord } from "../tasks/taskTimeline";
 import type { ReportDeclaration } from "../tasks/taskTurns";
@@ -92,7 +95,9 @@ type Origin = { shape?: { unsafe_data_reader?: boolean } | null };
 
 /**
  * Whether an unsafe data reader's words reach this card: a reader wrote it,
- * or it is an automation run's card (docs/automation.md, "A run's card").
+ * the app drew it on a reader's task, as it draws the approval card its kept
+ * calls wait on, or it is an automation run's card (docs/automation.md, "A
+ * run's card"). The first mate's card on a reader's task is its own words.
  * A run card counts whole, not only while a reader's row is drawn in it:
  * a row leaves its body once answered, at the tightest fold and when a
  * restart redraws it without the rows that finished, while the card's
@@ -105,7 +110,7 @@ export function readerWroteCard(
   card: Pick<Card, "id" | "author" | "taskId">,
 ): boolean {
   if (card.id.startsWith(RUN_CARD_PREFIX)) return true;
-  if (card.author !== "crewmate" || !card.taskId) return false;
+  if (card.author === "firstmate" || !card.taskId) return false;
   return tasks.get(card.taskId)?.shape?.unsafe_data_reader === true;
 }
 
@@ -195,11 +200,13 @@ const APP_NAMED: ReadonlySet<string> = new Set([
  * agent and the record name the choice by it.
  */
 export function choiceWithAuthorWordsMarked<
-  T extends Pick<CardAction, "label" | "effect" | "until">,
+  T extends Pick<CardAction, "label" | "follows" | "followsSaid" | "effect" | "until">,
 >(choice: T, mark: (words: string) => string): T {
   return {
     ...choice,
     label: mark(choice.label),
+    // With `followsSaid` the line is the app's own (`withFollows`), never the author's.
+    ...(choice.follows && !choice.followsSaid ? { follows: mark(choice.follows) } : {}),
     ...(choice.effect ? { effect: stringsMarked(choice.effect, mark) } : {}),
     ...(choice.until ? { until: stringsMarked(choice.until, mark) } : {}),
   };
@@ -221,14 +228,26 @@ function stringsMarked<T extends object>(value: T, mark: (words: string) => stri
   ) as T;
 }
 
+/** Every phrase of a note's place marked, a new one by default; only `why` is the app's own word. */
+function placeMarked(where: NoteWhere, mark: (words: string) => string): NoteWhere {
+  const marked = (value: unknown): unknown => {
+    if (typeof value === "string") return mark(value);
+    if (Array.isArray(value)) return value.map(marked);
+    if (typeof value !== "object" || value === null) return value;
+    return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, marked(inner)]));
+  };
+  const { why, ...phrases } = where as NoteWhere & { why?: string };
+  return { ...(marked(phrases) as object), ...(why ? { why } : {}) } as NoteWhere;
+}
+
 /**
  * The captain's notes on a card with its author's words passed through
- * `mark`: each excerpt, the line, question, heading and run card row it sits
- * in, the page it marks, and the keys naming its parts, which hold the
- * parts' markup and reach an agent wherever a read serves the notes as
- * saved. What the captain wrote on each note and the part's kind, which the
- * app names, stay as written. `mark` must give the same words the same
- * marks, as `answersWithAuthorWordsMarked` asks.
+ * `mark`: each excerpt, every phrase of the place it sits in, the page it
+ * marks, and the keys naming its parts, which hold the parts' markup and
+ * reach an agent wherever a read serves the notes as saved. What the
+ * captain wrote on each note and the part's kind, which the app names,
+ * stay as written. `mark` must give the same words the same marks, as
+ * `answersWithAuthorWordsMarked` asks.
  */
 export function notesWithAuthorWordsMarked(
   notes: readonly CardNote[],
@@ -253,27 +272,23 @@ export function notesWithAuthorWordsMarked(
             },
           }
         : {}),
-      ...(where?.found
-        ? {
-            where: {
-              found: true as const,
-              ...(where.line ? { line: marked(where.line) } : {}),
-              ...(where.question ? { question: marked(where.question) } : {}),
-              ...(where.heading ? { heading: marked(where.heading) } : {}),
-              ...(where.row
-                ? {
-                    row: {
-                      task: marked(where.row.task),
-                      title: marked(where.row.title),
-                      card: marked(where.row.card),
-                    },
-                  }
-                : {}),
-            },
-          }
-        : {}),
+      ...(where ? { where: placeMarked(where, marked) } : {}),
     };
   });
+}
+
+/**
+ * What the captain's field sent with a choice, its notes marked as
+ * `notesWithAuthorWordsMarked` marks a reply's: the files and pictures are
+ * the captain's own.
+ */
+export function carriedWithAuthorWordsMarked(
+  carried: ChoiceCarriedRecord,
+  mark: (words: string) => string,
+): ChoiceCarriedRecord {
+  return carried.notes
+    ? { ...carried, notes: notesWithAuthorWordsMarked(carried.notes, mark) }
+    : carried;
 }
 
 /**
@@ -369,6 +384,7 @@ export function readerReportRefusal(declared: ReportDeclaration | undefined): st
     declared?.workWait ? "work_wait" : undefined,
     declared?.result ? "result" : undefined,
     declared?.checkBack ? "check_back" : undefined,
+    declared?.sandboxLacks ? "sandbox_lacks" : undefined,
   ].filter((name) => name !== undefined);
   return named.length > 0
     ? // i18n-exempt: a refusal served to the crewmate, never shown to a person
@@ -458,13 +474,13 @@ export function readerReport(
 
 /**
  * A reader's task history as an agent reads it (the `tasks` read's
- * `decisions` and `timeline` field): its own cards' words - offers, its
- * thread lines, the labels, names and proposals in the captain's answers,
- * the excerpts and places in the captain's notes, their resolution lines and
- * the summaries naming them - between the same
- * saved marks the card read uses, and the captain's own words as written.
- * A card on its task that it did not emit, such as the first mate's, keeps
- * its words.
+ * `decisions` and `timeline` field): its cards' words, the app's cards on
+ * its task among them (`readerWroteCard`) - offers, its thread lines, the
+ * labels, names and proposals in the captain's answers, the excerpts and
+ * places in the captain's notes, their resolution lines, the message that
+ * brought the crewmate a choice or a reply and the summaries naming them -
+ * between the same saved marks the card read uses, and the captain's own
+ * words as written. The first mate's card on its task keeps its words.
  */
 export function readerTimeline<T extends { entry: TimelineEntry; record: TimelineRecord | null }>(
   taskId: string,
@@ -478,9 +494,14 @@ export function readerTimeline<T extends { entry: TimelineEntry; record: Timelin
         : record?.source === "card-message"
           ? record.message.cardId
           : record?.source === "task-event"
-            ? resolvedCardOf(record.event)
+            ? cardOfEvent(record.event)
             : undefined;
-    if (!record || !cardId || cardEmitter(cardId, taskId) !== "crewmate") return source;
+    if (record?.source === "task-event" && !cardId) {
+      const event = closedByChoice(taskId, record.event);
+      if (event === record.event) return source;
+      return { ...source, entry: { ...entry, summary: event.text }, record: { ...record, event } };
+    }
+    if (!record || !cardId || cardEmitter(cardId, taskId) === "firstmate") return source;
     const mark = savedCardMark(cardId);
     if (record.source === "card-message") {
       const message = record.message;
@@ -508,40 +529,72 @@ export function readerTimeline<T extends { entry: TimelineEntry; record: Timelin
         record: { ...record, message: { ...message, text: mark(message.text) } },
       };
     }
+    const summary =
+      record.source === "task-event" && record.event.kind === "steered"
+        ? // A summary is cut short, so it is taken again from the words alone.
+          timelineSummaryLine(withoutReaderMarks(record.event.text))
+        : entry.summary;
     const marked: TimelineRecord =
       record.source === "card-observation"
         ? { ...record, observation: markedObservation(record.observation, mark) }
         : record.source === "task-event"
-          ? { ...record, event: readerResolvedEvent(taskId, record.event) }
+          ? { ...record, event: readerCardEvent(taskId, record.event) }
           : record;
-    return { ...source, entry: { ...entry, summary: mark(entry.summary) }, record: marked };
+    return { ...source, entry: { ...entry, summary: mark(summary) }, record: marked };
   });
 }
 
+/** The events that hold a card's words: its raising, its resolution, and the message that brought its crewmate a choice or a reply. */
+const CARD_EVENTS: ReadonlySet<TaskEvent["kind"]> = new Set([
+  "card_raised",
+  "card_resolved",
+  "steered",
+]);
+
+function cardOfEvent(event: TaskEvent): string | undefined {
+  const cardId = CARD_EVENTS.has(event.kind) ? event.data?.cardId : undefined;
+  return typeof cardId === "string" ? cardId : undefined;
+}
+
 /**
- * A task's `card_resolved` event as an agent reads it: on a reader's own
- * card, its line naming the card's title and the captain's answers with the
- * reader's words marked (`answersWithAuthorWordsMarked`); any other event as
- * it is.
+ * A task's event about a card (`CARD_EVENTS`) as an agent reads it: on a
+ * card a reader's words reach, its line marked whole, and in the captain's
+ * answers and notes the reader's words alone (`answersWithAuthorWordsMarked`,
+ * `carriedWithAuthorWordsMarked`); any other event as it is.
+ *
+ * A steer's line quotes the card among the captain's words, and marks saved
+ * in a text prove nothing, since a card's words could spell them; the
+ * choice's own event and the reply's thread line give the captain's words as
+ * written. The spans that say where words and files stood count characters of
+ * the saved line, so the marked one has none.
  */
-export function readerResolvedEvent(taskId: string, event: TaskEvent): TaskEvent {
-  const cardId = resolvedCardOf(event);
-  if (!cardId || cardEmitter(cardId, taskId) !== "crewmate") return event;
+export function readerCardEvent(taskId: string, event: TaskEvent): TaskEvent {
+  const cardId = cardOfEvent(event);
+  if (!cardId || cardEmitter(cardId, taskId) === "firstmate") return event;
   const mark = savedCardMark(cardId);
+  if (event.kind === "steered") {
+    const { words: _words, filesAt: _filesAt, ...data } = event.data ?? {};
+    return { ...event, text: mark(withoutReaderMarks(event.text)), data };
+  }
   const answers = cardAnswersSchema.safeParse(event.data?.answers);
+  const carried = choiceCarriedRecordSchema.safeParse(event.data?.carried);
   return {
     ...event,
     text: mark(event.text),
     data: {
       ...event.data,
       ...(answers.success ? { answers: answersWithAuthorWordsMarked(answers.data, mark) } : {}),
+      ...(carried.success ? { carried: carriedWithAuthorWordsMarked(carried.data, mark) } : {}),
     },
   };
 }
 
-function resolvedCardOf(event: TaskEvent): string | undefined {
-  const cardId = event.kind === "card_resolved" ? event.data?.cardId : undefined;
-  return typeof cardId === "string" ? cardId : undefined;
+/** A close that names the button the captain pressed on the answer's card, whose label the reader wrote. */
+function closedByChoice(taskId: string, event: TaskEvent): TaskEvent {
+  const choice = event.kind === "status" ? event.data?.choice : undefined;
+  if (typeof choice !== "string") return event;
+  const mark = (words: string) => readerSavedAnswer(`close:${taskId}`, words);
+  return { ...event, text: mark(event.text), data: { ...event.data, choice: mark(choice) } };
 }
 
 /** A reader card's words in JSON an agent reads, marked as its card read marks them. */
@@ -590,6 +643,9 @@ function markedObservation(
             ? { answers: answersWithAuthorWordsMarked(payload.answers, mark) }
             : {}),
           ...(payload.questions ? { questions: questions(payload.questions) } : {}),
+          ...(payload.carried
+            ? { carried: carriedWithAuthorWordsMarked(payload.carried, mark) }
+            : {}),
         },
       };
     }

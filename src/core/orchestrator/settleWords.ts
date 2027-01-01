@@ -1,4 +1,5 @@
 import { CONTRIBUTION_WORDS } from "@shared/contributions";
+import { FACT_GAP } from "@shared/factGap";
 import {
   type FolderNoticed,
   type FolderRefreshCause,
@@ -6,6 +7,7 @@ import {
 } from "@shared/folderRefresh";
 import { forgePlace } from "@shared/forge";
 import { englishOf, type Said, type SaidPart, said, saidMark } from "@shared/i18n/said";
+import { DIRECTION_REVISION_MARK } from "@shared/knowledgeReadArgs";
 import { autonomyDirectionOf, type StartDirection } from "@shared/taskPolicies";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { RepoRegistry } from "../workspace/repoRegistry";
@@ -250,10 +252,26 @@ export function mergedWords(at: string, onItsOwn: boolean): string {
 
 export function pendingMergeLine(
   source: keyof typeof MERGE_SETTING_WORDS,
-  direction?: { id: string; words: string },
-  start?: Pick<StartDirection, "id" | "item">,
+  direction?: ReadDirection,
+  start?: StartDirection,
 ): string {
-  return `${MERGE_LINE_OPEN}${saidMark(said("mergesOnItsOwn"), "strong")} · ${saidMark(said("mergesNext"))}<br>${saidMark(direction ? said("mergeDirectionSource", { id: `d:${direction.id}`, words: direction.words }) : start ? startSetSaid(start) : MERGE_SETTING_SAID[source], "span", 'class="inf-muted"')}</p>`;
+  const read = direction ?? start;
+  return `${MERGE_LINE_OPEN}${saidMark(said("mergesOnItsOwn"), "strong")}${FACT_GAP}${saidMark(said("mergesNext"))}<br>${saidMark(direction ? directionSaid(direction) : start ? startSetSaid(start) : MERGE_SETTING_SAID[source], "span", `class="inf-muted"${directionRevisionMark(read?.revision)}`)}</p>`;
+}
+
+/** The direction a merge line names, at the revision the host read. */
+type ReadDirection = { id: string; revision: number };
+
+function directionSaid(direction: ReadDirection) {
+  return said("mergeDirectionSource", { id: `d:${direction.id}` });
+}
+
+/**
+ * The attribute that keeps which revision of the direction a line names was
+ * read, so its link still shows those words once the direction is revised.
+ */
+export function directionRevisionMark(revision: number | undefined): string {
+  return revision ? ` ${DIRECTION_REVISION_MARK}="${revision}"` : "";
 }
 
 /** The direction and item a task's merging by itself was set from as it started (INF-15301). */
@@ -271,21 +289,28 @@ export function mergedLine(input: {
   sentence?: string;
   /** The merge kept the task open (INF-2533): the line says it continues. */
   continues?: boolean;
-  direction?: { id: string; words: string };
+  direction?: ReadDirection;
   /** The direction a task's merging by itself was set from at start, named when no direction approved it. */
-  start?: Pick<StartDirection, "id" | "item">;
+  start?: StartDirection;
 }): string {
   const at = { time: input.at };
   const change = input.change
-    ? ` · ${
+    ? `${FACT_GAP}${
         input.change.url && /^https:\/\//.test(input.change.url)
           ? `<a class="inf-mono" href="${escapeCardText(input.change.url)}">${escapeCardText(input.change.label)}</a>`
           : `<span class="inf-mono">${escapeCardText(input.change.label)}</span>`
       }`
     : "";
   const continues = input.continues ? `<br>${saidMark(said("mergeContinues"))}` : "";
+  const named = input.direction
+    ? directionSaid(input.direction)
+    : input.start && startSetSaid(input.start);
+  const revision = (input.direction ?? input.start)?.revision;
+  const source = named
+    ? `<br>${saidMark(named, "span", directionRevisionMark(revision).trimStart())}`
+    : "";
   const lead = said(input.onItsOwn ? "mergedOnItsOwnAt" : "mergedAt", { at });
-  return `${MERGE_LINE_OPEN}${saidMark(lead, "strong")}${change}${input.direction ? `<br>${saidMark(said("mergeDirectionSource", { id: `d:${input.direction.id}`, words: input.direction.words }))}` : input.start ? `<br>${saidMark(startSetSaid(input.start))}` : ""}${continues}${firstMateSaid(input.sentence)}</p>`;
+  return `${MERGE_LINE_OPEN}${saidMark(lead, "strong")}${change}${source}${continues}${firstMateSaid(input.sentence)}</p>`;
 }
 
 /**
@@ -296,7 +321,7 @@ export function mergedSource(
   record: TaskRecord,
   head: string | undefined,
   cardId?: string,
-): { direction?: { id: string; words: string }; start?: StartDirection } {
+): { direction?: ReadDirection; start?: StartDirection } {
   const direction = mergedDirection(record, head, cardId);
   if (direction) return { direction };
   const start = autonomyDirectionOf(record);
@@ -375,7 +400,7 @@ export function contributionStatusLine(record: TaskRecord): string {
   const change = record.delivery?.prNumber;
   const link =
     url && /^https:\/\//.test(url) && change !== undefined
-      ? ` · <a class="inf-mono" href="${escapeCardText(url)}">${escapeCardText(changeName(record, change))}</a>`
+      ? `${FACT_GAP}<a class="inf-mono" href="${escapeCardText(url)}">${escapeCardText(changeName(record, change))}</a>`
       : "";
   const uncredited = record.delivery?.contributionCredit?.uncredited ?? 0;
   const credit = uncredited
@@ -386,6 +411,32 @@ export function contributionStatusLine(record: TaskRecord): string {
 
 export function withMergeLine(body: string, line: string): string {
   return hasMergeLine(body) ? body.replace(MERGE_LINE, () => line) : `${line}${body}`;
+}
+
+/** A card's body with its merging line taken out, as it was before the app took its merge. */
+export function withoutMergeLine(body: string): string {
+  return body.replace(MERGE_LINE, "");
+}
+
+const APPROVAL_ENDED_MARK = "data-approval-ended";
+const APPROVAL_ENDED_LINE = new RegExp(`<p [^>]*${APPROVAL_ENDED_MARK}[^>]*>[\\s\\S]*?</p>`);
+
+/**
+ * The line a merge card ends with once it has its buttons back because the
+ * app's own approval of its merge ended (`CrewmateCardMerges.giveBack`): why,
+ * muted at the end as the card's reason for asking is, since the buttons
+ * already ask. The merging line drops it if the app takes the card again.
+ */
+export function approvalEndedLine(why: string | SaidPart, directionRevision?: number): string {
+  return saidMark(
+    said("mergeApprovalEnded", { why }),
+    "p",
+    `class="inf-muted" style="margin-top: var(--space-4)" ${APPROVAL_ENDED_MARK}${directionRevisionMark(directionRevision)}`,
+  );
+}
+
+export function withoutApprovalEndedLine(body: string): string {
+  return body.replace(APPROVAL_ENDED_LINE, "");
 }
 
 /**

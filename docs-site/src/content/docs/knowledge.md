@@ -64,6 +64,8 @@ Beside each one it names who the direction is for, such as a project's name or *
 An **Everywhere** direction has no name beside it, since everyone reads it.
 Click a direction to read it, or the link that counts them, such as **All 6 directions**, to see every one.
 
+A card that names a direction shows its id, such as `d:release-review`, as a link: rest the pointer or the keyboard on it to read the direction, or click it to open the direction in Knowledge.
+
 To change or retire a direction, tell your first mate, such as "stop asking me before merging in website".
 Knowledge has no button that changes a direction itself.
 When your first mate learns that a direction may no longer apply, it can offer to retire it on a card, and you choose.

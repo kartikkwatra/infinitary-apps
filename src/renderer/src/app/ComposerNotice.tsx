@@ -23,19 +23,28 @@ export function ComposerNotice({ width }: { width: string }) {
   const dismiss = useShellStore((s) => s.dismissComposerNotice);
   const show = useShellStore((s) => s.showComposerNotice);
   useEffect(() => window.infinitary.app.onSaveUnconfirmed(() => show("not-on-disk")), [show]);
-  if (!notice) return null;
-  return <ComposerNoticeView width={width} notice={notice} onDismiss={dismiss} />;
+  // A press whose card is off the stage, or whose part of Settings was left, says here why it was not made.
+  const pressed = useShellStore((s) => s.pressNotice);
+  const dismissPressed = useShellStore((s) => s.dismissPressNotice);
+  return (
+    <>
+      {pressed !== null && (
+        <NoticeLine width={width} words={pressed.words} onDismiss={dismissPressed} kind="press" />
+      )}
+      {notice && <ComposerNoticeView width={width} notice={notice} onDismiss={dismiss} />}
+    </>
+  );
 }
 
 /**
- * Settings has no message box, so the one line that is about any change, not only
- * a message, stands at the foot of the window there, where the key reminder gives way to it.
+ * Settings has no message box, so a line that is about any change, not only a message,
+ * stands at the foot of the window there, where the key reminder gives way to it.
  */
 export function SettingsSaveNotice({ width }: { width: string }) {
-  const unsaved = useShellStore((s) => s.composerNotice === "not-on-disk");
+  const says = useShellStore((s) => s.composerNotice === "not-on-disk" || s.pressNotice !== null);
   return (
     <div
-      hidden={!unsaved}
+      hidden={!says}
       style={{
         position: "absolute",
         left: "50%",
@@ -64,8 +73,22 @@ export function ComposerNoticeView({
   const thisMac = useShellStore((s) => s.thisMac);
   const words =
     (isView(thisMac) ? namedNoticeWords(notice, thisMac) : null) ?? COMPOSER_NOTICE_WORDS[notice];
+  return <NoticeLine width={width} words={words} onDismiss={onDismiss} kind={notice} />;
+}
+
+function NoticeLine({
+  width,
+  words,
+  onDismiss,
+  kind,
+}: {
+  width: string;
+  words: string;
+  onDismiss: () => void;
+  kind: ComposerNoticeKind | "press";
+}) {
   return (
-    <NoticeStrip width={width} data-composer-notice={notice}>
+    <NoticeStrip width={width} data-composer-notice={kind}>
       <span style={{ flex: 1, fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>{words}</span>
       <Button variant="ghost" size="sm" onClick={onDismiss} style={{ flexShrink: 0 }}>
         {m.shellComposerNoticeDismiss()}

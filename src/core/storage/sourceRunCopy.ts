@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { DATABASE_VERSION, readDatabaseSnapshot } from "./db";
 import { KNOWLEDGE_DB_FILE, KNOWLEDGE_SCHEMA_VERSION } from "./knowledgeStore";
 import { privateCopy } from "./privateCopy";
+import { SavedDataCopyError } from "./temporaryFolder";
 
 /**
  * The copy of the saved record a run from source keeps before it first opens
@@ -60,7 +61,9 @@ export function formatChangeDue(dataDir: string): boolean {
       });
       for (let version = 1; version <= known; version += 1) if (!applied.has(version)) return true;
       return false;
-    } catch {
+    } catch (error) {
+      // Not read is not "nothing due": the run would migrate the record with no copy kept.
+      if (error instanceof SavedDataCopyError) throw error;
       return false;
     }
   };

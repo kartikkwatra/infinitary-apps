@@ -57,7 +57,7 @@
 }
 
 .fm-connect-chip-note {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   color: var(--fg-3);
 }
 
@@ -85,10 +85,8 @@
 }
 
 .fm-connect-label {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--fg-3);
   margin-inline-end: 2px;
 }
@@ -247,8 +245,8 @@
 }
 
 .fm-sign-in-step-note {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 

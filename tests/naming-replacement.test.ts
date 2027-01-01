@@ -58,7 +58,8 @@ function teamRunbooks(): Runbooks {
   if (!dir) throw new Error("The copy did not return its editable folder.");
   const manifest = JSON.parse(readFileSync(join(dir, "runbook.json"), "utf8"));
   writeFileSync(join(dir, "runbook.json"), JSON.stringify({ ...manifest, naming: TEAM }));
-  writeFileSync(join(dir, manifest.crew.file), TEAM_GUIDE);
+  // The copy holds one section for a builder and one for every other crewmate; the team words both.
+  for (const { file } of manifest.crew) writeFileSync(join(dir, file), TEAM_GUIDE);
   books.set("team-naming", true);
   return books;
 }
@@ -73,6 +74,9 @@ describe("a legacy naming manifest loads but only the written guide is used", ()
     const served = books.crew(CODE).text;
     expect(served).toContain(TEAM_GUIDE);
     expect(served).not.toContain("Name every commit subject");
+    const builder = books.crew({ ...CODE, builder: true }).text;
+    expect(builder).toContain(TEAM_GUIDE);
+    expect(builder).not.toContain("use type(scope): summary");
     // The first mate names each task's branch by the replacement's words (INF-4195's plan, piece 2).
     const builtIn = readFileSync(join(BUNDLE, "naming/guide.md"), "utf8");
     const branchWords = builtIn.slice(builtIn.indexOf("Name a task's branch")).trim();

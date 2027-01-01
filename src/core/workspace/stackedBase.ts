@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { COMMITS_UNDER_READ } from "@shared/work";
+import { heldIn, readableCommits } from "./ancestry";
 import { isAncestor } from "./changeReading";
 import { APP_GIT_EMAIL, APP_GIT_NAME, git } from "./git";
 
@@ -55,18 +56,6 @@ export async function stackedBase(
   return base;
 }
 
-/** Which of `commits` are part of `at`. A commit that is not here reads as no part of it. */
-async function heldIn(
-  repoDir: string,
-  commits: readonly string[],
-  at: string,
-): Promise<Set<string>> {
-  const here = await present(repoDir, commits);
-  if (!here.length) return new Set();
-  const outside = new Set((await git(repoDir, ["rev-list", ...here, `^${at}`])).split("\n"));
-  return new Set(here.filter((commit) => !outside.has(commit)));
-}
-
 /**
  * Those of `versions` whose work is under the head, nearest first: by their
  * own ids, or replayed by a rebase, which gives every commit a new one.
@@ -91,7 +80,7 @@ async function versionsUnder(
   const beside = await listed(repoDir, ["--ignore-missing", ...others, `^${main}`, `^${head}`]);
   const apart = placesOf(beside);
   if (under.length === COMMITS_UNDER_READ)
-    for (const version of await present(
+    for (const version of await readableCommits(
       repoDir,
       others.filter((other) => !apart.has(other)),
     ))
@@ -139,13 +128,6 @@ async function listed(repoDir: string, args: readonly string[]): Promise<Listed[
       const [sha = "", parents = "", ...mark] = line.split("\0");
       return { sha, parents: parents.split(" ").filter(Boolean), mark: mark.join("\0") };
     });
-}
-
-async function present(repoDir: string, commits: readonly string[]): Promise<string[]> {
-  if (!commits.length) return [];
-  return (await git(repoDir, ["rev-list", "--ignore-missing", "--no-walk", ...commits]))
-    .split("\n")
-    .filter(Boolean);
 }
 
 /** Each listed commit's place in the list. */
@@ -270,7 +252,12 @@ async function settled(
   }
 }
 
-function commitOf(repoDir: string, tree: string, parents: readonly string[]): Promise<string> {
+/** A commit of `tree` that no branch names, with the same id each time it is made of the same parts. */
+export function commitOf(
+  repoDir: string,
+  tree: string,
+  parents: readonly string[],
+): Promise<string> {
   // i18n-exempt: the message of a commit no branch names, never shown to a person
   return git(
     repoDir,

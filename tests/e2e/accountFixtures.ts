@@ -59,3 +59,9 @@ export function seedMockModelCatalog(userDataDir: string, modelsJson: string): v
   mkdirSync(join(userDataDir, "auth"), { recursive: true });
   writeFileSync(join(userDataDir, "auth", "models.json"), modelsJson);
 }
+
+/** The same for a computer that runs work, whose crewmates read it from their Pi's own base. */
+export function seedWorkModelCatalog(dataDir: string, modelsJson: string): void {
+  mkdirSync(join(dataDir, "pi-base"), { recursive: true });
+  writeFileSync(join(dataDir, "pi-base", "models.json"), modelsJson);
+}

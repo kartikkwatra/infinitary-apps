@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  type ListedAdds,
   type ListedAsk,
   type ListedFound,
   type ListedRow,
@@ -25,25 +26,38 @@ export const LISTINGS_FENCE = "shared-list";
 export const listingSearchArgs = z.strictObject({
   text: z.string().max(80).optional(),
   kind: listedAskSchema.shape.kind,
+  order: listedAskSchema.shape.order,
   after: listedAskSchema.shape.after,
 });
 
 export const listingAsk = ({
   text = "",
   kind,
+  order,
   after,
 }: z.infer<typeof listingSearchArgs>): ListedAsk => ({
   words: text,
   ...(kind ? { kind } : {}),
+  ...(order ? { order } : {}),
   ...(after ? { after } : {}),
   read: "daily",
 });
 
-export function foundListings({ state, readAt, found, rows, next }: ListedFound, at: number) {
+export function foundListings(
+  { state, readAt, found, rows, next, orders }: ListedFound,
+  at: number,
+  { words, order }: ListedAsk,
+) {
   const fence = { label: LISTINGS_FENCE, value: randomBytes(8).toString("hex"), at };
   return {
     // i18n-exempt: served to the first mate, a model, never shown
     ...(state === "ready" ? {} : { stale: STALE[state] }),
+    ...(order && !orders?.includes(order)
+      ? // i18n-exempt: served to the first mate, a model, never shown
+        {
+          order: `How often each was added is not known here yet, so these are ${words.trim() ? "best match" : "newest"} first.`,
+        }
+      : {}),
     readAt: readAt === null ? null : new Date(readAt).toISOString(),
     total: found.panel + found.runbook,
     ...(next === undefined
@@ -73,7 +87,20 @@ const STALE = {
   unreadable: "This version of the app cannot read the newest list; this is the last reading.",
 } as const;
 
-/** The files' place is the add's own business, which takes an id alone. */
-function row({ folder: _folder, commit: _commit, ...rest }: ListedRow): string {
-  return JSON.stringify(rest);
+/** The files' place is the add's own business, which takes an id alone, and only a window draws the pictures. */
+function row({
+  folder: _folder,
+  commit: _commit,
+  pictures: _pictures,
+  adds,
+  ...rest
+}: ListedRow): string {
+  return JSON.stringify({ ...rest, ...(adds ? { adds: addsOf(adds) } : {}) });
+}
+
+/** A total the registry left out is under ten, which a bare 0 would misstate. */
+function addsOf({ total, month }: ListedAdds) {
+  // i18n-exempt: served to the first mate, a model, never shown
+  if (total === 0) return "fewer than 10";
+  return month > 0 ? { total, last30Days: month } : { total };
 }

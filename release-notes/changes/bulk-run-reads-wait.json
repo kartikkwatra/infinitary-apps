@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "bulk-run-reads-wait",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "One task reading old test runs no longer uses up GitHub's hour",
+      "body": "GitHub allows your account a fixed number of calls an hour, shared by everything you use there. A task that has read more than 100 finished runs or logs in an hour now waits for the next hour once four fifths of the calls other programs can share are used, so your other tasks and your merges keep working. GitLab and Bitbucket projects get the same care.",
+      "noPicture": "The task that waits hears it in its tool answer; no view changes.",
+      "noDocsSite": "No docs site page describes how tasks share a host's calls.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

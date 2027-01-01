@@ -116,6 +116,19 @@ In einem einzeiligen Feld drückst du Enter.
 In einem Kasten mit mehreren Zeilen fügt Enter eine Zeile hinzu, und ⌘Enter (Ctrl+Enter unter Linux und Windows) sendet.
 Wenn ein früher gebautes Panel noch nicht so sendet, bitte deinen ersten Offizier, es zu aktualisieren.
 
+## Deine Crew ein Panel nutzen lassen {#let-your-crew-use-a-panel}
+
+Ein Panel, um das du gebeten hast, kann deinem ersten Offizier, deiner Crew und deinen Automatisierungen einige seiner Aktionen anbieten, zum Beispiel ein Gericht in einen Wochenplan einzutragen.
+Bitte mit deinen eigenen Worten darum, zum Beispiel „Lass die Crew Gerichte in mein Essensplan-Panel eintragen“.
+Sie können nur die Aktionen nutzen, die das Panel anbietet.
+Das Panel nimmt jede Änderung selbst vor und zeigt daher sofort den neuen Stand.
+
+Jede Aktion fragt dich auf einer Karte, bevor sie läuft, bis du für sie **Immer erlauben** wählst.
+Um zu sehen oder zu ändern, was jede darf, öffne **Einstellungen**, dann **Integrationen**, und öffne die Zeile des Panels.
+
+Solange das Panel ausgeschaltet, pausiert oder angehalten ist oder gerade geändert wird, läuft nichts, und dein erster Offizier erfährt den Grund.
+Ein Panel, das du von anderswo hinzugefügt hast, kann keine Aktionen anbieten.
+
 ## Ein Panel aus deinem eigenen Ordner hinzufügen {#add-a-panel-from-your-own-folder}
 
 Du kannst ein Panel hinzufügen, dessen Dateien in einem Ordner auf dem Computer liegen, auf dem dein erster Offizier arbeitet, zum Beispiel eines, das du selbst geschrieben hast.

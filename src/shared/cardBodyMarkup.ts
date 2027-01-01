@@ -1,6 +1,6 @@
 import { withAppParts } from "./appParts";
+import { REVISION_TARGETS_MAX } from "./cardBodyShape";
 import { cardNavigationParts, cardWordParts } from "./cardParts";
-import { REVISION_TARGETS_MAX } from "./cards";
 import { FRAME_LINK_HREF_MAX, splitCardBodyUrls } from "./linkify";
 import { withTradeoffCharts } from "./tradeoffChart";
 import { withWordings } from "./wordingMarks";

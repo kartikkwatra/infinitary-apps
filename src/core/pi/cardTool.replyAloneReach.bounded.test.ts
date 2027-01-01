@@ -71,8 +71,13 @@ const FILES = [
 ];
 /** A first mate decision's two buttons, as a recorded first mate session declared them. */
 const ACTIONS = [
-  { id: "start-check", label: "Start the check", default: true },
-  { id: "wait", label: "Leave it waiting" },
+  {
+    id: "start-check",
+    label: "Start the check",
+    follows: "Its author takes it from here.",
+    default: true,
+  },
+  { id: "wait", label: "Leave it waiting", follows: "Its author takes it from here." },
 ];
 /** The step issue #1353's reporter met: publishing a release only they could publish. */
 const REQUIRED_ACTIONS: RequiredAction[] = [

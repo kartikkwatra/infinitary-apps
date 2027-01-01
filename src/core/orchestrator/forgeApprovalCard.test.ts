@@ -98,7 +98,7 @@ describe("the reader's approval card with an offer row", () => {
     const [link] = all(row, (node) => node.name === "a");
     expect(link?.attribs?.href).toBe(BUILD.issueUrl);
     expect(textOf(link)).toBe("Issue #7");
-    expect(textOf(all(row, hasClass("inf-build-facts"))[0])).toBe("Issue #7 · Reproduce first");
+    expect(textOf(all(row, hasClass("inf-build-facts"))[0])).toBe("Issue #7\u2003Reproduce first");
     expect(all(row, (node) => node.name === "dd").map(textOf)).toEqual([BUILD.goal, BUILD.why]);
     const radios = all(row, (node) => node.attribs?.type === "radio");
     expect(
@@ -139,7 +139,7 @@ describe("the reader's approval card with an offer row", () => {
     ]);
     expect(all(help, (node) => node.name === "dd").map(textOf)).toContain("Files nothing.");
     const [idea] = all(doc, (node) => node.attribs?.["data-inf-build-row"] === IDEA.id);
-    expect(textOf(all(idea, hasClass("inf-build-facts"))[0])).toBe("Issue #7 · Plan first");
+    expect(textOf(all(idea, hasClass("inf-build-facts"))[0])).toBe("Issue #7\u2003Plan first");
     expect(
       all(idea, (node) => node.attribs?.type === "radio").map((radio) => radio.attribs?.value),
     ).toEqual(["start", "later", "welcome", "skip"]);

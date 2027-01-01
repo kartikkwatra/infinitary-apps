@@ -1,6 +1,6 @@
 import type { BrowserInvite, BrowsersView } from "@shared/browsers";
 import { expect, test } from "vitest";
-import { CODE, invite, NAME, openedBrowsers, view } from "./browsersTab";
+import { CODE, invite, linkShown, NAME, openedBrowsers, view } from "./browsersTab";
 import { shown, unansweredOf } from "./devicesTab";
 
 /**
@@ -44,16 +44,12 @@ test("a certificate that comes while the first link is open replaces it with one
   });
 
   devices.querySelector<HTMLElement>('[data-device-add="browser"]')?.click();
-  const panel = await shown("[data-browser-panel]");
-  const links = () =>
-    [...panel.querySelectorAll("[data-browser-link]")].map((each) => each.textContent);
-  await expect.poll(links).toEqual([`http://localhost:47624/pair#${CODE}`]);
+  await shown('[data-browser-panel="agree"]');
+  const links = () => linkShown().links;
 
   certificate = true;
   say();
-  await expect
-    .poll(links)
-    .toEqual([`http://localhost:47624/pair#${NEW_CODE}`, `https://${NAME}:47624/pair#${NEW_CODE}`]);
+  await expect.poll(links).toEqual([`https://${NAME}:47624/pair#${NEW_CODE}`]);
   await expect.poll(() => stopped).toEqual([made[0]]);
   expect(made).toHaveLength(2);
   expect(unansweredOf(bridge)).toEqual([]);

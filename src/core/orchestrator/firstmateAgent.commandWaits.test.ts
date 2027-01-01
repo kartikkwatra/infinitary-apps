@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { heldTools } from "../../../tests/helpers/fakeSession";
 import { fakeClockEachTest, setup, tick, toolsOf } from "../../../tests/helpers/firstmateHarness";
 import { turnTimeoutErrorMessage } from "../session/bounds";
 import { COMMAND_WAIT_MS } from "../session/stillRunning";
-import { inboxBackoffMs } from "../storage/inboxStore";
+import { inboxBackoffMs } from "../storage/laneHolds";
 import { ANSWER_MISSING_OPENING } from "./captainWakes";
 import { FIRSTMATE_FAILURE_CARD_ID } from "./hostCards";
 import { FIRSTMATE_TURN_TIMEOUT_MS } from "./seat";
@@ -41,7 +42,7 @@ function withSlowStart(options: Parameters<typeof setup>[0] = {}) {
     return started;
   });
   const run = (params: Record<string, unknown> = START, signal?: AbortSignal) => {
-    const tool = f.specs[0]?.tools.find(({ name }) => name === "app_change");
+    const tool = heldTools(f.specs[0]).find(({ name }) => name === "app_change");
     if (!tool) throw new Error("Missing app_change");
     return tool.run(params, signal);
   };

@@ -1,15 +1,28 @@
-Infinitary para Android te mantiene en contacto con Infinitary en tu computadora, donde un primer oficial y una tripulación de agentes de IA trabajan en tus proyectos con tus propias suscripciones de modelos.
+Infinitary es tu propio estudio de IA. Un primer oficial recibe lo que pides, lo planifica y entrega cada parte a una tripulación de agentes de IA. Trabajan en paralelo en tu propia computadora. Lo que te necesita vuelve como una tarjeta.
 
-Desde tu teléfono puedes:
-- Responder las tarjetas que te presenta tu primer oficial: una elección, un plan para aprobar, un cambio para fusionar.
-- Enviar mensajes y fotos a tu primer oficial, e iniciar, continuar, dirigir o detener tareas.
-- Ver cada tarea y lo que hace cada tripulante, y seguir la actividad de tu computadora en el momento.
-- Guardar varias computadoras, como una en casa y otra en el trabajo, y cambiar entre ellas.
+Esta app lleva esa tripulación a tu teléfono.
 
-Consulta qué está pendiente desde el widget de la pantalla de inicio. Mantén pulsado el icono de la app para enviar un mensaje, consultar lo pendiente o abrir una tarjeta. En tabletas y dispositivos plegables, puedes ver las tareas junto a Inicio si hay espacio. En los plegables compatibles, la vista puede dividirse por el pliegue.
+Responde tarjetas, no chats
+Cada tarjeta pide una sola decisión y la dibuja: un plan por aprobar, opciones para comparar o un cambio terminado con sus riesgos y evidencias. Responde con un toque o con tus propias palabras.
 
-Tu trabajo sigue siendo tuyo. Tus mensajes y respuestas van solo a tu propia computadora, mediante una conexión cifrada que solo confía en la clave de tu computadora. Para que las tarjetas de tu computadora te lleguen con la app cerrada, el teléfono también se registra en el relé de notificaciones de Infinitary, que reenvía tarjetas selladas que no puede leer. No envía nada a proveedores de IA, no necesita cuenta y no muestra anuncios.
+Empieza a trabajar desde donde estés
+Dile a tu primer oficial lo que quieres y añade fotos si ayudan. Inicia, continúa, orienta o detén cualquier tarea y mira lo que hace cada tripulante.
 
-Para empezar: instala Infinitary en tu computadora Mac, Windows o Linux desde getinfinitary.com, abre Configuración, Dispositivos, Un teléfono, y escanea el código con esta app.
+Deja las tareas rutinarias
+Tu primer oficial puede repetir un trabajo según un horario y traerte el resultado en una tarjeta.
+
+Tenlo a la vista
+Un widget en la pantalla de inicio muestra lo que espera y quién está trabajando. Los paneles que creaste en tu computadora te acompañan. Las tabletas y los plegables muestran las tareas y el inicio lado a lado.
+
+Tus computadoras, tus suscripciones
+La tripulación trabaja en tus propias computadoras Mac, Windows o Linux, con las suscripciones de IA que ya tienes. Conecta varias computadoras y cambia entre ellas.
+
+Tu trabajo sigue siendo tuyo
+Tus mensajes y respuestas van solo a tu propia computadora, mediante una conexión cifrada que solo confía en la clave de tu computadora. Para que las tarjetas de tu computadora te lleguen con la app cerrada, el teléfono también se registra en el relé de notificaciones de Infinitary, que reenvía tarjetas selladas que no puede leer. No envía nada a proveedores de IA, no necesita cuenta y no muestra anuncios. El código de la app es abierto.
+
+Algunas tarjetas pueden usar tu cámara o tu micrófono mientras están abiertas, como un pequeño juego que sigue tus movimientos. Tú lo permites en la tarjeta cada vez, la app lo muestra mientras está activo, y nada de lo que la tarjeta ve u oye se envía hasta que presionas algo en ella.
+
+Para empezar
+Instala Infinitary en tu computadora Mac, Windows o Linux desde getinfinitary.com, abre Configuración, Dispositivos, Un teléfono, y escanea el código con esta app.
 
 ¿Aún no tienes computadora? Toca Ver un ejemplo para probar la app con trabajo inventado.

@@ -31,7 +31,7 @@ const held = vi.hoisted(() => ({
   /** Syncs of the place's file, held until a step ends or fails them. */
   place: [] as unknown[],
   synced: undefined as string | undefined,
-  /** File calls under way other than those, and events being taken. */
+  /** File calls under way other than those, reads of kept answers, and events being taken. */
   running: 0,
 }));
 
@@ -147,6 +147,13 @@ async function run(tasks: TaskService, choose: (could: readonly Step[]) => Step)
         () => {},
         tasks.placement.stayOf(TASK).stay,
       );
+      // Its kept answers are read on another thread, whose file calls the count above cannot see.
+      if (placed.ledgerRead) {
+        held.running += 1;
+        void placed.ledgerRead.finally(() => {
+          held.running -= 1;
+        });
+      }
       placed.session ??= {
         letGo: false,
         // A turn of the event loop, as an event's own writes take: a place can then be asked

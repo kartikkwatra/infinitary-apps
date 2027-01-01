@@ -9,6 +9,7 @@ import {
   EnvironmentError,
   type EnvironmentSpec,
   type Failure,
+  type Platform,
   PROTOCOL_VERSION,
   providerFailed,
   refused,
@@ -21,11 +22,15 @@ import type { Found, Mount, NewContainer, Runtime, RuntimeHost } from "./runtime
 
 export const DRIVER_VERSION = "0.1.0";
 
-const OWNER = "workenv.owner";
+export const OWNER = "workenv.owner";
 const FACTS = "workenv.facts";
 /** The size of an environment whose spec names none, or the runtime's own where it has less. */
 export const DEFAULT_CPUS = 2;
 export const DEFAULT_MEMORY_MIB = 4096;
+const CONTAINER_SIZE = {
+  usual: { cpus: DEFAULT_CPUS, memoryMiB: DEFAULT_MEMORY_MIB },
+  least: { cpus: 0, memoryMiB: 0 },
+};
 const REMOVAL_PAUSE_MS = 100;
 const REMOVAL_LOOKS = 100;
 
@@ -123,6 +128,9 @@ export class ContainerDriver {
         await this.destroy(id, owner);
         return {};
       },
+      "environment/start": ({ id, owner }) => this.start(id, owner),
+      "environment/pause": ({ id, owner }) => this.pause(id, owner),
+      "environment/resume": ({ id, owner }) => this.resume(id, owner),
       "lease/renew": ({ id, owner }) => this.renew(id, owner),
     };
   }
@@ -135,7 +143,8 @@ export class ContainerDriver {
     return {
       protocolVersion: PROTOCOL_VERSION,
       driver: { name: this.#runtime.name, version: DRIVER_VERSION },
-      platforms: [{ os: "linux", arch: host.arch }],
+      provider: null,
+      platforms: (host.systems ?? ["linux"]).map((os) => ({ os, arch: host.arch })),
       isolation: this.#runtime.isolation,
       capabilities: {
         base: ["image"],
@@ -147,18 +156,24 @@ export class ContainerDriver {
         paid: false,
         setup: true,
         disk: false,
-        methods: ["lease/renew"],
+        methods: ["environment/start", "lease/renew"],
+        ...host.capabilities,
       },
     };
   }
 
   /** The size the environment gets: what was asked or more, and never more than the runtime can hold it to. */
-  #size(spec: EnvironmentSpec, host: RuntimeHost): Environment["size"] {
+  #size(spec: EnvironmentSpec, host: RuntimeHost, os: Platform["os"]): Environment["size"] {
     if (!host.limitsCpus) throw refused("resources.cpus", "this runtime cannot limit processors");
     if (!host.limitsMemory)
       throw refused("resources.memoryMiB", "this runtime cannot limit memory");
-    const { cpus = Math.min(DEFAULT_CPUS, host.cpus) } = spec.resources ?? {};
-    const { memoryMiB = Math.min(DEFAULT_MEMORY_MIB, host.memoryMiB) } = spec.resources ?? {};
+    const { usual, least } = this.#runtime.sizeOf?.(os) ?? CONTAINER_SIZE;
+    const asked = spec.resources ?? {};
+    const cpus = Math.max(asked.cpus ?? Math.min(usual.cpus, host.cpus), least.cpus);
+    const memoryMiB = Math.max(
+      asked.memoryMiB ?? Math.min(usual.memoryMiB, host.memoryMiB),
+      least.memoryMiB,
+    );
     if (cpus > host.cpus) throw refused("resources.cpus", `the runtime has ${host.cpus}`);
     if (memoryMiB > host.memoryMiB) {
       throw refused("resources.memoryMiB", `the runtime has ${host.memoryMiB}`);
@@ -179,7 +194,8 @@ export class ContainerDriver {
   async #create(id: string, spec: EnvironmentSpec): Promise<Environment> {
     const host = await this.#runtime.host();
     refuseUnsupported(spec, this.#facts(host));
-    const size = this.#size(spec, host);
+    const os = spec.platform?.os ?? host.systems?.[0] ?? "linux";
+    const size = this.#size(spec, host, os);
     const want = asked(spec);
     const shares = sharesOf(spec);
     for (const share of shares) await refuseUnshareable(share);
@@ -187,7 +203,7 @@ export class ContainerDriver {
       id,
       owner: spec.labels.owner,
       specDigest: specDigest(spec),
-      platform: { os: "linux", arch: host.arch },
+      platform: { os, arch: host.arch },
       isolation: this.#runtime.isolation,
       size,
       egress: want.egress,
@@ -198,7 +214,8 @@ export class ContainerDriver {
     };
     const container: NewContainer = {
       name: nameOf(id),
-      image: spec.base.image as string,
+      image: (spec.base.image ?? spec.base.vmImage) as string,
+      os,
       arch: host.arch,
       ...size,
       network: want.egress === "none" ? "none" : "open",
@@ -240,7 +257,7 @@ export class ContainerDriver {
     let found = await this.#runtime.inspect(container.name);
     if (!found) {
       if (made) {
-        throw providerFailed("the container was removed outside this driver", false);
+        throw providerFailed("it was removed outside this driver", false);
       }
       const failed = await this.#runtime.create(container).then(
         () => undefined,
@@ -248,11 +265,11 @@ export class ContainerDriver {
       );
       // Two creates can race for the name. The loser finds the winner's container.
       found = await this.#runtime.inspect(container.name);
-      if (!found) throw failed ?? providerFailed("the container is gone", true);
+      if (!found) throw failed ?? providerFailed("the environment is gone", true);
     }
     const theirs = factsOf(found);
     if (theirs?.id !== id || theirs.owner !== facts.owner) {
-      throw refused("id", "a container with this environment's name belongs to someone else");
+      throw refused("id", "another one with this environment's name belongs to someone else");
     }
     if (theirs.specDigest !== facts.specDigest) throw refused("id", "this id has a different spec");
     await this.#ledger.mark(id, "made");
@@ -285,8 +302,7 @@ export class ContainerDriver {
     if (failed !== undefined) throw new EnvironmentError(JSON.parse(failed));
     if ((await this.#ledger.marked(id, "ready")) !== undefined) return;
 
-    const first = await this.#runtime.run(handle, FIRST_COMMAND, [workspace.path]);
-    if (first.code !== 0) throw providerFailed(`the first command: ${first.stderr.trim()}`, true);
+    await this.#firstCommand(handle, workspace.path);
     const written = [];
     for (const share of shares) written.push(await this.#seeShared(handle, share));
     if (written.includes("another user")) {
@@ -294,6 +310,12 @@ export class ContainerDriver {
     }
     if (spec.setup?.length) await this.#setup(id, handle, workspace.path, spec.setup);
     await this.#ledger.mark(id, "ready");
+  }
+
+  async #firstCommand(handle: string, path: string): Promise<void> {
+    if (this.#runtime.prepare) return this.#runtime.prepare(handle, path);
+    const { code, stderr } = await this.#runtime.run(handle, FIRST_COMMAND, [path]);
+    if (code !== 0) throw providerFailed(`the first command: ${stderr.trim()}`, true);
   }
 
   /**
@@ -356,6 +378,7 @@ export class ContainerDriver {
     const ready = (await this.#ledger.marked(facts.id, "ready")) !== undefined;
     let state: Environment["state"] = "creating";
     if (failed !== undefined) state = "failed";
+    else if (found.paused) state = "paused";
     else if (started && !found.running) state = "stopped";
     else if (ready) state = "ready";
     const leaseEndsAt = leaseSeconds && (await this.#ledger.leaseEnd(facts.id));
@@ -425,12 +448,75 @@ export class ContainerDriver {
     }
   }
 
-  async renew(id: string, owner: string): Promise<Environment> {
+  /** Starts a stopped environment again with everything in it, and its lease anew. A running one is left as it is. */
+  async start(id: string, owner: string): Promise<Environment> {
     await this.#refuseDestroyed(id);
+    const { found, facts } = await this.#owned(id, owner);
+    if (found.running) return this.get(id);
+    if (found.paused) throw refused("id", "this environment is paused");
+    await this.#refuseUnready(id);
+    if (facts.leaseSeconds) await this.#ledger.setLeaseEnd(id, after(facts.leaseSeconds));
+    return this.#changed(id, async () => {
+      await this.#runtime.start(found.handle);
+      // A runtime can write the hosts file anew at each start.
+      await this.#firstCommand(found.handle, facts.workspace.path);
+    });
+  }
+
+  async #refuseUnready(id: string): Promise<void> {
+    if ((await this.#ledger.marked(id, "ready")) === undefined) {
+      throw refused("id", "this environment was never ready");
+    }
+  }
+
+  /** Stops every program inside where it is and keeps them, with its memory. A paused one is left as it is. */
+  async pause(id: string, owner: string): Promise<Environment> {
+    const { found } = await this.#pausable(id, owner, "environment/pause");
+    if (found.paused) return this.get(id);
+    if (!found.running) throw refused("id", "this environment has stopped");
+    await this.#refuseUnready(id);
+    return this.#changed(id, () => this.#runtime.pause?.(found.handle));
+  }
+
+  /** Lets a paused environment's programs go on where they were. A running one is left as it is. */
+  async resume(id: string, owner: string): Promise<Environment> {
+    const { found, facts } = await this.#pausable(id, owner, "environment/resume");
+    if (found.running) return this.get(id);
+    if (!found.paused) throw refused("id", "this environment has stopped");
+    return this.#changed(id, async () => {
+      await this.#runtime.resume?.(found.handle);
+      await this.#firstCommand(found.handle, facts.workspace.path);
+    });
+  }
+
+  async #pausable(id: string, owner: string, method: string) {
+    const { capabilities } = this.#facts(await this.#runtime.host());
+    if (!capabilities.methods.includes(method)) throw refused("method", `no method ${method}`);
+    await this.#refuseDestroyed(id);
+    return this.#owned(id, owner);
+  }
+
+  async #changed(id: string, change: () => Promise<void> | undefined): Promise<Environment> {
+    try {
+      await change();
+    } catch (error) {
+      await this.#refuseDestroyed(id);
+      throw error;
+    }
+    return this.get(id);
+  }
+
+  async #owned(id: string, owner: string): Promise<{ found: Found; facts: Facts }> {
     const found = await this.#runtime.inspect(nameOf(id));
     const facts = found && factsOf(found);
     if (!facts) throw refused("id", "no such environment");
     if (facts.owner !== owner) throw refused("owner", "this environment has another owner");
+    return { found, facts };
+  }
+
+  async renew(id: string, owner: string): Promise<Environment> {
+    await this.#refuseDestroyed(id);
+    const { found, facts } = await this.#owned(id, owner);
     if (!facts.leaseSeconds) throw refused("id", "this environment has no lease");
     const end = after(facts.leaseSeconds);
     const { code } = await this.#runtime.run(found.handle, "kill -USR1 1");

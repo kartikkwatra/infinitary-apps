@@ -92,7 +92,7 @@
   "panelCommandRecording": "Un enregistrement est en cours",
   "panelCouldNotOpen": "Ce panneau n’a pas pu être ouvert. {failure}",
   "panelExpand": "Déplier {title}",
-  "panelExpandFolded": "Déplier {title} · replié faute de place",
+  "panelExpandFolded": "Déplier {title}, replié faute de place",
   "panelFailingAsk": "Demander au second",
   "panelFailingAsked": "Demandé",
   "panelFailingClears": "Il réessaie tout seul, et ceci disparaît à la première lecture qui fonctionne.",

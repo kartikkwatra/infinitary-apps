@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { CrewmateBrowser, TaskBrowsers } from "../../src/core/browser/taskBrowsers";
+import { importMetaOf } from "../helpers/cjsBundle";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
 import { closeSite } from "./taskBrowser";
@@ -44,6 +45,7 @@ test("a file the task's browser downloads lands in the task's evidence folder, a
     bundle: true,
     platform: "node",
     format: "cjs",
+    define: importMetaOf(bundle),
     external: ["electron"],
     tsconfig: "tsconfig.node.json",
     outfile: bundle,

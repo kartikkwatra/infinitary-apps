@@ -3,6 +3,8 @@
 Two jobs of a publishing release in `release.yml` ask for the `release_publish` kind of `MAC_QUEUES`:
 `update`,
 its published-alpha update check,
+whose second try in an alpha asks for the same queue (`docs/alpha.md`,
+"Failed alpha checks"),
 and `publish`,
 its final copy check.
 Each then asks for `release_light`,
@@ -17,7 +19,10 @@ when the Mac mini's free disk runs low,
 whatever used it,
 the placement service stops the job running there.
 GitHub then reports only that the runner lost communication,
-and the whole release fails without the check having judged the app.
+without the check having judged the app.
+A final copy check that ends so fails the whole release.
+An update check that ends so runs once more in an alpha,
+which fails the alpha when it ends so again.
 
 The final copy check downloads every published copy,
 so the queue starts a job only on a Mac with the disk those copies fill free.

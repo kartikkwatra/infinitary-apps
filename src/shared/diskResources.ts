@@ -101,3 +101,40 @@ export const diskObservationSchema = z.object({
   disk: diskResourcesSchema,
 });
 export type DiskObservation = z.infer<typeof diskObservationSchema>;
+
+/** Which volumes of one sampler lifetime to measure; another lifetime numbers its volumes anew. */
+export const diskTasksRequestSchema = z.object({
+  epoch: z.uuid(),
+  volumes: z.array(z.number().int().positive()).min(1).max(8),
+});
+export type DiskTasksRequest = z.infer<typeof diskTasksRequestSchema>;
+
+/**
+ * How far a volume's reading tells a file's own bytes from shared ones: `unshared` leaves out
+ * blocks a clone shares, `allocated` cannot tell a clone's, and `logical` is file length alone.
+ * No basis counts a file with a hard link outside the folder.
+ */
+const ownBasis = z.enum(["unshared", "allocated", "logical"]);
+export type DiskOwnBasis = z.infer<typeof ownBasis>;
+
+/** The open tasks whose own files hold the most of one volume, largest first. */
+export const diskTaskSpaceSchema = z.object({
+  volumeId: z.number().int().positive(),
+  basis: ownBasis,
+  /** Tasks with a folder the time limit or an unreadable folder left unmeasured. */
+  unmeasuredTasks: z.number().int().nonnegative(),
+  tasks: z
+    .array(
+      z.object({
+        taskId,
+        ownBytes: bytes,
+        folders: z
+          .array(z.object({ root: root.exclude(["task"]), ownBytes: bytes }))
+          .min(1)
+          .max(3),
+      }),
+    )
+    .max(5),
+});
+export type DiskTaskSpace = z.infer<typeof diskTaskSpaceSchema>;
+export const diskTasksSchema = z.array(diskTaskSpaceSchema).max(8);

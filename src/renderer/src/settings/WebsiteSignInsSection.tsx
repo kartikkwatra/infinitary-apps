@@ -2,19 +2,19 @@ import { formatDate } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { SECRETS_WORDS } from "@shared/secrets";
 import {
-  ASK_EACH_TIME_LABEL,
   AUTOMATIC_SIGN_IN_NOTICE,
   type SavedSignIn,
   type SavedSignInsView,
   SIGN_IN_RULE_LABEL,
-  USE_WITHOUT_ASKING_LABEL,
 } from "@shared/taskBrowser";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useShellStore } from "../app/store";
 import { Button } from "../design";
-import { useFirstMateName, useFirstMatePlace, useHereAs } from "../devices/useFirstMatePlace";
+import { useFirstMateName, useHereAs } from "../devices/useFirstMatePlace";
 import "./secrets.css";
 import { ROW_GAP, SECTION_GAP, SectionLabel, SettingError } from "./settingRows";
+import { rowAt, type SettingDraw } from "./settingSave";
+import { useSettingSave } from "./useSettingSave";
 
 /**
  * The signed-in sites each computer keeps for task browsers
@@ -50,12 +50,41 @@ export const WEBSITE_SIGN_INS_WORDS = {
 /** Where a signed-in site is kept: this Mac, or a computer that runs work by its id. */
 export type SignInPlace = { deviceId?: string };
 
+/** One site's place in the writer, or `EVERY_SITE`'s, on the computer that keeps it. */
+export const placeOf = (site: string, deviceId?: string) => `${deviceId ?? ""}/${site}`;
+
+const drawSites =
+  (
+    { deviceId }: SignInPlace,
+    change: (sites: SavedSignIn[]) => SavedSignIn[],
+  ): SettingDraw<SavedSignInsView | null> =>
+  (view) => {
+    const keptAt = (keeper: string | undefined, sites: SavedSignIn[]) =>
+      keeper === deviceId ? change(sites) : sites;
+    return (
+      view && {
+        ...view,
+        signIns: keptAt(undefined, view.signIns),
+        computers: view.computers?.map((computer) => ({
+          ...computer,
+          signIns: keptAt(computer.deviceId, computer.signIns),
+        })),
+      }
+    );
+  };
+
+/** A change the home answers with its own words when it was not made. */
+const done = async (answer: Promise<{ ok: true } | { ok: false; text: string }>) => {
+  const made = await answer;
+  if (!made.ok) throw new Error(made.text);
+};
+
 function SignInList({
   label,
   signIns,
   empty,
   now,
-  busy,
+  errorOf,
   onRemove,
   onAutomatic,
 }: {
@@ -63,7 +92,7 @@ function SignInList({
   signIns: readonly SavedSignIn[];
   empty: string;
   now: number;
-  busy: (site: string) => boolean;
+  errorOf: (site: string) => string | undefined;
   onRemove: (site: string) => void;
   onAutomatic?: (signIn: SavedSignIn, automatic: boolean) => void;
 }) {
@@ -88,7 +117,7 @@ function SignInList({
               {savedWhen(signIn.savedAt, now)}
             </span>
           );
-          const rule = signIn.automatic ? USE_WITHOUT_ASKING_LABEL : ASK_EACH_TIME_LABEL;
+          const rule = signIn.automatic ? m.cardBrowserRuleAutomatic() : m.cardBrowserRuleAsk();
           const controls = (
             <>
               {onAutomatic && (
@@ -106,7 +135,7 @@ function SignInList({
                   <select
                     data-website-sign-in-rule=""
                     value={signIn.automatic ? "automatic" : "ask"}
-                    disabled={!signIn.id || busy(signIn.site)}
+                    disabled={!signIn.id}
                     onChange={(event) => onAutomatic(signIn, event.target.value === "automatic")}
                     style={{
                       font: "inherit",
@@ -117,17 +146,12 @@ function SignInList({
                       padding: "var(--space-1) var(--space-2)",
                     }}
                   >
-                    <option value="ask">{ASK_EACH_TIME_LABEL}</option>
-                    <option value="automatic">{USE_WITHOUT_ASKING_LABEL}</option>
+                    <option value="ask">{m.cardBrowserRuleAsk()}</option>
+                    <option value="automatic">{m.cardBrowserRuleAutomatic()}</option>
                   </select>
                 </label>
               )}
-              <Button
-                variant="secondary"
-                size="sm"
-                pending={busy(signIn.site)}
-                onClick={() => onRemove(signIn.site)}
-              >
+              <Button variant="secondary" size="sm" onClick={() => onRemove(signIn.site)}>
                 {m.settingsWebsiteSignInsRemove()}
               </Button>
             </>
@@ -144,6 +168,11 @@ function SignInList({
                 </summary>
                 <div className="fm-site-controls fm-settings-list-body">{controls}</div>
               </details>
+              {errorOf(signIn.site) && (
+                <div style={{ padding: "0 var(--space-4) var(--space-3)" }}>
+                  <SettingError error={errorOf(signIn.site)} surface="website-sign-in" />
+                </div>
+              )}
             </li>
           );
         })
@@ -152,7 +181,7 @@ function SignInList({
   );
 }
 
-/** The busy mark of a computer's Remove all, beside the sites a Remove or rule marks. */
+/** A computer's Remove all, as a place beside its sites. */
 const EVERY_SITE = "*";
 
 /**
@@ -162,10 +191,12 @@ const EVERY_SITE = "*";
 function RemoveAll({
   computer,
   busy,
+  error,
   onRemoveAll,
 }: {
   computer: string;
   busy: boolean;
+  error: string | undefined;
   onRemoveAll: () => void;
 }) {
   return (
@@ -174,6 +205,7 @@ function RemoveAll({
       style={{
         display: "flex",
         alignItems: "center",
+        flexWrap: "wrap",
         gap: "var(--space-3)",
         marginTop: "var(--space-2)",
       }}
@@ -184,6 +216,11 @@ function RemoveAll({
       <Button variant="secondary" size="sm" pending={busy} onClick={onRemoveAll}>
         {m.settingsWebsiteSignInsRemoveAll()}
       </Button>
+      {error && (
+        <div style={{ flexBasis: "100%" }}>
+          <SettingError error={error} surface="website-sign-ins" />
+        </div>
+      )}
     </div>
   );
 }
@@ -191,17 +228,18 @@ function RemoveAll({
 export function WebsiteSignInsSectionView({
   view,
   now,
-  removing,
-  error,
+  working,
+  errors,
   onRemove,
   onAutomatic,
   onRemoveAll,
 }: {
   view: SavedSignInsView | null;
   now: number;
-  /** The site whose Remove or rule is on its way, and the computer that keeps it. */
-  removing: (SignInPlace & { site: string }) | null;
-  error: string | null;
+  /** The places (`placeOf`) of the changes under way that the list does not show. */
+  working?: readonly string[] | undefined;
+  /** Why a change was not made, by its place. */
+  errors?: Readonly<Record<string, string>> | undefined;
   onRemove: (site: string, place: SignInPlace) => void;
   onAutomatic?: (signIn: SavedSignIn, automatic: boolean, place: SignInPlace) => void;
   /** Remove all on one computer: it signs out of every site, listed or not. */
@@ -212,10 +250,9 @@ export function WebsiteSignInsSectionView({
   const thisComputer = firstMateName ?? m.placeThisComputer();
   if (!view?.available) return null;
   const computers = view.computers ?? [];
-  const busy =
-    (deviceId?: string) =>
-    (site: string): boolean =>
-      removing?.site === site && removing.deviceId === deviceId;
+  const errorOf = (deviceId?: string) => (site: string) => errors?.[placeOf(site, deviceId)];
+  const removingAll = (deviceId?: string) =>
+    working?.includes(placeOf(EVERY_SITE, deviceId)) ?? false;
   const any = view.signIns.length > 0 || computers.some((one) => one.signIns.length > 0);
   const label = SECRETS_WORDS.signedInSites;
   const heading = (words: string) => (
@@ -254,7 +291,7 @@ export function WebsiteSignInsSectionView({
         signIns={view.signIns}
         empty={WEBSITE_SIGN_INS_WORDS.empty}
         now={now}
-        busy={busy()}
+        errorOf={errorOf()}
         onRemove={(site) => onRemove(site, {})}
         {...(onAutomatic
           ? { onAutomatic: (signIn, automatic) => onAutomatic(signIn, automatic, {}) }
@@ -263,7 +300,8 @@ export function WebsiteSignInsSectionView({
       {onRemoveAll && (
         <RemoveAll
           computer={thisComputer}
-          busy={busy()(EVERY_SITE)}
+          busy={removingAll()}
+          error={errorOf()(EVERY_SITE)}
           onRemoveAll={() => onRemoveAll({})}
         />
       )}
@@ -279,7 +317,7 @@ export function WebsiteSignInsSectionView({
                 : WEBSITE_SIGN_INS_WORDS.empty
             }
             now={now}
-            busy={busy(computer.deviceId)}
+            errorOf={errorOf(computer.deviceId)}
             onRemove={(site) => onRemove(site, { deviceId: computer.deviceId })}
             {...(onAutomatic && !computer.browserDisabled
               ? {
@@ -291,7 +329,8 @@ export function WebsiteSignInsSectionView({
           {onRemoveAll && (
             <RemoveAll
               computer={computer.name}
-              busy={busy(computer.deviceId)(EVERY_SITE)}
+              busy={removingAll(computer.deviceId)}
+              error={errorOf(computer.deviceId)(EVERY_SITE)}
               onRemoveAll={() => onRemoveAll({ deviceId: computer.deviceId })}
             />
           )}
@@ -302,81 +341,65 @@ export function WebsiteSignInsSectionView({
           {here(AUTOMATIC_SIGN_IN_NOTICE)}
         </p>
       )}
-      <SettingError error={error} surface="website-sign-ins" />
     </div>
   );
 }
 
 export function WebsiteSignInsSection() {
-  const place = useFirstMatePlace();
   const disabled = useShellStore((s) => s.browserDisabled);
-  const [view, setView] = useState<SavedSignInsView | null>(null);
-  const [removing, setRemoving] = useState<(SignInPlace & { site: string }) | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    const next = await window.infinitary.browser.signIns().catch(() => null);
-    setView(next);
-  }, []);
+  const { value, errors, working, refresh, send } = useSettingSave<SavedSignInsView | null>(() =>
+    window.infinitary.browser.signIns(),
+  );
   useEffect(() => {
-    void load();
-    return window.infinitary.policy?.onWorkerChange?.(() => void load());
-  }, [load]);
-  const remove = async (site: string, where: SignInPlace) => {
-    setRemoving({ site, ...where });
-    setError(null);
-    try {
-      const result = await window.infinitary.browser.removeSignIn(site, where.deviceId);
-      if (!result.ok) setError(result.text);
-    } catch {
-      setError(m.settingsWebsiteSignInsRemoveFailed({ place: place.This }));
-    } finally {
-      setRemoving(null);
-      await load();
-    }
-  };
-  const removeAll = async (where: SignInPlace) => {
-    setRemoving({ site: EVERY_SITE, ...where });
-    setError(null);
-    try {
-      const result = await window.infinitary.browser.removeAllSignIns(where.deviceId);
-      if (!result.ok) setError(result.text);
-    } catch {
-      setError(m.settingsWebsiteSignInsRemoveAllFailed({ place: place.This }));
-    } finally {
-      setRemoving(null);
-      await load();
-    }
-  };
-  const automatic = async (signIn: SavedSignIn, allowed: boolean, where: SignInPlace) => {
-    if (!signIn.id) return;
-    setRemoving({ site: signIn.site, ...where });
-    setError(null);
-    try {
-      const result = await window.infinitary.browser.allowAutomaticSignIn(
-        signIn.site,
-        signIn.id,
-        allowed,
-        where.deviceId,
-      );
-      if (!result.ok) setError(result.text);
-    } catch {
-      setError(m.settingsWebsiteSignInsAutomaticFailed({ place: place.This }));
-    } finally {
-      setRemoving(null);
-      await load();
-    }
-  };
+    void refresh();
+    return window.infinitary.policy?.onWorkerChange?.(() => void refresh());
+  }, [refresh]);
   return (
     <WebsiteSignInsSectionView
-      view={view}
+      view={value}
       now={Date.now()}
-      removing={removing}
-      error={error}
-      onRemove={(site, where) => void remove(site, where)}
+      working={working}
+      errors={errors}
+      onRemove={(site, where) =>
+        void send(
+          () => done(window.infinitary.browser.removeSignIn(site, where.deviceId)),
+          drawSites(where, (sites) => sites.filter((one) => one.site !== site)),
+          rowAt(placeOf(site, where.deviceId), "remove"),
+        )
+      }
       {...(!disabled
-        ? { onAutomatic: (signIn, allowed, where) => void automatic(signIn, allowed, where) }
+        ? {
+            onAutomatic: (signIn, automatic, where) => {
+              const { site, id } = signIn;
+              if (!id) return;
+              void send(
+                () =>
+                  done(
+                    window.infinitary.browser.allowAutomaticSignIn(
+                      site,
+                      id,
+                      automatic,
+                      where.deviceId,
+                    ),
+                  ),
+                drawSites(where, (sites) =>
+                  sites.map((one) =>
+                    one.site === site ? { ...one, automatic: automatic || undefined } : one,
+                  ),
+                ),
+                rowAt(placeOf(site, where.deviceId), "automatic"),
+              );
+            },
+          }
         : {})}
-      onRemoveAll={(where) => void removeAll(where)}
+      // It signs out of sites the list does not hold too, so the button says it is working.
+      onRemoveAll={(where) =>
+        void send(
+          () => done(window.infinitary.browser.removeAllSignIns(where.deviceId)),
+          undefined,
+          placeOf(EVERY_SITE, where.deviceId),
+        )
+      }
     />
   );
 }

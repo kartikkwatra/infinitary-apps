@@ -12,6 +12,8 @@ import { z } from "zod";
 export const listingStateSchema = z.object({
   /** The newest version listed after the one added. */
   newer: z.string().optional(),
+  /** What its author says that version brings, once read (`ListingNotes`). */
+  newerNote: z.string().optional(),
   /** The last version Activity named, which an older answer of the list does not forget. */
   told: z.string().optional(),
   withdrawn: z.enum(LISTING_WITHDRAWN_REASONS).optional(),
@@ -31,14 +33,23 @@ export function afterRead(
 ): ListingState {
   // Another repository under the same id is another listing, which says nothing of this one.
   if (!listing || listing.repositoryId !== added.repositoryId)
-    return { ...state, newer: undefined };
+    return { ...state, newer: undefined, newerNote: undefined };
   const reason = listing.withdrawn?.reason;
   if (reason === "harmful")
-    return { ...state, newer: undefined, withdrawn: reason, halt: state.halt ?? "stopped" };
+    return {
+      ...state,
+      newer: undefined,
+      newerNote: undefined,
+      withdrawn: reason,
+      halt: state.halt ?? "stopped",
+    };
   const { halt, asked, ...rest } = state;
+  const newer = reason ? undefined : newerListed(listing, added.version);
   return {
     ...rest,
-    newer: reason ? undefined : newerListed(listing, added.version),
+    newer,
+    // One version's note says nothing of the next.
+    newerNote: newer === state.newer ? state.newerNote : undefined,
     withdrawn: reason,
     // A stop outlives its mark; a restart does not, so a later harmful mark stops the item again.
     ...(halt === "stopped" ? { halt, asked } : {}),

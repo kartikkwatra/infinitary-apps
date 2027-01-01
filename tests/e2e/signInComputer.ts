@@ -17,12 +17,12 @@ import { deviceSetupTitle } from "../../src/shared/deviceSetup";
 import { signInPlace } from "../../src/shared/signIns";
 import { scratchDir } from "../helpers/scratchDirs";
 import { showComputerAccounts } from "./deviceFixtures";
+import { turnDownDeviceSetup } from "./deviceSetupCard";
 import { type GitHubStub, seedGitHubSignIn } from "./githubStub";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { type HelperRun, startHelper } from "./helperRun";
 import { builtAppDir, type LaunchedApp, launchApp } from "./launch";
 import * as openCodeGoThere from "./openCodeGoThere";
-import { expectNoCard, shownCard } from "./stack";
 
 /**
  * The home and a computer joined to it that runs work, for the journeys that
@@ -270,9 +270,7 @@ export async function homeAndComputer(
   const setup = deviceSetupTitle(
     signInPlace({ name: "Mac mini", user: BUILDER.name, onThisMac: true }),
   );
-  await expect(shownCard(page, setup)).toBeVisible();
-  await page.getByRole("button", { name: "Not now", exact: true }).click();
-  await expectNoCard(page, setup);
+  await turnDownDeviceSetup(page, setup);
   return { app, page, deviceId: joined.grant.deviceId, dataDir };
 }
 

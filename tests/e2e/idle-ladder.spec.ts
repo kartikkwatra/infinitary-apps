@@ -13,7 +13,7 @@ import { DecisionStore } from "../../src/core/storage/decisionStore";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../../src/core/storage/inboxStore";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
-import { formatDurationShort } from "../../src/shared/quotaSignals";
+import { formatDurationShort } from "../../src/shared/durationWords";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
 import { cardBody } from "./frames";

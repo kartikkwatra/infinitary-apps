@@ -249,10 +249,10 @@ class PhoneHomeGapsScreensTest : PhoneScreenFixture() {
     // INF-17522: in Arabic the record's counts and ages were in Latin digits whatever the region. They are in the digits
     // the phone's own region writes, as on the desktop: Egypt's Arabic ones and the Emirates' Latin ones.
     @Test @Config(qualifiers = "+ar-rEG") fun egyptsRecordCountsAndAgesAreInArabicDigits() =
-        recordDigits("eg", plan = "٦ من ٩", earlier = "عرض الأقدم · ٥", age = "٢٥ د", cards = "٣", folded = "+٢")
+        recordDigits("eg", plan = "٦ من ٩", earlier = "عرض الأقدم\u2003٥", age = "٢٥ د", cards = "٣", folded = "+٢")
 
     @Test @Config(qualifiers = "+ar-rAE") fun theEmiratesRecordCountsAndAgesAreInLatinDigits() =
-        recordDigits("ae", plan = "6 من 9", earlier = "عرض الأقدم · 5", age = "25 د", cards = "3", folded = "+2")
+        recordDigits("ae", plan = "6 من 9", earlier = "عرض الأقدم\u20035", age = "25 د", cards = "3", folded = "+2")
 
     private fun recordDigits(look: String, plan: String, earlier: String, age: String, cards: String, folded: String) {
         val computer = recordComputer()

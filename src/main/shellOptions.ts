@@ -3,6 +3,7 @@ import type { AddressSignIn } from "@core/devices/addressSignIn";
 import type { JoinedHome } from "@core/devices/joinedHome";
 import type { Launcher } from "@core/helper/serviceLifecycle";
 import type { InBackground } from "@core/helper/words";
+import type { WorkForUpdate } from "@core/helper/workForUpdate";
 import type { HomeHandOver } from "@core/homeMove/outgoing";
 import type { HostCapabilities, HostNotifications } from "@core/host";
 import type { Core } from "@core/index";
@@ -70,6 +71,8 @@ export type ShellOptions = {
     packaged: boolean;
     voice: NonNullable<HostCapabilities["voice"]>;
   };
+  /** The words this app's windows hold, which its updates wait for; one of its own when absent. */
+  unsentWords?: import("@core/update/unsentWords").UnsentWords;
   /** This computer's key reminder, once the window's profile has one (`./keyReminders.ts`). */
   keyReminders?: () => WindowKeyReminders | null;
   /**
@@ -86,6 +89,8 @@ export type ShellOptions = {
     }) => Promise<InBackground>;
     /** Where the app that runs now is (`process.execPath`), which the background starts. */
     appPath?: string;
+    /** Ends the work that runs from this app before the app's own update, and starts it again. */
+    forUpdate?: WorkForUpdate;
   };
   /**
    * Starts this Mac's own core. A process starts it at most once.
@@ -171,6 +176,8 @@ export type ShellOptions = {
   ownAuthentication?: ViewBackendOptions["ownAuthentication"];
   /** How a view hears its home's announcement (`ViewBackendOptions.find`). */
   findHome?: (signal?: AbortSignal) => Promise<readonly string[]>;
+  /** The record of this window's slow waits, kept while it shows another computer's first mate. */
+  waits?: ViewBackendOptions["waits"];
   now?: () => number;
   /** Opens a view; tests stand in their own link. */
   view?: Pick<ViewBackendOptions, "link">;

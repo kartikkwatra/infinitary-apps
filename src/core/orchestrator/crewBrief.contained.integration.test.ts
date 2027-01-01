@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { fakeCrewmate, intentOf, setup } from "../../../tests/helpers/crewHarness";
 import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
+import { NO_CLOUD_SANDBOX } from "../../../tests/helpers/noCloudSandbox";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedTask } from "../tasks/seedTask";
 import { git } from "../workspace/git";
@@ -16,9 +17,10 @@ it("puts the saved work a contained task's brief names in the task's own clone",
   const crewmate = fakeCrewmate();
   const { db, repos, supervisor, tasks, workspace } = setup(crewmate, {
     environments: {
-      fact: async (runtime) => ({ runtime, state: "ready" }),
-      open: async ({ runtime }) => ({
-        runtime,
+      ...NO_CLOUD_SANDBOX,
+      refusal: async () => undefined,
+      open: async () => ({
+        name: "Docker",
         enter: "/app/environments/enter/task",
         size: { cpus: 2, memoryMiB: 4096 },
       }),
@@ -43,12 +45,13 @@ it("puts the saved work a contained task's brief names in the task's own clone",
     return { taskId, cwd, branch, repoDir: dir };
   });
 
-  const { taskId } = await supervisor.intake.commission({
+  const { taskId, started } = await supervisor.intake.commission({
     title: "Chart the tides",
     intent: intentOf("chart the tides"),
     repoId: "tides",
     shape: { basis: "gauge" },
   });
+  await started;
   await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
   expect(crewmate.promptCalls[0]).toContain(saved.ref);
   expect(await git(tasks.get(taskId)?.worktreeDir ?? "", ["rev-parse", saved.ref])).toBe(saved.sha);

@@ -1,14 +1,15 @@
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ContainerRuntime, RuntimeFact } from "@shared/runsIn";
+import type { ContainerRuntime, EnvironmentKind, RuntimeFact } from "@shared/runsIn";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { refuseUncontained, runtimeFact } from "./runtimeFacts";
+import { refuseUncontained, runtimeFact, runtimeRefusal } from "./runtimeFacts";
 
 // INF-18976's goal: every computer reports "its runtimes as typed facts", a missing runtime
 // "refuses the start, says what passes", and Antigravity's crewmates are refused "by name".
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -42,14 +43,30 @@ describe("what a container runtime says of itself", () => {
     expect((await runtimeFact("container", asked, installed())).state).toBe("missing");
     expect(asked).not.toHaveBeenCalled();
   });
+
+  // INF-18978's goal: "a Linux or macOS guest on a Mac with Apple silicon".
+  it("holds a virtual machine only on a Mac with Apple silicon that has Tart", async () => {
+    const tart = installed("tart");
+    const answers = async () => ({});
+    const on = (system: NodeJS.Platform, processor: string, path = tart) => {
+      vi.spyOn(process, "platform", "get").mockReturnValue(system);
+      return runtimeFact("tart-macos", answers, path, processor).then(({ state }) => state);
+    };
+    expect(await on("darwin", "arm64")).toBe("ready");
+    expect(await on("darwin", "arm64", installed())).toBe("missing");
+    expect(await on("darwin", "x64")).toBe("unsupported");
+    expect(await on("linux", "arm64")).toBe("unsupported");
+  });
 });
 
 describe("a start whose commands run in a container", () => {
   const facts = (state: RuntimeFact["state"]) => ({
-    fact: async (runtime: ContainerRuntime) => ({ runtime, state }),
+    refusal: async (runtime: EnvironmentKind) =>
+      runtimeRefusal({ runtime: runtime as ContainerRuntime, state }, null),
   });
-  const refusal = (...input: Parameters<typeof refuseUncontained>) =>
-    refuseUncontained(...input).then(
+  type Refuse = Parameters<typeof refuseUncontained>;
+  const refusal = (...input: [Refuse[0], Refuse[1], Refuse[2]]) =>
+    refuseUncontained(...input, "t-1").then(
       () => undefined,
       (error: Error) => error.message,
     );
@@ -65,5 +82,22 @@ describe("a start whose commands run in a container", () => {
     // Another computer answers for its own runtime, but the provider is known here.
     expect(await refusal("docker", "google-antigravity", undefined)).toMatch(/Antigravity/);
     expect(await refusal("docker", "openai-codex", undefined)).toBeUndefined();
+    // Claude's own file tools work in there too (INF-18981), so a guest takes its crewmates.
+    expect(await refusal("tart-linux", "anthropic-claude", facts("ready"))).toBeUndefined();
+    expect(await refusal("tart-linux", "google-antigravity", undefined)).toMatch(/Antigravity/);
+    expect(await refusal("tart-linux", "openai-codex", facts("ready"))).toBeUndefined();
+    expect(await refusal("tart-linux", "openai-codex", facts("missing"))).toMatch(/Tart is not/);
+    expect(await refusal("tart-linux", "openai-codex", facts("unsupported"))).toMatch(/silicon/);
+  });
+
+  // INF-24120's goal: "a Claude crewmate can take a task whose project runs in a cloud sandbox",
+  // and "Antigravity stays refused by name".
+  it("goes to a cloud provider with every model but Antigravity's", async () => {
+    const open = { refusal: async () => undefined };
+    for (const provider of ["openai-codex", "anthropic-claude"])
+      expect(await refusal("cloud", provider, open), provider).toBeUndefined();
+    expect(await refusal("cloud", "google-antigravity", open)).toMatch(
+      /^Antigravity .* cloud sandbox/,
+    );
   });
 });

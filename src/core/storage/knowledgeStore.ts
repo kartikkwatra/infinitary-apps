@@ -8,6 +8,7 @@ import {
 import Database from "better-sqlite3";
 import { type AppDatabase, readDatabaseSnapshot, schemaHistoryKnown } from "./db";
 import { limitLogFile, syncFoldsFully } from "./logFold";
+import { type PathFault, SavedDataCopyError } from "./temporaryFolder";
 
 /**
  * userData/knowledge/knowledge.db (docs/knowledge.md, "Where it is kept"):
@@ -213,6 +214,13 @@ const MIGRATIONS: readonly string[] = [
     PRIMARY KEY (id, revision)
   );
   `,
+  // When the captain gave the words a heard mark cites, which can be long
+  // before the revision was saved: null on an unheard mark and on one saved
+  // before this time was kept.
+  // i18n-exempt: SQL, never shown to a person
+  `
+  ALTER TABLE direction_heard ADD COLUMN heard_at INTEGER;
+  `,
 ];
 
 export const KNOWLEDGE_DB_FILE = "knowledge.db";
@@ -397,11 +405,18 @@ export type SearchHit = { id: string; rank: number };
 
 /** Why this build cannot use the collection; knowledge alone is refused. */
 export class KnowledgeUnavailableError extends Error {
-  constructor(readonly reason: "newer" | "unreadable") {
+  /** `unchecked`: the check could not run, for `fault`, which may be gone at the next try. */
+  constructor(
+    readonly reason: "newer" | "unreadable" | "unchecked",
+    fault?: PathFault,
+  ) {
     super(
       reason === "newer"
         ? "Knowledge was saved by a newer version of the app, so this version leaves it untouched."
-        : "Knowledge could not be read, so this version leaves it untouched.",
+        : fault
+          ? // i18n-exempt: served to the agents, whose text stays English.
+            `Knowledge could not be checked at ${fault.path} (${fault.detail}). It is left untouched and tried again at its next use.`
+          : "Knowledge could not be read, so this version leaves it untouched.",
     );
     this.name = "KnowledgeUnavailableError";
   }
@@ -475,7 +490,9 @@ export class KnowledgeStore {
       let known: boolean;
       try {
         known = readDatabaseSnapshot(path, (db) => schemaHistoryKnown(db, MIGRATIONS.length));
-      } catch {
+      } catch (error) {
+        if (error instanceof SavedDataCopyError)
+          throw new KnowledgeUnavailableError("unchecked", error.fault);
         throw new KnowledgeUnavailableError("unreadable");
       }
       if (!known) throw new KnowledgeUnavailableError("newer");
@@ -518,29 +535,36 @@ export class KnowledgeStore {
   }
 
   /**
-   * The current directions, each with its current revision's heard mark and
-   * the task whose finish retires it, when it names one.
+   * The current directions, each with its current revision's heard mark, when
+   * the marked words were given and the task whose finish retires it, when it
+   * names one.
    */
-  directions(): (DirectionRow & { heard: DirectionMark; until?: KnowledgeDirectionUntil })[] {
+  directions(): (DirectionRow & {
+    heard: DirectionMark;
+    heardAt?: number;
+    until?: KnowledgeDirectionUntil;
+  })[] {
     return this.db
       .prepare(`SELECT d.id, d.scope, d.text, d.origin, d.revision, d.retired,
       d.created_at AS createdAt, d.updated_at AS updatedAt,
-      h.revision AS marked, h.heard AS heard, u.task_id AS untilTask, u.task_key AS untilKey
+      h.revision AS marked, h.heard AS heard, h.heard_at AS heardAt,
+      u.task_id AS untilTask, u.task_key AS untilKey
       FROM directions d LEFT JOIN direction_heard h ON h.id = d.id AND h.revision = d.revision
       LEFT JOIN direction_until u ON u.id = d.id AND u.revision = d.revision
       ORDER BY d.created_at, d.id`)
       .all()
       .map((row) => {
-        const { marked, heard, retired, untilTask, untilKey, ...entry } = row as Omit<
+        const { marked, heard, heardAt, retired, untilTask, untilKey, ...entry } = row as Omit<
           DirectionRow,
           "retired"
         > &
           MarkColumns &
-          UntilColumns & { retired: number };
+          UntilColumns & { retired: number; heardAt: number | null };
         return {
           ...entry,
           retired: Boolean(retired),
           heard: markOf({ marked, heard }),
+          ...(heardAt === null ? {} : { heardAt }),
           ...untilOf({ untilTask, untilKey }),
         };
       });
@@ -579,7 +603,11 @@ export class KnowledgeStore {
     op: DirectionRevision["op"],
     evidence: string,
     heard: KnowledgeDirectionHeard | null = null,
-    { unmarked = false, until }: { unmarked?: boolean; until?: KnowledgeDirectionUntil } = {},
+    {
+      unmarked = false,
+      until,
+      heardAt,
+    }: { unmarked?: boolean; until?: KnowledgeDirectionUntil; heardAt?: number } = {},
   ): void {
     this.db
       .prepare(`INSERT INTO directions VALUES (@id, @scope, @text, @origin, @revision,
@@ -594,8 +622,8 @@ export class KnowledgeStore {
     if (!unmarked)
       this.db
         // i18n-exempt: SQL, never shown to a person
-        .prepare("INSERT INTO direction_heard VALUES (?, ?, ?)")
-        .run(row.id, row.revision, heard ? JSON.stringify(heard) : null);
+        .prepare("INSERT INTO direction_heard VALUES (?, ?, ?, ?)")
+        .run(row.id, row.revision, heard ? JSON.stringify(heard) : null, heardAt ?? null);
     if (until)
       this.db
         // i18n-exempt: SQL, never shown to a person

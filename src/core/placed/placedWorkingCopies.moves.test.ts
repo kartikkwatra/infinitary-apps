@@ -8,6 +8,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { inLanguage } from "@shared/i18n/current";
+import { wordSaid } from "@shared/i18n/said";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -26,6 +28,7 @@ import {
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { GitEndpoint } from "../forge/gitEndpoint/gitEndpoint";
 import { crewmateSessionsDir } from "../paths";
+import { savedSaid } from "../tasks/taskFeed";
 import { git } from "../workspace/git";
 import { awayCopyRefFor } from "../workspace/workspaceService";
 import { NO_PLACED_TASK } from "./placedWork";
@@ -259,7 +262,7 @@ describe("a task that moves between computers that run work", () => {
       .spyOn(home.repos, "get")
       .mockImplementation((id) => (id === repo.id ? undefined : registered(id)));
     // biome-ignore lint/suspicious/noExplicitAny: the keep attempt is private; this waits for it to end.
-    const attempt = vi.spyOn(home.placed.copies as any, "keepAwayCopy");
+    const attempt = vi.spyOn((home.placed.copies as any).away, "keep");
     await home.listen();
     await expect.poll(() => attempt.mock.results.length, { timeout: 15_000 }).toBe(1);
     await expect(attempt.mock.results[0]?.value).rejects.toThrow("no repository");
@@ -289,6 +292,10 @@ describe("a task that moves between computers that run work", () => {
     expect(home.tasks.get("t-gone")?.shape?.away_copies?.[0]?.told).toBe(true);
     expect(home.tasks.timeline("t-gone").at(-1)?.text).toBe(
       `Mac mini is back: it stopped running this task, and the working copy it left there stays there; what it held that never merged is saved here at ${kept?.ref}`,
+    );
+    const backFact = savedSaid(home.tasks.timeline("t-gone").at(-1)?.data?.said);
+    expect(inLanguage("de", () => backFact && wordSaid(backFact))).toBe(
+      `Mac mini ist zurück: Der Computer führt diese Aufgabe nicht mehr aus, und die dort hinterlassene Arbeitskopie bleibt dort; was sie an nie Zusammengeführtem enthielt, ist hier unter ${kept?.ref} gespeichert`,
     );
     // The conversation it left there is closed: what it asks after is not this Mac's to answer.
     await expect(

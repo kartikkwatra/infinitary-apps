@@ -92,7 +92,7 @@
   "panelCommandRecording": "Eine Aufnahme läuft",
   "panelCouldNotOpen": "Dieses Panel konnte nicht geöffnet werden. {failure}",
   "panelExpand": "{title} ausklappen",
-  "panelExpandFolded": "{title} ausklappen · aus Platzgründen eingeklappt",
+  "panelExpandFolded": "{title} ausklappen, aus Platzgründen eingeklappt",
   "panelFailingAsk": "Ersten Offizier fragen",
   "panelFailingAsked": "Gefragt",
   "panelFailingClears": "Es versucht es von selbst erneut, und das verschwindet beim ersten Lesen, das klappt.",

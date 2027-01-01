@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { heldTools } from "../../../tests/helpers/fakeSession";
 import {
   fakeClockEachTest,
   notifyProse,
@@ -88,7 +89,7 @@ async function seat() {
     ],
   });
   await h.agent.converse("hello");
-  const tools = piToolsOf(h.specs[0]?.tools ?? []) as unknown as Tool[];
+  const tools = piToolsOf(heldTools(h.specs[0])) as unknown as Tool[];
   let call = 0;
   const run = async (tool: string, params: Record<string, unknown>) => {
     const ran = await tools.find(({ name }) => name === tool)?.execute(`c${call++}`, params);
@@ -106,10 +107,14 @@ async function seat() {
       if (!ask) throw new Error("The message opened no ask");
       return ask.id;
     },
-    /** One work call, and the words and title its new task keeps. */
+    /** One work call for a fix, and the words and title its new task keeps. */
     files: async (tool: string, params: Record<string, unknown>) => {
       const known = new Set(h.tasks.list().map((task) => task.id));
-      const answer = await run(tool, params);
+      const kind =
+        tool === "create_task"
+          ? { kind: "fix" }
+          : { shape: { kind: "fix", ...(params.shape as object | undefined) } };
+      const answer = await run(tool, { ...params, ...kind });
       const filed = h.tasks.list().find((task) => !known.has(task.id) && task.kind === "work");
       if (!filed) throw new Error(`${tool} filed nothing: ${answer}`);
       return {
@@ -192,8 +197,17 @@ describe("work handed over with no words of its own", () => {
         title: "Which button does nothing?",
         body: "<p>You asked me to fix the export button. Two screens have one.</p>",
         actions: [
-          { id: "list", label: "The one on the list", default: true },
-          { id: "detail", label: "The one on the detail page" },
+          {
+            id: "list",
+            label: "The one on the list",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          {
+            id: "detail",
+            label: "The one on the detail page",
+            follows: "Its author takes it from here.",
+          },
         ],
         ask_id: ask,
       });
@@ -218,9 +232,13 @@ describe("work handed over with no words of its own", () => {
     const ids = [await h.says("fix the export button"), await h.says("sorry, the import button")];
     const call = { title: "Fix the button", goal: "The button works", ask_id: ids };
     // INF-18950's live run: told to call again with one id, the first mate dropped the ask.
-    await expect(h.run("spawn_crewmate", { ...call, origin: "card-which-button" })).rejects.toThrow(
-      `ask_id still set to all of ${ids.join(", ")}, with origin left out`,
-    );
+    await expect(
+      h.run("spawn_crewmate", {
+        ...call,
+        shape: { kind: "fix" },
+        origin: "card-which-button",
+      }),
+    ).rejects.toThrow(`ask_id still set to all of ${ids.join(", ")}, with origin left out`);
     expect((await h.files("spawn_crewmate", call)).words).toBe(
       "fix the export button\n\nsorry, the import button",
     );

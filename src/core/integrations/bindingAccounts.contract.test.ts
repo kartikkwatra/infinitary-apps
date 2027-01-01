@@ -3,7 +3,9 @@ import type { IntegrationKind } from "@shared/integrations";
 import { describe, expect, it } from "vitest";
 import { integrationKeys } from "../../../tests/helpers/integrationKeys";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { cloudSandboxes } from "../environments/cloudSandboxes";
 import { hostEnv } from "../hostEnv";
+import { openInMemoryDatabase } from "../storage/db";
 import type { IntegrationBinding } from "./binding";
 import { INFINITARY_COMMAND } from "./commandWords";
 import {
@@ -15,8 +17,10 @@ import {
   INBOX_ID,
   Inbox,
   mcpIntegration,
+  panelOffersIntegration,
   standInIntegration,
 } from "./index";
+import { cloudIntegration } from "./providers/cloud/cloudIntegration";
 
 /**
  * The repo rule of INF-14501's approved plan, part 1: a new integration
@@ -75,6 +79,21 @@ function registered(): Record<IntegrationKind, IntegrationBinding> {
       changed: () => {},
       version: "0.0.0-test",
     }),
+    "cloud-sandboxes": cloudIntegration({
+      sandboxes: cloudSandboxes({
+        db: openInMemoryDatabase(),
+        secrets: integrationKeys().keys,
+        dataDir: root,
+        resourcesDir: root,
+        taskOf: () => undefined,
+        standing: () => undefined,
+        environments: () => ({ account: unreached as never, leave: async () => {} }),
+        changed: () => {},
+        log: () => {},
+      }),
+      projectName: () => undefined,
+      changed: () => {},
+    }),
     mcp: mcpIntegration({
       root: join(root, "integrations"),
       env: () => hostEnv(),
@@ -90,6 +109,7 @@ function registered(): Record<IntegrationKind, IntegrationBinding> {
       defaultDataDir: join(root, "elsewhere"),
       linkDir: join(root, "bin"),
     }).binding(),
+    panel: panelOffersIntegration({ panels: () => undefined }),
     "stand-in": standInIntegration({ dir: join(root, "stand-in") }),
   };
 }

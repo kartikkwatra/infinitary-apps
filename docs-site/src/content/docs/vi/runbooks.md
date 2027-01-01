@@ -67,6 +67,7 @@ Bảy quy trình bắt đầu ở trạng thái tắt cho đến khi bạn bật
   Xem [Một bước chờ công việc](/vi/tasks-and-crewmates/#a-step-that-waits-on-work).
 - **Nhịp kiểm tra**: khi công việc đã bắt đầu không thật sự tiến triển trong 2 giờ, hoặc sau một khoảng yên lặng dài, thuyền phó xem điều gì đang giữ nó lại, đẩy nó tiếp hoặc hỏi bạn một lần.
   Thuyền phó xem lại mỗi khi thời gian chờ đó tăng gấp đôi, và không bao giờ nhắc lại công việc bạn đã gác lại, trừ khi có gì đó về nó thay đổi.
+  Khi có điều gì ngoài tầm kiểm soát của thủy thủ đoàn, chẳng hạn một dịch vụ từ chối mọi yêu cầu, chặn công việc đang chạy hơn một ngày, thuyền phó báo bạn một lần điều gì đang chặn nó, đã bao lâu, và các cách khác cùng chi phí của chúng.
   Nó mang theo một tự động hóa mà bạn có thể tạm dừng trong Cài đặt → **Tự động hóa**, và tắt quy trình này sẽ gỡ bỏ tự động hóa đó.
 - **Tự cải thiện**: các buổi rà soát xem công việc của bạn đã diễn ra thế nào và đề xuất thay đổi cho thiết lập của bạn, mỗi buổi trên một thẻ nơi bạn chọn điều gì xảy ra với từng phát hiện.
   Nó mang theo một buổi rà soát thủy thủ đoàn hằng tuần vào sáng thứ Hai, và một thẻ lập kế hoạch nơi thuyền phó đề xuất cho từng dự án mã của bạn một buổi rà soát phát triển, một buổi rà soát kiến trúc và việc dọn danh sách việc chờ, mỗi việc vào một ngày làm việc riêng.
@@ -84,6 +85,7 @@ Bảy quy trình bắt đầu ở trạng thái tắt cho đến khi bạn bật
   Nó mang thông tin về ứng dụng và hệ thống của bạn, không bao giờ có tên, đường dẫn hay dự án của bạn.
 - **Chia sẻ**: nhấn **Chia sẻ** ở một bảng hoặc quy trình do bạn tạo, hoặc nhờ thuyền phó, và một thủy thủ sẽ chuẩn bị để ai cũng có thể thêm.
   Một thẻ cho thấy mọi tệp và mục đăng đúng như khi được công khai, và không có gì được gửi trước khi bạn nhấn **Chia sẻ công khai**.
+  Một bảng chỉ được chia sẻ khi có đủ hai hình ảnh của nó, tối và sáng, do Infinitary vẽ từ dữ liệu bịa ra; khi không vẽ được, thẻ nói rõ lý do và không có gì được chia sẻ.
 - **Kiến trúc nâng cao**: vẽ sơ đồ các phần của một dự án và cách chúng kết nối, và cho thấy một thay đổi dịch chuyển những gì trên sơ đồ đó.
   Đây là một tính năng thử nghiệm.
 - **Kiểm chứng hình thức**: khi một thay đổi tạo ra hoặc thay đổi một quy tắc phải đúng trong mọi trường hợp, chẳng hạn ai được làm gì hay mọi việc được xảy ra theo thứ tự nào, một thủy thủ kiểm tra quy tắc đó với mã thực của dự án bạn, bằng phương pháp mạnh nhất phù hợp: một chứng minh, một lần kiểm tra mọi thứ tự sự kiện hoặc mọi trường hợp đến một giới hạn, hoặc nếu không thì nhiều trường hợp được tạo tự động, và thẻ gộp của nó nêu quy tắc, cách quy tắc được kiểm tra và những gì chưa được kiểm tra.
@@ -135,6 +137,8 @@ Hãy nhờ thuyền phó sao chép một quy trình tích hợp sẵn, chẳng h
 1. Thuyền phó sao chép toàn bộ quy trình vào **Thư mục quy trình của bạn**, dưới một tên mới.
 2. Bản sao được liệt kê dưới **Của bạn** và bắt đầu ở trạng thái tắt, nên chưa có gì thay đổi.
 3. Tự thay đổi bản sao, hoặc nhờ thuyền phó thay đổi nó.
+   Quy tắc kiểm thử, Các mức độ kỹ lưỡng và Đặt tên commit và PR giữ các quy tắc riêng, ngắn hơn, cho những thủy thủ thay đổi dự án của bạn, trong các tệp có tên bắt đầu bằng `builder`.
+   Hãy thay đổi cả ở đó, nếu không những thủy thủ ấy sẽ không làm theo.
 4. Bật bản sao.
    Quy trình tích hợp sẵn sẽ tắt cùng lúc.
 

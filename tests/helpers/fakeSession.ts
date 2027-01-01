@@ -13,6 +13,7 @@ import type {
   SessionSpec,
   ThinkingLevel,
 } from "../../src/core/session/session";
+import type { BoundTool } from "../../src/core/session/tools";
 import type { Reasoning } from "../../src/shared/reasoning";
 
 /**
@@ -208,4 +209,9 @@ export function fakeSessionFactory(
 /** A Pi binding over no runtime, for an owner whose fake factory never reads it. */
 export function fakeBinding(accountId?: string): SessionBinding {
   return { backend: "pi", runtime: {} as ModelRuntime, ...(accountId ? { accountId } : {}) };
+}
+
+/** Every app tool a session holds: those it is served, then those its commands run. */
+export function heldTools(spec: SessionSpec | undefined): BoundTool[] {
+  return spec ? [...spec.tools, ...(spec.appCommands ?? [])] : [];
 }

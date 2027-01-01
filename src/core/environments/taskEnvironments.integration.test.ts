@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
@@ -14,19 +14,27 @@ import { type AddressInfo, connect } from "node:net";
 import { join, relative, resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import type { LoadDemand } from "@shared/load";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  closeHere,
+  containersHere,
+  freePort,
+  gitRouteHere,
+  RUNTIME_HERE,
+} from "../../../tests/helpers/containersHere";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { MemoryComputer } from "../../../tests/worker-environments/memoryRuntime";
 import { ContainerDriver } from "../../../worker-environments/drivers/container/driver.ts";
+import { Questions, RUNTIMES } from "../../../worker-environments/drivers/container/runtimes.ts";
 import { carryServices } from "../../../worker-environments/lib/carry.ts";
-import { configureGitRoute } from "../hostEnv";
+import { sweepHomeContainers } from "../homeMove/joinedContainers";
 import { LoadLine } from "../placed/loadLine";
 import { readProcesses } from "../placed/processResources";
-import { computerEnvironments } from "./computerEnvironments";
+import { computerEnvironments, endEveryContainer } from "./computerEnvironments";
 import { inProcess } from "./containerDriver";
 import { DriverHost } from "./driverHost";
 import { gitCarrier } from "./gitCarrier";
 import { RelayInside } from "./relayInside";
+import { runtimeFactAmong } from "./runtimeFacts";
 import { TaskEnvironments, type TaskEnvironmentsOptions } from "./taskEnvironments";
 
 /**
@@ -38,22 +46,9 @@ import { TaskEnvironments, type TaskEnvironmentsOptions } from "./taskEnvironmen
  * rest against real runtimes.
  */
 
-/** Runs what follows `--`, and says which variables crossed, as the real script would pass them. */
-const EXEC = `#!/bin/sh
-state=$2
-shift 3
-crossed=
-while [ "$1" != -- ]; do
-  if [ "$1" = --env ]; then crossed="$crossed $2"; fi
-  shift
-done
-shift
-echo "$crossed" >>"$state.crossed"
-exec "$@"
-`;
-
 let root: string;
-let computer: MemoryComputer;
+let here: ReturnType<typeof containersHere>;
+let computer: typeof here.computer;
 let endpoint: Server;
 let asked: { authorization: string | undefined; url: string | undefined }[];
 let port: number;
@@ -61,12 +56,10 @@ let opened: TaskEnvironments[];
 
 beforeEach(async () => {
   root = realpathSync(scratchDir("task-environments-"));
-  computer = new MemoryComputer();
+  here = containersHere(root);
+  computer = here.computer;
   opened = [];
   asked = [];
-  mkdirSync(join(root, "scripts/drivers/container"), { recursive: true });
-  writeFileSync(join(root, "scripts/drivers/container/exec.sh"), EXEC);
-  symlinkSync(resolve("worker-environments/helpers"), join(root, "scripts/helpers"));
   // Its own answer is what it was sent, as a push's pack goes up and a fetch's comes down.
   endpoint = createServer((incoming, outgoing) => {
     asked.push({ authorization: incoming.headers.authorization, url: incoming.url });
@@ -78,44 +71,24 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  for (const one of opened) one.dispose();
-  configureGitRoute(undefined);
+  vi.unstubAllEnvs();
   endpoint.closeAllConnections();
+  await closeHere(opened);
   await new Promise((done) => endpoint.close(done));
 });
 
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const { port } = server.address() as AddressInfo;
-  await new Promise((done) => server.close(done));
-  return port;
+const RUNTIME = RUNTIME_HERE;
+
+/** Whether a program runs: a zombie has ended, and only waits for its parent to read it. */
+function alive(pid: number): boolean {
+  const { stdout } = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" });
+  return stdout.trim() !== "" && !stdout.trim().startsWith("Z");
 }
 
-const RUNTIME = "docker" as const;
-
-/** The real driver over the runtime in memory, for the app `owner`. */
-const hostOf = (stateDir: string, owner: string) => () => {
-  const driver = new ContainerDriver(computer.runtime("app"), computer.ledger());
-  const exec = join(root, "scripts/drivers/container/exec.sh");
-  return new DriverHost({
-    driver: { command: "/bin/sh", args: [exec, RUNTIME, join(stateDir, RUNTIME)] },
-    owner,
-    connect: () => inProcess(driver),
-  });
-};
+const hostOf = (stateDir: string, owner: string) => here.hostOf(stateDir, owner);
 
 function environments(more: Partial<TaskEnvironmentsOptions> = {}): TaskEnvironments {
-  const stateDir = join(root, "state");
-  const made = new TaskEnvironments({
-    stateDir,
-    scriptsDir: join(root, "scripts"),
-    owner: "this-app",
-    folderOf: (taskId) => join(root, taskId),
-    runsInside: () => false,
-    hostOf: hostOf(stateDir, "this-app"),
-    ...more,
-  });
+  const made = new TaskEnvironments({ ...here.options, ...more });
   opened.push(made);
   return made;
 }
@@ -161,15 +134,7 @@ describe.skipIf(process.platform === "win32")("a task's container", () => {
 
   beforeEach(async () => {
     relayPort = await freePort();
-    configureGitRoute({
-      endpoint: `http://127.0.0.1:${relayPort}`,
-      helper: "/unused",
-      hosts: () => ["github.com"],
-      resetHosts: () => ["github.com"],
-      taskKey: () => join(root, "key"),
-      fetchKey: () => join(root, "key"),
-      operationKey: () => ({ file: "", done: () => {} }),
-    });
+    gitRouteHere(relayPort, join(root, "key"));
   });
 
   it("runs a command where its shell stood, with its words, output and exit code unchanged", async () => {
@@ -180,6 +145,23 @@ describe.skipIf(process.platform === "win32")("a task's container", () => {
     expect(out).toBe(`${one.folders[0]}\nit's\na "quoted" $HOME\n`);
     expect(errors).toBe("oops\n");
     expect(code).toBe(7);
+  });
+
+  // INF-18983: a protected run starts inside, "and never starts it on the computer instead".
+  it("starts the app's own program with a value no command line holds, or nothing at all where the environment is not open", async () => {
+    const one = task("t1");
+    const { taskId } = one;
+    const tasks = environments({ runsInside: (id) => id === taskId });
+    await expect(tasks.insideOf(taskId)).rejects.toThrow("gone");
+    expect(await tasks.insideOf("in-a-working-copy")).toBeUndefined();
+    await tasks.open(one);
+    const inside = await tasks.insideOf(taskId);
+    expect(inside).toEqual({ name: "Docker", exec: expect.any(Function) });
+    const run = await inside?.exec(["/bin/sh", "-c", 'printf %s "$KEY"'], {
+      KEY: "an invented value",
+    });
+    expect(await text(run?.child.stdout as NodeJS.ReadableStream)).toBe("an invented value");
+    expect(run?.child.spawnargs.join(" ")).not.toContain("an invented value");
   });
 
   it("lets the commit's name and git's settings cross, and never the app's channel, a key or a sign-in", async () => {
@@ -198,9 +180,13 @@ describe.skipIf(process.platform === "win32")("a task's container", () => {
     const crossed = (lines.at(-1) ?? "").trim().split(" ").sort();
     expect(crossed).toEqual(["GIT_AUTHOR_NAME", "GIT_CONFIG_PARAMETERS", "GIT_TERMINAL_PROMPT"]);
     const { out } = await run(enter, "git config --get-regexp 'url|credential'", one.cwd);
-    expect(out).toBe(
-      `url.http://127.0.0.1:${relayPort}/forge/github.com/.insteadof https://github.com/\n`,
-    );
+    const routed = `url.http://127.0.0.1:${relayPort}/forge/github.com/.insteadof`;
+    expect(out.trim().split("\n")).toEqual([
+      `${routed} https://github.com/`,
+      `${routed} http://github.com/`,
+      `${routed} https://www.github.com/`,
+      `${routed} http://www.github.com/`,
+    ]);
   });
 
   it("is found again after the app restarts, and is replaced once it has gone", async () => {
@@ -247,7 +233,7 @@ describe.skipIf(process.platform === "win32")("a task's container", () => {
   it("gives a command no shell on this computer while its container is not open", async () => {
     const one = task("t1");
     const here = environments({ runsInside: (taskId) => taskId === "t1" });
-    const notHere = "This task's container is gone";
+    const notHere = "This task's container or virtual machine is gone";
     expect(() => here.enterOf("t1")).toThrow(notHere);
     const { enter } = await here.open(one);
     expect(here.enterOf("t1")).toBe(enter);
@@ -453,12 +439,185 @@ const QUIET = {
   },
 } as const;
 
+describe.skipIf(process.platform === "win32")("a question to a runtime at quit", () => {
+  // One answer for both runtimes' info, one container for `ps`, and an inspect of one the app did not make.
+  const ANSWERS = {
+    info: '{"OSType":"linux","Architecture":"arm64","NCPU":4,"MemTotal":8589934592,"host":{"arch":"arm64","cpus":4,"memTotal":8589934592,"cgroupControllers":[]}}',
+    ps: "4c01db0b339c",
+    inspect:
+      '[{"Id":"4c01db0b339c","Config":{"Labels":{}},"State":{"Running":true,"StartedAt":"2026-12-27T08:00:00Z"}}]',
+  };
+  // As podman does for its version: a stand-in starts another program and waits for it before it
+  // answers. The first `answered` questions, over every runtime, it answers at once.
+  const standIn = (runtime: "docker" | "podman", answered = 0) => {
+    const bin = join(root, "bin");
+    mkdirSync(bin, { recursive: true });
+    for (const [question, answer] of Object.entries(ANSWERS))
+      writeFileSync(join(bin, `${question}.txt`), answer);
+    const script = `#!/bin/sh
+echo "${runtime} $1" >>"${join(root, "asked")}"
+[ "$(wc -l <"${join(root, "asked")}")" -le ${answered} ] && exec cat "${bin}/$1.txt"
+sleep 60 &
+echo "$$ $!" >>"${join(root, "pids")}"
+wait
+`;
+    writeFileSync(join(bin, runtime), script);
+    chmodSync(join(bin, runtime), 0o755);
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH ?? ""}`);
+  };
+  const asked = () => readFileSync(join(root, "asked"), "utf8").trim().split("\n");
+  const running = () =>
+    existsSync(join(root, "pids"))
+      ? readFileSync(join(root, "pids"), "utf8")
+          .split(/\s+/)
+          .filter((pid) => pid && alive(Number(pid)))
+      : [];
+  // The stand-ins never answer, so Podman's time to finish only slows each case.
+  const profile = (dataDir: string, questions = new Questions(200)) =>
+    computerEnvironments({
+      dataDir,
+      resourcesDir: root,
+      folderOf: (taskId) => join(dataDir, taskId),
+      runsInside: () => true,
+      log: () => {},
+      questions,
+    });
+  /** The driver's record of a runtime, which says containers were made in it here. */
+  const used = (dataDir: string, ...runtimes: string[]) => {
+    for (const runtime of runtimes)
+      mkdirSync(join(dataDir, "environments", runtime), { recursive: true });
+  };
+  afterEach(() => {
+    for (const pid of running()) process.kill(Number(pid), "SIGKILL");
+  });
+
+  // Batch check run 52226029920: the app quit and left `podman info`, and the `dpkg-query` it had
+  // started, running.
+  it("ends the runtime's program and what that started, on every way it is asked", async () => {
+    standIn("podman");
+    const own = profile(join(root, "data"));
+    // Settings on the home asks through the containers; a work computer asks beside them.
+    const facts = [own.fact("podman"), runtimeFactAmong(own.questions)("podman")];
+    await vi.waitFor(() => expect(running()).toHaveLength(4), { timeout: 10_000 });
+    await own.dispose();
+    expect(running()).toEqual([]);
+    expect((await Promise.all(facts)).map(({ state }) => state)).toEqual(["stopped", "stopped"]);
+  }, 20_000);
+
+  // Batch check run 52390354128: real Podman, killed while it tested its new store, left a folder
+  // in the home that a plain delete could not remove. Podman takes that folder away itself.
+  it.runIf(process.platform === "linux")(
+    "lets podman take away what it made to test its store before the quit settles",
+    async () => {
+      standIn("podman");
+      const trial = join(root, "overlay-compat");
+      const script = `#!/bin/sh
+mkdir -p "${trial}/work" && chmod 000 "${trial}/work"
+sleep 1
+chmod 700 "${trial}/work" && rm -r "${trial}"
+exec cat "${join(root, "bin", "info.txt")}"
+`;
+      writeFileSync(join(root, "bin", "podman"), script);
+      const own = profile(join(root, "data"), new Questions());
+      const fact = own.fact("podman");
+      await vi.waitFor(() => expect(existsSync(trial)).toBe(true), { timeout: 10_000 });
+      await own.dispose();
+      expect(existsSync(trial)).toBe(false);
+      expect((await fact).state).toBe("stopped");
+    },
+    20_000,
+  );
+
+  // A question ended at quit reads as a runtime that stopped, which would send the sweep on to the
+  // next one, and then to the containers of the work service this home took over.
+  const SWEEP = ["docker", "podman", "podman"].flatMap((runtime) =>
+    ["info", "info", "ps", "inspect"].map((question) => `${runtime} ${question}`),
+  );
+  it.each(SWEEP.map((question, at) => ({ question, at })))(
+    "leaves none running and starts none when the start's sweep is cut at question $at, $question",
+    async ({ at }) => {
+      standIn("docker", at);
+      standIn("podman", at);
+      const homeData = join(root, "data");
+      used(homeData, "docker", "podman");
+      used(join(homeData, "work"), "podman");
+      const own = profile(homeData);
+      const swept = sweepHomeContainers({
+        environments: own,
+        tasks: { get: () => undefined },
+        homeData,
+      });
+      await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
+      // Before the sweep is awaited: a question left running holds the sweep until it ends by itself.
+      await own.dispose();
+      expect(running()).toEqual([]);
+      await swept;
+      expect((await runtimeFactAmong(own.questions)("podman")).state).toBe("stopped");
+      expect(asked()).toEqual(SWEEP.slice(0, at + 1));
+    },
+    20_000,
+  );
+
+  // docs/worker-environments.md: a task's container is found again after a restart. A question the
+  // quit ends while one is opened again says nothing of the container.
+  it.each([0, 1])(
+    "leaves a task's container alone when the quit cuts question %i of its opening again",
+    async (at) => {
+      gitRouteHere(await freePort(), join(root, "key"));
+      const one = task("t1");
+      const before = environments();
+      await before.open(one);
+      await before.dispose();
+      const kept = [...computer.containers.keys()];
+      expect(kept).toHaveLength(1);
+
+      standIn("docker", at);
+      const questions = new Questions(200);
+      const docker = RUNTIMES.docker(() => process.env, questions);
+      const runtime = Object.assign(computer.runtime("app"), { host: () => docker.host() });
+      const again = environments({
+        questions,
+        hostOf: () =>
+          new DriverHost({
+            driver: { command: "/bin/sh", args: [] },
+            owner: here.options.owner,
+            connect: () => inProcess(new ContainerDriver(runtime, computer.ledger())),
+          }),
+      });
+      const reopened = again.open(one).then(
+        () => "opened",
+        (error: Error) => error.message,
+      );
+      await vi.waitFor(() => expect(running()).toHaveLength(2), { timeout: 10_000 });
+      await again.dispose();
+      expect(await reopened).toContain("have ended");
+      expect([...computer.containers.keys()]).toEqual(kept);
+      // What the driver says of itself, then the opening's own question.
+      expect(asked()).toEqual(["docker info", "docker info"].slice(0, at + 1));
+    },
+    20_000,
+  );
+
+  // A computer removed from its first mate clears its containers after its own work has stopped.
+  it("still asks for a profile's last containers after that profile's quit", async () => {
+    standIn("podman", 4);
+    const dataDir = join(root, "data");
+    used(dataDir, "podman");
+    profile(dataDir).dispose();
+    expect(await endEveryContainer({ dataDir, log: () => {} })).toBe(true);
+    expect(asked()).toEqual(["podman info", "podman info", "podman ps", "podman inspect"]);
+  }, 20_000);
+});
+
 describe.skipIf(process.platform === "win32")("a container's git", () => {
   it("reaches the endpoint with the task's key added outside, whatever a command inside sends", async () => {
     const relayPort = await freePort();
     const inside = new RelayInside(resolve("worker-environments/helpers"));
     const [program = "", ...args] = await inside.carry("git", relayPort);
-    const relay = spawn(program, args, { stdio: ["pipe", "pipe", "inherit"] });
+    const relay = spawn(program, args, {
+      stdio: ["pipe", "pipe", "inherit"],
+      env: { ...process.env, TMPDIR: root },
+    });
     const ended = new Promise((done) => relay.once("close", done));
     const carrier = gitCarrier({ port, keyFile: join(root, "key") });
     const carried = carryServices(

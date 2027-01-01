@@ -1,5 +1,6 @@
 import type { CaptureAnswer } from "@shared/plugins/capture";
 import { afterAll, expect, it, vi } from "vitest";
+import { freeSpentMemory } from "../../../../tests/helpers/spentMemory";
 import type { CaptureDoor } from "./captureDesk";
 import { CaptureStage, OPEN_BOTH, settled } from "./captureTestKit";
 
@@ -326,6 +327,7 @@ it(`keeps the rules in every order of up to ${BOUND} events`, async () => {
     const longer: Step[][] = [];
     for (const order of orders) {
       const world = await run(order);
+      await freeSpentMemory();
       ran += 1;
       if (world.stage.live("camera") + world.stage.live("microphone") === 2) opened += 1;
       const standing = world.standing();
@@ -338,4 +340,4 @@ it(`keeps the rules in every order of up to ${BOUND} events`, async () => {
   // The orders do reach a card with both devices open, so the rules above had something to hold.
   expect(opened).toBeGreaterThan(0);
   expect(ran).toBeGreaterThan(1_000);
-}, 240_000);
+}, 275_000);

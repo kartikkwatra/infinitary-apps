@@ -1165,14 +1165,20 @@ export function scoreSession(observation: SessionObservation): MetricScores {
   };
 }
 
+/** An element whose own attributes, never their values, hold `hidden`. */
+const HIDDEN_ELEMENT =
+  /<([a-z][a-z0-9]*)(?:\s+[a-z-]+(?:="[^"]*")?)*?\s+hidden(?=[\s>=])[^>]*>[\s\S]*?<\/\1\s*>/gi;
+
 /**
  * The words a card shows before the reader opens anything (INF-3749): an
- * expand counts only its summary, and a drawing, script or style counts
- * nothing, since its labels belong to the picture.
+ * expand counts only its summary, a drawing, script or style counts nothing,
+ * since its labels belong to the picture, and neither does an element with the
+ * `hidden` attribute.
  */
 export function cardOpenWords(body: string): number {
   const text = body
     .replace(/<(script|style|svg|canvas)\b[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(HIDDEN_ELEMENT, " ")
     .replace(/<details\b[^>]*>([\s\S]*?)<\/details\s*>/gi, (_whole, inner: string) => {
       const summary = /<summary\b[^>]*>([\s\S]*?)<\/summary\s*>/i.exec(inner);
       return ` ${summary?.[1] ?? ""} `;

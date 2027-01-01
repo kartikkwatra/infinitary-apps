@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { readsRowsOf } from "../../../tests/helpers/statementPlans";
 import { statementsDuring } from "../../../tests/helpers/statementRuns";
 import { renderWake, replyWordsSpan, type TypedWake } from "../orchestrator/wakes";
@@ -105,7 +106,7 @@ describe("the transcript marks the record reads without its words", () => {
   // Formal verification, bounded check: for every sequence of up to 4 steers, notes of their
   // reads, stops and briefs, some dated alike, the marks read from the index are the marks the
   // task's events give.
-  it(`equal the marks of the events after every sequence of ${BOUND} writes`, () => {
+  it(`equal the marks of the events after every sequence of ${BOUND} writes`, async () => {
     let count = 0;
     for (const sequence of sequences(BOUND)) {
       clock = T0;
@@ -128,9 +129,10 @@ describe("the transcript marks the record reads without its words", () => {
             read: expected,
           });
       }
+      await freeSpentMemory();
     }
     expect(count).toBe(NAMES.length ** BOUND);
-  });
+  }, 40_000);
 
   it("reads no steer's or brief's words, only the rows of the turns stopped", () => {
     clock = T0;

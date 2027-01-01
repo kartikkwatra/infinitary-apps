@@ -59,6 +59,11 @@ const NORMALIZED: Record<string, Slot> = Object.fromEntries(
   Object.entries(FROZEN_BUCKETS).map(([id, slot]) => [normalizeId(id), slot]),
 );
 
+/** Whether the frozen table names this model, whatever its separators. */
+export function frozenNames(id: string): boolean {
+  return Object.hasOwn(NORMALIZED, normalizeId(id));
+}
+
 export function frozenClassify(id: string, name = ""): Slot {
   const explicit = NORMALIZED[normalizeId(id)];
   if (explicit) return explicit;

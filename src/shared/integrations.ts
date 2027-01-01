@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { useOnSchema } from "./accountUseOn";
+import { integrationCloudViewSchema } from "./cloudSandboxes";
 import { DISCORD_ID, DISCORD_NAME } from "./discord";
 import { isForgeSignInKey } from "./forgeAccounts";
 import {
@@ -12,8 +13,10 @@ import { forgeSignInStateSchema, isForgeHostName } from "./forges";
 import { inLanguage } from "./i18n/current.ts";
 import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { integrationActionNameSchema } from "./integrationActionName";
 import { placeOf } from "./placeFacts.ts";
 import type { KeptOutsideData } from "./savedOutsideData";
+import { SIGN_IN_PAGE_MAX } from "./signInAddress.ts";
 import {
   BUILD_ROW_ALWAYS_FIELD,
   BUILD_ROW_ALWAYS_VALUE,
@@ -40,8 +43,10 @@ import {
 /**
  * The kinds the app can connect: GitHub, per-host GitLab and GitHub Enterprise, Google (one row for Gmail and
  * Calendar, signed in once), a Discord bot of the person's own (one row per
- * bot, the `discord-integration` change), and any MCP server the person adds (each its
- * own row), and the inbox, a door the person's own programs drop events
+ * bot, the `discord-integration` change), the cloud sandbox providers a
+ * person's tasks run at (one row per account, the `cloud-sandboxes` change), and any MCP server the person adds (each its
+ * own row), the person's own panels that offer actions (one row per panel,
+ * the `panel-offers` change), and the inbox, a door the person's own programs drop events
  * through (`docs/integrations.md`, "The inbox"). A new kind is one more binding. `stand-in` is a development or
  * end-to-end run's stand-in that tells events from a folder
  * (`INFINITARY_STAND_IN_INTEGRATION`), never connected in a packaged build.
@@ -53,7 +58,9 @@ export const integrationKindSchema = z.enum([
   "bitbucket",
   "google",
   "discord",
+  "cloud-sandboxes",
   "mcp",
+  "panel",
   "inbox",
   "stand-in",
 ]);
@@ -66,7 +73,11 @@ export const INTEGRATION_KIND_NAMES: Record<IntegrationKind, string> = {
   bitbucket: "Bitbucket",
   google: "Google",
   discord: DISCORD_NAME,
+  // i18n-exempt: names the kind to the first mate and the crew; Settings shows each row's provider
+  "cloud-sandboxes": "Cloud sandboxes",
   mcp: "MCP server",
+  // i18n-exempt: names the kind to the first mate and the crew; Settings shows the panel's own name
+  panel: "Panel",
   inbox: "Infinitary Inbox",
   "stand-in": "Stand-in",
 };
@@ -94,10 +105,6 @@ export type IntegrationRule = z.infer<typeof integrationRuleSchema>;
 export function integrationRule(allowed: boolean, enabled: boolean): IntegrationRule {
   return !enabled ? "never" : allowed ? "allow" : "ask";
 }
-
-export const integrationActionNameSchema = z
-  .string()
-  .regex(/^[a-z][a-z0-9_]{0,47}$/, "an action is named in lowercase words joined by underscores");
 
 /**
  * Google's choice values with a fixed meaning (Google's approval guide,
@@ -518,6 +525,8 @@ export const integrationViewSchema = z
     outOfCredits: z.literal(true).optional(),
     /** A Discord row's bot, for Settings alone (`discord-integration` change); absent on every other kind. */
     discord: integrationDiscordViewSchema.optional(),
+    /** An account at a cloud sandbox provider, for Settings alone (`cloud-sandboxes` change); absent on every other kind. */
+    cloud: integrationCloudViewSchema.optional(),
     /**
      * The effects whose group line the captain set to Always allowed, so a
      * tool the place adds later takes that rule (docs/integrations.md,
@@ -559,6 +568,15 @@ export type IntegrationView = z.infer<typeof integrationViewSchema>;
  */
 export function integrationTakesUseOn(kind: IntegrationKind): boolean {
   return kind !== "github" && kind !== "inbox" && !isServerIntegration(kind);
+}
+
+/**
+ * Whether a connection of this kind is made and removed somewhere else: a
+ * panel leaves the list when it is deleted or stops offering, so Settings
+ * draws neither an add chip nor Remove for it.
+ */
+export function integrationIsPanel(kind: IntegrationKind): boolean {
+  return kind === "panel";
 }
 
 export const integrationsViewSchema = z
@@ -612,7 +630,7 @@ export const integrationsViewSchema = z
       .object({
         name: integrationNameSchema,
         attempt: integrationSignInAttemptSchema.optional(),
-        page: z.string().min(1).max(8192),
+        page: z.string().min(1).max(SIGN_IN_PAGE_MAX),
         tokenHost: z.string().min(1).max(8192).optional(),
       })
       .strict()
@@ -1249,6 +1267,13 @@ export const INTEGRATION_ASK_WORDS = {
   get reason() {
     return m.integrationsAskReason();
   },
+  /** That a click on a link in the email opens Google's own page first (`IntegrationAsk.warns`). */
+  get links() {
+    return m.integrationsAskLinks();
+  },
+  get linksLine() {
+    return m.integrationsAskLinksLine();
+  },
   addOrChange: (path: string) => m.integrationsAskAddOrChange({ path }),
   remove: (path: string) => m.integrationsAskRemove({ path }),
   get changeProject() {
@@ -1405,7 +1430,6 @@ export const ASK_ROW_WORDS = {
   /** The tally under the rows: "2 of 3 ticked to run on your click". */
   of: " of ",
   ticked: " ticked to run on your click",
-  joined: "Joined while this card waited",
 } as const;
 
 /**
@@ -1414,7 +1438,6 @@ export const ASK_ROW_WORDS = {
  * kept for the task, never a call run.
  */
 export const AHEAD_CARD_WORDS = {
-  title: (place: string) => m.integrationsAheadTitle({ place }),
   get needs() {
     return m.integrationsAheadNeeds();
   },

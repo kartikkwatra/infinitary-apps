@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "Postup „Úklid počítače“ je znovu zapnutý, takže automatický restart zůstal beze změny.",
   "fseventsdOffThere": "Dialog správce se zobrazí jen na počítači {computer}. Zvolte „Vypnout automatický restart“ v aplikaci Infinitary na tom počítači.",
   "fseventsdOffer": "Restart by měl vrátit většinu této paměti. macOS si vyžádá souhlas správce a Infinitary nejdřív uloží 10sekundový diagnostický vzorek. Aplikace, které sledují soubory, bude možná potřeba znovu otevřít.",
-  "fseventsdPressureLine": "{heading} · fseventsd: {size} GB v paměti",
+  "fseventsdPressureLine": "{heading}\u2003fseventsd: {size} GB v paměti",
   "fseventsdReadingChanged": "Naměřená hodnota se změnila. O restart nebylo požádáno.",
   "fseventsdRecovered": "Na počítači {computer} uvolněno {size}",
   "fseventsdReplaced": "Služba sledování změn souborů se na počítači {computer} restartovala",

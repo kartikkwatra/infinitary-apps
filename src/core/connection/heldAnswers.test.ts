@@ -7,6 +7,7 @@ import type { TaskBoard, TaskBoardRead } from "@shared/tasks";
 import { afterEach, describe, expect, it } from "vitest";
 import { home } from "../../../tests/helpers/connectionHome";
 import { pickFrom, seededRandom } from "../../../tests/helpers/seededRandom";
+import { onSentFrame } from "../../../tests/helpers/sentFrames";
 import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
 import { dialHome } from "../devices/dial";
 import { HomeLink } from "../devices/homeLink";
@@ -76,11 +77,7 @@ function viewLink(grant: DeviceGrant, heldLimits?: { count: number; bytes: numbe
         heard.push({ text, bytes });
         bytes = 0;
       });
-      const send = socket.send.bind(socket);
-      socket.send = ((data: string, ...rest: never[]) => {
-        sent.push(JSON.parse(String(data)));
-        return send(data, ...rest);
-      }) as typeof socket.send;
+      onSentFrame(socket, (frame) => sent.push(frame));
       return socket;
     },
     onPush: () => {},

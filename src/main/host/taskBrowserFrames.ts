@@ -183,10 +183,11 @@ export class PageFrames {
   ) {}
 
   /**
-   * A protocol event: a frame target attached or went away. A target that
-   * is not a frame is let go at once; a frame runs once it is prepared, and
-   * unless `holdUnprepared`, whether or not that worked, so a page never
-   * waits on it.
+   * A protocol event: a frame target attached or went away. Every target it
+   * is told of is a frame: the built-in engine attaches to nothing else
+   * (`ProtocolPage.framesOnly`), and Chrome's page keeps its workers to
+   * itself. A frame runs once it is prepared, and unless `holdUnprepared`,
+   * whether or not that worked, so a page never waits on it.
    */
   async onEvent(
     method: string,
@@ -195,13 +196,8 @@ export class PageFrames {
   ): Promise<void> {
     if (method === "Target.attachedToTarget") {
       const sessionId = String(params.sessionId ?? "");
-      const info = params.targetInfo as { type?: string; targetId?: string } | undefined;
-      if (!sessionId) return;
-      if (info?.type !== "iframe" || !info.targetId) {
-        await this.send("Runtime.runIfWaitingForDebugger", {}, sessionId).catch(() => undefined);
-        await this.send("Target.detachFromTarget", { sessionId }, from).catch(() => undefined);
-        return;
-      }
+      const info = params.targetInfo as { targetId?: string } | undefined;
+      if (!sessionId || !info?.targetId) return;
       const frame: FrameTarget = {
         sessionId,
         frameId: info.targetId,

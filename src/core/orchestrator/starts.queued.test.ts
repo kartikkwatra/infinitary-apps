@@ -35,12 +35,21 @@ import type { TaskEvent } from "../storage/taskEventStore";
 import { legacyStateOf, seedTask } from "../tasks/seedTask";
 import { TaskProtocol } from "../tasks/taskProtocol";
 import { queryTasks } from "../tasks/taskQuery";
+import type { KeptWork } from "../workspace/workspaceRefs";
 import { buildRowShape } from "./buildRows";
 import { READER_DATA_LABEL, readerReport } from "./readerData";
 import { renderSideEffectSection } from "./sideEffectBrief";
 import { renderWake } from "./wakes";
 
 fakeCrewTimersEachTest();
+
+/** What a closed task's copy held, one commit and an edit, as its save reports it. */
+const savedWork = (taskId: string): KeptWork => ({
+  ref: `refs/infinitary/kept/${taskId}`,
+  sha: "5e1f0c2a9b7d4e3f8a6c1b2d0e9f7a5b3c4d6e8f",
+  dirty: true,
+  unlandedCommits: 1,
+});
 
 describe("the task graph (R1)", () => {
   it("queues work behind an at-time gate and dispatches it when the sweep clears it", async () => {
@@ -778,7 +787,7 @@ describe("the task graph (R1)", () => {
     expect(wakes().map((row) => [row.ref, renderWake(row)])).toEqual([
       [
         "tell-item",
-        `[fm-op] queued side-effect task tell-item ${tasks.get("tell-item")?.key} "Tell the issue how the fix ended" stays unstarted: every task it waits on closed with nothing merged (${tasks.get("plan")?.key} "Plan the negative reading fix" (answered)), so nothing has shipped for its outside action to tell. Read its goal and the person's standing directions first: they may already record the captain's word on what the outside item hears. When another task now carries the work it tells of, link it with link_tasks blocks from that task to ${tasks.get("tell-item")?.key}, so it waits on that work. When its goal says the outside item hears anyway, start it with update_task start_now. When nothing is left to tell, drop it with update_task drop and a reason, with replaced_by naming the task that covers it when one does. Ask the captain on a card naming it in task_id only when neither its goal nor the directions say.`,
+        `[fm-op] queued side-effect task tell-item ${tasks.get("tell-item")?.key} "Tell the issue how the fix ended" stays unstarted: every task it waits on closed with nothing merged (${tasks.get("plan")?.key} "Plan the negative reading fix" (answered)), so nothing has shipped for its outside action to tell. Read its goal and the person's standing directions first: they may already record the captain's word on what the outside item hears. When another task now carries the work it tells of, link it with infinitary-task-axi link blocks from that task to ${tasks.get("tell-item")?.key}, so it waits on that work. When its goal says the outside item hears anyway, start it with infinitary-task-axi update start_now. When nothing is left to tell, drop it with infinitary-task-axi update drop and a reason, with replaced_by naming the task that covers it when one does. Ask the captain on a card naming it in task_id only when neither its goal nor the directions say.`,
       ],
     ]);
 
@@ -1057,7 +1066,7 @@ describe("the task graph (R1)", () => {
     expect(live).toContain(`${a.key} "A"`);
     expect(live).toContain(`${c.key} "C"`);
     expect(live).toContain(
-      "It starts when that work closes, or on batched pull requests when the work it builds on is approved to merge, unless its needs_merge names that work. When only part of that work gives what it needs, split that part into its own task or fold this task into it; remove a wait with link_tasks remove only when it names the wrong task.",
+      "It starts when that work closes, or on batched pull requests when the work it builds on is approved to merge, unless its needs_merge names that work. When only part of that work gives what it needs, split that part into its own task or fold this task into it; remove a wait with infinitary-task-axi link remove only when it names the wrong task.",
     );
     expect(live).not.toContain("to start it sooner");
     expect(live).toContain("Dropping a blocker never clears its wait.");
@@ -1068,7 +1077,7 @@ describe("the task graph (R1)", () => {
     const dead = await supervisor.starts.startQueuedNow(b.key);
     expect(dead).toContain(`${a.key} "A" (dropped)`);
     expect(dead).toContain(
-      `remove the dead edge blocks ${a.key} -> ${b.key} with link_tasks remove; it can start once the rest is done.`,
+      `remove the dead edge blocks ${a.key} -> ${b.key} with infinitary-task-axi link remove; it can start once the rest is done.`,
     );
     expect(dead).not.toContain(`blocks ${c.key}`);
     expect(dead).not.toMatch(/drop the blocker/i);
@@ -1085,7 +1094,7 @@ describe("the task graph (R1)", () => {
     expect(deadOnly).toContain("Dropped work never clears a wait: remove the dead edges");
     expect(deadOnly).toContain(`blocks ${a.key} -> ${b.key}`);
     expect(deadOnly).toContain(`blocks ${c.key} -> ${b.key}`);
-    expect(deadOnly).toMatch(/with link_tasks remove\.$/);
+    expect(deadOnly).toMatch(/with infinitary-task-axi link remove\.$/);
 
     expect(supervisor.intake.unlinkTasks(a.key, b.key, "blocks")).toMatch(/^Removed/);
     expect(supervisor.intake.unlinkTasks(c.key, b.key, "blocks")).toMatch(/^Removed/);
@@ -1509,6 +1518,155 @@ describe("the task graph (R1)", () => {
     await Promise.allSettled([discarded, result.started]);
     await vi.waitFor(() => expect(tasks.get(result.task.id)?.status).toBe("active"));
   });
+
+  // Intent (docs/task-record.md, "After the close answers"): a close answers
+  // before its working copy is saved, so work that builds on that copy waits
+  // for the save. A start on its branch is `crewWatch.git.test.ts`'s.
+  it("a start waits until the closed task whose specification it rests on has its working copy saved", async () => {
+    const { supervisor, tasks, workspace } = setup(fakeCrewmate());
+    seedTask(tasks, {
+      id: "meter",
+      title: "Correct the meter",
+      status: "idle",
+      worktreeDir: "/w/meter",
+      branch: "fm/task-meter",
+    });
+    const next = supervisor.intake.plan({
+      title: "Relabel the dial",
+      intent: intentOf("relabel the dial"),
+      shape: { basis: "meter" },
+    });
+    const saving = deferred<{ outcome: "removed"; kept: null }>();
+    vi.mocked(workspace.retireTaskWorktree).mockReturnValueOnce(saving.promise);
+    expect(await supervisor.settling.settle.settleTask("meter", "discard", true)).toBe(
+      "Discarded.",
+    );
+
+    const started = supervisor.starts.startQueuedNow(next.key);
+    await tick();
+    expect(workspace.createTaskWorktree).not.toHaveBeenCalled();
+
+    saving.resolve({ outcome: "removed", kept: null });
+    await started;
+    await vi.waitFor(() => expect(workspace.createTaskWorktree).toHaveBeenCalledOnce());
+  });
+
+  // Same intent: the task it rests on can close once the start has already looked for copies to wait for.
+  it("a brief names the saved work of the task it rests on when that one closes while the start is under way", async () => {
+    const crewmate = fakeCrewmate();
+    const { supervisor, tasks, workspace } = setup(crewmate);
+    seedTask(tasks, {
+      id: "meter",
+      title: "Correct the meter",
+      status: "idle",
+      worktreeDir: "/w/meter",
+      branch: "fm/task-meter",
+      outcome: "The meter reads on time.",
+    });
+    const next = supervisor.intake.plan({
+      title: "Relabel the dial",
+      intent: intentOf("relabel the dial"),
+      shape: { basis: "meter" },
+    });
+    const saving = deferred<{ outcome: "removed"; kept: KeptWork }>();
+    vi.mocked(workspace.retireTaskWorktree).mockReturnValueOnce(saving.promise);
+    const make = vi.mocked(workspace.createTaskWorktree).getMockImplementation();
+    if (!make) throw new Error("The harness makes no working copy.");
+    vi.mocked(workspace.createTaskWorktree).mockImplementationOnce(async (...asked) => {
+      await supervisor.settling.settle.settleTask("meter", "discard", true);
+      return make(...asked);
+    });
+
+    const started = supervisor.starts.startQueuedNow(next.key);
+    await vi.waitFor(() => expect(workspace.retireTaskWorktree).toHaveBeenCalledOnce());
+    await tick();
+    expect(crewmate.promptCalls).toEqual([]);
+
+    saving.resolve({ outcome: "removed", kept: savedWork("meter") });
+    await started;
+    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+    expect(crewmate.promptCalls[0]).toContain(
+      "its work is saved in the repository at refs/infinitary/kept/meter",
+    );
+    expect(crewmate.promptCalls[0]).not.toContain("fm/task-meter");
+  });
+
+  // Same intent: the retry names the ref its earlier attempt's work is saved on.
+  it("a stronger-model retry is filed at once and starts when the attempt it replaces has its working copy saved", async () => {
+    const { supervisor, tasks, workspace } = setup(fakeCrewmate());
+    const rejected = seedTask(tasks, {
+      id: "attempt-1",
+      title: "Correct the meter",
+      status: "idle",
+      difficulty: "medium",
+      worktreeDir: "/w/attempt-1",
+      branch: "fm/task-attempt-1",
+    });
+    const saving = deferred<{ outcome: "removed"; kept: null }>();
+    vi.mocked(workspace.retireTaskWorktree).mockReturnValueOnce(saving.promise);
+
+    const commissioned = supervisor.intake.commission({
+      title: "Correct the meter again",
+      intent: intentOf("correct the meter with a stronger model"),
+      shape: { escalate_from: rejected.key },
+    });
+    await vi.waitFor(() =>
+      expect(workspace.retireTaskWorktree).toHaveBeenCalledWith(
+        expect.objectContaining({ taskId: rejected.id }),
+        expect.anything(),
+      ),
+    );
+    await tick();
+    const retry = tasks.list().find((task) => task.shape?.escalate_from);
+    expect(retry?.title).toBe("Correct the meter again");
+    expect(tasks.get(rejected.id)).toMatchObject({ status: "dropped", closedReason: "superseded" });
+    expect(workspace.createTaskWorktree).not.toHaveBeenCalled();
+
+    saving.resolve({ outcome: "removed", kept: null });
+    await commissioned;
+    await vi.waitFor(() => expect(workspace.createTaskWorktree).toHaveBeenCalledOnce());
+  });
+
+  // Same intent: an attempt can have closed, for good or as failed, moments
+  // before its stronger-model retry is asked.
+  it.each([
+    { held: "work of its own", kept: savedWork("attempt-1") },
+    { held: "nothing of its own", kept: null },
+  ])(
+    "a stronger-model retry is filed before an attempt just closed with $held is put away, and its brief names only work that was saved",
+    async ({ kept }) => {
+      const crewmate = fakeCrewmate();
+      const { supervisor, tasks, workspace } = setup(crewmate);
+      const rejected = seedTask(tasks, {
+        id: "attempt-1",
+        title: "Correct the meter",
+        status: "idle",
+        difficulty: "medium",
+        worktreeDir: "/w/attempt-1",
+        branch: "fm/task-attempt-1",
+      });
+      const saving = deferred<{ outcome: "removed"; kept: KeptWork | null }>();
+      vi.mocked(workspace.retireTaskWorktree).mockReturnValueOnce(saving.promise);
+      await supervisor.settling.settle.settleTask(rejected.id, "discard", true);
+
+      const commissioned = supervisor.intake.commission({
+        title: "Correct the meter again",
+        intent: intentOf("correct the meter with a stronger model"),
+        shape: { escalate_from: rejected.key },
+      });
+      await tick();
+      expect(tasks.list().map((task) => task.title)).toContain("Correct the meter again");
+      expect(workspace.createTaskWorktree).not.toHaveBeenCalled();
+
+      saving.resolve({ outcome: "removed", kept });
+      await commissioned;
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+      const brief = crewmate.promptCalls[0] ?? "";
+      expect(brief).toContain("attempt 1 at the high tier");
+      expect(brief.includes("refs/infinitary/kept/attempt-1")).toBe(kept !== null);
+      expect(brief.includes("its work is saved in the repository")).toBe(kept !== null);
+    },
+  );
 
   // Intent: INF-6426 piece A. An offer row's reproduce step started again is
   // the same captain-picked step, with its kind and typed result.

@@ -152,7 +152,7 @@ extension PhoneJourney {
         // INF-2820 piece 2: Filter takes the computer button's place; Settings names the computer, and Command-I still
         // opens Your computer.
         XCTAssertFalse(app.buttons["computer-details"].exists, "No computer button in the bar")
-        XCTAssertTrue(settings.value as? String == "Test Mac mini · Live", "Settings names the computer shown: \(settings.value ?? "")")
+        XCTAssertTrue(settings.value as? String == "Test Mac mini\u{2003}Live", "Settings names the computer shown: \(settings.value ?? "")")
         app.typeKey("i", modifierFlags: .command)
         XCTAssertTrue(app.staticTexts["home-name"].waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.buttons["phone-settings-back"].exists, "Command-I opens Your computer inside Settings")

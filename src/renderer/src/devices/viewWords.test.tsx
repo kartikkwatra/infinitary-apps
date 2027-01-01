@@ -72,20 +72,20 @@ describe("controlling another Mac", () => {
     });
     expect(topLine(PRO, "replay", NOW)).toMatchObject({
       tone: "ring",
-      tail: "· catching up",
+      tail: "catching up",
       freshness: "catching-up",
     });
     expect(topLine(PRO, "reload", NOW)).toMatchObject({
-      tail: "· catching up",
+      tail: "catching up",
       freshness: "catching-up",
     });
     expect(topLine({ ...PRO, contact: "reaching" }, null, NOW)).toMatchObject({
       tail: null,
       freshness: "reaching",
     });
-    expect(topLine({ ...PRO, readOnly: "newer-there" }, null, NOW).tail).toBe("· read only");
+    expect(topLine({ ...PRO, readOnly: "newer-there" }, null, NOW).tail).toBe("read only");
     const today = topLine(AWAY, null, NOW);
-    expect(today).toMatchObject({ tail: "is out of reach · since", freshness: "out-of-reach" });
+    expect(today).toMatchObject({ tail: "is out of reach since", freshness: "out-of-reach" });
     expect(today.when).not.toMatch(/Oct/);
     const yesterday = topLine(AWAY, null, new Date(2026, 9, 4, 9, 0).getTime());
     expect(yesterday.when).toContain("Oct 3");
@@ -261,7 +261,7 @@ describe("controlling another Mac", () => {
       />,
     );
     expect(row).toContain("What you do here happens on MacBook Pro.");
-    expect(row).toContain(`joined ${joinedWhen(PRO.joinedAt, NOW)} · 192.168.1.20`);
+    expect(row).toContain(`joined ${joinedWhen(PRO.joinedAt, NOW)}\u2003192.168.1.20`);
     expect(row).toContain('aria-label="Leave MacBook Pro"');
     const asking = renderToStaticMarkup(
       <ControllingTabView mac={AWAY} now={0} asking leaving={false} onAsk={noop} onLeave={noop} />,

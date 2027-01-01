@@ -1,11 +1,13 @@
 package com.getinfinitary.kit
 
+import java.io.File
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -115,6 +117,37 @@ class PhoneCardValuesTest {
         )).endingWords
         assertEquals("Settled by your reply", settled("crewmate"))
         assertEquals("Settled by your reply", settled("firstmate"))
+    }
+
+    /**
+     * The rule sending only changed cards holds to, as the iPhone's `changedCardsReadAsTheWholeListTheyMake`: a held list
+     * with the changes applied equals the whole list, order included, on the changes the computer's own test writes
+     * (`cardDeltas.bounded.test.ts`).
+     */
+    @Test fun changedCardsReadAsTheWholeListTheyMake() {
+        val record = PhoneJson.parse(File(System.getProperty("infinitary.iosFixtures"), "PhoneCardChanges.json").readText())
+        fun push(channel: String, seq: JsonElement?, payload: JsonElement?) =
+            PhoneJson.write(PhoneJson.obj("t" to JsonPrimitive("push"), "seq" to seq!!, "channel" to JsonPrimitive(channel), "payload" to payload!!))
+        val first = PhoneFrame.read(push("inf:cards", record["start"]["seq"], record["start"]["cards"]), emptyMap())
+        var base = first.cardBase
+        var held = first.cards()
+        for (change in record["changes"].list) {
+            val name = change["name"].text
+            val whole = PhoneFrame.read(push("inf:cards", change["seq"], change["cards"]), emptyMap())
+            val changed = PhoneFrame.read(push(PhoneContract.changedCards, change["seq"], change["payload"]), emptyMap(), held = held, base = base)
+            assertEquals(name, whole.cards(), changed.cards())
+            // The frame a panel's page and the session read is the whole list's own.
+            assertEquals(name, whole.frame, changed.frame)
+            for (card in changed.cards()) held.firstOrNull { it == card }?.let { assertSame(name, it, card) }
+            base = changed.cardBase
+            held = changed.cards()
+        }
+        for (astray in record["astray"].list) {
+            val frame = push(PhoneContract.changedCards, JsonPrimitive(5), astray["payload"])
+            assertThrows(astray["name"].text, PhoneError::class.java) { PhoneFrame.read(frame, emptyMap(), base = first.cardBase) }
+        }
+        val unheld = push(PhoneContract.changedCards, JsonPrimitive(5), PhoneJson.parse("""{"baseSeq":4,"ids":["card-tide"],"upserts":[]}"""))
+        assertThrows(PhoneError::class.java) { PhoneFrame.read(unheld, emptyMap()) }
     }
 
     /** A card list as the computer pushes it, each card under its id with a title and one button its body has the fact of. */

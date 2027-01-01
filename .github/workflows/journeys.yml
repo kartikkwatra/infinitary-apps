@@ -15,9 +15,9 @@ name: journeys
 # check and the alpha run every journey through verify.yml, so only a request
 # starts it; INF-2539 removed its pull-request paths.
 # An outside contributor's pull request is the one exception (docs/public-ci.md,
-# "Outside contributors"): a contributor cannot request a run, so contributors.yml calls
-# this workflow with hosted, which runs every job on GitHub's own machines and
-# never on the project's.
+# "Outside contributors"): a contributor cannot request a run, so contributors.yml
+# and contributors-mac.yml call this workflow with hosted, which runs every job
+# on GitHub's own machines and never on the project's.
 
 on:
   workflow_dispatch:
@@ -59,7 +59,7 @@ on:
         description: Hold waits to their budgets on the wall clock, for a quiet run
         type: boolean
         default: false
-  # contributors.yml's call for an outside contributor's pull request, with hosted set.
+  # contributors.yml's and contributors-mac.yml's calls for an outside contributor's pull request, with hosted set.
   # It declares every input the jobs read, so a call reads each as a request does.
   workflow_call:
     inputs:
@@ -119,11 +119,12 @@ permissions:
   contents: read
   actions: read
 
-# A git fetch that stops receiving data never fails on its own, so the
-# checkout's tries never start and the job ends at its time limit. git gives
-# up when its downloads average under 1000 bytes a second for 60 seconds; a
-# healthy fetch from GitHub starts its pack within a second and moves
-# megabytes a second.
+# A git fetch that stops receiving data never fails on its own. git gives up
+# when its downloads average under 1000 bytes a second for 60 seconds, so the
+# checkout's own next try starts; a healthy fetch from GitHub starts its pack
+# within a second and moves megabytes a second. A connection still being set
+# up and a trickle over that rate pass this limit, so each checkout has a time
+# limit of its own too.
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 60
@@ -142,7 +143,7 @@ jobs:
   # (.github/actions/replace-older-request, which phone.yml and android.yml use too).
   replace-older-request:
     name: Manual request · Replace an older request of the same journeys
-    # A contributor's call is replaced by contributors.yml's own group for its pull request.
+    # A contributor's call is replaced by its caller's own group for its pull request.
     if: github.ref != 'refs/heads/main' && github.run_attempt == '1' && !inputs.hosted
     runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').light_gate || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     # Replacing is housekeeping: it never decides whether the named journeys passed.
@@ -151,11 +152,60 @@ jobs:
       actions: write
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &replace-older-request-checkout
           persist-credentials: false
           sparse-checkout: .github/actions/replace-older-request
           sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *replace-older-request-checkout
       - uses: ./.github/actions/replace-older-request
         with:
           check: journeys
@@ -187,9 +237,12 @@ jobs:
       journeys: ${{ steps.choose.outputs.journeys }}
     steps:
       # Pick the named journeys without taking a Mac runner.
-      - name: Check out the source with main, the batches and the comparison base
+      - id: checkout
+        name: Check out the source with main, the batches and the comparison base
+        continue-on-error: true
+        timeout-minutes: 5
         working-directory: ${{ runner.temp }}
-        env:
+        env: &choose-journeys-checkout-env
           TOKEN: ${{ github.token }}
           SOURCE_REF: ${{ github.sha }}
           BASE_REF: ${{ inputs.base || 'origin/main' }}
@@ -262,6 +315,18 @@ jobs:
           unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
           git checkout -q --force --detach refs/infinitary/checkout
           git update-ref -d refs/infinitary/checkout
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        working-directory: ${{ runner.temp }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
+        working-directory: ${{ runner.temp }}
+        env: *choose-journeys-checkout-env
+        run: *journey-checkout
       - uses: ./Application Support/firstmate/.github/actions/pnpm
         with:
           working-directory: Application Support/firstmate
@@ -277,7 +342,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
-          INFINITARY_PHONE_FILES: skip
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       # The chooser's steps, which the branch check's journeys-list job runs
       # too and hands on as placement.
@@ -332,22 +396,51 @@ jobs:
       run:
         working-directory: Application Support/firstmate
     steps:
-      - name: Checkout the keep-awake action
+      - id: awake-checkout
+        name: Checkout the keep-awake action
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &affected-journeys-awake-checkout
           sparse-checkout: .github/actions/keep-mac-awake
           fetch-depth: 1
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.awake-checkout.outcome == 'failure' }}
+        working-directory: ${{ runner.temp }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Checkout the keep-awake action again
+        if: ${{ !cancelled() && steps.awake-checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *affected-journeys-awake-checkout
       - name: Keep the Mac awake
         uses: ./.github/actions/keep-mac-awake
       # The requested branch, with the history the comparison with its base
       # needs (scripts/journey-runs.ts --base).
-      - name: Check out the source with main, the batches and the comparison base
+      - id: checkout
+        name: Check out the source with main, the batches and the comparison base
+        continue-on-error: true
+        timeout-minutes: 5
         working-directory: ${{ runner.temp }}
-        env:
+        env: &affected-journeys-checkout-env
           TOKEN: ${{ github.token }}
           SOURCE_REF: ${{ github.sha }}
           BASE_REF: ${{ inputs.base || 'origin/main' }}
           CHECKOUT_PATH: Application Support/firstmate
+        run: *journey-checkout
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        working-directory: ${{ runner.temp }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        timeout-minutes: 5
+        working-directory: ${{ runner.temp }}
+        env: *affected-journeys-checkout-env
         run: *journey-checkout
       - uses: ./Application Support/firstmate/.github/actions/pnpm
         with:
@@ -362,15 +455,15 @@ jobs:
         with:
           working-directory: Application Support/firstmate
       - run: pnpm install --frozen-lockfile
-        env:
-          INFINITARY_PHONE_FILES: skip
       # No development signing: running on the Mac, or running every named
       # test there (mac_all), never asks for a custom signature. Every journey
       # is an isolated source test on Electron's supplied signature; the
       # signing proof is verify.yml's own stage (docs/testing.md).
       # Playwright's window recorder is not part of an install; a journey
       # that records would otherwise fetch it in the middle of its test.
-      - run: pnpm exec playwright install ffmpeg
+      - uses: ./Application Support/firstmate/.github/actions/window-recorder
+        with:
+          working-directory: Application Support/firstmate
       # The browser door's journeys open the app in a plain headless Chromium
       # beside the Electron window (docs/browser-door.md), and each edited
       # journey runs once here.
@@ -386,15 +479,7 @@ jobs:
       # (docs/task-browser.md, "Installed browser engines").
       - name: Install Google Chrome for a Chrome-engine request
         if: inputs.browser_engine == 'chrome'
-        run: |
-          if [ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]; then exit 0; fi
-          dmg="$RUNNER_TEMP/googlechrome.dmg"
-          mount="$RUNNER_TEMP/googlechrome"
-          curl --fail --silent --show-error --location --retry 3 -o "$dmg" https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg
-          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
-          ditto "$mount/Google Chrome.app" "/Applications/Google Chrome.app"
-          hdiutil detach "$mount"
-          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
+        uses: ./Application Support/firstmate/.github/actions/google-chrome
       - id: e2e
         name: Build, then run the chosen journeys
         # --no-deps: the desktop lane is the other lanes' teardown and a

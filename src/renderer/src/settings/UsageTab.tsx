@@ -1,24 +1,27 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import {
   type CostSelection,
   DEFAULT_USAGE_QUERY,
-  USAGE_PERIODS,
-  USAGE_SCOPES,
   USAGE_TASK_PAGE,
-  USAGE_TASKS_MAX,
   type UsageModel,
-  type UsagePeriod,
-  type UsageQuery,
   type UsageReporting,
-  type UsageScope,
   type UsageSummary,
-  type UsageTaskSort,
   type UsageTasks,
   type UsageUnit,
   type UsageWhere,
   usageCategoryValue,
   usageValue,
 } from "@shared/usage";
+import {
+  USAGE_PERIODS,
+  USAGE_SCOPES,
+  USAGE_TASKS_MAX,
+  type UsagePeriod,
+  type UsageQuery,
+  type UsageScope,
+  type UsageTaskSort,
+} from "@shared/usageReadArgs";
 import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { useCommandKeys } from "../app/keyHints";
 import { useShellStore } from "../app/store";
@@ -36,6 +39,7 @@ import "./usage.css";
 import { useHereAs } from "../devices/useFirstMatePlace";
 import {
   createdWords,
+  figureFont,
   formatDay,
   formatRecorded,
   formatUsage,
@@ -448,7 +452,7 @@ function DailyUsage({ summary, unit }: { summary: UsageSummary; unit: UsageUnit 
             {summary.days.map((day) => (
               <tr key={day.date}>
                 <td>{day.date}</td>
-                <td>{formatDay(day, unit)}</td>
+                <td className={figureFont(formatDay(day, unit))}>{formatDay(day, unit)}</td>
               </tr>
             ))}
           </tbody>
@@ -493,7 +497,7 @@ export function ModelList({
               </button>
               <span className="fm-usage-muted">{modelLine(model, unit)}</span>
             </div>
-            <span className="fm-usage-mono">{formatUsage(value, unit)}</span>
+            <span className={figureFont(formatUsage(value, unit))}>{formatUsage(value, unit)}</span>
             <span className="fm-usage-track" aria-hidden="true">
               <span style={{ width: max > 0 && value ? `${(value / max) * 100}%` : 0 }} />
             </span>
@@ -532,7 +536,9 @@ function WhereItWent({
             <span className="fm-usage-row-name">{m.settingsUsageWhereFirstmate()}</span>
             <span className="fm-usage-muted">{m.settingsUsageWhereFirstmateNote()}</span>
           </div>
-          <span className="fm-usage-mono">{formatRecorded(rows.firstmate, unit)}</span>
+          <span className={figureFont(formatRecorded(rows.firstmate, unit))}>
+            {formatRecorded(rows.firstmate, unit)}
+          </span>
         </div>
       )}
       {rows.projects.map((project) => (
@@ -545,7 +551,10 @@ function WhereItWent({
           <div className="fm-usage-project-head">
             <h4>{project.name}</h4>
             <span className="fm-usage-subtotal">
-              <span className="fm-usage-mono" data-usage-subtotal="">
+              <span
+                className={figureFont(formatRecorded(project.amount, unit))}
+                data-usage-subtotal=""
+              >
                 {formatRecorded(project.amount, unit)}
               </span>
               <span className="fm-usage-subtotal-label">{m.settingsUsageSubtotal()}</span>
@@ -554,7 +563,9 @@ function WhereItWent({
           {project.kinds.map((kind) => (
             <div key={kind.key} className="fm-usage-row fm-usage-kind" data-usage-kind={kind.key}>
               <span className="fm-usage-row-name">{kind.name}</span>
-              <span className="fm-usage-mono">{formatRecorded(kind.amount, unit)}</span>
+              <span className={figureFont(formatRecorded(kind.amount, unit))}>
+                {formatRecorded(kind.amount, unit)}
+              </span>
             </div>
           ))}
         </section>
@@ -565,7 +576,9 @@ function WhereItWent({
             <span className="fm-usage-row-name">{m.settingsUsageWhereOther()}</span>
             <span className="fm-usage-muted">{m.settingsUsageWhereOtherNote()}</span>
           </div>
-          <span className="fm-usage-mono">{formatRecorded(rows.other, unit)}</span>
+          <span className={figureFont(formatRecorded(rows.other, unit))}>
+            {formatRecorded(rows.other, unit)}
+          </span>
         </div>
       )}
       {legend && <p className="fm-usage-legend">{legend}</p>}
@@ -698,7 +711,12 @@ function ModelDetail({
         {CATEGORIES.map((category) => (
           <div key={category} className="fm-usage-muted" data-usage-category={category}>
             {categoryLabel(category)}
-            <strong data-usage-value={usageCategoryValue(model.amount, category, unit) ?? ""}>
+            <strong
+              className={figureFont(
+                formatUsage(usageCategoryValue(model.amount, category, unit), unit),
+              )}
+              data-usage-value={usageCategoryValue(model.amount, category, unit) ?? ""}
+            >
               {formatUsage(usageCategoryValue(model.amount, category, unit), unit)}
             </strong>
             {unit === "tokens" && (
@@ -909,7 +927,7 @@ export function RecentTasksView({
                   <div className="fm-usage-task-name">
                     <span className="fm-usage-row-name">{each.task.title}</span>
                     <span className="fm-usage-muted">
-                      {each.task.project ? `${each.task.project} · ` : ""}
+                      {each.task.project ? `${each.task.project}${FACT_GAP}` : ""}
                       <span className="fm-usage-mono">
                         <KeyedText text={each.task.key} look="quiet" />
                       </span>
@@ -920,7 +938,7 @@ export function RecentTasksView({
                     {taskFigures(each, unit).map((figure) => (
                       <div key={figure.figure} data-usage-figure={figure.figure}>
                         <dt>{figure.label}</dt>
-                        <dd className="fm-usage-mono">{figure.value}</dd>
+                        <dd className={figureFont(figure.value)}>{figure.value}</dd>
                         {figure.coverage && (
                           <dd className="fm-usage-coverage">{figure.coverage}</dd>
                         )}

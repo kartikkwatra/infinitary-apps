@@ -20,7 +20,7 @@ import {
   gunzipSync,
   inflateSync,
 } from "node:zlib";
-import { GIT_KEY_USER, GitKeys, type KeyOwner } from "./keys";
+import { type CreatedBranches, GIT_KEY_USER, GitKeys, type KeyOwner } from "./keys";
 import { holdsSignIn, type IssuedLink, rewriteBatchReply, signInForms } from "./lfs";
 import {
   advertisedHead,
@@ -107,6 +107,11 @@ const LINK_PREFIX = ".infinitary-lfs/";
 // i18n-exempt: git's own replies and the health log, read by crewmates and in English
 const FETCH_ONLY_LFS =
   "This key fetches only: it uploads no Git LFS objects and makes or removes no locks.";
+
+/** A key that uploads no Git LFS object and makes or removes no lock. */
+function pushesNoObjects(owner: KeyOwner): boolean {
+  return owner.kind === "fetch" || owner.kind === "cleanup";
+}
 
 /** Headers that belong to one connection and never cross the endpoint. */
 const HOP = new Set([
@@ -233,11 +238,11 @@ async function readWhole(stream: NodeJS.ReadableStream, max: number): Promise<Bu
 type Created = Record<string, Record<string, string[]>>;
 
 /**
- * The branches one task created through an endpoint, by repository
- * (`<host>/<repository>`, lowercase): what a move carries to the endpoint
- * where the task lands (`createdBy`, `carryCreated`).
+ * The branches one task created through an endpoint, by repository: what a
+ * move carries to the endpoint where the task lands (`createdBy`,
+ * `carryCreated`), and what a closed task's stops may delete (`takeCreated`).
  */
-export type CreatedBranches = Readonly<Record<string, readonly string[]>>;
+export type { CreatedBranches };
 
 export class GitEndpoint {
   private readonly keys: GitKeys;
@@ -314,13 +319,41 @@ export class GitEndpoint {
     return this.keys.operation(refs, operation);
   }
 
-  /** The task closed: its key opens nothing, and the branches it created here are forgotten. */
+  /**
+   * A key for one stop a closed task left, which may only delete `branches`
+   * (`GitKeys.cleanup`); `done` closes it and answers the refs it was refused.
+   */
+  cleanupKey(
+    taskId: string,
+    branches: CreatedBranches,
+    lifetimeMs: number,
+  ): { file: string; done: () => string[] } {
+    return this.keys.cleanup(taskId, branches, lifetimeMs);
+  }
+
+  /**
+   * The task closed: its key opens nothing. The branches it created here
+   * stay until its close's sweep takes them for its stops (`takeCreated`),
+   * since the record closes before the sweep runs.
+   */
   revoke(taskId: string): void {
     this.keys.revoke(taskId);
+  }
+
+  /** The task's record is gone: its key opens nothing, and the branches it created here are forgotten. */
+  forget(taskId: string): void {
+    this.keys.revoke(taskId);
+    this.takeCreated(taskId);
+  }
+
+  /** The branches the task created here, forgotten as they are answered: a closed task's sweep stamps them on its stops. */
+  takeCreated(taskId: string): CreatedBranches {
+    const taken = this.createdBy(taskId);
     if (this.created[taskId]) {
       delete this.created[taskId];
       this.writeCreated();
     }
+    return taken;
   }
 
   /** The branches the task created through this endpoint, for a move to carry. */
@@ -328,6 +361,11 @@ export class GitEndpoint {
     return Object.fromEntries(
       Object.entries(this.created[taskId] ?? {}).map(([repo, branches]) => [repo, [...branches]]),
     );
+  }
+
+  /** The branches the task created through this endpoint, in every repository: a run on one is its own. */
+  createdBranchesOf(taskId: string): string[] {
+    return Object.values(this.created[taskId] ?? {}).flat();
   }
 
   /**
@@ -525,9 +563,10 @@ export class GitEndpoint {
         await this.forward(host, signIn, target, request, response, {});
         return;
       case "lfs-batch": {
-        // A key that only fetches asks only for downloads: an upload's links
-        // may lead off the host, where the endpoint never sees them used.
-        const body = owner.kind === "fetch" ? await this.downloadOnly(request) : undefined;
+        // A key that only fetches, or a closed task's stop's, asks only for
+        // downloads: an upload's links may lead off the host, where the
+        // endpoint never sees them used.
+        const body = pushesNoObjects(owner) ? await this.downloadOnly(request) : undefined;
         if (typeof body === "string") {
           // i18n-exempt: git's own replies and the health log, read by crewmates and in English
           this.refuse(response, 403, body);
@@ -542,7 +581,7 @@ export class GitEndpoint {
         return;
       }
       case "lfs-locks":
-        if (owner.kind === "fetch" && request.method !== "GET") {
+        if (pushesNoObjects(owner) && request.method !== "GET") {
           request.resume();
           // i18n-exempt: git's own replies and the health log, read by crewmates and in English
           this.refuse(response, 403, FETCH_ONLY_LFS);
@@ -852,6 +891,11 @@ export class GitEndpoint {
   private async rightsOf(owner: KeyOwner, host: string, repository: string): Promise<PushRights> {
     if (owner.kind === "fetch") return { kind: "fetch" };
     if (owner.kind === "app") return { kind: "app", refs: owner.refs };
+    if (owner.kind === "cleanup")
+      return {
+        kind: "cleanup",
+        created: new Set(owner.branches[repositoryKey(host, repository)] ?? []),
+      };
     return {
       kind: "task",
       owned: new Set(await this.options.ownedBranches(owner.taskId)),
@@ -959,7 +1003,9 @@ export class GitEndpoint {
         ? `task ${owner.taskId}`
         : owner.kind === "app"
           ? `the app's ${owner.operation}`
-          : "a key that only fetches";
+          : owner.kind === "cleanup"
+            ? `a stop task ${owner.taskId} left`
+            : "a key that only fetches";
     const read = await this.opening(request);
     if (typeof read === "string") {
       request.resume();
@@ -979,13 +1025,15 @@ export class GitEndpoint {
       : { kind: "fetch" };
     const facts: RepositoryFacts = {
       defaultBranch:
-        rights.kind === "task" && opening.commands.length > 0
+        (rights.kind === "task" || rights.kind === "cleanup") && opening.commands.length > 0
           ? await this.defaultBranch(host, signIn, repository)
           : "",
       workingBranches: working ?? new Set(),
     };
     const verdicts = pushVerdicts(opening.commands, rights, facts);
     if (verdicts.some((verdict) => !verdict.allowed)) {
+      if (owner.kind === "cleanup")
+        owner.refused.push(...verdicts.filter((v) => !v.allowed).map((v) => v.ref));
       // Git expects its whole request read before the answer.
       for (;;) if ((await rest.next()).done) break;
       // i18n-exempt: git's own replies and the health log, read by crewmates and in English

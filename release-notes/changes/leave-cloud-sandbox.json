@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "leave-cloud-sandbox",
+      "kind": "feature",
+      "area": "tasks",
+      "title": "Move a started task out of its cloud sandbox",
+      "body": "A task that started in a cloud sandbox is no longer stuck there. Press Move to a computer on its record, or tell your first mate, and its files and commits come to the computer where your first mate lives. The sandbox is deleted once they arrive, and the same conversation goes on. When a crewmate says its sandbox lacks something the work needs, such as Xcode, a card asks whether to move the task. If the work cannot come back, the task and its sandbox stay as they were, and the record says why.",
+      "picture": {
+        "dark": "leave-cloud-sandbox-dark.webp",
+        "light": "leave-cloud-sandbox-light.webp",
+        "alt": "A card asking whether to move a task out of its cloud sandbox, naming Xcode 27 as what the sandbox lacks, with Move to a computer and Keep in the sandbox"
+      },
+      "docsSite": ["projects"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

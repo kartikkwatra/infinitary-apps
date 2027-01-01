@@ -61,7 +61,7 @@ test("a page held from a paired browser gets the file picked in that browser", a
     if (!mock) throw new Error("no stand-in model");
     browser = await chromium.launch(chromiumLaunchOptions({}));
     const tab = await browser.newPage();
-    await pairTab(launched.page, tab);
+    await pairTab(launched.app, launched.page, tab);
 
     // The crewmate opens the page and hands it over; its next command waits for the spec.
     await promptInput(tab).fill(`${SPAWN_PROMPT_MARKER} ${title}`);

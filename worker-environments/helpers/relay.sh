@@ -5,6 +5,25 @@
 service=$1
 port=$2
 children=
+
+# One relay a port. A machine that was paused, or whose stream was cut, can
+# still run the relay from before, which holds the port and is read by nobody.
+# The lock is what tells a relay that runs from a number another process has now.
+mark=${TMPDIR:-/tmp}/.workenv-relay-$port
+exec 8>>"$mark" || exit 1
+turns=0
+until flock -n 8; do
+  turns=$((turns + 1))
+  if [ "$turns" -gt 100 ]; then
+    echo "another relay keeps port $port" >&2
+    exit 1
+  fi
+  before=$(cat "$mark")
+  case $before in '' | *[!0-9]*) ;; *) kill "$before" 2>/dev/null ;; esac
+  sleep 0.1
+done
+echo $$ >"$mark"
+
 RELAY=$(mktemp -d) || exit 1
 export RELAY service
 trap 'kill $children; rm -rf "${RELAY:?}"' EXIT
@@ -51,9 +70,9 @@ SERVE
 mkfifo "$RELAY/out"
 # Held open both ways, so one writer's close never ends the copy.
 exec 9<>"$RELAY/out"
-cat <&9 &
+cat <&9 8>&- &
 children=$!
-nc -lk -s 127.0.0.1 -p "$port" -e /bin/sh "$RELAY/serve" 9>&- &
+nc -lk -s 127.0.0.1 -p "$port" -e /bin/sh "$RELAY/serve" 8>&- 9>&- &
 children="$children $!"
 
 while IFS= read -r line; do

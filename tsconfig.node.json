@@ -37,6 +37,8 @@
     "scripts/**/*.ts",
     // The docs site's languages; its scripts and checks read them here (docs/docs-site.md, "Languages").
     "docs-site/languages.ts",
+    // The line on a change no stable holds; the What's new script and its tests read it here (docs/docs-site.md, "The line on a change no stable holds").
+    "docs-site/not-in-stable.ts",
     "tests/**/*.ts",
     // A built-in runbook panel's compiled words; its journey reads the words it expects there.
     "resources/runbooks/*/panel/messages.generated.ts",
@@ -55,6 +57,7 @@
     "src/renderer/src/cards/taskTimeWords.ts",
     "src/renderer/src/plugins/reads/executor.ts",
     "src/renderer/src/plugins/reads/oneTime.ts",
+    "src/renderer/src/plugins/reads/renewWhileSeen.ts",
     "src/renderer/src/plugins/reads/resync.ts",
     "src/renderer/src/cards/cardGeometry.ts",
     "src/renderer/src/cards/cardKeys.ts",
@@ -184,6 +187,7 @@
     "src/renderer/src/plugins/frames/frameLink.ts",
     "src/renderer/src/plugins/frames/frameSubscriptions.ts",
     "src/renderer/src/plugins/frames/namedCardFile.ts",
+    "src/renderer/src/plugins/frames/pageSettling.ts",
     "src/renderer/src/plugins/frames/storeSeen.ts",
     "src/panels/knowledge/graph.ts",
     // The stack the views draw, which the card places' bounded check compares
@@ -204,6 +208,7 @@
     // apart from tests/fixtures/personal, which the desktop journeys copy whole.
     "tests/fixtures/phone-panels/**/*",
     "tests/fixtures/personal-skills/**/*",
+    "tests/fixtures/personal-offers/**/*",
     "tests/fixtures/frame-realm/**/*",
     "tests/fixtures/personal-lint/**/*",
     // The panel-cards fixtures are panel folders the host compiles at e2e

@@ -93,7 +93,7 @@ extraResources:
     to: licenses/pdfjs-LICENSE.txt
   - from: vendor/load-bin
     to: load-bin
-    filter: [infinitary-load-supervisor, infinitary-fseventsd-restart, infinitary-folder-watch, infinitary-keeper]
+    filter: [infinitary-load-supervisor, infinitary-fseventsd-restart, infinitary-folder-watch, infinitary-graphics-use, infinitary-keeper]
   # The speech detector a call uses to close a quiet session and reopen it
   # on speech (docs/live-voice.md, "A quiet call"), with its MIT license.
   - from: resources/silero-vad
@@ -144,13 +144,17 @@ extraResources:
   # it ships here, outside the archive, with its links and executable mode.
   - from: resources/axi-bin
     to: axi-bin
-  # The container driver's exec face and the helpers it passes inside
+  # The drivers' exec faces and the helpers they pass inside
   # (docs/worker-environments.md): a shell reads them by path, so they ship
   # outside the archive.
   - from: worker-environments
     to: worker-environments
     filter:
+      - drivers/exec-arguments.sh
+      - drivers/exec-face.sh
       - drivers/container/exec.sh
+      - drivers/cloud/exec.sh
+      - drivers/tart/exec.sh
       - helpers/*
 
 mac:

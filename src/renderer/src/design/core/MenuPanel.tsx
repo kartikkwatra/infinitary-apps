@@ -62,10 +62,15 @@ export const MENU_ITEMS = '[role="menuitem"], [role="menuitemcheckbox"], [role="
 /** The least room a panel keeps from the window's edge. */
 export const EDGE = 8;
 
+/** Marks a control under a panel's items (`foot`), which the arrows reach after the last item. */
+export const MENU_FIELD = "data-menu-field";
+
 /** Up and down walk the panel's items, wrapping at either end. */
 export function stepMenuFocus(menu: HTMLElement | null, event: KeyboardEvent): void {
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  const focusable = [...(menu?.querySelectorAll<HTMLButtonElement>(MENU_ITEMS) ?? [])];
+  const focusable = [
+    ...(menu?.querySelectorAll<HTMLButtonElement>(`${MENU_ITEMS}, [${MENU_FIELD}]:enabled`) ?? []),
+  ];
   if (focusable.length === 0) return;
   event.preventDefault();
   const index = focusable.indexOf(document.activeElement as HTMLButtonElement);
@@ -85,13 +90,37 @@ export const MenuPanel = forwardRef<
     onPick: (item: MenuAction) => void;
     /** The pointer came onto an item, dim ones included: a submenu's opener opens or closes it. */
     onPoint?: (item: MenuAction) => void;
+    /** A field under the items, outside the menu's role, which may hold only items. */
+    foot?: React.ReactNode;
   }
->(function MenuPanel({ label, items, style, onPick, onPoint }, ref) {
+>(function MenuPanel({ label, items, style, onPick, onPoint, foot }, ref) {
+  const list = items.map((item, index) =>
+    "separator" in item ? (
+      <hr
+        // biome-ignore lint/suspicious/noArrayIndexKey: separators have no identity
+        key={`separator-${index}`}
+        style={{
+          height: 1,
+          border: 0,
+          background: "var(--line-1)",
+          margin: "4px 2px",
+        }}
+      />
+    ) : (
+      <MenuItem
+        key={item.id}
+        item={item}
+        onPick={() => {
+          if (!item.disabled) onPick(item);
+        }}
+        onPoint={() => onPoint?.(item)}
+      />
+    ),
+  );
   return (
     <div
       ref={ref}
-      role="menu"
-      aria-label={label}
+      {...(foot ? {} : { role: "menu", "aria-label": label })}
       style={{
         position: "fixed",
         zIndex: 4,
@@ -111,29 +140,18 @@ export const MenuPanel = forwardRef<
         ...style,
       }}
     >
-      {items.map((item, index) =>
-        "separator" in item ? (
-          <hr
-            // biome-ignore lint/suspicious/noArrayIndexKey: separators have no identity
-            key={`separator-${index}`}
-            style={{
-              height: 1,
-              border: 0,
-              background: "var(--line-1)",
-              margin: "4px 2px",
-            }}
-          />
-        ) : (
-          <MenuItem
-            key={item.id}
-            item={item}
-            onPick={() => {
-              if (!item.disabled) onPick(item);
-            }}
-            onPoint={() => onPoint?.(item)}
-          />
-        ),
+      {foot ? (
+        <div
+          role="menu"
+          aria-label={label}
+          style={{ display: "flex", flexDirection: "column", gap: 2 }}
+        >
+          {list}
+        </div>
+      ) : (
+        list
       )}
+      {foot}
     </div>
   );
 });
@@ -227,7 +245,7 @@ function MenuItem({
       ) : choice || opens ? (
         <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
           {item.trailing}
-          <MenuCheck on={item.chosen === true} />
+          {choice && <MenuCheck on={item.chosen === true} />}
           {opens && <MenuCaret />}
         </span>
       ) : item.keys ? (

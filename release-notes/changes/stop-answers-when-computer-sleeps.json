@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "stop-answers-when-computer-sleeps",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Stop and messages no longer wait for a computer that just fell asleep",
+      "body": "When a computer running a task fell asleep and you pressed Stop, sent a message from the Crewmate tab, or your first mate retried the task on a stronger model in the minute before Infinitary noticed, that step could wait until the computer woke, which could be hours, and your first mate waited with it. It now goes on once Infinitary sees the computer is out of reach. The stop or message is kept and still reaches that computer once, in order, when it is back.",
+      "noPicture": "No screen changes: the stop, the message and the retry answer sooner.",
+      "noDocsSite": "No page describes how a stop or a message waits for a computer that is out of reach.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

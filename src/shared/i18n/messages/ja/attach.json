@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "{name} を取り消しました"
+  "attachCancelled": "{name} を取り消しました",
+  "attachTextGone": "添付テキストの保存したコピーがないか、変更されています：{files}。乗組員が読めるように、テキストをもう一度送ってください。"
 }

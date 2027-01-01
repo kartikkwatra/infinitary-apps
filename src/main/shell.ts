@@ -12,7 +12,9 @@ import { homeDialOptions } from "@core/helper/route";
 import { setUpWork } from "@core/helper/workSetup";
 import type { HostNotifications } from "@core/host";
 import type { Core } from "@core/index";
+import { hostPlatform } from "@core/platform";
 import { ComputerDictation } from "@core/storage/computerDictation";
+import { UnsentWords } from "@core/update/unsentWords";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import type { JoinOutcome, TakeOverOffer, ThisMac } from "@shared/devices";
 import { DEFAULT_DICTATION } from "@shared/dictation";
@@ -43,6 +45,7 @@ import type { BesideMode, HomeMode, ShellOptions, ViewMode } from "./shellOption
 import { ShellTailscale } from "./shellTailscale";
 import type { AdminConnection } from "./view/adminSteps";
 import { ViewBackend } from "./view/viewBackend";
+import { viewTakeOverWords } from "./view/viewTakeOver";
 import { settingsNowWithLook, WINDOW_LOOK } from "./view/windowLook";
 import { sizeCommands } from "./windowSize";
 import { WorkGrant } from "./workGrant";
@@ -96,7 +99,7 @@ export class Shell {
   /** Whether someone is at this computer for the phone sender; none in a program with no window. */
   private attendance: Attendance | null = null;
   /** The windows that hold words not yet sent, as each last said (`windowUnsent`). */
-  private readonly unsent = new Set<number>();
+  private readonly unsent: UnsentWords;
   /**
    * The times the window on this computer had to read everything again
    * after a gap in what its first mate told it (docs/view.md, "The window
@@ -107,8 +110,11 @@ export class Shell {
   /** The times the window's link to its first mate came back after a drop, which the window follows. */
   private homeLinkBack = 0;
   private switching: Promise<void> | null = null;
+  /** This Mac's own update stopped its work and has not failed: nothing starts it meanwhile. */
+  private replacing = false;
   /** This Mac's checks of its work half, for the window open now (`checkWork`). */
   private workChecks: {
+    /** The view of the first mate this Mac works for, or null while the window shows another. */
     view: ViewBackend | null;
     running: Promise<void> | null;
     again: boolean;
@@ -137,6 +143,7 @@ export class Shell {
   constructor(private readonly options: ShellOptions) {
     this.tailscale = new ShellTailscale(() => this.mode, options);
     this.now = options.now ?? Date.now;
+    this.unsent = options.unsentWords ?? new UnsentWords();
     this.keymap = new InstalledKeymap(this.preferences, options.keySystem ?? "mac");
     this.firstMates = new FirstMates(options.joined.folder());
     this.workGrant = new WorkGrant({
@@ -356,10 +363,18 @@ export class Shell {
     const list = this.firstMates.read();
     if (list.entries.length + (list.own ? 1 : 0) < 2) return {};
     if (id === OWN) return { subtitle: this.ownName ?? HERE.This };
-    const said = this.links.get(id)?.thisMac();
-    const name =
-      said?.role === "view" ? said.name : (this.firstMates.store(id).read()?.name ?? null);
+    const name = this.keptName(id);
     return name ? { subtitle: name } : {};
+  }
+
+  /**
+   * A kept first mate's name as its link says it, which a window refused for
+   * Can control learns from this computer's work (`ViewBackend.homeName`),
+   * or as it was saved; null for one with neither.
+   */
+  private keptName(id: string): string | null {
+    const said = this.links.get(id)?.thisMac();
+    return said?.role === "view" ? said.name : (this.firstMates.store(id).read()?.name ?? null);
   }
 
   thisMac(): ThisMac {
@@ -465,11 +480,61 @@ export class Shell {
 
   /**
    * This program's own update is about to replace the copy and restart
-   * it: the first mate a command started ends with its crew's work saved
-   * (docs/alpha.md, "Saving work before an update").
+   * it. What else runs from this copy ends first, since macOS replaces no
+   * app still running: the first mate a command started, with its crew's
+   * work saved (docs/alpha.md, "Saving work before an update"), and the work
+   * a Mac runs for its home (docs/view.md, "Its work while its app updates"),
+   * for which it answers true. Throws, with that work running, when it does
+   * not end.
    */
-  async updateReplacing(): Promise<void> {
-    if (this.mode?.kind === "beside") await this.mode.beside.replacing();
+  async updateReplacing(): Promise<boolean> {
+    const mode = this.mode;
+    if (mode?.kind === "beside") await mode.beside.replacing();
+    const forUpdate = this.options.work?.forUpdate;
+    // No mode is a window an earlier try at the update already closed down.
+    if (!forUpdate || (mode && mode.kind !== "view")) return false;
+    this.replacing = true;
+    try {
+      // A check under way may be about to start the work.
+      await this.workChecks.running;
+      const stopped = await forUpdate.stop();
+      if (!stopped) this.replacing = false;
+      return stopped;
+    } catch (error) {
+      this.replacing = false;
+      throw error;
+    }
+  }
+
+  /** The update did not replace this copy: the work it stopped starts again. */
+  async updateNotReplaced(): Promise<void> {
+    if (!this.replacing) return;
+    this.replacing = false;
+    await this.options.work?.forUpdate?.startAgain().catch((error: unknown) => {
+      // i18n-exempt: a line of the app's own log, never shown
+      console.warn(`[shell] could not start the work again: ${(error as Error).message}`);
+    });
+  }
+
+  /**
+   * Everything this app runs ends, for the quit its update installs at:
+   * false when it keeps running instead, since stopping the work took a
+   * moment and the update is no longer wanted now, as when someone came
+   * back to this Mac.
+   */
+  async quitForUpdate(stillWanted?: () => boolean): Promise<boolean> {
+    const stopped = await this.updateReplacing();
+    if (stopped && stillWanted && !stillWanted()) {
+      await this.updateNotReplaced();
+      return false;
+    }
+    try {
+      await this.dispose();
+    } catch (error) {
+      await this.updateNotReplaced();
+      throw error;
+    }
+    return true;
   }
 
   async dispatch<C extends CoreInvokeChannel>(
@@ -773,7 +838,7 @@ export class Shell {
       const cannotControl = this.workGrant.controlOffThere(record.grant.deviceId);
       rows.push({
         id,
-        name: record.name ?? record.grant.at,
+        name: this.keptName(id) ?? record.grant.at,
         own: false,
         reach: id === shown ? "shown" : this.reachOf(id, cannotControl),
         runsWork: cannotControl || working.includes(id),
@@ -848,7 +913,7 @@ export class Shell {
   async takeOver(firstMate?: string): Promise<{ ok: boolean; text: string }> {
     // Taking over is another computer's work, beside the window that asks.
     if (this.remoteOff() || this.workOff()) return { ok: false, text: this.refusal() };
-    const refused = { ok: false, text: "This Mac cannot take over now." };
+    const refused = { ok: false, text: viewTakeOverWords(hostPlatform()).noOffer };
     if (this.switching) return refused;
     const shown = this.shownView();
     if (firstMate !== undefined && firstMate !== shown?.id) {
@@ -923,13 +988,15 @@ export class Shell {
   }
 
   /**
-   * A window said whether it holds words not yet sent, or closed (docs/view.md,
-   * "Following the home's version"): an app catching up with the computer it
-   * controls starts again only while none does.
+   * A window said whether it holds words not yet sent, or closed: this app's
+   * own update waits while one does (docs/alpha.md, "Words not yet sent"), a
+   * first mate a command started hears it, since its update ends this window
+   * too, and an app catching up with the computer it controls starts again
+   * only while none does (docs/view.md, "Following the home's version").
    */
   windowUnsent(windowId: number, holds: boolean): void {
-    if (holds) this.unsent.add(windowId);
-    else this.unsent.delete(windowId);
+    this.unsent.say(windowId, holds);
+    if (this.mode?.kind === "beside") this.mode.beside.unsent(this.unsent.left());
     if (!holds) this.shownView()?.view.noticed();
   }
 
@@ -1161,6 +1228,7 @@ export class Shell {
       name: this.options.deviceName,
       ...(this.options.appVersion ? { appVersion: this.options.appVersion } : {}),
       ...(this.options.findHome ? { find: this.options.findHome } : {}),
+      ...(this.options.waits ? { waits: this.options.waits } : {}),
       ...(this.options.view?.link ? { link: this.options.view.link } : {}),
       ...(this.options.privateNetwork ? { privateNetwork: this.options.privateNetwork } : {}),
       ...(carriedOn ? { carriedOn: carriedOn.at, from: carriedOn.from } : {}),
@@ -1182,8 +1250,8 @@ export class Shell {
         );
         return { ok: true };
       },
-      nobodyHere: () => !this.inFront && this.unsent.size === 0,
-      wordsLeft: () => this.unsent.size > 0,
+      nobodyHere: () => !this.inFront && !this.unsent.left(),
+      wordsLeft: () => this.unsent.left(),
       phoneActed: () => this.attendance?.phoneActed(),
     });
     if (this.inFront && !background) view.front(true);
@@ -1194,8 +1262,12 @@ export class Shell {
   /** A kept first mate the window does not show answers now, or no longer: the list is pushed again. */
   private reachChanged(id: string): void {
     if (!this.links.has(id)) return;
-    // A row's Take over changes without its reach, as its copy, goodbye or answer moves.
-    const reach = `${this.reachOf(id)} ${JSON.stringify(this.rowTakeOver(id) ?? null)}`;
+    // A row's Take over and name change without its reach, as its copy, goodbye, answer or work moves.
+    const reach = JSON.stringify([
+      this.reachOf(id),
+      this.rowTakeOver(id) ?? null,
+      this.keptName(id),
+    ]);
     if (this.reachTold.get(id) === reach) return;
     this.reachTold.set(id, reach);
     this.tellFirstMates();
@@ -1243,16 +1315,22 @@ export class Shell {
    * could not start. Never before its home answered it this launch as a Mac
    * on its list, with a welcome or by refusing its window for Can control
    * alone (`ViewBackend.listed`): a Mac removed while its app was closed sets
-   * nothing up again. One check at a time; one asked meanwhile runs once
-   * more after it. Nothing for a window that only controls, or on a computer
-   * that runs no work.
+   * nothing up again. Work this Mac's own update stopped was running when it
+   * stopped, so it is set up again without waiting for that answer, as a
+   * login would start it, whichever first mate the window shows, and never
+   * while the update is under way. One check at a time; one asked meanwhile
+   * runs once more after it. Nothing for a window that only controls, or on
+   * a computer that runs no work.
    */
   async checkWork(): Promise<void> {
     const checks = this.workChecks;
     const work = this.options.work;
     if (this.remoteOff() || this.workOff()) return;
-    if (!checks.view || this.mode?.kind !== "view" || this.mode.view !== checks.view) return;
-    if (!checks.view.listed()) return;
+    // Read before the checks below, which then hold until the check starts.
+    const listed = checks.view?.listed() || (await work?.forUpdate?.stopped());
+    if (!listed || this.replacing) return;
+    // The window may show another first mate by now, whose own check follows its switch.
+    if (this.workChecks !== checks || this.mode?.kind !== "view") return;
     if (!work || !runsWorkHere() || this.options.joined.read()?.grant.kind !== "mac") return;
     if (checks.running) {
       checks.again = true;
@@ -1276,8 +1354,9 @@ export class Shell {
           console.warn(`[shell] could not check ${HERE.this}'s work: ${(error as Error).message}`);
           return null;
         });
-        this.tellWork(view, await found);
-      } while (checks.again && this.mode?.kind === "view" && this.mode.view === view);
+        const report = await found;
+        if (view) this.tellWork(view, report);
+      } while (checks.again && this.workChecks === checks && this.mode?.kind === "view");
     })();
     try {
       await checks.running;

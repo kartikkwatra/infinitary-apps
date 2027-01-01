@@ -54,6 +54,8 @@ export type QuestionTurnsOptions = {
    * routable pool above.
    */
   namedModels?: () => Array<{ provider: string; id: string }>;
+  /** Whether the walk is empty because the person's own levels wait (`ModelSlots.routable`'s rung). */
+  levelsWait?: () => boolean;
   /** Resolves a candidate's def so it is checked before it is bound. */
   capabilityFor?: ModelCapabilityLookup;
   quotaModels: () => ModelsCatalogView | undefined;
@@ -62,6 +64,8 @@ export type QuestionTurnsOptions = {
     taskId: string,
     piProviderId: string,
   ) => string | undefined | Promise<string | undefined>;
+  /** Whether the person has any account of the provider, on or off (`AccountVault.list`). */
+  managed: (piProviderId: string) => boolean;
   /** The flagship account answers only as a last resort. */
   flagshipAccountId: () => string | null;
   runtimeFor: (accountId: string) => Promise<ModelRuntime>;
@@ -280,6 +284,8 @@ export class QuestionTurns {
       const selecting = this.options.selectAccount(attribution, model.provider);
       const accountId = selecting instanceof Promise ? await selecting : selecting;
       if (!accountId) {
+        // Accounts manage this provider and none may take the question now, as
+        // when each one's Use on leaves its project out: the next model may.
         const unmanaged = this.unmanaged(model);
         if (unmanaged) return unmanaged;
         continue;
@@ -309,12 +315,13 @@ export class QuestionTurns {
    * before it picks an account: a signed-in account serves it and its
    * backend has a session factory. A dead account store still only shows
    * at the call, which then falls back the same way. No named model is the
-   * walk, as it is at the call.
+   * walk, as it is at the call, and nothing stands in for the walk while
+   * the person's own levels wait.
    */
   pinState(named: { provider: string; id: string } | undefined): QuestionPinState {
-    if (!named) return "fallback";
-    if (this.canBind(named)) return "ready";
-    return fallsBack(named) ? "fallback" : "held";
+    if (named && this.canBind(named)) return "ready";
+    if (named && !fallsBack(named)) return "held";
+    return this.options.levelsWait?.() ? "held" : "fallback";
   }
 
   private canBind(model: { provider: string; id: string }): boolean {
@@ -353,10 +360,13 @@ export class QuestionTurns {
   /**
    * A model no account manages: an unmanaged (custom/models.json) provider
    * rides the base runtime. A client-served provider has no such runtime -
-   * its login IS the account - so without one it cannot answer.
+   * its login IS the account - so without one it cannot answer. Neither can
+   * a provider accounts do manage (`managed`): the base runtime would ask
+   * around the account the rule kept back.
    */
   private unmanaged(model: { provider: string; id: string }): BoundCandidate | undefined {
     if (backendForProvider(model.provider) !== "pi" || !this.options.baseRuntime) return undefined;
+    if (this.options.managed(model.provider)) return undefined;
     return { model, binding: this.binder.base() };
   }
 

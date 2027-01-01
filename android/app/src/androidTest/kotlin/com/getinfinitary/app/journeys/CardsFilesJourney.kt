@@ -40,13 +40,13 @@ class CardsFilesJourney : TalkJourney() {
         requireThat(files.size == 5, "The answer note carries five files: $files")
         val digests = strings(fixture.getJSONArray("sha256"))
         val names = files.map { it.getString("name") }
-        val lines = files.map { "${it.getString("name")} · ${it.getString("size")}" }
+        val lines = files.map { "${it.getString("name")}\u2003${it.getString("size")}" }
         val toggle = By.res("card-files-toggle")
         reveal(toggle, "the files' Show all")
 
         // Folded: the first three in the crewmate's order, then the count of the other two.
         requireSoon("Folded, the card shows three rows") { rowLines() == lines.take(3) }
-        requireThat(wordsIn(reveal(By.res("card-files-count"), "the counting row")).startsWith("2 more files · "), "The counting row names the other two")
+        requireThat(wordsIn(reveal(By.res("card-files-count"), "the counting row")).startsWith("2 more files\u2003"), "The counting row names the other two")
         requireThat(wordsIn(reveal(toggle, "the files' Show all")) == "Show all", "The fold's toggle reads Show all")
         requireAbsent(By.text("Save all"), "The phone offers no Save all")
         appearances("card-files-folded", By.res("card-files"), "the card's file rows")
@@ -138,12 +138,12 @@ class CardsFilesJourney : TalkJourney() {
             .mapNotNull { row -> row.findObject(By.res("card-file-line"))?.let(::wordsIn) }
 
     /** The shown rows' file names: a row reading its file names its progress in place of the size. */
-    private fun rowNames(): List<String> = rowLines().map { it.substringBefore(" · ") }
+    private fun rowNames(): List<String> = rowLines().map { it.substringBefore("\u2003") }
 
     /** The row of the file this line names, by its name, which stays while the row reads. */
     private fun row(line: String): UiObject2 {
-        val name = line.substringBefore(" · ")
-        return device.findObjects(By.res("card-file-row")).firstOrNull { wordsIn(it.findObject(By.res("card-file-line"))).substringBefore(" · ") == name }
+        val name = line.substringBefore("\u2003")
+        return device.findObjects(By.res("card-file-row")).firstOrNull { wordsIn(it.findObject(By.res("card-file-line"))).substringBefore("\u2003") == name }
             ?: throw AssertionError("No row names $name\n${dump()}")
     }
 

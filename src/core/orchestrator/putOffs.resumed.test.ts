@@ -192,6 +192,7 @@ describe("a put-off card after its task moves on its own (#346)", () => {
           ending: h.supervisor.askEnding,
           repos: { list: () => [] },
           capacity: { plans: () => [], computers: () => [] },
+          savedPlans: () => new Set(),
         },
         clock.now,
       ).rows.some((row) => row.id === h.taskId);

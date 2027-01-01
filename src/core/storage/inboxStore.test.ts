@@ -27,9 +27,9 @@ import {
   INBOX_DEDUPE_WINDOW_MS,
   INBOX_GRACE_MS,
   InboxStore,
-  inboxBackoffMs,
   SUPERVISION_RECIPIENT,
 } from "./inboxStore";
+import { inboxBackoffMs } from "./laneHolds";
 
 /** A store on a clock the test moves (the host's one clock, injected). */
 function setup(start = Date.now()) {
@@ -77,7 +77,7 @@ describe("InboxStore", () => {
     });
     await Promise.resolve();
     expect(readings).toEqual([false]);
-    inbox.releaseAfterProviderFailure([id]);
+    inbox.holds.releaseAfterProviderFailure([id]);
     await Promise.resolve();
     expect(readings).toEqual([false, true]);
     inbox.ack([id]);
@@ -144,7 +144,7 @@ describe("InboxStore", () => {
       clock.now += 30_000;
       // A new store over the same database is the next launch.
       inbox = new InboxStore(db, { now });
-      expect(inbox.resetInFlight()).toBe(1);
+      expect(inbox.holds.resetInFlight()).toBe(1);
       expect(inbox.allFor("task-1")).toEqual([
         expect.objectContaining({ id, attempts: 0, cuts: cut, escalatedAt: null }),
       ]);
@@ -168,7 +168,7 @@ describe("InboxStore", () => {
     const there = inbox.enqueue("task-2", "guidance");
     inbox.markDelivered([here, there]);
     const fresh = new InboxStore(db);
-    expect(fresh.resetInFlight(["task-2"])).toBe(1);
+    expect(fresh.holds.resetInFlight(["task-2"])).toBe(1);
     expect(fresh.allFor("task-1")[0]).toMatchObject({ attempts: 0, cuts: 1 });
     expect(fresh.inFlight("task-2")[0]).toMatchObject({ attempts: 1, cuts: 0 });
   });
@@ -178,7 +178,7 @@ describe("InboxStore", () => {
     const cut = inbox.enqueue("task-1", "Dispatch the release workflow");
     inbox.markDelivered([cut]);
     const fresh = new InboxStore(db, { now });
-    fresh.resetInFlight();
+    fresh.holds.resetInFlight();
     fresh.enqueue("task-1", "Also tag the release");
     clock.now += INBOX_GRACE_MS;
     const rows = fresh.pending("task-1", clock.now);
@@ -194,7 +194,7 @@ describe("InboxStore", () => {
     const id = inbox.enqueue(SUPERVISION_RECIPIENT, "op");
     inbox.markDelivered([id]);
     const fresh = new InboxStore(db);
-    fresh.resetInFlight();
+    fresh.holds.resetInFlight();
     expect(fresh.reassign([id], FIRSTMATE_RECIPIENT)).toBe(1);
     expect(fresh.allFor(FIRSTMATE_RECIPIENT)[0]).toMatchObject({ attempts: 0, cuts: 0 });
   });
@@ -231,7 +231,7 @@ describe("InboxStore", () => {
       const due = inbox.pending("task-1", clock.now, { maxAttempts: INBOX_ATTEMPT_MAX });
       expect(due.map((row) => row.id)).toEqual([id]);
       inbox.markDelivered([id]);
-      inbox.releaseAfterProviderFailure([id]);
+      inbox.holds.releaseAfterProviderFailure([id]);
       const [row] = inbox.allFor("task-1");
       expect(row?.attempts).toBe(0);
       expect(row?.failures).toBe(failure);
@@ -257,14 +257,14 @@ describe("InboxStore", () => {
     const id = inbox.enqueue("task-1", "the captain's reply");
     const resetsAt = clock.now + 2 * 3_600_000;
     inbox.markDelivered([id]);
-    inbox.releaseAfterProviderFailure([id], { notBefore: resetsAt });
+    inbox.holds.releaseAfterProviderFailure([id], { notBefore: resetsAt });
     expect(inbox.allFor("task-1")[0]).toMatchObject({ attempts: 0, failures: 1 });
     // Due at the reset, not at the 90 s backoff.
     expect(inbox.pending("task-1", clock.now + 90_000)).toHaveLength(0);
     expect(inbox.pending("task-1", resetsAt - 1)).toHaveLength(0);
     expect(inbox.pending("task-1", resetsAt).map((row) => row.id)).toEqual([id]);
     inbox.markDelivered([id]);
-    inbox.releaseAfterProviderFailure([id], { notBefore: clock.now - 1 });
+    inbox.holds.releaseAfterProviderFailure([id], { notBefore: clock.now - 1 });
     expect(inbox.allFor("task-1")[0]?.nextAttemptAt).toBe(clock.now + inboxBackoffMs(2));
   });
 
@@ -272,19 +272,19 @@ describe("InboxStore", () => {
     const { inbox, clock } = setup();
     const failed = inbox.enqueue("task-1", "first");
     inbox.markDelivered([failed]);
-    inbox.releaseAfterProviderFailure([failed]);
+    inbox.holds.releaseAfterProviderFailure([failed]);
     const since = clock.now;
     clock.now = since + 10_000;
     inbox.markDelivered([failed]);
-    inbox.releaseAfterProviderFailure([failed]);
-    expect(inbox.outage("task-1")).toEqual({ failures: 2, since });
-    expect(inbox.outage("task-2")).toEqual({ failures: 0, since: null });
+    inbox.holds.releaseAfterProviderFailure([failed]);
+    expect(inbox.holds.outage("task-1")).toEqual({ failures: 2, since });
+    expect(inbox.holds.outage("task-2")).toEqual({ failures: 0, since: null });
     // Still backing off, and still guidance that will be delivered.
     expect(inbox.pending("task-1", clock.now)).toHaveLength(0);
     expect(inbox.deliverable("task-1", INBOX_ATTEMPT_MAX).map((row) => row.id)).toEqual([failed]);
 
-    inbox.endOutage("task-1");
-    expect(inbox.outage("task-1")).toEqual({ failures: 0, since: null });
+    inbox.holds.endOutage("task-1");
+    expect(inbox.holds.outage("task-1")).toEqual({ failures: 0, since: null });
     expect(inbox.pending("task-1", clock.now).map((row) => row.id)).toEqual([failed]);
   });
 
@@ -297,7 +297,7 @@ describe("InboxStore", () => {
     expect(inbox.holdsUndelivered("t1", "t1")).toBe(false);
     inbox.markDelivered([id]);
     expect(inbox.holdsUndelivered(FIRSTMATE_RECIPIENT, "t1")).toBe(false);
-    inbox.releaseAfterProviderFailure([id]);
+    inbox.holds.releaseAfterProviderFailure([id]);
     expect(inbox.holdsUndelivered(FIRSTMATE_RECIPIENT, "t1")).toBe(true);
     inbox.markDelivered([id]);
     inbox.ack([id]);
@@ -437,7 +437,7 @@ describe("InboxStore wake dedupe by content (WI-3)", () => {
     expect(inbox.enqueueWake(SUPERVISION_RECIPIENT, "crew-1 reported", "agent", "t1")).toBeNull();
     // The process dies before the ack: the boot sweep re-presents that row.
     const fresh = new InboxStore(db);
-    expect(fresh.resetInFlight()).toBe(1);
+    expect(fresh.holds.resetInFlight()).toBe(1);
     const later = Date.now() + INBOX_GRACE_MS + 1000;
     const due = fresh.pending(SUPERVISION_RECIPIENT, later);
     expect(due.map((row) => row.id)).toEqual([id]);

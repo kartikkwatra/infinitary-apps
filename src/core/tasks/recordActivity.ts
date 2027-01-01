@@ -757,7 +757,7 @@ function modelMoveSaid(move: { from?: string; to: string; fallback: boolean }): 
 }
 
 /** The observed restart result shared by the timeline, feed and its readers. */
-export const RESTART_RESUMED_WORDS = "Carried on by itself after the app reopened.";
+export const RESTART_RESUMED_WORDS = englishOf(said("restartCarriedOn"));
 
 /**
  * The launch's feed line naming the tasks a quit, restart or update paused,

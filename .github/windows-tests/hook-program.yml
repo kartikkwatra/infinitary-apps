@@ -1,0 +1,7 @@
+# A hook whose program is installed under the home folder (docs/hooks.md,
+# "Kept copies"), run under the real cmd.exe: only Windows shows a program
+# that cannot start without the DLL beside it, here Git for Windows' own
+# dash.exe. It writes only throwaway folders under the runner account's
+# temporary folder.
+name: Run a hook's program where it is installed
+test: src/core/hooks/hookProgram.bounded.test.ts

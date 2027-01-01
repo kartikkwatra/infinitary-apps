@@ -16,6 +16,7 @@ import com.getinfinitary.app.PhoneTheme
 import com.getinfinitary.kit.JoinedMac
 import com.getinfinitary.kit.PhoneCard
 import com.getinfinitary.kit.PhoneCardLinks
+import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.StandInComputer
 import kotlinx.serialization.json.Json
@@ -45,10 +46,10 @@ fun CardBarPicture() = PhoneLook {
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4),
     ) {
         Column(Modifier.background(LocalPalette.current.raised)) {
-            CardBar(session, LAUNCH_CARD, enabled = true, onPutAside = {}, links = null, counts = null)
+            CardBar(session, LAUNCH_CARD, enabled = true, onPutAside = {}, minusLabel = PhoneMessages.`phoneRecordCardAside`(), links = null, counts = null)
         }
         Column(Modifier.background(LocalPalette.current.raised)) {
-            CardBar(session, LAUNCH_CARD, enabled = true, onPutAside = {}, links = SHARING, counts = PhoneCardLinks.Counts(votes = 1, notes = 1, revision = 2))
+            CardBar(session, LAUNCH_CARD, enabled = true, onPutAside = {}, minusLabel = PhoneMessages.`phoneRecordCardAside`(), links = SHARING, counts = PhoneCardLinks.Counts(votes = 1, notes = 1, revision = 2))
         }
     }
 }

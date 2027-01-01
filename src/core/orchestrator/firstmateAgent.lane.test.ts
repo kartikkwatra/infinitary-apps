@@ -5,7 +5,7 @@ import type { Slot } from "@shared/quota";
 import { DEFAULT_SHARING } from "@shared/sharing";
 import { describe, expect, it, vi } from "vitest";
 import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";
-import { fakeBinding, fakeSessionFactory } from "../../../tests/helpers/fakeSession";
+import { fakeBinding, fakeSessionFactory, heldTools } from "../../../tests/helpers/fakeSession";
 import {
   createTrackedAgent,
   drained,
@@ -682,8 +682,8 @@ describe("FirstmateAgent", () => {
     await tick();
     const quiet = cards().find((card) => card.id === "card-fm-quiet");
     expect(quiet?.title).toBe("Your first mate has gone quiet");
-    // Steer-only contract: the card informs, it offers no interrupt.
-    expect(quiet?.actions).toEqual([]);
+    // INF-19806's approved plan: the card's one button is Interrupt (firstmateAgent.interruptOffer.test.ts presses it).
+    expect(quiet?.actions.map((action) => action.id)).toEqual(["interrupt-firstmate"]);
 
     session.emitDelta("still here");
     await tick();
@@ -853,7 +853,7 @@ describe("FirstmateAgent", () => {
       });
       await agent.converse("turn notifications off each morning");
       const tool = (name: string) => {
-        const found = specs[0]?.tools.find((entry) => entry.name === name);
+        const found = heldTools(specs[0]).find((entry) => entry.name === name);
         if (!found) throw new Error(`Missing ${name}`);
         return found;
       };
@@ -874,10 +874,8 @@ describe("FirstmateAgent", () => {
         "scheduled",
       );
       await tick();
-      const state = JSON.parse((await tool("app_state").run({ area: "general" })).text);
-      expect(
-        state.find((line: { action: string }) => line.action === "notifications").allowedNow,
-      ).toBe(true);
+      const state = JSON.parse((await tool("app_state").run({ action: "notifications" })).text);
+      expect(state.allowedNow).toBe(true);
       calls.length = 0;
       const outcome = await tool("app_change").run({
         action: "notifications",

@@ -19,7 +19,7 @@ import type {
   ReadWorkflowInput,
 } from "../../src/core/forge";
 import { GitHubForge } from "../../src/core/forge/providers/github/githubForge";
-import { homeSetAsideWords } from "../../src/core/homeMove/outsideWordsSetAsideHome";
+import { hostEnv } from "../../src/core/hostEnv";
 import { HomeImages } from "../../src/core/image/homeImages";
 import {
   FIRSTMATE_READER,
@@ -28,6 +28,7 @@ import {
   googleSetup,
   IntegrationSettingsStore,
   IntegrationsService,
+  mcpIntegration,
   OutsideReads,
   SavedOutsideData,
 } from "../../src/core/integrations";
@@ -74,6 +75,7 @@ import { keptJobId, keptRunningAt } from "../../src/core/tasks/keptRunning";
 import { LeftoverPrograms } from "../../src/core/tasks/leftoverPrograms";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { TaskTimeline } from "../../src/core/tasks/taskTimeline";
+import { atUtilityQos } from "../../src/core/utilityQos";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { WorkspaceService } from "../../src/core/workspace/workspaceService";
 import type { Card } from "../../src/shared/cards";
@@ -208,6 +210,11 @@ export function startPlacedHome(options: {
    */
   google?: { base: string };
   /**
+   * X's stand-in (`tests/helpers/xStandIn.ts`) at `url`, composed beside
+   * Google's: `browse` follows its sign-in page, which comes back on `port`.
+   */
+  x?: { url: string; browse: (page: string) => Promise<unknown>; port: number };
+  /**
    * The home's knowledge, composed as `createServices` composes it over its
    * projects, in its folder here: the standing directions a crewmate is
    * told (docs/knowledge.md). Absent, the crew has none.
@@ -218,7 +225,12 @@ export function startPlacedHome(options: {
    * with `home` the folder `~` names on this Mac and `name` this Mac's own.
    * Absent, the crew has no files command.
    */
-  files?: { home: string; name: string };
+  files?: {
+    home: string;
+    name: string;
+    /** Leaves the folder that tells whether a computer reads this one's disk; absent, the home's own way. */
+    shared?: Parameters<typeof startHomeFiles>[0]["shared"];
+  };
   /** The program process the crew's programs run in; absent, no crewmate here is served start_program. */
   programProcess?: import("../../src/core/orchestrator/crewSupervisorOptions").CrewSupervisorOptions["programProcess"];
   /** Metadata-only command reach for the home's tasks, and with `elsewhere` its uses from a computer that runs work. */
@@ -296,7 +308,7 @@ export function startPlacedHome(options: {
   const tasks = new TaskService({ db, repos, now });
   const cardStore = new CardStore(db);
   const inbox = new InboxStore(db, { now });
-  inbox.resetInFlight(
+  inbox.holds.resetInFlight(
     tasks
       .listActive()
       .filter((record) => record.deviceId)
@@ -409,8 +421,8 @@ export function startPlacedHome(options: {
     ...(options.updatingOf ? { updatingOf: options.updatingOf } : {}),
     ...(options.browsers ? { browsers: options.browsers } : {}),
     // Late-bound, as `createServices` binds it: the pass is set up below.
-    leftRecordHome: (taskId, from, copy) =>
-      outsideData ? outsideData.leftRecordHome(taskId, from, copy) : copy(),
+    copyReturnedRecord: (copy) =>
+      outsideData ? outsideData.copyReturnedRecord(copy) : copy(async () => {}),
     broadcastEvent: (event) => events.push(event),
     now,
     ...(homePersonalSet ? { personal: homePersonalSet } : {}),
@@ -491,11 +503,12 @@ export function startPlacedHome(options: {
         },
       })
     : undefined;
+  const { x } = options;
   const integrationSecrets = integrationKeys();
   const outsideReads = new OutsideReads(paths.integrationsDir);
   let integrations: IntegrationsService | undefined;
   integrations =
-    (github && accountForge) || google
+    (github && accountForge) || google || x
       ? new IntegrationsService({
           bindings: [
             ...(github && accountForge
@@ -528,6 +541,25 @@ export function startPlacedHome(options: {
                     open: async (url) => {
                       await (await fetch(url)).text();
                     },
+                    now,
+                    changed: () => integrations?.changed(),
+                  }),
+                ]
+              : []),
+            ...(x
+              ? [
+                  mcpIntegration({
+                    root: paths.integrationsDir,
+                    env: () => hostEnv(),
+                    belowUi: (file, args) => atUtilityQos(file, args),
+                    cwd: () => paths.integrationsDir,
+                    version: "0.0.0-test",
+                    keys: integrationSecrets.keys,
+                    open: async (page) => {
+                      void x.browse(page);
+                    },
+                    ownAppPort: x.port,
+                    xReach: x.url,
                     now,
                     changed: () => integrations?.changed(),
                   }),
@@ -569,6 +601,7 @@ export function startPlacedHome(options: {
         homeName: () => options.files?.name,
         machines: placed,
         onThisMac: (deviceId) => options.pairing().onThisMac(deviceId),
+        ...(options.files.shared ? { shared: options.files.shared } : {}),
         work: devices,
         tasks,
         crew: (): CrewSupervisor => supervisor,
@@ -603,6 +636,8 @@ export function startPlacedHome(options: {
         options.here?.backend === "claude" ? options.here : { ...nothingHere, backend: "claude" },
     },
     machines: placed,
+    prepareReturnedFiles: (taskId, restore) =>
+      outsideData ? outsideData.prepareReturnedFiles(taskId, restore) : restore(),
     recallUpdateCard: (deviceId) => updateCards.push(deviceId),
     ...(knowledge ? { knowledge } : {}),
     ...(options.reachOf ? { reachOf: options.reachOf } : {}),
@@ -630,6 +665,7 @@ export function startPlacedHome(options: {
               const said = machineId === LOCAL_MACHINE_ID ? null : signIns.lastSaid(machineId);
               return said ? signInsNowOf(said, now()) : null;
             },
+            allows: () => true,
             workComputers: () => signIns.deviceIds(),
             sessions: {},
             bindAccount: async () => options.binding,
@@ -651,6 +687,11 @@ export function startPlacedHome(options: {
           ) => delivery.publication.preparePresentation(taskId, input),
           completionPresentation: (taskId: string, revision: number) =>
             delivery.publication.completionPresentation(taskId, revision),
+          mergeCardSteps: (
+            taskId: string,
+            story?: import("@shared/changePresentation").StagedChangePresentation,
+          ) => delivery.mergeCard.walk(taskId, story),
+          checkCi: (taskId: string) => delivery.checks.readForOffer(taskId),
           openChange: (
             taskId: string,
             input: import("@shared/changePresentation").OpenChangeInput,
@@ -692,7 +733,6 @@ export function startPlacedHome(options: {
           paths,
           reads: outsideReads,
           task: (id) => tasks.get(id),
-          tasksWithLeftCopies: () => tasks.withLeftCopies(),
           tasks: () => tasks.list(),
           openTasks: () => tasks.liveOrClosedSinceIds(Number.POSITIVE_INFINITY),
           kept: () => composed.kept(),
@@ -709,14 +749,10 @@ export function startPlacedHome(options: {
           },
           placed: (record, due, files, filesOnly) =>
             placed.deleteOutside(record, due, files, filesOnly),
-          setAside: homeSetAsideWords(
-            paths.userData,
-            devices,
-            options.pairing(),
-            now,
-            { terminalFolder: () => join(options.userData, "claude") },
-            (taskId) => tasks.get(taskId),
-          ),
+          keptThere: {
+            listed: () => settings.getKeptFilesThere(),
+            clean: (deviceId, taskId, due) => placed.deleteOutsideKept(deviceId, taskId, due),
+          },
           outputs: {
             computers: () => ["", ...placed.cleaningOutputs()],
             tasks: () => tasks.list(),
@@ -750,8 +786,8 @@ export function startPlacedHome(options: {
     broadcastEvent: (event) => events.push(event),
     forgeNeeded: (deviceId, host, repo) =>
       supervisor.placement.projectForgeSignInNeeded(deviceId, host, repo),
-    forgeReady: (deviceId, host) =>
-      void supervisor.placement.resumeDeviceForgeSignInTasks(deviceId, host),
+    forgeReady: (deviceId, host, accounts) =>
+      void supervisor.placement.resumeDeviceForgeSignInTasks(deviceId, host, accounts),
   });
   // This home composes no first launch: its Firstmate answers, so no card waits for a subscription.
   setup.readsGate(() => false);
@@ -765,7 +801,7 @@ export function startPlacedHome(options: {
   };
   placed.serve({
     adopt: (taskId) => supervisor.adoptPlaced(taskId),
-    caughtUp: (taskIds) => supervisor.placedCaughtUp(taskIds),
+    caughtUp: (taskIds, ahead) => supervisor.placedCaughtUp(taskIds, ahead),
     settled: (taskId) => supervisor.placedSettled(taskId),
     jobExit: (taskId, exit) =>
       supervisor.watch.deliverJobResult(taskId, jobExitWake(exit, "crewmate")),
@@ -778,6 +814,7 @@ export function startPlacedHome(options: {
     letGo: (taskId, now) =>
       now ? supervisor.placedLetGo(taskId, undefined, now) : supervisor.placedLetGo(taskId),
     awayCopyKept: (taskId) => supervisor.moves.tellAwayCopies(taskId),
+    closedCopyStays: (taskId, copy) => supervisor.settling.closing.tellCopyStays(taskId, copy),
     leftComputer: (taskId, deviceId, report, order) =>
       supervisor.moves.tellLeftComputer(taskId, deviceId, report, order),
     ...(leftovers ? { decideKept: (taskId: string) => leftovers.decideKept(taskId) } : {}),

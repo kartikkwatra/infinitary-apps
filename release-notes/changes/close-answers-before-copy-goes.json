@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "close-answers-before-copy-goes",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Closing a task no longer keeps your first mate busy for minutes",
+      "body": "When your first mate closes, drops or merges a task, it can go on as soon as the close is recorded. The task's working copy is saved and deleted afterwards. Before, your first mate waited for the deletion, which on a busy computer could take several minutes. If a copy's work cannot be saved or the copy cannot be deleted, your first mate is told and the task's record says so. A copy the app had no time to finish before you quit is saved and deleted the next time it opens.",
+      "noPicture": "The first mate's turn ends sooner, which no still shows; on a closed task's record one word changes, where work its copy held reads kept instead of saved.",
+      "noDocsSite": "No page describes when a closed task's working copy is deleted.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

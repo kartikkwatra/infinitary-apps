@@ -49,6 +49,14 @@ export const secretRecipientFactsSchema = z.strictObject({
   cwd: z.string().min(1),
   env: z.record(z.string(), z.string()),
   delivery: z.literal("environment"),
+  /** The task's own environment there (`secret-runs-inside.md`), whether it is a virtual machine (`tart-guests.md`), and who keeps its machine when it is not the person's. */
+  environment: z
+    .strictObject({
+      name: z.string().min(1),
+      guest: z.literal(true).optional(),
+      provider: z.string().min(1).optional(),
+    })
+    .optional(),
 });
 
 /**
@@ -71,6 +79,8 @@ export const placedSecretReceiptSchema = z.strictObject({
   reason: z.literal("confirmation").optional(),
   /** Why the run failed, from the closed list, to a computer listing `secret-use-failure`. */
   failure: secretUseFailureSchema.optional(),
+  /** The system's loader reported a library it could not load, to a computer listing `secret-library-not-loaded`. */
+  libraryNotLoaded: z.literal(true).optional(),
 });
 
 /**
@@ -100,7 +110,8 @@ export const placedSecretUseInputSchema = z.discriminatedUnion("op", [
     request: z.string().min(1),
     result: z.union([
       // `filesRemoved` only to a home listing `secret-run-files`; `failure`
-      // and `notStarted` only to one listing `secret-use-failure`.
+      // and `notStarted` only to one listing `secret-use-failure`; `libraryNotLoaded`
+      // only to one listing `secret-library-not-loaded`.
       z.strictObject({
         exitCode: z.number().int(),
         filesRemoved: z.number().int().positive().optional(),
@@ -110,6 +121,7 @@ export const placedSecretUseInputSchema = z.discriminatedUnion("op", [
         signal: z.string(),
         filesRemoved: z.number().int().positive().optional(),
         failure: secretUseFailureSchema.optional(),
+        libraryNotLoaded: z.literal(true).optional(),
       }),
       z.strictObject({ notStarted: z.enum(["ENOENT", "EACCES", "ENOEXEC", "other"]) }),
       z.strictObject({ outcome: z.enum(["changed", "undeliverable", "failed", "lost"]) }),
@@ -135,25 +147,27 @@ export const placedSecretUseAnswerSchema = z.union([
          * Every secret it names is set to Always allowed, so it runs with no
          * card, only to a computer listing `secret-always-allowed`; or the
          * asking task's allowance covers it, `task`, only to a computer that
-         * also lists `secret-task-any-program`.
+         * also lists `secret-task-any-program`; or its project's yes,
+         * `project`, only to one that also lists `secret-project-yes`.
          */
-        allowedBy: z.enum(["setting", "task"]).optional(),
+        allowedBy: z.enum(["setting", "task", "project"]).optional(),
       }),
     ]),
   }),
   z.strictObject({
     receipt: placedSecretReceiptSchema.nullable(),
     /**
-     * The asking task's allowance covers this run: bind it again in place and
+     * The asking task's or its project's yes covers this run: bind it again in place and
      * start the script where it is (docs/secrets.md, "Allow for this task"),
      * only to a computer listing `secret-task-yes-elsewhere`.
      */
     inPlace: z.literal(true).optional(),
     /**
      * Every secret it names is set to Always allowed, so it runs with no
-     * card, only to a computer listing `secret-always-allowed`.
+     * card, only to a computer listing `secret-always-allowed`; or its
+     * project's yes covers it, only to one that also lists `secret-project-yes`.
      */
-    allowedBy: z.literal("setting").optional(),
+    allowedBy: z.enum(["setting", "project"]).optional(),
   }),
   z.strictObject({ ok: z.literal(true) }),
 ]);

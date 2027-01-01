@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { TaskBrowsers } from "../../src/core/browser/taskBrowsers";
 import type { OrgTelemetry } from "../../src/core/usageReport/orgTelemetry";
+import { importMetaOf } from "../helpers/cjsBundle";
 import { closeCollectors, collector, managedSettings, records } from "../helpers/otlpCollector";
 import { scratchDir } from "../helpers/scratchDirs";
 import { launchApp } from "./launch";
@@ -43,6 +44,7 @@ test("the crew's browser sends each page, hop, refusal and download to the manag
     bundle: true,
     platform: "node",
     format: "cjs",
+    define: importMetaOf(bundle),
     external: ["electron"],
     tsconfig: "tsconfig.node.json",
     outfile: bundle,

@@ -11,3 +11,5 @@ Each `.xml` file is an unchanged JUnit report the Android plugin wrote for one f
 The runner read them at the times `tests/android-journeys.test.ts` gives, from that run's `CardsShareJourney/adb-link/device-lists.txt`; the same branch's second job, whose host reconnected the emulator instead, printed the same bytes.
 
 `scene-tier-instrument.txt` is the unchanged raw output of `am instrument -w -r` for `SceneTierJourney` on the `phone-mid` emulator, kept as `instrument.txt` in run [51159990370](https://github.com/infinitary-labs/infinitary-apps/actions/runs/51159990370), artifact `17589333677`, whose loopback bridge listened at the wrong loopback address, so its one test failed at the join.
+
+`bridge-port-taken.log` is the unchanged `bridge.log` of a loopback bridge started on the Android 14 emulator while another program held port 41999 there, run [52733349655](https://github.com/infinitary-labs/infinitary-apps/actions/runs/52733349655), artifact `18233588659`, from a short-lived diagnostic branch.

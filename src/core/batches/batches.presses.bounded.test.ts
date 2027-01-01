@@ -1,6 +1,7 @@
 import type { BatchChange } from "@shared/batches";
 import { describe, expect, it } from "vitest";
 import { type PushCut, REPO, setup } from "../../../tests/helpers/batchesHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 
 // Intent: the captain's report, "i clicked 'start now' on the batch panel ... i don't see the
 // batch actually starting", and the fix it was given; and the captain's ask "stop current batch",
@@ -170,6 +171,7 @@ describe("batch presses, across every short sequence", () => {
       for (const sequence of sequences(length)) {
         tried += 1;
         for (const words of await play(sequence)) failures.push(`${sequence.join(", ")}: ${words}`);
+        await freeSpentMemory();
       }
     expect(failures.slice(0, 10)).toEqual([]);
     expect(tried).toBe(11 + 11 ** 2 + 11 ** 3);

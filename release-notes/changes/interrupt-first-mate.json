@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "interrupt-first-mate",
+      "kind": "feature",
+      "area": "message-box",
+      "title": "Interrupt your first mate when it seems stuck",
+      "body": "While your first mate works, the message box has an Interrupt button just before Call or Submit. You can also press ⌃C there (Ctrl+C on Windows and Linux) or use Interrupt your first mate in command search. Your message then waits, marked Interrupted, with Try again beside it. After 3 minutes without a word, a line under the box says so. On your other computers, it works once your first mate's computer has this version.",
+      "picture": {
+        "dark": "interrupt-first-mate-dark.webp",
+        "light": "interrupt-first-mate-light.webp",
+        "alt": "The message box while the first mate works on What is left on the release branch, with the square Interrupt button just before Call"
+      },
+      "docsSite": ["the-first-mate"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

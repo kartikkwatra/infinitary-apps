@@ -1,4 +1,13 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -146,10 +155,10 @@ describe("the list of signed-in sites", () => {
 });
 
 describe("which sites one allowance covers", () => {
-  it("takes a site and the names under it as one, whatever the port, never a sibling or a lookalike", () => {
+  it("takes a site and the names under it as one, a public name at every port and a local page only at its own, never a sibling or a lookalike", () => {
     expect(sameSignInSite("aurora.example", "www.aurora.example:8443")).toBe(true);
     expect(sameSignInSite("login.aurora.example", "aurora.example")).toBe(true);
-    expect(sameSignInSite("localhost:5173", "localhost:4000")).toBe(true);
+    expect(sameSignInSite("localhost:5173", "localhost:4000")).toBe(false);
     expect(sameSignInSite("aurora.example", "notaurora.example")).toBe(false);
     expect(sameSignInSite("login.aurora.example", "www.aurora.example")).toBe(false);
     expect(sameSignInSite("aurora.example", "skyfare.example")).toBe(false);
@@ -224,5 +233,107 @@ describe("the site a sign-in covers (INF-6279's plan: key each entry by the site
     expect(wider.id).toBe(before.id);
     expect(store.find("appstoreconnect.apple.example")?.id).toBe(before.id);
     expect(store.find("apple.example.attacker.example")).toBeUndefined();
+  });
+});
+
+// INF-21959: Remove clears what a site stored inside other sites' pages, which
+// Chrome does only for a page it is told of, so the list says which were shown.
+describe("the sites the kept profile showed", () => {
+  const shownBy = async (store: WebSignIns) => [...(await store.shownSites()).sites].sort();
+  const shownIn = (root: string) => shownBy(new WebSignIns(root));
+  /** A run that showed one site's page and ended once its name was written. */
+  const showing = async (root: string, site: string) => {
+    const store = new WebSignIns(root);
+    store.shown(site, "page");
+    await store.shownSites();
+  };
+  const shownFiles = (root: string) => readdirSync(root).filter((name) => name.endsWith(".txt"));
+
+  it("keeps each once across restarts, as a page where it was ever one, in a file only the person can read", async () => {
+    const root = folder();
+    const store = new WebSignIns(root);
+    store.record("club.example", { automatic: false });
+    store.shown("Club.example", "frame");
+    store.shown("shop.example:8443", "page");
+    store.shown("club.example", "page");
+    store.shown("club.example", "frame");
+    store.shown("widget.club.example", "frame");
+    const expected = [
+      ["club.example", "page"],
+      ["shop.example:8443", "page"],
+      ["widget.club.example", "frame"],
+    ];
+    expect(await shownBy(store)).toEqual(expected);
+    expect(await shownIn(root)).toEqual(expected);
+    // The signed-in sites stay their own list, and Remove's entry takes no name out of this one.
+    expect(store.records().map((record) => record.site)).toEqual(["club.example"]);
+    store.remove("club.example");
+    expect(await shownIn(root)).toEqual(expected);
+    const [file, ...more] = shownFiles(root);
+    expect(more).toEqual([]);
+    expect(statSync(join(root, file as string)).mode & 0o777).toBe(0o600);
+  });
+
+  it("reads past a line a crash cut short, and never joins the next to it", async () => {
+    const root = folder();
+    await showing(root, "club.example");
+    const [file] = shownFiles(root);
+    appendFileSync(join(root, file as string), "\npage shop.exa");
+    appendFileSync(join(root, file as string), "\npa");
+    await showing(root, "news.example");
+    expect(shownFiles(root)).toEqual([file]);
+    expect(await shownIn(root)).toEqual([
+      ["club.example", "page"],
+      ["news.example", "page"],
+      ["shop.exa", "page"],
+    ]);
+  });
+
+  it("keeps a name the disk refused with the next one it takes", async () => {
+    const root = folder();
+    mkdirSync(root, { recursive: true });
+    const store = new WebSignIns(root);
+    chmodSync(root, 0o500);
+    try {
+      store.shown("club.example", "page");
+      expect(await shownBy(store)).toEqual([["club.example", "page"]]);
+      expect(readdirSync(root)).toEqual([]);
+    } finally {
+      chmodSync(root, 0o700);
+    }
+    store.shown("shop.example", "frame");
+    await store.shownSites();
+    expect(await shownIn(root)).toEqual([
+      ["club.example", "page"],
+      ["shop.example", "frame"],
+    ]);
+  });
+
+  it("reads both computers' lists where a first mate's move brought one beside the other", async () => {
+    const here = folder();
+    const there = folder();
+    await showing(here, "club.example");
+    await showing(there, "shop.example");
+    for (const name of shownFiles(there)) {
+      expect(readdirSync(here)).not.toContain(name);
+      renameSync(join(there, name), join(here, name));
+    }
+    expect(await shownIn(here)).toEqual([
+      ["club.example", "page"],
+      ["shop.example", "page"],
+    ]);
+  });
+
+  it("forgets them all with the profile Remove all emptied, and starts again", async () => {
+    const root = folder();
+    const store = new WebSignIns(root);
+    store.shown("club.example", "page");
+    await store.shownSites();
+    expect(await shownIn(root)).toEqual([["club.example", "page"]]);
+    await store.forgetShown();
+    expect(await shownIn(root)).toEqual([]);
+    store.shown("club.example", "frame");
+    await store.shownSites();
+    expect(await shownIn(root)).toEqual([["club.example", "frame"]]);
   });
 });

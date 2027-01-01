@@ -33,6 +33,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { initOverflowDir } from "../overflow";
 import { seedProject } from "../workspace/seedProject";
 
@@ -308,6 +309,9 @@ describe("no order of Critique presses closes or approves the plan, and the card
   const all = [...sequences(BOUND)];
 
   it(`holds for every sequence of ${BOUND} steps and its prefixes (${all.length} sequences)`, async () => {
-    for (const steps of all) await run(steps);
+    for (const steps of all) {
+      await run(steps);
+      await freeSpentMemory();
+    }
   }, 300_000);
 });

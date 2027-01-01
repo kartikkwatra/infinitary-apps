@@ -2,6 +2,7 @@ import { DELIVERY_BASIS_WORDS, deliveryFactsLabel } from "@shared/deliveryFacts"
 import { formatList, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { wordedLine } from "@shared/i18n/said";
+import { namedLine } from "@shared/namedList";
 import { nowGroupOf } from "@shared/nowPanel";
 import { partWordOf, recordAttentionOf, recordClosedLineOf } from "@shared/recordAttention";
 import { taskStatusOf } from "@shared/taskPresentation";
@@ -9,6 +10,7 @@ import type { TaskDetail, TaskView } from "@shared/tasks";
 import { type ReactNode, useRef, useState } from "react";
 import { Age, useMinute } from "../design/core/TaskFacts";
 import { TaskStatusMark } from "../design/core/TaskStatusMark";
+import { NamedLines } from "../design/panel/NamedLines";
 import { openTaskFromKey } from "../plugins/point/openTask";
 import { KeyedText, useKeyRest } from "./TaskKey";
 import "./recordHead.css";
@@ -43,6 +45,13 @@ export function RecordAttention({
   const charted = Boolean(filing) && detail.status === "open";
   const verdict = filingVerdictOf(detail);
   if (!attention && !closed && !charted) return null;
+  // On a failure what the task waits on follows the reason, in the guidance.
+  const said = (text: string, holdsWaits: boolean) => (
+    <NamedLines
+      lines={[holdsWaits && attention?.rows ? { text, rows: attention.rows } : { text }]}
+      draw={(words) => <KeyedText text={words} own={detail.id} />}
+    />
+  );
   const box = attention && (
     <section
       className="attention"
@@ -50,13 +59,11 @@ export function RecordAttention({
       data-urgent={attention.urgent ? "" : undefined}
       data-danger={attention.danger ? "" : undefined}
     >
-      <p data-record-attention-title="">
-        <KeyedText text={attention.title} own={detail.id} />
-      </p>
+      <div data-record-attention-title="">{said(attention.title, !attention.danger)}</div>
       {attention.guidance && (
-        <p className="guidance" data-record-attention-guidance="">
-          <KeyedText text={attention.guidance} own={detail.id} />
-        </p>
+        <div className="guidance" data-record-attention-guidance="">
+          {said(attention.guidance, attention.danger)}
+        </div>
       )}
     </section>
   );
@@ -156,7 +163,12 @@ export function RecordRelations({
   partsOpen?: boolean;
   onPartsToggle?: (open: boolean) => void;
 }) {
-  const keys = (list: readonly string[]) => <KeyedText text={list.join("  ")} own={detail.id} />;
+  const keys = (list: readonly string[]) => (
+    <NamedLines
+      lines={[namedLine(list, (few) => few)]}
+      draw={(words) => <KeyedText text={words} own={detail.id} />}
+    />
+  );
   return (
     <>
       {parentKey && (

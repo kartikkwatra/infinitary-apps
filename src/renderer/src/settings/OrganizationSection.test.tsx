@@ -88,11 +88,11 @@ describe("the rows Set by your organization for list keys", () => {
     expect(rows(markup)).toEqual([
       [
         "policy-allowRemoteAccess",
-        `Remote access${m.settingsPolicyListAllowedOnly({ items: "work-computers" })}${m.settingsPolicyFrom({ sources: `${FILE}, ${DROP_IN}` })}`,
+        `Remote access${m.settingsPolicyListAllowedOnly({ items: "work-computers" })}${m.settingsPolicyFrom({ sources: `${FILE} and ${DROP_IN}` })}`,
       ],
       [
         "policy-blockedSites",
-        `Blocked sites${m.settingsPolicyListBlocked({ items: "*.tracker.example, ads.example.com" })}${m.settingsPolicyFrom({ sources: `${FILE}, ${DROP_IN}` })}`,
+        `Blocked sites${m.settingsPolicyListBlocked({ items: "*.tracker.example and ads.example.com" })}${m.settingsPolicyFrom({ sources: `${FILE} and ${DROP_IN}` })}`,
       ],
     ]);
     // Read-only: nothing to press, type or switch.
@@ -111,7 +111,7 @@ describe("the rows Set by your organization for list keys", () => {
       ],
       [
         "policy-allowRemoteAccess",
-        `Remote access${m.settingsPolicyListAllowedNone()}${m.settingsPolicyFrom({ sources: `${FILE}, ${DROP_IN}` })}`,
+        `Remote access${m.settingsPolicyListAllowedNone()}${m.settingsPolicyFrom({ sources: `${FILE} and ${DROP_IN}` })}`,
       ],
       [
         "policy-unreadable",

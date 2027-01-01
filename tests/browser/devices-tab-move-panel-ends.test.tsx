@@ -100,9 +100,10 @@ test("a move that ends keeps its words and buttons inside the panel", async () =
     m.devicesMovePanelStopped({ computer: label }),
   );
 
-  // Section: a failure heads the panel as stopped, says why in warn and offers Move now again.
+  // Section: a failure heads the panel as stopped, says why in warn and offers Move now again. The
+  // step it failed in says how long it ran, however long after a tab opens (outside issue #2774).
   const why = `Your first mate could not move to ${label}, and stays here. The copy failed.`;
-  const failed = copying({ state: "failed" });
+  const failed = copying({ state: "failed", endedAt: STARTED + 21 * 60_000 });
   bridge.push(
     "inf:home-move:progress",
     push(label, { stage: "failed", text: why, move: { startedAt: STARTED, steps: failed } }),
@@ -113,6 +114,9 @@ test("a move that ends keeps its words and buttons inside the panel", async () =
     m.devicesMovePanelStopped({ computer: label }),
   );
   expect(panel.querySelector(".fm-move-panel-pct")).toBeNull();
+  expect(rowOf(panel, "copy").querySelector(".fm-move-panel-step-time")?.textContent).toBe(
+    "12 min",
+  );
   expect(panel.querySelector('[role="status"]')?.textContent).toBe(why);
   expect(panel.querySelector('[role="status"]')?.getAttribute("data-tone")).toBe("warn");
   expect(document.querySelector('[data-home-move="mini"] .fm-devices-question')?.textContent).toBe(

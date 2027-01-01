@@ -55,8 +55,8 @@ async function fleet() {
 }
 
 const choices = [
-  { id: "ship", label: "Ship it", default: true },
-  { id: "hold", label: "Hold it" },
+  { id: "ship", label: "Ship it", follows: "Its author takes it from here.", default: true },
+  { id: "hold", label: "Hold it", follows: "Its author takes it from here." },
 ];
 
 describe("a first mate card's projects", () => {

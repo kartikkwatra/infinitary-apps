@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "N’a pas repris après la réouverture de l’app. {reason}"
+  "restartCarriedOn": "A repris d’elle-même après la réouverture de l’app.",
+  "restartNotCarriedOn": "N’a pas repris après la réouverture de l’app. {reason}",
+  "restartStopped": "Arrêtée après la réouverture de l’app : {reason}.",
+  "restartWaiting": "N’a pas repris après la réouverture de l’app : {reason}.",
+  "restartWhyComputerReopened": "son ordinateur a rouvert et n’a pas encore confirmé de nouvelle requête",
+  "restartWhyComputerUpdate": "son ordinateur doit d’abord être mis à jour",
+  "restartWhyMustUpdateOn": "Infinitary doit d’abord être mis à jour sur {computer}",
+  "restartWhyNewGuidance": "de nouvelles consignes sont arrivées avant que la reprise automatique soit confirmée",
+  "restartWhyNoConversation": "sa conversation enregistrée n’est pas disponible",
+  "restartWhyNoRequestYet": "la reprise automatique n’a encore lancé aucune requête",
+  "restartWhyNotResumable": "sa tâche ne peut pas reprendre",
+  "restartWhyOutOfReach": "son ordinateur est hors de portée ou encore en train de se mettre à jour",
+  "restartWhyRestartingOn": "Infinitary est en cours de redémarrage sur {computer}",
+  "restartWhySignIn": "son abonnement attend sa connexion ou son quota",
+  "restartWhySubscriptionGone": "elle utilisait un abonnement qu’Infinitary ne propose plus pour le moment",
+  "restartWhyUpdating": "Infinitary est en cours de mise à jour",
+  "restartWhyUpdatingOn": "Infinitary est en cours de mise à jour sur {computer}"
 }

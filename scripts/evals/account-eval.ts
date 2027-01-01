@@ -1,7 +1,9 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { constants } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { STOP_SIGNALS } from "../command-scratch.ts";
 import { accountDataFolder, defaultUserDataDir } from "../dispatch-corpus/userData.ts";
 import { openModuleRunner, REPO_ROOT } from "../moduleRunner.ts";
 import type * as Eval from "./runner.ts";
@@ -22,7 +24,6 @@ const { values } = parseArgs({
     "builder-account": { type: "string" },
     "builder-provider": { type: "string" },
     "builder-model": { type: "string" },
-    arm: { type: "string", default: "tools" },
     help: { type: "boolean", default: false },
   },
 });
@@ -39,9 +40,6 @@ if (values.help) {
   --firstmate-account ID --firstmate-provider PROVIDER --firstmate-model MODEL
     Omit all three to read only the two Firstmate settings rows.
   --builder-account ID --builder-provider PROVIDER --builder-model MODEL
-  --arm tools|commands
-    How the crew reaches the app's tools: as typed tools, or as task commands with the switch on.
-    The arm is part of the run sheet.
   --live --approved-hash HASH
     Only after the captain approves that exact sheet. Never permission to merge.
   --claude-crew-turn
@@ -51,6 +49,9 @@ if (values.help) {
 Review responses.json independently, then use approval-handoff.ts --responses.`);
 } else {
   const runner = await openModuleRunner();
+  const stop = new AbortController();
+  const interrupt = (signal: NodeJS.Signals) => stop.abort(signal);
+  for (const signal of STOP_SIGNALS) process.on(signal, interrupt);
   try {
     const module = await runner.import<typeof Eval>(join(REPO_ROOT, "scripts/evals/runner.ts"));
     const { hostEnv, shellScriptEnv } = await runner.import<typeof import("../../src/core/hostEnv.ts")>(
@@ -87,10 +88,6 @@ Review responses.json independently, then use approval-handoff.ts --responses.`)
       if (path === ".." || path.startsWith(`..${sep}`))
         throw new Error("Evaluation modules must belong to the committed version");
     }
-    const { toolArmOf } = await runner.import<typeof import("./toolArm.ts")>(
-      join(REPO_ROOT, "scripts/evals/toolArm.ts"),
-    );
-    const arm = toolArmOf(values.arm);
     let evaluation = values.module
       ? (await runner.import<{ evaluation: Eval.EvaluationModule }>(resolve(values.module)))
           .evaluation
@@ -145,7 +142,7 @@ Review responses.json independently, then use approval-handoff.ts --responses.`)
         live: values.live,
         approvedHash: values["approved-hash"],
         claudeCrewTurn: values["claude-crew-turn"],
-        arm,
+        signal: stop.signal,
       },
       { module: evaluation },
     );
@@ -161,6 +158,9 @@ Review responses.json independently, then use approval-handoff.ts --responses.`)
     );
     process.exitCode = 2;
   } finally {
-    await runner.close();
+    try { await runner.close(); } finally {
+      for (const signal of STOP_SIGNALS) process.off(signal, interrupt);
+      if (stop.signal.aborted) process.exitCode = 128 + constants.signals[stop.signal.reason as NodeJS.Signals];
+    }
   }
 }

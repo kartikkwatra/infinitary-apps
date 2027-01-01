@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "batch-waits-for-tries",
+      "kind": "fix",
+      "title": "A batch that starts by itself takes every waiting change that fits",
+      "body": "Right after a batch merged, the next one could start with a single change while dozens of approved ones waited, because the app had not tried those on the new version yet. A batch that starts by itself now waits until each waiting change has been tried, an hour at most, then takes all that fit. Start now still starts at once with those that fit by then, and Pause still holds the next batch.",
+      "area": "projects",
+      "noPicture": "What changes is which approved changes a batch carries; the panel looks the same.",
+      "noDocsSite": "The docs site does not describe how a batch is put together.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

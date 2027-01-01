@@ -41,7 +41,9 @@ export async function builtToRunAlone<const Module extends string>(...modules: M
         "@shared": resolve(REPO_ROOT, "src/shared"),
       },
     },
-    ssr: { noExternal: true, target: "node" },
+    // koffi finds its native addon from its own folder, so a copy inside the
+    // built file throws as it loads; the app too leaves it in node_modules.
+    ssr: { noExternal: true, external: ["koffi"], target: "node" },
     build: {
       ssr: true,
       outDir: built,
@@ -56,7 +58,7 @@ export async function builtToRunAlone<const Module extends string>(...modules: M
       },
     },
   });
-  // The database thread finds SQLite's native module from its own file's address.
+  // koffi, and the database thread's SQLite module, load from the built file's address.
   symlinkSync(join(REPO_ROOT, "node_modules"), join(built, "node_modules"), "junction");
 
   return (module: Module, work: string) =>

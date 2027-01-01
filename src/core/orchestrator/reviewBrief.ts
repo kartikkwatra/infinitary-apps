@@ -7,6 +7,7 @@ import type { RequiredAction } from "@shared/requiredActions";
 import { roundLinesWords } from "@shared/vocabulary";
 import type { SinceRead } from "@shared/work";
 import { appTool } from "../axi/appToolWords";
+import { OLDER_SEEDED_REF, SEEDED_REF } from "../workspace/workspaceRefs";
 import { constraintText, deliveryText, USER_WORDS_PRECEDENCE } from "./briefLines";
 import type { SpawnIntent } from "./intentBrief";
 import { grownFrom, type ReviewHistoryEntry, renderReviewHistory } from "./reviewHistory";
@@ -85,6 +86,19 @@ export type ReviewBriefFacts = {
    * against it, since that part was approved on its own.
    */
   builtOn?: { task: string; head: string };
+  /**
+   * Where the assigned commit is built on a batch or practice version: the
+   * commit that holds all of it but this change, which `changedFiles` and
+   * `changeLines` are read from. `builtOn` is absent beside it.
+   */
+  onBatch?: string;
+  /**
+   * The commit that holds all that was under `passedHead` but this change:
+   * a batch version, another task's approved version or both. Absent where it
+   * started at the branch work goes into, where that cannot be told, and
+   * where `changedFiles` holds another change's work too.
+   */
+  passedFrom?: string;
   /** Present when a pull request is already open. It is not the review target. */
   prUrl?: string;
   /** The builder's last report, verbatim. */
@@ -460,6 +474,37 @@ function startConstraintLines(intent: SpawnIntent): string[] {
   ];
 }
 
+/** What git takes to read a change at one version. */
+type ChangeRange = {
+  /** For `git diff`. */
+  diff: string;
+  /** The change's own commits, for `git range-diff`. */
+  commits: string;
+};
+
+/**
+ * Said beside a range-diff from an `earlier` version, wherever its sides
+ * start: a rebase that replays the work under a change gives its commits new
+ * ids, so they show past any commit that holds the ones they replay. Never
+ * said of the later version: another change's commit that only it shows would
+ * merge with this change.
+ */
+export function goneWithEarlier(earlier: string): string {
+  // i18n-exempt: served to the reviewer crewmate in its brief and handoff, stays English
+  return `a commit or path of another change that only ${earlier} shows was under it there, and is out of scope`;
+}
+
+/**
+ * The change at `head`, from where it left `from` or from its own `start`.
+ * That commit may be a merge no branch names, which shares several commits
+ * with the head, so the two are compared directly.
+ */
+function changeRange(head: string, from: string, start?: string): ChangeRange {
+  return start
+    ? { diff: `${start} ${head}`, commits: `${start}..${head}` }
+    : { diff: `${from}...${head}`, commits: `${from}..${head}` };
+}
+
 /** The brief's parts, and the sentence naming the assigned commit that a handoff repeats. */
 export function reviewBriefParts(
   intent: SpawnIntent,
@@ -469,7 +514,10 @@ export function reviewBriefParts(
   parts: ReviewBriefPart[];
   target: string;
   against: string;
+  /** The branch the change is read against, by the name git takes. */
   from: string;
+  /** The change at the assigned commit, from where the checklist starts. */
+  range: ChangeRange;
   passed: string | null;
   /** The code passed at this very version, so the round reads only the live proof. */
   proofRead: boolean;
@@ -488,13 +536,24 @@ export function reviewBriefParts(
     : [`${NO_RECORDED_WORDS_LEAD}${JSON.stringify(standIn)}`];
   // The branch the change is read against, by its ref where it is not origin's default branch.
   const from = facts.base ?? "<default>";
+  const sent = facts.base === SEEDED_REF || facts.base === OLDER_SEEDED_REF;
   // i18n-exempt: served to the reviewer crewmate in its brief, stays English
-  const against = facts.base
-    ? `${facts.base}, the branch work goes into where the project lives now`
-    : "the default branch";
-  const assigned = facts.builtOn
-    ? `Review branch ${facts.branch} at head ${facts.headSha} - this repository's worktrees share refs, so read the diff of the assigned commit yourself. It started on ${facts.builtOn.head}, the version of ${facts.builtOn.task} whose merge the captain approved on its own, so the change under review is only its difference against that version (git diff ${facts.builtOn.head}...${facts.headSha}); a path only ${facts.builtOn.task} changed is out of scope`
-    : `Review branch ${facts.branch} at head ${facts.headSha} - this repository's worktrees share refs, so read the diff of the assigned commit against ${against} yourself (git diff ${from}...${facts.headSha})`;
+  const against = facts.onBatch
+    ? `${facts.onBatch}, the batch or practice version it is built on without this change`
+    : facts.builtOn
+      ? `${facts.builtOn.head}, the version it started on`
+      : facts.base
+        ? `${facts.base}, ${sent ? "the default branch as last sent to this computer" : "the branch work goes into where the project lives now"}`
+        : "the default branch";
+  const range = changeRange(facts.headSha, facts.builtOn?.head ?? from, facts.onBatch);
+  // No ref may name the commit a range starts at, so a reviewer's own clone can lack it where it holds the head.
+  const whole = changeRange(facts.headSha, from);
+  const assigned = facts.onBatch
+    ? // i18n-exempt: served to the reviewer crewmate in its brief, stays English
+      `Review branch ${facts.branch} at head ${facts.headSha} - this repository's worktrees share refs, so read the diff of the assigned commit yourself. It is built on a batch or practice version, which also carries other changes that are reviewed on their own, so the change under review is only its difference from ${facts.onBatch}, which holds those other changes and not this one (git diff ${range.diff}); a path only those other changes touched is out of scope; if ${facts.onBatch} is not in this working copy, say so and read each listed path with git diff ${whole.diff} -- <path> instead, where another change's edits to it show too`
+    : facts.builtOn
+      ? `Review branch ${facts.branch} at head ${facts.headSha} - this repository's worktrees share refs, so read the diff of the assigned commit yourself. It started on ${facts.builtOn.head}, the version of ${facts.builtOn.task} whose merge the captain approved on its own, so the change under review is only its difference against that version (git diff ${range.diff}); a path only ${facts.builtOn.task} changed is out of scope`
+      : `Review branch ${facts.branch} at head ${facts.headSha} - this repository's worktrees share refs, so read the diff of the assigned commit against ${against} yourself (git diff ${range.diff})`;
   const target = facts.prUrl
     ? `${assigned}. A pull request is already open at ${facts.prUrl}; review the assigned commit, not that pull request's recorded head.`
     : assigned;
@@ -502,6 +561,20 @@ export function reviewBriefParts(
   // the captain's direction: after an unavoidable update, the re-review
   // checks only the update's difference, not the whole change again).
   const passed = facts.passedHead && facts.passedHead !== facts.headSha ? facts.passedHead : null;
+  const passedRange = changeRange(passed ?? facts.headSha, from, facts.passedFrom);
+  const passedWhole = changeRange(passed ?? facts.headSha, from);
+  // A passed version read from the default branch holds the part under it, so both sides keep that part.
+  const partUnder = facts.passedFrom ? undefined : facts.builtOn;
+  const comparedDiff = partUnder ? whole.diff : range.diff;
+  // i18n-exempt: served to the reviewer crewmate in its brief, stays English
+  const gone = partUnder
+    ? `; a commit of ${partUnder.task} it shows as removed is the part under this change, which moved to ${partUnder.head}, and is out of scope`
+    : `; ${goneWithEarlier(passed ?? facts.headSha)}`;
+  // i18n-exempt: served to the reviewer crewmate in its brief, stays English
+  const missingStart =
+    facts.onBatch || facts.passedFrom
+      ? ` If only a commit these commands start at is not here, start them at ${from}: git range-diff ${passedWhole.commits} ${whole.commits}, and git diff ${passedWhole.diff} -- <path> with git diff ${whole.diff} -- <path>; the other changes that commit holds show there too, and are out of scope.`
+      : "";
   // INF-2672: a review at the very version whose code passed reads only the live proof.
   const proofRead =
     facts.passedHead === facts.headSha && Boolean(facts.validation?.scenarioRevision);
@@ -514,7 +587,7 @@ export function reviewBriefParts(
       ? [
           "",
           // i18n-exempt: served to the reviewer crewmate in its brief, stays English
-          `An earlier review already passed this change at ${passed}, and the branch has moved since. Review only the difference between that passed version and the assigned commit - what bringing it up to date, or later work, changed - not the whole change again: after an unavoidable update, the re-review checks only the update's difference (the captain's rule). ${facts.builtOn ? `git range-diff ${from}..${passed} ${facts.builtOn.head}..${facts.headSha} lines the two versions up commit by commit; a commit of ${facts.builtOn.task} it shows as removed is the part under this change, which moved to ${facts.builtOn.head}, and is out of scope` : `git range-diff ${from}..${passed} ${from}..${facts.headSha} lines the two versions up commit by commit`}; for one path, compare git diff ${from}...${passed} -- <path> with git diff ${from}...${facts.headSha} -- <path>. Read the rest of the change only where you need it to judge the difference. If ${passed} is not in this working copy, say so and review the whole change instead.`,
+          `An earlier review already passed this change at ${passed}, and the branch has moved since. Review only the difference between that passed version and the assigned commit - what bringing it up to date, or later work, changed - not the whole change again: after an unavoidable update, the re-review checks only the update's difference (the captain's rule). git range-diff ${passedRange.commits} ${range.commits} lines the two versions up commit by commit${gone}; for one path, compare git diff ${passedRange.diff} -- <path> with git diff ${comparedDiff} -- <path>. Read the rest of the change only where you need it to judge the difference. If ${passed} is not in this working copy, say so and review the whole change instead.${missingStart}`,
         ]
       : [];
   const coverage = proofRead
@@ -595,7 +668,7 @@ export function reviewBriefParts(
     {
       key: "verdict",
       lines: [
-        `Your verdict is the typed review record on ${appTool("report")}.validation with kind review, head ${facts.headSha} and revision ${validationRevision(facts.validation)}, never a line of the report text. code: clear when nothing needs a fix, findings when at least one finding blocks, blocked when you could not review. findings: one entry per finding - id, severity (error: should absolutely not get merged; warning: worth addressing but can be done in a follow up; info: nice to have), file and line, one sentence of text, and an action. Before choosing the action of a finding a person using the project would notice, list its ways forward, what the code does now among them, and weigh them under the few headings where they differ, each a whole-product quality as the card rules' tradeoff table says; the detail of this change goes in the few words for each way under it. auto-fix: a non-user-visible issue (correctness, error handling, security, performance, mechanical code quality) safely fixable without discussing the author's intent; a noticeable finding whose fix is small and wins or ties under every heading against what the code does now, the small fix's own work not counted against it; or one a project rule, the approved plan or the user's words already answer for this very case, whatever the fix's size and even against a choice the builder gave a reason for, since a builder's easier, cleaner or shorter way never reopens the plan - not one you answer by reading a general goal or plan onto a case it did not name; behavior the approved plan did not ask to change stays as it is on the default branch, so restoring it is such a fix. ask-user: a finding where every way gives something up under some heading; one whose only winning fix is medium or larger, since that work is a cost the captain weighs before it is spent; one whose fix would undo a choice the user made, even if it looks wrong; one that changes what gets built beyond this change, such as starting, adding or dropping other work; one only the captain can approve - legal words, the captain's own accounts, money, outside services or real data - asked as one yes or no; one where the approved plan cannot be built as written, would break a project rule or a standing direction, would lose saved data or weaken security, contradicts another part of itself, or rests on a fact that changed since its approval; and whenever you are in doubt. A project rule makes a finding ask-user only when its sentence, read on the page that owns it, names this very case; quote that sentence in the finding. An ask-user finding on work built from an approved plan quotes the plan's nearest sentence and says why it does not settle this case, or which fact means the plan must change. no-op: an informational note, or a noticeable finding that is minor either way, such as wording a person understands either way, at severity info. An auto-fix or no-op finding a person would notice is settled without asking: its text begins Settled without asking, then says what you found, what the fix is or that it stays a note, and why the captain was not asked - the way that wins under every heading, or the rule, plan or words that answer it, named. A settled fix the builder must make carries warning or error, since an info finding is never sent to the builder; info is only for a settled note. An ask-user finding's text may run past one sentence: it says what the code does now, lists every way forward with a rough size in your own words (what the code does now is sized as no further change), gives each way's level under each heading where the ways differ, and names the way you recommend with one reason and what it gives up, or says you recommend none; an approval names only its yes and its no. risk: level low|medium|high with one sentence why - low: well-bounded, mostly cosmetic, or straightforward with little ambiguity; medium: room to improve but safe to merge first with concerns addressed as follow-ups; high: should not be merged without explicit human approval. A clean change is code clear with no findings. An error, a warning or an ask-user finding blocks; info findings never block, so they ride a clear review: the record refuses clear code beside a finding that blocks, and code findings none of which block. The report text says in plain words what you found, and names each finding settled without asking, with why, so the builder can list it for the captain.`,
+        `Your verdict is the typed review record on ${appTool("report")}.validation with kind review, head ${facts.headSha} and revision ${validationRevision(facts.validation)}, never a line of the report text. code: clear when nothing needs a fix, findings when at least one finding blocks, blocked when you could not review. findings: one entry per finding - id, severity (error: should absolutely not get merged; warning: worth addressing but can be done in a follow up; info: nice to have), file and line, one sentence of text, and an action. Before choosing the action of a finding a person using the project would notice, list its ways forward, what the code does now among them, and weigh them under the few headings where they differ, each a whole-product quality as the card rules' tradeoff table says; the detail of this change goes in the few words for each way under it. auto-fix: a non-user-visible issue (correctness, error handling, security, performance, mechanical code quality) safely fixable without discussing the author's intent; a noticeable finding whose fix is small and wins or ties under every heading against what the code does now, the small fix's own work not counted against it; or one a project rule, the approved plan or the user's words already answer for this very case, whatever the fix's size and even against a choice the builder gave a reason for, since a builder's easier, cleaner or shorter way never reopens the plan - not one you answer by reading a general goal or plan onto a case it did not name; behavior the approved plan did not ask to change stays as it is on the default branch, so restoring it is such a fix. ask-user: a finding where every way gives something up under some heading; one whose only winning fix is medium or larger, since that work is a cost the captain weighs before it is spent; one whose fix would undo a choice the user made, even if it looks wrong; one that changes what gets built beyond this change, such as starting, adding or dropping other work; one only the captain can approve - legal words, the captain's own accounts, money, outside services or real data - asked as one yes or no, except a live check's use of them, which the live validation rules below send to the builder; one where the approved plan cannot be built as written, would break a project rule or a standing direction, would lose saved data or weaken security, contradicts another part of itself, or rests on a fact that changed since its approval; and whenever you are in doubt. A project rule makes a finding ask-user only when its sentence, read on the page that owns it, names this very case; quote that sentence in the finding. An ask-user finding on work built from an approved plan quotes the plan's nearest sentence and says why it does not settle this case, or which fact means the plan must change. no-op: an informational note, or a noticeable finding that is minor either way, such as wording a person understands either way, at severity info. An auto-fix or no-op finding a person would notice is settled without asking: its text begins Settled without asking, then says what you found, what the fix is or that it stays a note, and why the captain was not asked - the way that wins under every heading, or the rule, plan or words that answer it, named. A settled fix the builder must make carries warning or error, since an info finding is never sent to the builder; info is only for a settled note. An ask-user finding's text may run past one sentence: it says what the code does now, lists every way forward with a rough size in your own words (what the code does now is sized as no further change), gives each way's level under each heading where the ways differ, and names the way you recommend with one reason and what it gives up, or says you recommend none; an approval names only its yes and its no. risk: level low|medium|high with one sentence why - low: well-bounded, mostly cosmetic, or straightforward with little ambiguity; medium: room to improve but safe to merge first with concerns addressed as follow-ups; high: should not be merged without explicit human approval. A clean change is code clear with no findings. An error, a warning or an ask-user finding blocks; info findings never block, so they ride a clear review: the record refuses clear code beside a finding that blocks, and code findings none of which block. The report text says in plain words what you found, and names each finding settled without asking, with why, so the builder can list it for the captain.`,
         "",
       ],
     },
@@ -630,7 +703,7 @@ export function reviewBriefParts(
     {
       key: "validationRules",
       lines: [
-        "Careful live validation: Careful proves once, after the code passes, and one proof read judges that run. Until a proof run is assigned below, the round judges the code and the scenario set: coverage says whether the scenarios cover the captain's words, omitted names a missing required scenario, the verdict is inconclusive and the reason says proof runs after the code passes; missing proof is never a finding in a code round. A run recorded at an earlier version than your assigned head counts for your head only when you confirm the difference since that run reaches none of its scenarios, as a docs, comment or wording commit does; then judge it as this version's proof. An observation naming carriedFrom N is run N's, served below with run N and its kept files: judge it at run N's version the same way, counting it only when the difference since run N reaches none of that scenario. When the difference reaches a scenario, coverage is missing, omitted names each scenario it reaches and the verdict is inconclusive, so the builder reruns only those. Independently compare the scenario set with the captain's words; an omitted required scenario is a finding. Sensitive or costly validation access without the captain's consent is a finding, including sign-ins, accounts, allowance, money, real data, production, keychain or signing access and credentials. One approval covers what it named for the rest of the task; do not demand another approval of the same thing for each check, run or version. A check approval is kept by the check's id while the check declares the same resources and cost per run: a run that used more or cost more than its check declares is a finding. A passing run of the same check at the version it proves counts as proof even when it started before the check's approval, or before the approval of the effect that started it: the late approval is a consent finding you report, never a reason to run the check again. A check request that names an allowance takes its approval from the current captain-origin direction the task's crew is served, named by its d: id, or the yes on the Already allowed list (standing names the captain's override): it is a finding when those words do not cover what the check declares it uses and costs. A captain-accepted gap is kept by the check's id until that check fails or leaves the list; when a check's words changed under the same id, judge whether it still claims the same thing, and a widened claim under the same id is a finding. When an exact effect names an allowance, include its id in effects only if the named current direction, task reply recorded as standing, or kept yes covers this action and you independently clear the code and exact effect. Compare the request's allowance snapshot to the current source where applicable. If the words do not cover it, leave the id out and say why so the builder can request fresh review and an exact-action card without the allowance. Your clearance never creates consent. A request naming diagnosticFor gathers evidence for that finding of yours: while you keep it as a finding that blocks, include the effect's id in effects only if you clear its exact action and its allowance as above. That clears neither the finding nor the code, and under code findings no other effect counts as cleared. Separate write approvals and handoffs still apply. Run nothing. Read the kept evidence, not a mutable original. The same typed review carries the live-proof judgment: coverage complete/missing with its reason and omitted scenarios, the exact effect ids whose code and lasting effects you inspected, verdict go/no-go/inconclusive/no-surface and your reason. A validation write asked at an earlier version keeps its clearance and the captain's yes only while your newest review names it, so list its id in effects again in each later round that still clears it. With no live-validation record assigned below (null), coverage is missing, the verdict inconclusive and the reason says no live validation was planned for this change; whether that holds the change is the care guidance's and the first mate's, never the host's. An observed failure is no-go, even with other proof missing; missing proof or an omitted required scenario alone is inconclusive, not no-go. Code findings and the live-proof verdict are separate. Code clearance is not final proof acceptance or permission. Missing required proof needs the captain's recorded exception, asked after safe alternatives fail or, for a required scenario whose plan names no observedBy, with the plan before any run; you cannot grant one. An accepted exception leaves that proof missing, so your verdict stays inconclusive, as the run's must; the host shows the exception. It is not omitted coverage: leave its check out of omitted, and coverage is complete when nothing else is missing. No-surface is only for nothing to run, never missing access. An evidence-only change needs a fresh review. Changed validation facts, including a captain-granted gap exception or an effect requested after assignment, also permit re-review at the same head and evidence revision; inspect the current assigned record without rerunning validation.",
+        "Careful live validation: Careful proves once, after the code passes, and one proof read judges that run. Until a proof run is assigned below, the round judges the code and the scenario set: coverage says whether the scenarios cover the captain's words, omitted names a missing required scenario, the verdict is inconclusive and the reason says proof runs after the code passes; missing proof is never a finding in a code round. A run recorded at an earlier version than your assigned head counts for your head only when you confirm the difference since that run reaches none of its scenarios, as a docs, comment or wording commit does; then judge it as this version's proof. An observation naming carriedFrom N is run N's, served below with run N and its kept files: judge it at run N's version the same way, counting it only when the difference since run N reaches none of that scenario. When the difference reaches a scenario, coverage is missing, omitted names each scenario it reaches and the verdict is inconclusive, so the builder reruns only those. Independently compare the scenario set with the captain's words; an omitted required scenario is a finding. Sensitive or costly validation access without the captain's consent is a finding, including sign-ins, accounts, allowance, money, real data, production, keychain or signing access and credentials. When the check has not run yet, that finding, or one that a live check is missing, is auto-fix: name the check, what a run uses and about what one run costs, and have the builder plan it and ask the captain once on its own check card. Never ask for that consent on your card. When the captain says no there, the check stays unproven on the merge card; do not raise it again. One approval covers what it named for the rest of the task; do not demand another approval of the same thing for each check, run or version. A check approval is kept by the check's id while the check declares the same resources and cost per run: a run that used more or cost more than its check declares is a finding. A passing run of the same check at the version it proves counts as proof even when it started before the check's approval, or before the approval of the effect that started it: the late approval is a consent finding you report, never a reason to run the check again. A check request that names an allowance takes its approval from the current captain-origin direction the task's crew is served, named by its d: id, or the yes on the Already allowed list (standing names the captain's override): it is a finding when those words do not cover what the check declares it uses and costs. A captain-accepted gap is kept by the check's id until that check fails or leaves the list; when a check's words changed under the same id, judge whether it still claims the same thing, and a widened claim under the same id is a finding. When an exact effect names an allowance, include its id in effects only if the named current direction, task reply recorded as standing, or kept yes covers this action and you independently clear the code and exact effect. Compare the request's allowance snapshot to the current source where applicable. If the words do not cover it, leave the id out and say why so the builder can request fresh review and an exact-action card without the allowance. Your clearance never creates consent. A request naming diagnosticFor gathers evidence for that finding of yours: while you keep it as a finding that blocks, include the effect's id in effects only if you clear its exact action and its allowance as above. That clears neither the finding nor the code, and under code findings no other effect counts as cleared. Separate write approvals and handoffs still apply. Run nothing. Read the kept evidence, not a mutable original. The same typed review carries the live-proof judgment: coverage complete/missing with its reason and omitted scenarios, the exact effect ids whose code and lasting effects you inspected, verdict go/no-go/inconclusive/no-surface and your reason. A validation write asked at an earlier version keeps its clearance and the captain's yes only while your newest review names it, so list its id in effects again in each later round that still clears it. With no live-validation record assigned below (null), coverage is missing, the verdict inconclusive and the reason says no live validation was planned for this change; whether that holds the change is the care guidance's and the first mate's, never the host's. An observed failure is no-go, even with other proof missing; missing proof or an omitted required scenario alone is inconclusive, not no-go. Code findings and the live-proof verdict are separate. Code clearance is not final proof acceptance or permission. Missing required proof needs the captain's recorded exception, asked after safe alternatives fail or, for a required scenario whose plan names no observedBy, with the plan before any run; you cannot grant one. An accepted exception leaves that proof missing, so your verdict stays inconclusive, as the run's must; the host shows the exception. It is not omitted coverage: leave its check out of omitted, and coverage is complete when nothing else is missing. No-surface is only for nothing to run, never missing access. An evidence-only change needs a fresh review. Changed validation facts, including a captain-granted gap exception or an effect requested after assignment, also permit re-review at the same head and evidence revision; inspect the current assigned record without rerunning validation.",
       ],
     },
     { key: "pushCondition", lines: [pushConditionLine(facts.validation)] },
@@ -659,5 +732,5 @@ export function reviewBriefParts(
     { key: "delivery", lines: [`Delivery: ${deliveryText(delivery)}.`] },
     { key: "repair", lines: facts.repair ? repairImpactSection(facts.repair) : [] },
   ];
-  return { parts, target, against, from, passed, proofRead };
+  return { parts, target, against, from, range, passed, proofRead };
 }

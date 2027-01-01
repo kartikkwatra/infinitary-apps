@@ -8,7 +8,7 @@ export type GraphicsReading = {
   times?: ReadonlyMap<number, number>;
 };
 
-/** A reading as the process sends it (./graphicsProcess.ts). */
+/** A reading as the process sends it (scripts/graphics-use.c). */
 export type GraphicsAnswer = { busy?: number; times?: [number, number][] };
 
 /** How long a resource reading waits for the chip's use before it goes on without it. */

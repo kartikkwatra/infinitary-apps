@@ -11,9 +11,10 @@ import {
   parsePairingLink,
   phoneRouteWords,
 } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import { formatDate, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { phoneAppStores } from "@shared/sitePages";
+import { GET_APP_PAGE } from "@shared/sitePages";
 import { TAILSCALE_CONSOLE_DNS_URL, type TailscaleStatus } from "@shared/tailscale";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Button, focusWithRing, Switch } from "../design";
@@ -28,6 +29,7 @@ import {
 } from "./devicesWords";
 import { tailnetStanding } from "./deviceTailnet";
 import { PhoneCode } from "./PhoneCode";
+import { PressedButton, pendingWhile, usePressed } from "./PressedButton";
 import { SectionLabel, SettingError, SettingRow } from "./settingRows";
 
 /**
@@ -102,7 +104,11 @@ export function WaysSection({
   onOpenExternal,
   tailnets,
   homePlace,
-}: DevicesTabViewProps) {
+  openToAnyone,
+}: DevicesTabViewProps & {
+  /** The web address any device can open now, or null while none can. */
+  openToAnyone: string | null;
+}) {
   const here = useHereAs();
   const firstMateName = useFirstMateName();
   if (!addresses) return null;
@@ -145,7 +151,7 @@ export function WaysSection({
           ? [
               ...local.map((entry) => entry.address),
               ...(addresses.name ? [addresses.name] : []),
-            ].join(" · ")
+            ].join(FACT_GAP)
           : undefined
       }
       line={local.length > 0 ? WAYS_WORDS.localLine : WAYS_WORDS.localOff}
@@ -161,7 +167,7 @@ export function WaysSection({
     <WayRow
       on={priv.length > 0}
       title={priv.length > 0 ? m.settingsDevicesPreferredAddress() : WAYS_WORDS.privateOffTitle}
-      detail={priv.map((entry) => entry.address).join(" · ") || undefined}
+      detail={priv.map((entry) => entry.address).join(FACT_GAP) || undefined}
       line={priv.length > 0 ? WAYS_WORDS.privateLine : WAYS_WORDS.privateOff}
       state={wayState(
         devices.filter((device) => device.reachedOn === "private").length,
@@ -180,7 +186,7 @@ export function WaysSection({
             title={m.settingsDevicesAddressTitle()}
             description={here(WAYS_WORDS.noNetwork)}
             control={
-              <span className="fm-devices-address">
+              <span className="fm-devices-address" style={{ fontFamily: "var(--font-ui)" }}>
                 {firstMateName
                   ? m.settingsDevicesAddressOnly({ place: firstMateName })
                   : m.settingsDevicesAddressOnlyHere()}
@@ -196,31 +202,32 @@ export function WaysSection({
           {priv.length === 0 && privateRow}
           {tailscaleRow}
           <WayRow
-            on={false}
+            on={openToAnyone !== null}
             title={WAYS_WORDS.internet}
-            line={here(WAYS_WORDS.internetLine)}
-            state={wayState(0, false)}
+            detail={openToAnyone ?? undefined}
+            line={here(openToAnyone ? WAYS_WORDS.internetOpen : WAYS_WORDS.internetLine)}
+            state={wayState(0, openToAnyone !== null)}
             way="internet"
           />
           <div className="fm-devices-ways-foot">
             <p>{WAYS_WORDS.foot}</p>
             <div className="fm-devices-ways-actions">
-              <Button
+              <PressedButton
                 size="sm"
                 variant="secondary"
-                disabled={busy === "link"}
+                busy={busy === "link"}
                 onClick={() => onCopyWay("link")}
               >
                 {WAYS_WORDS.copyLink}
-              </Button>
-              <Button
+              </PressedButton>
+              <PressedButton
                 size="sm"
                 variant="secondary"
-                disabled={busy === "link"}
+                busy={busy === "link"}
                 onClick={() => onCopyWay("command")}
               >
                 {WAYS_WORDS.copyCommand}
-              </Button>
+              </PressedButton>
             </div>
           </div>
         </div>
@@ -266,6 +273,9 @@ export function TailscaleWayRow({
    */
   standing?: { text: string; warn: boolean } | undefined;
 }) {
+  const [tryingAgain, tryAgain] = usePressed(busy);
+  const [signingOut, signOut] = usePressed(busy);
+  const turning = busy && !tryingAgain && !signingOut;
   const running = tailscale.enabled && tailscale.state === "running";
   // With no sign-in link, Tailscale's last sign-in error says why none came
   // (docs/devices.md, "Built-in Tailscale"); a link is the way on either way.
@@ -318,7 +328,7 @@ export function TailscaleWayRow({
       summary = unreachableSummary ?? m.settingsDevicesTailscaleSignInUnreachable();
     else if (signIn === "waiting")
       summary = waitingSummary ?? m.settingsDevicesTailscaleSignInWaiting();
-    else if (tailscale.state === "running") summary = metaParts.join(" · ");
+    else if (tailscale.state === "running") summary = metaParts.join(FACT_GAP);
     else if (tailscale.state === "error") {
       summary = tailscale.available ? m.settingsDevicesTailscaleError() : unavailableText;
     }
@@ -347,7 +357,7 @@ export function TailscaleWayRow({
       <span className="fm-devices-text">
         <span className="fm-devices-name">{title ?? m.settingsDevicesTailscaleTitle()}</span>
         {detailParts.length > 0 && (
-          <span className="fm-devices-detail">{detailParts.join(" · ")}</span>
+          <span className="fm-devices-detail">{detailParts.join(FACT_GAP)}</span>
         )}
         {summary && !(standing && !tailscale.enabled) && (
           <span className="fm-devices-summary">{summary}</span>
@@ -383,7 +393,16 @@ export function TailscaleWayRow({
         {signIn === "unreachable" && onToggle && (
           <span className="fm-devices-tailscale-actions" data-tailscale-try-again="">
             {/* Turning it on again restarts the helper, which tries Tailscale's sign-in service at once. */}
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => onToggle(true)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              {...pendingWhile(tryingAgain)}
+              disabled={busy}
+              onClick={() => {
+                tryAgain();
+                onToggle(true);
+              }}
+            >
               {m.settingsDevicesTryAgain()}
             </Button>
           </span>
@@ -406,7 +425,16 @@ export function TailscaleWayRow({
         )}
         {running && onLogout && (
           <span className="fm-devices-tailscale-actions" data-tailscale-sign-out="">
-            <Button size="sm" variant="ghost" disabled={busy} onClick={onLogout}>
+            <Button
+              size="sm"
+              variant="ghost"
+              {...pendingWhile(signingOut)}
+              disabled={busy}
+              onClick={() => {
+                signOut();
+                onLogout();
+              }}
+            >
               {m.settingsDevicesTailscaleSignOut()}
             </Button>
           </span>
@@ -414,7 +442,9 @@ export function TailscaleWayRow({
       </span>
       <Switch
         checked={tailscale.enabled}
-        disabled={busy || (!tailscale.enabled && !tailscale.available)}
+        disabled={!tailscale.enabled && !tailscale.available}
+        off={busy && !turning}
+        pending={turning}
         aria-label={switchLabel ?? m.settingsDevicesTailscaleSwitchLabel()}
         onChange={(checked) => onToggle?.(checked)}
       />
@@ -564,14 +594,14 @@ export function LinkPanelView({
               : m.settingsDevicesExpiredComputerReady()}
           </div>
         </div>
-        <Button
+        <PressedButton
           variant="secondary"
           size="sm"
-          disabled={busy === "link"}
+          busy={busy === "link"}
           onClick={() => onMake(panel.make, panel.can ? grantOf(panel.can) : undefined)}
         >
           {m.settingsDevicesMakeNewOne()}
-        </Button>
+        </PressedButton>
       </div>
     );
   if (panel.state === "app" || panel.make === "phone")
@@ -663,9 +693,14 @@ function PhonePanel({
       <div role="tabpanel" id={id} aria-labelledby={`${id}-${step}`}>
         {panel.state === "app" ? (
           <>
-            <PhoneStores />
+            <PhoneGetApp />
             <div className="fm-devices-panel-foot">
-              <Button size="sm" disabled={busy === "link"} onClick={() => onPhoneStep("join")}>
+              {/* The step above it asks for the same link. */}
+              <Button
+                size="sm"
+                {...pendingWhile(busy === "link")}
+                onClick={() => onPhoneStep("join")}
+              >
                 {m.settingsDevicesPanelPhoneHaveApp()}
               </Button>
               <Button variant="ghost" size="sm" onClick={onDone}>
@@ -689,45 +724,12 @@ function PhonePanel({
   );
 }
 
-/** The name under each store's code: a product name in every language. */
-// i18n-exempt: store product names, written the same in every language
-const STORE_NAMES = { "app-store": "App Store", "google-play": "Google Play" } as const;
-
-/**
- * Get the app's codes, one per store that lists Infinitary (`phoneAppStores`):
- * the App Store's alone says it in the step's sentence, and with Google Play
- * beside it each code carries its store's name.
- */
-export function PhoneStores({
-  stores = phoneAppStores(),
-}: {
-  stores?: ReturnType<typeof phoneAppStores>;
-}) {
-  if (stores.length === 1)
-    return (
-      <>
-        <div className="fm-devices-panel-say">{m.settingsDevicesPanelPhoneAppScan()}</div>
-        <PhoneCode link={stores[0]?.page ?? ""} label={m.settingsDevicesPhoneAppCodeLabel()} />
-      </>
-    );
+/** Get the app's one code, whose page sends each phone to its own store (`GET_APP_PAGE`). */
+export function PhoneGetApp() {
   return (
     <>
-      <div className="fm-devices-panel-say">{m.settingsDevicesPanelPhoneAppScanStores()}</div>
-      <div className="fm-devices-stores">
-        {stores.map(({ store, page }) => (
-          <figure key={store} className="fm-devices-store" data-phone-store={store}>
-            <PhoneCode
-              link={page}
-              label={
-                store === "app-store"
-                  ? m.settingsDevicesPhoneAppCodeLabel()
-                  : m.settingsDevicesPhonePlayCodeLabel()
-              }
-            />
-            <figcaption>{STORE_NAMES[store]}</figcaption>
-          </figure>
-        ))}
-      </div>
+      <div className="fm-devices-panel-say">{m.settingsDevicesPanelPhoneAppScan()}</div>
+      <PhoneCode link={GET_APP_PAGE} label={m.settingsDevicesPhoneAppCodeLabel()} />
     </>
   );
 }

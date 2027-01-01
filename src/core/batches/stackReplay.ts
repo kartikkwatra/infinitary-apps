@@ -292,6 +292,14 @@ export async function readRemote(
   });
 }
 
+/** Names no commit: a ref read at two commits in one combine stands at neither. */
+const READ_TWICE = "";
+
+/** Note in `refs` that `ref` was read at `head`, null where the project has no such ref. */
+export function noteRef(refs: Map<string, string | null>, ref: string, head: string | null): void {
+  refs.set(ref, refs.has(ref) && refs.get(ref) !== head ? READ_TWICE : head);
+}
+
 /**
  * The commit `ref` names where the project lives, fetched into `into`, or null once that
  * place says it holds no such ref. git fails a dropped connection and a missing ref with the

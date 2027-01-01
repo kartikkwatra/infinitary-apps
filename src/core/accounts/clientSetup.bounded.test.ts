@@ -33,6 +33,7 @@ it("runs a single fixed installer only for a missing client and confirms its res
               if (state === "download failed") throw new Error("Could not download the installer");
             },
             platform,
+            async () => ({}),
           );
         const check = async () =>
           state === "present" || (state === "installed" && commands.length === 2)

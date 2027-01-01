@@ -1,15 +1,21 @@
+import type React from "react";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import integrationsUrl from "../../docs-site/public/pictures/integrations-dark.webp?url";
 import settingsUrl from "../../docs-site/public/pictures/settings-dark.webp?url";
+import { ExpandedPart } from "../../src/renderer/src/cards/ExpandedPart";
 import { FileViewer } from "../../src/renderer/src/cards/FileViewer";
 import { PictureViewer } from "../../src/renderer/src/design/cards/PictureViewer";
+import { TextReader } from "../../src/renderer/src/design/cards/TextReader";
+import styles from "../../src/renderer/src/design/styles.css?inline";
 import { fakeBridge } from "./bridge";
+import { expectGrownFrom } from "./popoverGrowth";
 
 /**
- * The picture viewer and the file viewer hear every key, whatever an earlier window listener
+ * The full-window viewers - the picture viewer, the file viewer, the text reader and a card part
+ * full screen - hear every key, whatever an earlier window listener
  * redraws, because a listener added during a key's dispatch never hears that key (INF-14048: Esc
  * closes the viewer and the arrows page it; docs/keyboard.md: Escape closes the one topmost thing).
  */
@@ -59,6 +65,46 @@ test("the picture viewer hears each key while an earlier window listener redraws
   window.removeEventListener("keydown", before, true);
   await act(async () => root.unmount());
   host.remove();
+});
+
+test("the picture's menu grows from the press each time it opens", async () => {
+  // The design skill's Motion: popovers grow from what opened them, by its tokens.
+  const look = document.createElement("style");
+  look.textContent = styles;
+  document.head.append(look);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () =>
+    root.render(
+      <PictureViewer
+        title="Pictures not sent yet"
+        pictures={[{ src: settingsUrl, alt: "settings.png", width: 1600, height: 1000 }]}
+        index={0}
+        onClose={() => {}}
+      />,
+    ),
+  );
+  const picture = () => viewer()?.querySelector<HTMLElement>("[data-picture]");
+  await expect.poll(picture).not.toBeNull();
+  const box = (picture() as HTMLElement).getBoundingClientRect();
+  const menu = '[role="menu"]';
+  for (const [across, down] of [
+    [0.1, 0.1],
+    [0.6, 0.6],
+  ] as const) {
+    const position = { x: Math.round(box.width * across), y: Math.round(box.height * down) };
+    const press = { x: box.x + position.x, y: box.y + position.y };
+    await expectGrownFrom(menu, press, () =>
+      userEvent.click(picture() as HTMLElement, { button: "right", position }),
+    );
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => document.querySelector(menu)).toBeNull();
+  }
+
+  await act(async () => root.unmount());
+  host.remove();
+  look.remove();
 });
 
 test("Esc closes the file viewer and nothing under it while an earlier window listener redraws its owner", async () => {
@@ -114,5 +160,88 @@ test("Esc closes the file viewer and nothing under it while an earlier window li
   window.removeEventListener("keydown", reachedUnder);
   await act(async () => root.unmount());
   host.remove();
+  Reflect.deleteProperty(window, "infinitary");
+});
+
+/**
+ * Draws `viewer` under an owner that an earlier window listener redraws on every key, counting the
+ * Escapes that reach past it to a later listener, as the stack under a viewer would hear them.
+ */
+async function underRedraws(viewer: (closed: () => void) => React.ReactNode) {
+  let redraw: () => void = () => {};
+  const before = () => redraw();
+  window.addEventListener("keydown", before, true);
+  const seen = { under: 0, closed: 0 };
+  const reachedUnder = (event: KeyboardEvent) => {
+    if (event.key === "Escape") seen.under += 1;
+  };
+  window.addEventListener("keydown", reachedUnder);
+  function Owner() {
+    const [, setDraws] = useState(0);
+    redraw = () => setDraws((n) => n + 1);
+    // A new close handler on every draw, as an owner writing it inline gives.
+    return viewer(() => {
+      seen.closed += 1;
+    });
+  }
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(<Owner />));
+  return {
+    seen,
+    async done() {
+      window.removeEventListener("keydown", before, true);
+      window.removeEventListener("keydown", reachedUnder);
+      await act(async () => root.unmount());
+      host.remove();
+    },
+  };
+}
+
+test("Esc closes the text reader and nothing under it while an earlier window listener redraws its owner", async () => {
+  const drawn = await underRedraws((closed) => (
+    <TextReader
+      label="Text not sent yet"
+      marker="data-text-reader"
+      name="notes.txt"
+      size="12 bytes"
+      content={{ text: "first line\nsecond line" }}
+      closeLabel="Close"
+      onClose={closed}
+    />
+  ));
+  await expect.poll(() => document.querySelector("[data-text-reader]")).not.toBeNull();
+
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => drawn.seen.closed).toBe(1);
+  expect(drawn.seen.under).toBe(0);
+  await drawn.done();
+});
+
+test("Esc closes a card part full screen and nothing under it while an earlier window listener redraws its owner", async () => {
+  // The part's frame reads its store and data through the bridge as it mounts.
+  const { api } = fakeBridge({});
+  Object.defineProperty(window, "infinitary", { value: api, configurable: true });
+  const drawn = await underRedraws((closed) => (
+    <ExpandedPart
+      title="A card"
+      cardId="card-part-keys"
+      body="<p>A part</p>"
+      index={0}
+      state=""
+      theme="dark"
+      onClose={closed}
+    />
+  ));
+  await expect.poll(() => document.querySelector("[data-expanded-part] button")).not.toBeNull();
+  // On the overlay's own chrome, where the viewer's window listener hears Esc; inside the frame
+  // the part's own keys are its.
+  document.querySelector<HTMLElement>("[data-expanded-part] button")?.focus();
+
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => drawn.seen.closed).toBe(1);
+  expect(drawn.seen.under).toBe(0);
+  await drawn.done();
   Reflect.deleteProperty(window, "infinitary");
 });

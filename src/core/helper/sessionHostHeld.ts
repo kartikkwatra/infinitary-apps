@@ -34,6 +34,8 @@ export type Held = OutboxTask & {
   personal?: PersonalVersion | undefined;
   /** What the open conversation left out of the working copy's own files, as it last read them. */
   skippedProjectFiles?: readonly SkippedProjectFile[] | undefined;
+  /** Why the open conversation could not write its runbook skills, as it last tried. */
+  runbookSkillsUnstaged?: string | undefined;
   /** Lets the version folder the open conversation reads go once it ends (`PersonalCopy.forHome`). */
   releasePersonal?: (() => void) | undefined;
   /** The last Pi shell count sent, so another task's job does not repeat it. */

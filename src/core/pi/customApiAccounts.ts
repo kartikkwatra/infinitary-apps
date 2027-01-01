@@ -3,6 +3,7 @@ import { chmodSync, readFileSync, renameSync, rmSync, writeFileSync } from "node
 import { isIP } from "node:net";
 import { join } from "node:path";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import type { OpenRouterKeyAnswer } from "@shared/authFailure";
 import {
   type CustomApiAddress,
   type CustomApiConnectInput,
@@ -73,6 +74,8 @@ import {
 } from "./customCompaction";
 import { createModelRuntime } from "./modelRuntime";
 import { OPENAI_API_URL, type OpenAiVoice, openOpenAiVoiceSocket } from "./openAiVoiceSocket";
+import { isOpenRouterAddress } from "./openRouterApp";
+import { openRouterTransport, readCustomOpenRouterKey } from "./openRouterRefusal";
 
 // This owner alone may read/write a custom key or secret header. Pi receives only an in-memory
 // availability marker; the literal credential never goes through its config
@@ -581,6 +584,10 @@ export class CustomApiAccountOwner {
         home.refused.has(model.id) ||
         draft.failures.has(model.id) ||
         sentLine(draft.input.protocol, checked) !== sentLine(draft.input.protocol, model) ||
+        // The home's check may predate the 12-hour lifetime this snapshot asks
+        // for at Long, so this computer checks that request itself.
+        (draft.capabilities?.[model.id]?.longCacheTtl &&
+          (model.cacheRetention ?? customDefaultCacheRetention(draft.input.protocol)) === "long") ||
         this.proofMatches(draft, model.id)
       )
         continue;
@@ -904,6 +911,25 @@ export class CustomApiAccountOwner {
     this.limitListeners.add(listener);
     return () => this.limitListeners.delete(listener);
   }
+  /**
+   * What OpenRouter says of a saved connection's key and its limits;
+   * undefined for a connection that is not at openrouter.ai or serves nothing now.
+   */
+  async openRouterKey(accountId: string): Promise<OpenRouterKeyAnswer | undefined> {
+    const live = this.live.get(accountId);
+    if (!live?.enabled || live.closed || held(live)) return undefined;
+    if (!isOpenRouterAddress(live.stored.input.baseUrl)) return undefined;
+    let transport: CustomApiTransport | undefined;
+    try {
+      await this.unlock(live);
+      transport = createCustomApiTransport(this.destination(live.stored), this.resolve);
+      return await readCustomOpenRouterKey(transport);
+    } catch {
+      return "unread";
+    } finally {
+      transport?.close();
+    }
+  }
   /** Whether it serves now: a connection the file holds serves nothing until approved again. */
   checked(accountId: string, modelId?: string): boolean {
     const live = this.live.get(accountId);
@@ -1100,15 +1126,19 @@ export class CustomApiAccountOwner {
         context: stated.context || saved?.context || 0,
         output: stated.output || saved?.output || 0,
       };
-      const sameReasoning =
+      const retention = model.cacheRetention ?? customDefaultCacheRetention(input.protocol);
+      // A changed cache setting takes a fresh snapshot, so a line saved before
+      // `longCacheTtl` existed and switched to long asks for 12 hours; an
+      // unchanged one keeps the request it was checked with.
+      const keepSnapshot =
         saved &&
         saved.reasoningProfile === model.reasoningProfile &&
-        JSON.stringify(saved.statedReasoning) === JSON.stringify(model.statedReasoning);
+        JSON.stringify(saved.statedReasoning) === JSON.stringify(model.statedReasoning) &&
+        (saved.cacheRetention ?? customDefaultCacheRetention(input.protocol)) === retention;
       try {
-        const snapshot = sameReasoning
+        const snapshot = keepSnapshot
           ? live.stored.capabilities?.[model.id]
           : capabilitiesOf(input, model, catalog);
-        const retention = model.cacheRetention ?? customDefaultCacheRetention(input.protocol);
         if (!customCacheRetentions(input.protocol, snapshot).includes(retention))
           throw new CustomApiError("incompatible");
         if (snapshot) capabilities[model.id] = snapshot;
@@ -1254,13 +1284,18 @@ export class CustomApiAccountOwner {
             await this.unlock(live);
             if (!this.proofMatches(live.stored, modelId)) throw new CustomApiError("incompatible");
             const candidate = this.candidate(live.stored, modelId);
-            live.transport ??= createCustomApiTransport({
-              ...candidate,
-              generation: "turn",
-              onTokenState: (failed) => {
-                live.tokenCommandFailed = failed;
-              },
-            });
+            if (!live.transport) {
+              const transport = createCustomApiTransport({
+                ...candidate,
+                generation: "turn",
+                onTokenState: (failed) => {
+                  live.tokenCommandFailed = failed;
+                },
+              });
+              live.transport = isOpenRouterAddress(candidate.baseUrl)
+                ? openRouterTransport(transport)
+                : transport;
+            }
             let released = false;
             return {
               transport: live.transport,

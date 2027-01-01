@@ -10,13 +10,12 @@ import { openSize, openWindow } from "./window";
 
 /**
  * A control pressed from the keyboard in Settings → Intelligence → Models
- * keeps focus after its save (a defect found while repairing a held merge
- * batch): while a save runs the section disables its controls, Chromium
- * blurs the focused one, and focus fell to the page, so the person lost
- * their place and the next Escape closed Settings instead of the model's
- * open levels. Each save here is held until the test lets it go, as a save
- * that outlasts a frame is in the app, where the blur comes at the next
- * frame.
+ * keeps focus through its save (a defect found while repairing a held merge
+ * batch), so the person keeps their place and the next Escape closes the
+ * model's open levels, not Settings. It shows its new value while the save is
+ * still on its way (the captain's ask "almost every action i take has a
+ * delay", primitives/predicted-changes.md). Each save here is held until the
+ * test lets it go.
  */
 
 const TERRA = "GPT-6.1 Terra";
@@ -103,16 +102,17 @@ test("a level and Try first pressed by keys keep focus through their saves, so E
   });
   await expect.element(premium).toHaveFocus();
 
-  // A level: Space saves it, and focus falls to the page while the save holds the section.
+  // A level: Space ticks it before its save has answered, and focus stays on it throughout.
   await userEvent.keyboard(" ");
   await expect.poll(() => bridge.requests("inf:models:slots:set").length).toBe(1);
-  await expect.poll(() => document.activeElement).toBe(document.body);
+  await expect.element(premium).toHaveAttribute("aria-checked", "true");
+  await expect.element(premium).toHaveFocus();
   levelSave.release();
   await expect.element(premium).toHaveAttribute("aria-checked", "true");
   await expect.element(premium).toHaveFocus();
   expect(premium.element().matches(":focus-visible")).toBe(true);
 
-  // Try first, reached by Tab: the pin's save gives focus back the same way.
+  // Try first, reached by Tab, the same way.
   const tryFirst = panel.getByRole("switch", {
     name: m.settingsLevelsAlwaysUseLabel({ model: TERRA }),
     exact: true,
@@ -122,7 +122,8 @@ test("a level and Try first pressed by keys keep focus through their saves, so E
   await expect.element(tryFirst).toHaveFocus();
   await userEvent.keyboard(" ");
   await expect.poll(() => bridge.requests("inf:settings:routing:set").length).toBe(1);
-  await expect.poll(() => document.activeElement).toBe(document.body);
+  await expect.element(tryFirst).toHaveAttribute("aria-checked", "true");
+  await expect.element(tryFirst).toHaveFocus();
   pinSave.release();
   await expect.element(tryFirst).toHaveAttribute("aria-checked", "true");
   await expect.element(tryFirst).toHaveFocus();

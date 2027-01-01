@@ -21,6 +21,7 @@ import {
 } from "../scripts/journey-groups.ts";
 import { FAR_LINUX_JOURNEYS } from "./e2e/lanes.ts";
 import {
+  jobStarts,
   journeysRun,
   loadYamlFile,
   root,
@@ -545,7 +546,12 @@ describe("each Mac job's kind", () => {
             ? [
                 ...new Set(
                   [{}, { MAC_QUEUES: JSON.stringify(queues) }].flatMap(
-                    (vars) => workflowValue(values, { inputs: {}, vars }) as unknown[],
+                    (vars) =>
+                      workflowValue(values, {
+                        github: { event_name: "push" },
+                        inputs: {},
+                        vars,
+                      }) as unknown[],
                   ),
                 ),
               ]
@@ -666,8 +672,10 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
   // INF-5387's plan, piece 1: the phone request's chooser takes the journeys' chooser's fast line.
   const gate = ["journeys.yml:choose-journeys", "phone.yml:request"];
   const hostedAlways = [
-    // A request waiting on a batch takes no place on the project’s runners.
-    "windows.yml:wait-for-batch",
+    // A held batch's focused request, whose plan keeps it off the project's own machines (INF-24281).
+    "ci.yml:focused-files",
+    // "move to github hosted machines for good": a batch waits for no machine of the project's own.
+    "batch-checks.yml:watch",
     "release.yml:resolve",
     "release.yml:notes",
     "release.yml:play",
@@ -681,6 +689,7 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "share-page.yml:browsers",
     // They start containers, for the same reason.
     "worker-environments.yml:kit",
+    "worker-environments.yml:cloud",
     "worker-environments.yml:journey",
     "ios-release.yml:resolve",
     // The Apple readiness job must not bring its credentials onto the fleet.
@@ -692,6 +701,8 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // The Android app's Play release (docs/android.md, "Releases on Google Play"): the upload key and Play's
     // service account never reach the fleet, and its tag job's token alone may write.
     "android-release.yml:resolve",
+    // It holds an Actions write token, to start the source's own Android check.
+    "android-release.yml:fix-lane",
     "android-release.yml:bundle",
     "android-release.yml:upload",
     "android-release.yml:internal",
@@ -699,6 +710,10 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "android-release.yml:move",
     // This fork's signed Android build, whose token publishes a release.
     "android-patched-release.yml:release",
+    "android-release.yml:step",
+    "android-release.yml:listing",
+    // The check on a build on its way out holds the same service account (docs/android/soak-check.md).
+    "android-soak.yml:look",
     "android-play-pictures.yml:build",
     "android-play-pictures.yml:capture",
     "android-play-pictures.yml:listing",
@@ -706,8 +721,10 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "app-store.yml:prepare",
     "app-store.yml:apple",
     "app-store-watch.yml:watch",
-    // The read-only watch cannot wait on a fleet runner before reaching its hosted job.
+    // The read-only watch cannot wait on a fleet runner before reaching its hosted job,
+    // and the records it finds finished are closed beside it.
     "app-store-watch.yml:submitted-version",
+    "app-store-watch.yml:close-finished",
     "app-store-preflight.yml:tool",
     "app-store-preflight.yml:contact",
     // It writes the computer's own Chrome policy as root, so it runs only on a
@@ -757,8 +774,15 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "release.yml:stop",
     // A cut's reading of the hosted Mac lanes GitHub never placed, as the batch's.
     "release.yml:read-mac-retry",
-    // A release's last job, an echo that fails a run which published nothing.
+    // An echo that fails a release run which published nothing.
     "release.yml:published",
+    // A cut's report of the checks that needed a second look, which holds an
+    // Actions write token to start the run that names them.
+    "release.yml:second-look",
+    // Its readings of which first tries failed, for a second try on a new machine.
+    "linux-packages.yml:read-first-tries",
+    "mac-installer.yml:read-first-tries",
+    "mac-update.yml:read-first-tries",
     // The batch's reading of its Windows-relevant files (INF-4243's pick:
     // "On each combined batch that touches Windows-relevant files").
     "batch-checks.yml:windows-paths",
@@ -772,6 +796,7 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // The check images' Android SDK fill, hosted like the emulator that restores it.
     "check-images.yml:android-sdk",
     "android.yml:journeys",
+    "android.yml:older-android",
     // The release launch check, which the Android check and the Play release call: its emulator needs the hosted
     // image's KVM, and the release runs it on the signed bundle off the fleet.
     "android-release-launch.yml:build",
@@ -797,6 +822,7 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // on GitHub's machines alone (docs/public-ci.md, "Outside contributors").
     "contributors.yml:paths",
     "contributors.yml:android-paths",
+    "contributors-mac.yml:paths",
     "contributor-stop.yml:watch",
     "contributor-stop.yml:stop",
     // The contributor agreement check, which holds a write token for an
@@ -815,9 +841,27 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // token on any issue or pull request (docs/public-ci.md, "Intake").
     "triage-mark.yml:mark",
     "waiting-on-author.yml:tick",
+    // The recheck of whose turn each outside item is, which holds a write
+    // token on any issue or pull request (docs/outside-intake.md, "Whose turn it is").
+    "whose-turn.yml:recheck",
+    // The check for missing basics, which reads strangers' files as text and
+    // holds a write token on any pull request (docs/outside-intake.md, "Missing basics").
+    "missing-basics.yml:read",
+    "missing-basics.yml:post",
+    // GitHub's review of outside pull requests, whose readers hold the intake plan's token and read
+    // strangers' words, and whose post job holds a write token (docs/outside-intake.md, "Reviewed on GitHub").
+    "outside-review.yml:list",
+    "outside-review.yml:checks",
+    "outside-review.yml:review",
+    "outside-review.yml:look",
+    "outside-review.yml:second",
+    "outside-review.yml:decide",
+    "outside-review.yml:post",
     // The failed-check note, which holds a write token for an outside pull
     // request (docs/public-ci.md, "Outside contributors").
     "failed-checks.yml:note",
+    // It decides when a stranger's code runs, and its token may start runs (docs/public-ci.md, "Outside contributors").
+    "outside-start.yml:start",
     // The rerun of a batch's jobs GitHub never placed, which holds an Actions
     // write token (docs/testing.md, "A job GitHub never placed").
     "unplaced-jobs.yml:rerun",
@@ -825,6 +869,9 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // write token (docs/testing/daily-phone-run.md).
     "phone-daily.yml:result",
     "phone-daily-result.yml:read",
+    // The run that names a cut's checks that needed a second look, which reads
+    // a release's logs (docs/alpha.md, "Failed alpha checks").
+    "cut-second-look.yml:name",
     // The end of a merged change's waiting requests, which holds an Actions
     // write token (docs/testing/ended-requests.md).
     "ended-requests.yml:end",
@@ -844,7 +891,14 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "intake-shadow.yml:draft",
     "intake-shadow.yml:check",
     "intake-shadow.yml:judge",
+    "intake-shadow.yml:close",
     "intake-shadow.yml:gate",
+    "intake-shadow.yml:keep-digests",
+    "intake-closing.yml:list",
+    "intake-closing.yml:read",
+    "intake-closing.yml:close",
+    "intake-closing.yml:gate",
+    "intake-closing.yml:keep",
     "intake-shadow.yml:keep-cursor",
     // The registry's jobs, which read strangers' submissions, some beside the
     // review's sign-in or a write token (docs/public-ci.md, "The registry").
@@ -859,11 +913,16 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "intake-shadow.yml:post",
     "intake-shadow.yml:hand-off",
     "intake-handoff.yml:hand-off",
+    "intake-thank-yous.yml:thank",
     "intake-lab.yml:read-lab",
   ];
   // INF-9050 (arm64-build-check): ARM64 Linux package jobs always run on
   // GitHub's free ubuntu-24.04-arm runner, never on x64 LINUX_RUNNER.
-  const hostedAlwaysArm64 = ["linux-packages.yml:build-arm64", "linux-packages.yml:check-arm64"];
+  const hostedAlwaysArm64 = [
+    "linux-packages.yml:build-arm64",
+    "linux-packages.yml:check-arm64",
+    "linux-packages.yml:check-arm64-again",
+  ];
   // The check images' fill: one matrix job fills each chip's images, x64 and ARM64, on GitHub's free hosted runners
   // (an Actions cache entry is restored only by a runner of the same chip, and the fill must reach main's cache).
   const hostedAlwaysEitherChip = ["check-images.yml:linux"];
@@ -896,10 +955,6 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
       "linux-packages.yml:mark-the-change-proved",
       "ci.yml:edited-rounds-mark",
     ],
-    // The batch's watch polls its run for about 40 minutes, so the project's
-    // home sends it off GitHub's Linux machines (the captain's pick in the
-    // velocity review of 2026-11-30); only this project's own batch reaches it.
-    watch: ["batch-checks.yml:watch"],
     ci: [
       "ci.yml:unit-tests",
       "ci.yml:integration-tests",
@@ -920,6 +975,7 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
       "ci.yml:code-checks",
       "ci.yml:reached-tests",
       "ci.yml:reached-tests-parts",
+      "ci.yml:reached-tests-later-parts",
       "ci.yml:reached-tests-wide-parts",
       "ci.yml:browser-tests",
       "ci.yml:build",
@@ -1388,6 +1444,8 @@ describe("a release's hosted machines", () => {
       // contributors"): the swept batch's full check, its edited journeys'
       // rounds and its Windows build, and journeys.yml's Linux part on what
       // its caller passed.
+      "contributors-mac.yml:journeys",
+      "contributors-mac.yml:sweep",
       "contributors.yml:journeys",
       "contributors.yml:sweep",
       "contributors.yml:windows",
@@ -1420,25 +1478,19 @@ describe("a release's hosted machines", () => {
 
 /**
  * INF-6155's answer: the unsigned Windows installer reads no secret, so its build
- * runs on GitHub's hosted Windows, while the fresh Windows 11 check stays on the
- * project's own machine.
+ * runs on GitHub's hosted Windows. The installer's check runs there too, the
+ * captain's "move to github hosted machines for good"; the update check a request
+ * asks for stays on the project's own Windows 11 machine.
  */
 describe("windows.yml's runners", () => {
-  type Job = { "runs-on"?: string; with?: Record<string, string> };
-  const jobsOf = (file: string) =>
-    (loadYamlFile(`.github/workflows/${file}`) as { jobs: Record<string, Job> }).jobs;
-  const jobs = jobsOf("windows.yml");
+  type Job = { "runs-on"?: string; if?: string; needs?: string };
+  const { jobs } = loadYamlFile(".github/workflows/windows.yml") as { jobs: Record<string, Job> };
   const runner = (
     id: string,
     vars: Record<string, string>,
     hosted = false,
     inputs: Record<string, unknown> = {},
-  ) => workflowValue(jobs[id]?.["runs-on"] ?? "", { vars, inputs: { hosted, ...inputs } });
-  /** The queue a caller's `windows` job passes, read from its own file. */
-  const queue = (file: string, contexts: Record<string, unknown>) =>
-    workflowString(jobsOf(file).windows?.with?.queue ?? "", contexts);
-  const publishing = { needs: { resolve: { outputs: { dry_run: "false" } } } };
-  const rehearsal = { needs: { resolve: { outputs: { dry_run: "true" } } } };
+  ) => workflowString(jobs[id]?.["runs-on"] ?? "", { vars, inputs: { hosted, ...inputs } });
 
   it("builds on hosted Windows unless a place is named, and always when hosted", () => {
     expect(runner("build", {})).toBe("windows-2025");
@@ -1446,50 +1498,50 @@ describe("windows.yml's runners", () => {
     expect(runner("build", { WINDOWS_RUNNER: "shell-pc-windows" }, true)).toBe("windows-2025");
   });
 
-  it.each(["check", "update"])(
-    "runs %s on the clean Windows 11 machine whatever else is set",
-    (id) => {
-      expect(runner(id, {})).toBe("shell-pc-win11");
-      expect(runner(id, { WINDOWS_CLEAN_RUNNER: "clean" })).toBe("clean");
-    },
-  );
+  it("checks the installer on hosted Windows whatever a variable or a request names", () => {
+    const vars = {
+      WINDOWS_CLEAN_RUNNER: "clean",
+      WINDOWS_RUNNER: "shell-pc-windows",
+      MAC_QUEUES: '{"windows_11_urgent":"shell-pc-win11-urgent"}',
+    };
+    expect(runner("check", {})).toBe("windows-2025");
+    expect(runner("check", vars, false, { priority: "urgent" })).toBe("windows-2025");
+  });
 
-  /**
-   * The PC's placement service starts a release's fresh Windows 11 jobs first,
-   * then a merge batch's, then every other run's, and each needs a label of its
-   * own, since GitHub gives a new runner the oldest job of its label.
-   */
-  it.each(["check", "update"])(
-    "asks for %s's own label for a publishing release and a merge batch",
-    (id) => {
-      const at = (passed: string) => runner(id, {}, false, { queue: passed });
-      expect(at(queue("release.yml", publishing))).toBe("shell-pc-win11-release");
-      expect(at(queue("batch-checks.yml", { inputs: { trigger: "Merge batch" } }))).toBe(
-        "shell-pc-win11-batch",
+  it("runs the update check on the clean Windows 11 machine whatever else is set", () => {
+    expect(runner("update", {})).toBe("shell-pc-win11");
+    expect(runner("update", { WINDOWS_CLEAN_RUNNER: "clean" })).toBe("clean");
+  });
+
+  it("starts each check only on an installer its run built, and never for a hosted call", () => {
+    const starts = (id: string, inputs: Record<string, boolean>, built = true, cancelled = false) =>
+      jobStarts(
+        jobs[id]?.if ?? "true",
+        { inputs: { hosted: false, update_check: false, ...inputs } },
+        { success: built && !cancelled, failure: !built, cancelled, always: true },
       );
-      // A rehearsal waits in the ordinary queue, as its Mac jobs do.
-      expect(at(queue("release.yml", rehearsal))).toBe("shell-pc-win11");
-      // A request names no queue, and a contributor's call passes none.
-      expect(jobsOf("contributors.yml").windows?.with).not.toHaveProperty("queue");
-      expect(runner(id, {})).toBe("shell-pc-win11");
-      // The variable still names the one place every queue's job goes.
-      for (const passed of ["release", "batch"])
-        expect(runner(id, { WINDOWS_CLEAN_RUNNER: "clean" }, false, { queue: passed })).toBe(
-          "clean",
-        );
-    },
-  );
+    const asked = { check: {}, update: { update_check: true } };
+    for (const [id, inputs] of Object.entries(asked)) {
+      expect(jobs[id]?.needs, id).toBe("build");
+      expect(starts(id, inputs), id).toBe(true);
+      expect(starts(id, inputs, false), id).toBe(false);
+      expect(starts(id, inputs, true, true), id).toBe(false);
+      expect(starts(id, { ...inputs, hosted: true }), id).toBe(false);
+    }
+    expect(starts("check", { update_check: true })).toBe(false);
+    expect(starts("update", {})).toBe(false);
+  });
 
   // The captain's "i want the full priority order to be respected, not just one urgent lane": a request names its
   // task's priority, and each priority but normal has a queue of its own.
-  it.each(["check", "update"])("sends %s to its request's own priority queue", (id) => {
+  it("sends the update check to its request's own priority queue", () => {
     const MAC_QUEUES = JSON.stringify({
       windows_11_urgent: "shell-pc-win11-urgent",
       windows_11_high: "shell-pc-win11-high",
       windows_11_low: "shell-pc-win11-low",
     });
     const at = (inputs: Record<string, unknown>, vars: Record<string, string> = { MAC_QUEUES }) =>
-      runner(id, vars, false, inputs);
+      runner("update", vars, false, inputs);
     expect(at({ priority: "urgent" })).toBe("shell-pc-win11-urgent");
     expect(at({ priority: "high" })).toBe("shell-pc-win11-high");
     expect(at({ priority: "normal" })).toBe("shell-pc-win11");
@@ -1498,9 +1550,6 @@ describe("windows.yml's runners", () => {
     // A priority no queue is named for waits in the ordinary queue, with the variable set or not.
     for (const vars of [{}, { MAC_QUEUES: "{}" }] as Record<string, string>[])
       expect(at({ priority: "urgent" }, vars)).toBe("shell-pc-win11");
-    // A release's and a merge batch's calls keep their own queues.
-    expect(at({ queue: "release" })).toBe("shell-pc-win11-release");
-    expect(at({ queue: "batch" })).toBe("shell-pc-win11-batch");
   });
 
   it("offers a Windows request the four priorities, normal unless it names one, and a call none", () => {

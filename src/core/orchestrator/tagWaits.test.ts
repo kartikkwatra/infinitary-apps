@@ -430,7 +430,9 @@ describe("a tag-moment side-effect task whose waits merged in two projects (INF-
 
     expect(h.tasks.get("tell-item")?.status).toBe("open");
     expect(h.crewmate.promptCalls).toHaveLength(0);
-    expect(queryTasks(h.tasks, { key: key("tell-item") }).rows[0]?.waiting?.split(" · ")[0]).toBe(
+    expect(
+      queryTasks(h.tasks, { key: key("tell-item") }).rows[0]?.waiting?.split("\u2003")[0],
+    ).toBe(
       `Cannot start by itself: no one tag holds work merged in more than one project (${key("runner")} in pad; the rest in shop)`,
     );
     expect(wakes().map((row) => row.ref)).toEqual(["tell-item"]);

@@ -1,5 +1,13 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { editsSince } from "../scripts/affected-phone";
@@ -7,10 +15,12 @@ import { checkCommands } from "../scripts/check";
 import {
   isPhoneFile,
   PHONE_FILE_RUNS,
+  PHONE_FILES_RECORD,
   phoneChange,
   phoneVersion,
   writtenPhoneFiles,
 } from "../scripts/phone-files";
+import { readPhoneFiles } from "./helpers/phoneFiles";
 import { loadYamlFile } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -34,20 +44,27 @@ function write(root: string, path: string, text: string): void {
 
 /**
  * A project whose generators are small stand-ins for the project's own: the message compiler writes one iPhone and one
- * Android file from `words.txt`, the second only while `android.txt` is there.
+ * Android file from `words.txt`, the second only while `android.txt` is there, and none for an install's `--compiled`.
  */
 function project(): string {
   const root = scratchDir("phone-files-");
   git(root, "init", "--quiet", "--initial-branch=main");
-  for (const script of ["scripts/phone-files.ts", "scripts/clone-or-copy.ts"]) {
-    mkdirSync(join(root, "scripts"), { recursive: true });
+  mkdirSync(join(root, "scripts/bench"), { recursive: true });
+  mkdirSync(join(root, "tests/helpers"), { recursive: true });
+  for (const script of [
+    "scripts/phone-files.ts",
+    "scripts/command-scratch.ts",
+    "tests/helpers/removeFolder.ts",
+    "scripts/clone-or-copy.ts",
+    "scripts/bench/lock.ts",
+  ])
     copyFileSync(join(REPO, script), join(root, script));
-  }
   for (const [script] of PHONE_FILE_RUNS) write(root, script!, "");
   write(
     root,
     "scripts/generate-messages.ts",
     `import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+if (process.argv.includes("--compiled")) process.exit();
 mkdirSync("ios/en.lproj", { recursive: true });
 mkdirSync("android/kit", { recursive: true });
 writeFileSync("${STRINGS}", readFileSync("words.txt"));
@@ -55,7 +72,7 @@ if (existsSync("android.txt")) writeFileSync("${KOTLIN}", readFileSync("android.
 `,
   );
   write(root, "package.json", '{ "type": "module" }\n');
-  write(root, ".gitignore", "node_modules\n*.strings\n*.generated.kt\n");
+  write(root, ".gitignore", "node_modules\n*.strings\n*.generated.kt\n/.phone-files*\n");
   write(root, "words.txt", "send = Send\n");
   write(root, "android.txt", "val send = 1\n");
   mkdirSync(join(root, "node_modules"));
@@ -71,6 +88,10 @@ function change(root: string, edit: () => void): string {
   git(root, "commit", "--quiet", "--allow-empty", "-m", "change");
   return base;
 }
+
+/** The project's own command, as a build or check runs it there. */
+const run = (root: string, ...args: string[]) =>
+  spawnSync(process.execPath, ["scripts/phone-files.ts", ...args], { cwd: root, encoding: "utf8" });
 
 describe("the phone's generated files", () => {
   it("are ignored and held by no version of this project, unlike the Tailscale notice", () => {
@@ -94,7 +115,7 @@ describe("the phone's generated files", () => {
         .split("\n")
         .filter(Boolean),
     ).toEqual([notice]);
-    // What a phone build wrote here, such as at install, is all untracked and ignored.
+    // What a phone build or check wrote here is all untracked and ignored.
     const written = writtenPhoneFiles(REPO);
     const shown = git(
       REPO,
@@ -116,27 +137,116 @@ describe("the phone's generated files", () => {
     ).toEqual([]);
   });
 
-  // The desktop needs none of these files, so a generator that fails must not stop an install.
-  it("are all left unwritten by a generator that fails, which fails the command and only warns an install", {
+  // The desktop needs none of these files, so writing them must not lengthen an install and a generator that fails must
+  // not stop one: the project's own install step, run with stand-ins for every other script it names.
+  it("are written by no install, which a generator that fails cannot stop", {
+    timeout: 60_000,
+  }, () => {
+    const root = project();
+    const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as {
+      scripts: { postinstall: string };
+    };
+    for (const [script] of scripts.postinstall.matchAll(/scripts\/[\w./-]+/g))
+      if (!existsSync(join(root, script))) write(root, script, "");
+    const install = () =>
+      spawnSync("sh", ["-c", scripts.postinstall], { cwd: root, encoding: "utf8" });
+    expect(install()).toMatchObject({ status: 0, stderr: "" });
+    expect(writtenPhoneFiles(root)).toEqual([]);
+    write(root, "scripts/generate-phone-settings.ts", "process.exit(1);\n");
+    expect(install()).toMatchObject({ status: 0, stderr: "" });
+  });
+
+  it("are all left unwritten by a generator that fails, which fails the command", {
     timeout: 60_000,
   }, () => {
     const root = project();
     write(root, "scripts/generate-phone-settings.ts", "process.exit(1);\n");
-    const run = (...args: string[]) =>
-      spawnSync(process.execPath, ["scripts/phone-files.ts", ...args], {
-        cwd: root,
-        encoding: "utf8",
-        env: { ...process.env, INFINITARY_PHONE_FILES: "" },
-      });
-    const install = run("--install");
-    expect(install.status).toBe(0);
-    expect(install.stderr).toContain("Run node scripts/phone-files.ts");
+    for (const args of [[], ["--if-none"]]) expect(run(root, ...args).status).not.toBe(0);
     expect(writtenPhoneFiles(root)).toEqual([]);
-    for (const args of [[], ["--if-none"]]) expect(run(...args).status).not.toBe(0);
-    expect(writtenPhoneFiles(root)).toEqual([]);
+    expect(existsSync(join(root, PHONE_FILES_RECORD))).toBe(false);
   });
 
-  // An install only warns, so pnpm check is what refuses a generator that fails. It
+  it("are written whole for what needs them, over a writing stopped partway", {
+    timeout: 60_000,
+  }, () => {
+    const root = project();
+    // What a writing leaves when its process is ended between two generators.
+    write(root, STRINGS, "send = Old\n");
+    expect(run(root, "--if-none").status).toBe(0);
+    expect(writtenPhoneFiles(root)).toEqual([KOTLIN, STRINGS]);
+    expect(readFileSync(join(root, STRINGS), "utf8")).toBe("send = Send\n");
+  });
+
+  it("are kept by what needs them while the set is whole, and written again once one is gone", {
+    timeout: 60_000,
+  }, () => {
+    const root = project();
+    expect(run(root).status).toBe(0);
+    write(root, STRINGS, "send = Kept\n");
+    expect(run(root, "--if-none").status).toBe(0);
+    expect(readFileSync(join(root, STRINGS), "utf8")).toBe("send = Kept\n");
+    rmSync(join(root, KOTLIN));
+    expect(run(root, "--if-none").status).toBe(0);
+    expect(readFileSync(join(root, KOTLIN), "utf8")).toBe("val send = 1\n");
+    expect(readFileSync(join(root, STRINGS), "utf8")).toBe("send = Send\n");
+  });
+
+  // The phone Macs unpack a set the Linux job packed, and need none of the generators' packages.
+  it("are packed for another computer with the record that says the set is whole", {
+    timeout: 60_000,
+  }, () => {
+    const root = project();
+    write(root, STRINGS, "send = Old\n");
+    expect(run(root, "--list").stdout).toBe(`${STRINGS}\0`);
+    expect(run(root).status).toBe(0);
+    const packed = run(root, "--list").stdout.split("\0").filter(Boolean);
+    expect(packed).toEqual([KOTLIN, STRINGS, PHONE_FILES_RECORD]);
+    const other = project();
+    write(other, "scripts/generate-messages.ts", "process.exit(1);\n");
+    for (const path of packed) write(other, path, readFileSync(join(root, path), "utf8"));
+    expect(run(other, "--if-none").status).toBe(0);
+  });
+
+  // Two test runs started together each ask for the files, and a second writing would first remove the first one's.
+  it("are written once for two that need them at the same time", { timeout: 60_000 }, async () => {
+    const root = project();
+    const generator = join(root, "scripts/generate-messages.ts");
+    writeFileSync(
+      generator,
+      `${readFileSync(generator, "utf8")}
+import { appendFileSync } from "node:fs";
+appendFileSync("writings", "one\\n");
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1_000);
+`,
+    );
+    const ended = () =>
+      new Promise<number | null>((resolve) => {
+        spawn(process.execPath, ["scripts/phone-files.ts", "--if-none"], { cwd: root }).once(
+          "close",
+          resolve,
+        );
+      });
+    expect(await Promise.all([ended(), ended()])).toEqual([0, 0]);
+    expect(readFileSync(join(root, "writings"), "utf8")).toBe("one\n");
+    expect(writtenPhoneFiles(root)).toEqual([KOTLIN, STRINGS]);
+  });
+
+  it("are written past the lock a stopped writing left", { timeout: 60_000 }, () => {
+    const root = project();
+    const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+    write(root, `${PHONE_FILES_RECORD}.lock`, String(gone));
+    expect(run(root, "--if-none").status).toBe(0);
+    expect(writtenPhoneFiles(root)).toEqual([KOTLIN, STRINGS]);
+  });
+
+  // The global setup writes the files before the workers start only for a run that holds such a test.
+  it("are asked for by each test file that reads them, and by no other", () => {
+    expect(readPhoneFiles(["tests/phone-phrase-parity.test.ts"])).toBe(true);
+    expect(readPhoneFiles(["src/core/phoneGlance.test.ts"])).toBe(true);
+    expect(readPhoneFiles(["tests/phone-ci.test.ts", "tests/phone-files.test.ts"])).toBe(false);
+  });
+
+  // An install writes none, so pnpm check is what refuses a generator that fails. It
   // is all a held batch's fix runs on a batch's version (INF-16542).
   it.each([
     [".github/workflows/ci.yml", "code-checks"],

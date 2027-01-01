@@ -35,6 +35,36 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "src/core/orchestrator/taskMoves.computerUnavailable.test.ts",
     ],
   },
+  // The Dec 28 audit (INF-21240): the harnesses reach settlement through the crew,
+  // and the Electron setup checks reach Vitest's setup when their child runs start.
+  {
+    owns: (path) => path === "src/core/orchestrator/cardEmit.ts",
+    readers: ["src/core/orchestrator/cardActions.settle.test.ts"],
+  },
+  {
+    owns: (path) => path === "src/core/orchestrator/settleService.ts",
+    readers: ["src/core/orchestrator/settleOwners.discard.test.ts"],
+  },
+  {
+    owns: (path) => path === "tests/helpers/vitestGlobalSetup.ts",
+    readers: ["tests/electron-builder-tools.test.ts", "tests/ensure-electron-installed.test.ts"],
+  },
+  // These Windows tests bundle a string of imports into Electron, so neither the
+  // test import walk nor runtime reads in Vitest see those app modules.
+  {
+    owns: (path) =>
+      path === "src/main/crashFile.ts" ||
+      path === "src/main/crashFiles.ts" ||
+      path === "src/core/removeWhole.ts",
+    readers: ["src/main/crashFile.windows.integration.test.ts"],
+  },
+  {
+    owns: (path) =>
+      path === "src/main/host/panelCapture.ts" ||
+      path === "src/main/windows.ts" ||
+      path === "src/main/windowsFront.ts",
+    readers: ["src/main/host/panelCapture.windows.integration.test.ts"],
+  },
   // What a move offers, refuses or waits for is read further off: the spent allowance's refusal
   // and the hours, unfinished and rehearsal moves through the move harness, and what a move
   // leaves behind through two placed computers (INF-17673).
@@ -42,6 +72,7 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
     owns: (path) => path === "src/core/orchestrator/computerMoveEligibility.ts",
     readers: [
       "src/core/orchestrator/computerMoveSpent.test.ts",
+      "src/core/orchestrator/firstmateAgent.turns.test.ts",
       "src/core/orchestrator/taskMoves.hours.test.ts",
       "src/core/orchestrator/taskMoves.rehearsal.test.ts",
       "src/core/orchestrator/taskMoves.unfinished.test.ts",
@@ -85,10 +116,48 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       path === "src/main/host/pageProtocol.ts" ||
       path === "src/shared/envSettings.ts",
     readers: [
+      "src/main/host/chrome/chromeEngine.clientCertificate.integration.test.ts",
       "src/main/host/chrome/chromeEngine.integration.test.ts",
       "src/main/host/chrome/chromeEngine.linuxDesktop.integration.test.ts",
       "src/main/host/chrome/chromeEngine.ownBrowser.integration.test.ts",
       "src/main/host/chrome/chromeEngine.profiles.integration.test.ts",
+    ],
+  },
+  // These start a task browser through taskBrowsers.ts and reach what only its owners import
+  // through both files, one import past the two hops (docs/testing/task-browser-owners.md).
+  {
+    owns: (path) =>
+      path === "src/core/browser/engineRefusal.ts" ||
+      path === "src/core/browser/googleRefusal.ts" ||
+      path === "src/core/browser/projectServer.ts" ||
+      path === "src/core/browser/webSignIns.ts",
+    readers: [
+      "src/core/axi/crewCommandTool.integration.test.ts",
+      "src/core/browser/homeTaskBrowsers.test.ts",
+      "src/core/browser/taskBrowsers.handoff.test.ts",
+      "src/core/browser/taskBrowsers.limitWake.test.ts",
+      "src/core/browser/taskBrowsers.reading.test.ts",
+      "src/core/browser/taskBrowsers.signInSites.test.ts",
+      "src/core/browser/taskBrowsers.starts.test.ts",
+      "src/core/browser/taskBrowsers.view.test.ts",
+      "src/core/helper/browsers.starts.integration.test.ts",
+      "src/core/helper/browsers.test.ts",
+      "src/main/host/chrome/chromeEngine.clientCertificate.integration.test.ts",
+      "src/main/host/chrome/chromeEngine.integration.test.ts",
+      "src/main/host/taskBrowserPictures.windows.integration.test.ts",
+      "src/main/host/taskBrowserPolicy.test.ts",
+    ],
+  },
+  {
+    owns: (path) => path === "src/shared/deviceNames.ts",
+    readers: [
+      "src/core/browser/taskBrowsers.limitWake.test.ts",
+      "src/core/browser/taskBrowsers.reading.test.ts",
+      "src/core/browser/taskBrowsers.signInSites.test.ts",
+      "src/core/browser/taskBrowsers.starts.test.ts",
+      "src/core/browser/taskBrowsers.view.test.ts",
+      "src/main/host/chrome/chromeEngine.clientCertificate.integration.test.ts",
+      "src/main/host/taskBrowserPolicy.test.ts",
     ],
   },
   {
@@ -185,9 +254,12 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
     readers: [
       "src/core/orchestrator/attachedFiles.test.ts",
       "src/core/orchestrator/crewSessions.lifecycle.test.ts",
+      "src/core/orchestrator/crewSessions.reopen.test.ts",
       "src/core/orchestrator/crewSteer.pictures.test.ts",
       "src/core/orchestrator/crewSteer.test.ts",
       "src/core/orchestrator/handedResult.test.ts",
+      "src/core/orchestrator/idleLadder.reminders.test.ts",
+      "src/core/orchestrator/idleLadder.turns.test.ts",
       "src/core/placed/placedCallbacks.keptAnswers.test.ts",
       "src/core/placed/placedCallbacks.test.ts",
       "src/core/placed/placedOutside.test.ts",
@@ -198,6 +270,12 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
     owns: (path) =>
       path === "tests/helpers/reachTimings.json" || path === "tests/helpers/shardTimings.json",
     readers: ["tests/unit-repeats.test.ts"],
+  },
+  // The selector's owner cases prove the links that read what a module imports, but the reader of
+  // those imports is a third import away from them.
+  {
+    owns: (path) => path === "scripts/module-imports.ts",
+    readers: ["tests/unit-reach-owners.test.ts"],
   },
   // INF-7820's audit, the captain's pick "Four reach rows": a renamed job failed cut-stop.test.ts
   // in the merge batch, and these tests hold the same job-name assertions through
@@ -294,6 +372,27 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "src/core/orchestrator/wakes.words.firstmate.turns.test.ts",
     ],
   },
+  // These two tests import the rolling Claude session itself, whose owners beside it
+  // (claudeClientStart.ts, claudeSessionMode.ts, claudeOpeningResources.ts, claudeFoldProgress.ts
+  // and claudeServedModel.ts) put what they read a third import away.
+  {
+    owns: (path) =>
+      path === "src/core/axi/crewCommandTool.ts" ||
+      path === "src/core/claude/claudeReporting.ts" ||
+      path === "src/core/session/projectResources.ts" ||
+      path === "src/core/session/stagingFolders.ts" ||
+      path === "src/shared/events.ts",
+    readers: ["src/core/claude/claudeSession.test.ts"],
+  },
+  {
+    owns: (path) =>
+      path === "src/core/axi/crewCommandTool.ts" ||
+      path === "src/core/claude/claudePermissionMode.ts" ||
+      path === "src/core/claude/claudeProjectResources.ts" ||
+      path === "src/core/session/projectResources.ts" ||
+      path === "src/core/session/stagingFolders.ts",
+    readers: ["src/core/placed/placedReach.test.ts"],
+  },
   // Failed-turn events reach these tests through the Pi session entry point,
   // a hub over TWO_HOP_IMPORTER_CAP.
   {
@@ -358,10 +457,12 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
   },
   // A placed computer's working copy is published through the delivery that
   // tests/helpers/placedHome.ts builds: an address guard refused its stand-in.
+  // The same delivery watches a run the crewmate there reads.
   {
     owns: (path) =>
       path === "src/core/orchestrator/changePublication.ts" ||
-      path === "src/core/orchestrator/changeContext.ts",
+      path === "src/core/orchestrator/changeContext.ts" ||
+      path === "src/core/orchestrator/workflowEvidence.ts",
     readers: ["src/core/placed/placedWorkingCopies.test.ts"],
   },
   // Entry folders a test loads by listing them (scripts/entries.ts), which the
@@ -517,6 +618,8 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
     readers: [
       "src/core/integrations/providers/mcp/mcpIntegration.keys.test.ts",
       "src/core/integrations/providers/mcp/mcpIntegration.signIn.test.ts",
+      "src/core/integrations/providers/mcp/mcpIntegration.signInAgain.bounded.test.ts",
+      "src/core/integrations/providers/mcp/mcpIntegration.signInEnding.bounded.test.ts",
     ],
   },
   // The binding keeps its sign-ins in an owner only it imports, so the tests
@@ -529,6 +632,8 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "src/core/integrations/providers/mcp/loopbackPolicy.test.ts",
       "src/core/integrations/providers/mcp/mcpIntegration.keys.test.ts",
       "src/core/integrations/providers/mcp/mcpIntegration.signIn.test.ts",
+      "src/core/integrations/providers/mcp/mcpIntegration.signInAgain.bounded.test.ts",
+      "src/core/integrations/providers/mcp/mcpIntegration.signInEnding.bounded.test.ts",
       "src/core/integrations/providers/mcp/mcpIntegration.test.ts",
       "src/core/integrations/providers/mcp/mcpMedia.test.ts",
       "src/core/integrations/providers/mcp/readResource.test.ts",
@@ -712,6 +817,16 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       path === "src/core/storage/cardThreadRows.ts" || path === "src/core/storage/cardStore.ts",
     readers: ["src/core/storage/cardThreadMigrations.test.ts"],
   },
+  // These tests read a lane's rows after a failed turn through their crew and first mate
+  // harnesses, further than the capped second hop; they import only the backoff from laneHolds.ts.
+  {
+    owns: (path) => path === "src/core/storage/inboxStore.ts",
+    readers: [
+      "src/core/orchestrator/crewTurns.ownTurnRetry.test.ts",
+      "src/core/orchestrator/crewTurns.startShortage.test.ts",
+      "src/core/orchestrator/firstmateAgent.commandWaits.test.ts",
+    ],
+  },
   // CardStore is a hub over TWO_HOP_IMPORTER_CAP, so its thread and evidence
   // owners select the tests that drive their tables through it here.
   {
@@ -823,7 +938,7 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "tests/served-boundary.test.ts",
       "tests/stall-recovery-eval.test.ts",
       "tests/statement-check.test.ts",
-      "tests/tool-arm-eval.test.ts",
+      "tests/served-commands-eval.test.ts",
     ],
   },
   {
@@ -958,7 +1073,7 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "tests/scale-check.test.ts",
       "tests/served-boundary.test.ts",
       "tests/stall-recovery-eval.test.ts",
-      "tests/tool-arm-eval.test.ts",
+      "tests/served-commands-eval.test.ts",
     ],
   },
   // The placed Claude contract reads the call ledger's bytes through
@@ -1112,6 +1227,16 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "src/core/orchestrator/starts.queued.test.ts",
     ],
   },
+  // The queued half of a start is one import further from the tests that read starts.ts
+  // (docs/testing/queued-starts-reach.md).
+  {
+    owns: (path, root) => moduleImports(root, QUEUED_STARTS).has(path),
+    readers: [
+      "src/core/orchestrator/starts.settle.test.ts",
+      "src/core/routing/router.test.ts",
+      "tests/replay-captain-session.test.ts",
+    ],
+  },
   // The automatic decision tests reach the decision owner through the crew harness.
   {
     owns: (path) => path === "src/core/orchestrator/cardDecisionActions.ts",
@@ -1223,6 +1348,13 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
     owns: (path) => path === "scripts/publish-downloads.ts" || path === "scripts/release-storage.mjs",
     readers: ["tests/release-workflows-handoff.test.ts"],
   },
+  // The intake list test reads files saved as the forge command prints them, which
+  // tests/helpers/savedReads.ts renders through APP_TOOL_COMMANDS: what that renderer imports is
+  // three hops away, and a changed print can leave the list's reader unable to parse it.
+  {
+    owns: (path, root) => moduleImports(root, APP_TOOL_COMMANDS).has(path),
+    readers: ["tests/intake-owed-items.test.ts"],
+  },
   // These two files were one, and both run the Linux recipe renderer in the checkout
   // tests/helpers/publicationCheckout.ts lays out: the helper names the renderer and the
   // files it reads, and the reach reads such paths only in a test's own text.
@@ -1237,12 +1369,64 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "tests/release-workflows-handoff.test.ts",
     ],
   },
+  // The release handoff and fetch-back tests run the workflow's own copies of these
+  // scripts, which tests/helpers/publicationCheckout.ts and the sparse checkout of
+  // .release-tooling place, so neither names them in its own text. Only the handoff
+  // test runs the steps that source gh-patience.sh.
+  {
+    owns: (path) =>
+      path === "scripts/fetch-back-copies.sh" || path === "scripts/fetch-without-credential.sh",
+    readers: [
+      "tests/release-workflows-fetch-back.test.ts",
+      "tests/release-workflows-handoff.test.ts",
+    ],
+  },
+  {
+    owns: (path) => path === "scripts/gh-patience.sh",
+    readers: ["tests/release-workflows-handoff.test.ts"],
+  },
+  // Each of these runs the branch check's base step through tests/helpers/pushedBranch.ts,
+  // and two of them the phone request's checkout: the helper names the action and both
+  // workflows, and the reach reads such paths only in a test's own text.
+  {
+    owns: (path) =>
+      path.startsWith(".github/actions/change-base/") || path === ".github/workflows/ci.yml",
+    readers: [
+      "tests/release-workflows-change-base.test.ts",
+      "tests/release-workflows-deleted-practice.test.ts",
+      "tests/release-workflows-reused-check.test.ts",
+    ],
+  },
+  {
+    owns: (path) => path === ".github/workflows/phone.yml",
+    readers: [
+      "tests/release-workflows-change-base.test.ts",
+      "tests/release-workflows-deleted-practice.test.ts",
+    ],
+  },
+  // The deleted practice version test starts the phone chooser as a program, never importing it,
+  // so it reaches what the chooser imports only here.
+  {
+    owns: (path, root) => moduleImports(root, "scripts/affected-phone.ts").has(path),
+    readers: ["tests/release-workflows-deleted-practice.test.ts"],
+  },
   // The secret task folder and ask status tests build the command process into one bundle and
   // forks it, so every file the bundle inlines is read at run time: a change that
   // pulled SQLite into the bundle failed merge batch #338 (INF-8265, repaired by INF-8390).
   {
-    owns: (path, root) => axiProcessBundle(root).has(path),
+    owns: (path, root) => processBundle(root, AXI_PROCESS_ENTRY).has(path),
     readers: ["src/core/axi/secretTaskFolder.test.ts", "src/core/axi/secretAskStatus.test.ts"],
+  },
+  // The silence guard's tests build the guard into one bundle by its path and fork it, so
+  // no import leads them to what starts an ended Windows server again.
+  {
+    owns: (path, root) =>
+      (path.startsWith("src/core/silence/") && !path.endsWith(".test.ts")) ||
+      processBundle(root, SILENCE_GUARD_ENTRY).has(path),
+    readers: [
+      "src/core/silence/guardProcess.integration.test.ts",
+      "src/core/silence/memoryGuard.integration.test.ts",
+    ],
   },
   // The resume and pack tests reach the transfer through move wiring and OutgoingHomeMove,
   // beyond two hops. They exercise shared cancellation, reuse, interrupted copies and the
@@ -1252,6 +1436,27 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       path === "src/core/homeMove/outgoingRecord.ts" || path === "src/core/homeMove/outgoingRun.ts",
     readers: ["src/core/homeMove/packs.test.ts", "src/core/homeMove/resume.test.ts"],
   },
+  // The Ready list's tests drive both homes through tests/helpers/homeMoveHarness.ts, so what the
+  // move's two sides import is a third import away, as the mark a move leaves on the old home is
+  // from homeMove.test.ts (docs/testing/home-move-reach.md).
+  {
+    owns: (path, root) =>
+      ["src/core/homeMove/outgoing.ts", "src/core/homeMove/arriving.ts"].some((side) =>
+        moduleImports(root, side).has(path),
+      ),
+    readers: ["src/core/homeMove/homeMove.test.ts", "src/core/homeMove/readyList.test.ts"],
+  },
+  // A destination that starts again reads its programs for the git a stopped app left copying, and
+  // that read is a third import away from the tests of an arrive cut short.
+  {
+    owns: (path, root) => moduleImports(root, "src/core/homeMove/copyingGit.ts").has(path),
+    readers: ["src/core/homeMove/arriveOutcome.test.ts"],
+  },
+  // How that read and the git of a move start depends on the system, further away still.
+  {
+    owns: (path) => path === "src/core/platform.ts",
+    readers: ["src/core/homeMove/arriveOutcome.test.ts", "src/core/homeMove/readyList.test.ts"],
+  },
   // The integration service's own tests and the ended sign-in tests build the service
   // through the folder's index.ts, which more than TWO_HOP_IMPORTER_CAP tests import.
   {
@@ -1260,6 +1465,25 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       "src/core/integrations/providers/signInEnded.test.ts",
       "src/core/integrations/service.reader.test.ts",
       "src/core/integrations/service.test.ts",
+    ],
+  },
+  // The service keeps five owners behind its methods, so the tests that import the service
+  // reach what only its owners import one hop past two.
+  {
+    owns: (path, root) =>
+      INTEGRATIONS_OWNERS.some((owner) => moduleImports(root, owner).has(path)),
+    readers: [
+      "src/core/integrations/panelGrants.bounded.test.ts",
+      "src/core/integrations/panelOffers.bounded.test.ts",
+      "src/core/integrations/providers/mcp/loopbackPolicy.test.ts",
+      "src/core/integrations/providers/mcp/serverPolicy.test.ts",
+      "src/core/integrations/reviewedCall.bounded.test.ts",
+      "src/core/integrations/service.accounts.test.ts",
+      "src/core/integrations/service.useOn.test.ts",
+      "src/core/integrations/useOn.bounded.test.ts",
+      "src/core/secrets/give.rule.test.ts",
+      "src/core/session/refusalSites.test.ts",
+      "src/core/usageReport/auditStream.integration.test.ts",
     ],
   },
   // Retention tests drive the inventory through the integration service or its barrel.
@@ -1319,7 +1543,7 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
   // has 26 test importers, one over TWO_HOP_IMPORTER_CAP, so the command table's own tests are
   // linked by name (INF-14512, INF-15064).
   {
-    owns: (path) => path === "src/shared/keyboardCommands.ts" || path === "src/shared/keyboardMessageCommands.ts",
+    owns: (path) => path === "src/shared/keyboardCommands.ts" || path === "src/shared/keyboardFocusCommands.ts" || path === "src/shared/keyboardMessageCommands.ts",
     readers: [
       "src/renderer/src/app/commandRows.test.ts",
       "src/renderer/src/settings/keyboardLayers.test.ts",
@@ -1338,10 +1562,10 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
       path.startsWith("src/shared/i18n/messages/en/") || path === "scripts/languageSites.json",
     readers: ["tests/browser/language-record.test.ts"],
   },
-  // A started core serves the words the command switch chooses, four imports away through
+  // A started core serves the words the app commands' owner writes, four imports away through
   // index.ts and services.ts, and this test pins one of them (INF-16309, merge batch #2794).
   {
-    owns: (path) => path === "src/core/axi/appToolSwitch.ts",
+    owns: (path) => path === "src/core/axi/servedAppCommands.ts",
     readers: ["src/core/core.lineWait.test.ts"],
   },
   // The card tool refuses an unknown Settings section by listing the ones showActions.ts names,
@@ -1354,32 +1578,44 @@ export const CONTRACT_DEPENDENCIES: ReadonlyArray<ContractDependency> = [
 ];
 
 const INTEGRATIONS_SERVICE = "src/core/integrations/service.ts";
+const INTEGRATIONS_OWNERS = [
+  "src/core/integrations/callReach.ts",
+  "src/core/integrations/connectionAdds.ts",
+  "src/core/integrations/connectionEdits.ts",
+  "src/core/integrations/connectionEvents.ts",
+  "src/core/integrations/integrationRoster.ts",
+];
 const MCP_BINDING = "src/core/integrations/providers/mcp/mcpIntegration.ts";
 const MCP_SIGN_INS = "src/core/integrations/providers/mcp/mcpSignIns.ts";
 const WORKSPACE_WATCH = "src/core/personal/workspaceWatch.ts";
 const ACTION_CATALOG = "src/shared/actions.ts";
+const APP_TOOL_COMMANDS = "src/core/axi/appToolCommands.ts";
 const PLACED_SESSION = "src/core/placed/placedSession.ts";
 const PI_STUB_RUNTIME = "tests/helpers/piStubRuntime.ts";
+const QUEUED_STARTS = "src/core/orchestrator/queuedStarts.ts";
 const CORE_INDEX = "src/core/index.ts";
 
 const AXI_PROCESS_ENTRY = "src/core/axi/axiProcess.ts";
+const SILENCE_GUARD_ENTRY = "src/core/silence/guardProcess.ts";
 const bundleCache = new Map<string, ReadonlySet<string>>();
 
 /**
- * The project files tests/helpers/axiProcessBundle.ts inlines into the command
- * process: the value imports of its entry, followed to the end, with the data
- * they import. This one bundle is the only closure the reader builds, because a
- * test forks it and so reads all of it; built once per root, only when a change
- * could reach its reader.
+ * The project files a test's bundle of one process inlines (the command
+ * process's in tests/helpers/axiProcessBundle.ts, the silence guard's in
+ * tests/helpers/guardBundle.ts): the value imports of its entry, followed to
+ * the end, with the data they import. These bundles are the only closures the
+ * reader builds, because a test forks each and so reads all of it; each is
+ * built once per root, only when a change could reach its reader.
  */
-function axiProcessBundle(root: string): ReadonlySet<string> {
-  const known = bundleCache.get(root);
+function processBundle(root: string, entry: string): ReadonlySet<string> {
+  const key = join(root, entry);
+  const known = bundleCache.get(key);
   if (known) return known;
   const config = ts.readConfigFile(join(root, "tsconfig.node.json"), ts.sys.readFile);
   const options = ts.convertCompilerOptionsFromJson(config.config.compilerOptions, root).options;
   const cache = ts.createModuleResolutionCache(root, (file) => file, options);
   const files = new Set<string>();
-  const pending = [AXI_PROCESS_ENTRY];
+  const pending = [entry];
   while (pending.length > 0) {
     const file = pending.pop()!;
     if (files.has(file)) continue;
@@ -1415,6 +1651,6 @@ function axiProcessBundle(root: string): ReadonlySet<string> {
     };
     visit(ts.createSourceFile(file, readFileSync(absolute, "utf8"), ts.ScriptTarget.Latest, true));
   }
-  bundleCache.set(root, files);
+  bundleCache.set(key, files);
   return files;
 }

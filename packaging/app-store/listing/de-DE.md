@@ -30,27 +30,21 @@ Auf deinem Telefon kannst du:
 
 Deine Arbeit bleibt deine. Deine Nachrichten und Antworten gehen nur an deinen eigenen Computer, über eine verschlüsselte Verbindung, die nur dem Schlüssel deines Computers vertraut. Damit dich die Karten deines Computers auch bei geschlossener App erreichen, meldet sich das Telefon außerdem beim Benachrichtigungs-Relay von Infinitary an, das versiegelte Karten weiterleitet, die es nicht lesen kann. Es sendet nichts an KI-Anbieter, braucht kein Konto und zeigt keine Werbung.
 
+Manche Karten können deine Kamera oder dein Mikrofon verwenden, solange sie geöffnet sind, etwa ein kleines Spiel, das deinen Bewegungen folgt. Du erlaubst es jedes Mal auf der Karte, die App zeigt es an, solange es an ist, und nichts, was die Karte sieht oder hört, wird gesendet, bis du etwas in ihr drückst.
+
 So startest du: Installiere Infinitary auf deinem Mac-, Windows- oder Linux-Computer von getinfinitary.com, öffne dann Einstellungen, Geräte, Ein Telefon und scanne den Code mit dieser App.
 
 Noch kein Computer? Tippe auf Ein Beispiel ansehen, um die App mit erfundener Arbeit auszuprobieren.
 
 ## What's New
 
-- Ruf deinen Ersten Offizier über den Button neben dem Nachrichtenfeld an und sprich es durch. Während des Anrufs kannst du ihn bitten, durch deine Karten zu gehen oder die vorderste zu beantworten. Dafür muss auf deinem Computer ein Live-Sprachmodell gewählt sein.
-- Karten füllen beim Lesen den Bildschirm, auf dem iPhone und in schmalen iPad-Fenstern.
-- Teile eine Karte als Weblink, über den andere sie lesen, abstimmen und Notizen hinterlassen können.
-- Kopiere eine entworfene E-Mail, Antwort oder einen Befehl mit einem Tipp aus einer Karte.
-- Sieh dir ein wartendes Foto vor dem Senden bildschirmfüllend an.
-- Die Einstellungen haben jetzt zwei Seiten, „Erster Offizier“ und „Dieses Telefon“, und du kannst dort nach Updates für deinen Computer suchen.
-- Melde Anstößiges oder Schädliches, das ein Modell geschrieben hat.
-- Die App spricht jetzt Polnisch und Tschechisch.
-- Weniger Wärme und Akkuverbrauch: Panels, die du nicht siehst, ruhen, bis du sie öffnest, und die Crew-Animation hat viel weniger zu tun.
-- Flüssigeres Scrollen und Wischen, während deine Crew arbeitet.
-- „Anmerken“ öffnet jetzt eine Notiz zu beliebigen Wörtern, die du in einer Karte markierst.
-- Der Tab „Aufgaben“ friert bei vielen Aufgaben nicht mehr ein.
-- Videos in Karten spielen ihren Ton auch im Stummmodus ab.
+- Die App friert im Leerlauf nicht mehr etwa einmal pro Minute ein.
+- Finde geteilte Runbooks und Panels im Bereich „Community“ in den Einstellungen und füge sie hinzu.
+- Finde frühere Aufgaben anhand von Wörtern in ihren Nachrichten, Karten und Berichten.
+- Wenn du per Wischgeste auf eine Merge-Karte antwortest, bleibt deine Auswahl erhalten, solange sich nur der Status der Prüfungen ändert.
+- Wenn du eine Notiz abbrichst, wird die Textauswahl auf der Karte aufgehoben.
 
-Manches davon braucht die neueste Version von Infinitary auf deinem Computer.
+Einige dieser Änderungen erfordern die neueste Version von Infinitary auf deinem Computer.
 
 ## URLs
 

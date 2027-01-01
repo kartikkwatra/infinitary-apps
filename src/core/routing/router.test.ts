@@ -1305,7 +1305,7 @@ describe("Router - reviewer placement (R9, delivery rigor phase 3)", () => {
         { provider: "google-antigravity", id: "gemini-3-pro" },
         { provider: "openai-codex", id: "gpt-5.5" },
       ],
-      contained: (taskId) => taskId === "t-contained",
+      contained: (taskId) => (taskId === "t-contained" ? "docker" : null),
     });
     const placed = { work: [], samples: [], charges: {} };
     const chosen = (taskId: string, shape: WorkShape) =>

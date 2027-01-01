@@ -1,18 +1,21 @@
+import { ALLOW_LINE } from "@shared/allowMenu";
 import { type Card, cardWord } from "@shared/cards";
 import {
   type CostLimit,
   type CostLimitSource,
-  costHoldTitle,
   effectiveCostLimit,
   formatUsd,
   limitUsd,
   raisedLimit,
 } from "@shared/costLimit";
 import { overridePasses } from "@shared/holds";
+import * as m from "@shared/i18n/messages.generated";
 import { said } from "@shared/i18n/said";
+import { taskShortTitle } from "@shared/taskTitle";
 import type { CostHold, CostLimitStore } from "../storage/costLimitStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
+import { stopTurnSafely } from "./accountTurnStops";
 import type { InterruptSource, TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { HOST_CARD_PRIORITY } from "./hostCards";
@@ -179,11 +182,11 @@ export class CostLimits {
       taskId: record.id,
       author: "host",
       priority: HOST_CARD_PRIORITY,
-      title: costHoldTitle(record.title, limit),
+      title: m.allowTitleCost({ task: taskShortTitle(record), limit: formatUsd(limit) }),
       meta: "",
       body: [
         `<p>${counted} spent about ${formatUsd(spent)}, past ${setAt}, ${formatUsd(limit)}. ${stopped}</p>`,
-        `<p>Allow ${formatUsd(step)} more lets it go on until ${formatUsd(next)}. No limit for this task lets it finish without asking again. Stop here moves it to the backlog with its work kept. To set another amount, reply here.</p>`,
+        `<p><span ${ALLOW_LINE}>Allow ${formatUsd(step)} more lets it go on until ${formatUsd(next)}. No limit for this task lets it finish without asking again. </span>Stop here moves it to the backlog with its work kept. To set another amount, reply here.</p>`,
         `<p class="inf-muted">The amount is the estimate Settings → Usage shows, at the models' listed prices, not your bill. Some models report their cost only when a turn ends, so a task can pass its limit by up to one turn.${unpriced > 0 ? ` ${unpriced === 1 ? "One response" : `${unpriced} responses`} could not be priced and ${unpriced === 1 ? "adds" : "add"} nothing here.` : ""}</p>`,
       ].join(""),
       // A reply goes to the first mate, which can set another amount or
@@ -195,12 +198,26 @@ export class CostLimits {
           label: `Allow ${formatUsd(step)} more`,
           variant: "primary",
           default: true,
+          yes: {
+            kind: "more",
+            row: said("allowRowMore", { amount: formatUsd(step) }),
+            detail: said("allowDetailMore", { amount: formatUsd(next) }),
+            button: said("allowButtonMore", { amount: formatUsd(step) }),
+            reach: [said("allowReachMore", { amount: formatUsd(next) })],
+          },
           effect: { kind: "host", op: "allow-cost", arg: record.id },
         },
         {
           id: "no-limit",
           label: "No limit for this task",
           variant: "secondary",
+          yes: {
+            kind: "no-limit",
+            row: said("allowRowNoLimit"),
+            detail: said("allowDetailNoLimit"),
+            button: said("allowButtonNoLimit"),
+            reach: [said("allowReachNoLimit")],
+          },
           effect: { kind: "host", op: "lift-cost-limit", arg: record.id },
         },
         {
@@ -330,30 +347,8 @@ export class CostLimits {
     for (const task of [...this.host.runtimes()]) {
       if (!task.turn.running || task.turn.closing || task.turn.pause) continue;
       if (!this.chain(task.id).some((record) => record.id === rootId)) continue;
-      this.stopSafely(task);
+      stopTurnSafely(this.options.inbox, task, "cost-limit");
     }
-  }
-
-  /**
-   * One crewmate's turn stops where nothing is lost, as for an update: the
-   * calls it runs finish and keep their results, and a lane row carries it
-   * on once the captain lets it go on (`turn-resumed`, stopped at the cost
-   * limit). Its end is a pause, never a failure (`turnComplete`). This Mac
-   * cannot ask a session on another computer for its safe stop: its abort
-   * ends a call still waiting on this Mac, as Interrupt does (docs/helper.md,
-   * "Lost contact").
-   */
-  private stopSafely(task: TaskRuntime): void {
-    const session = task.session;
-    if (!session) return;
-    const row = this.options.inbox.enqueue(task.id, {
-      facts: { kind: "turn-resumed", stopped: "cost-limit" },
-    });
-    task.turn.hold({ row, cost: true });
-    const stopped = session.stopSafely ? session.stopSafely() : session.abort();
-    void Promise.resolve(stopped).catch((caught: unknown) => {
-      console.warn("[crew] a turn at its cost limit could not be stopped:", caught);
-    });
   }
 
   private chain(taskId: string): TaskRecord[] {

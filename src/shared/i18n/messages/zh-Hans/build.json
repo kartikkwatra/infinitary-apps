@@ -1,0 +1,23 @@
+{
+  "buildMenuAsProject": "按此项目的做法",
+  "buildMenuAsSoonAsItCan": "尽快",
+  "buildMenuAsksFirstDetail": "即使你的规则允许它合并",
+  "buildMenuAt": "时间",
+  "buildMenuAutomatic": "自动",
+  "buildMenuChevron": "为{button}选择设置",
+  "buildMenuChevronPicked": "为{button}选择设置，当前为 {picks}。按 Delete 清除",
+  "buildMenuComputer": "电脑",
+  "buildMenuHead": "{button}的设置",
+  "buildMenuHighPriority": "高优先级",
+  "buildMenuLowPriority": "低优先级",
+  "buildMenuMergesOnItsOwnDetail": "检查通过后即合并，不论风险",
+  "buildMenuMerging": "合并",
+  "buildMenuNone": "此按钮目前不提供设置",
+  "buildMenuReading": "正在读取设置",
+  "buildMenuSet": "设定",
+  "buildMenuStart": "开始",
+  "buildMenuStartTime": "开始时间",
+  "buildMenuStartsAt": "{time} 开始",
+  "buildMenuUnread": "无法读取设置",
+  "buildMenuUsual": "常用设置"
+}

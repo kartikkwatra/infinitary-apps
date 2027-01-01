@@ -89,13 +89,18 @@ test("a gap no check reaches is asked with the plan, and an unobserved run waits
   const detail = () => page.evaluate((id) => window.infinitary.tasks.detail(id), String(taskId));
 
   // The first run's receipt names the unobserved screen check and what passes;
-  // the device check's gap was already asked, so it holds nothing.
+  // the device check's gap was already asked, so it holds nothing. The turn's
+  // report joins every report call it made, so the receipt is read from its
+  // lead on, past the records reported before it.
   await expect
     .poll(
-      async () =>
-        (await detail()).events.find(
-          (event) => event.kind === "report" && event.text.startsWith(RECEIPT_LEAD),
-        )?.text ?? "",
+      async () => {
+        const text =
+          (await detail()).events.find(
+            (event) => event.kind === "report" && event.text.includes(RECEIPT_LEAD),
+          )?.text ?? "";
+        return text.slice(Math.max(0, text.indexOf(RECEIPT_LEAD)));
+      },
       { timeout: 60_000 },
     )
     .toMatch(

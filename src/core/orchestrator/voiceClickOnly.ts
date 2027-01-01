@@ -22,7 +22,8 @@ export type ChoiceSource = CardActionSource | "voice";
  * keeps acting after the call or needs the captain's own hand:
  *
  * - Always allow and Yes, make it standing, which outlast the call: an
- *   integration's Always allow, a Secrets use card's Always allow, a give of a
+ *   integration's Always allow, a Secrets use card's Always allow and For this
+ *   project, a give of a
  *   secret to a connection, a write's standing yes, and a press with a reader row's From now on box ticked in
  *   `answers`, which keeps its choice as the automation's standing answer.
  * - A merge past the branch rules (`skippingReviews` names the merge reviews
@@ -63,7 +64,9 @@ export function clickOnlyForVoice(
       effect.op === "secrets-keep" ||
       effect.op === "secrets-bring" ||
       (effect.op === "secrets-decision" &&
-        ["allow-always", "allow-give"].includes(secretUseAnswerOf(effect.arg ?? "") ?? ""))
+        ["allow-project", "allow-always", "allow-give"].includes(
+          secretUseAnswerOf(effect.arg ?? "") ?? "",
+        ))
     );
   if (effect.kind === "open") return effect.target !== "browser";
   return false;

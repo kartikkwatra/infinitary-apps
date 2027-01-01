@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { chmod, lstat, mkdir, rename, rm } from "../plainFs";
-import { AGY_OWN_TOKEN_FILE_NAMES, ANTIGRAVITY_APP_DATA_DIR_NAME } from "./antigravityFolder";
+import { chmod, lstat, mkdir, readdir, rename, rm } from "../plainFs";
+import { ANTIGRAVITY_APP_DATA_DIR_NAME, ANTIGRAVITY_TOKEN_FILE_NAME } from "./antigravityFolder";
 
 /** The crewmate's own program folder, at the top of its record folder. */
 export const CREW_HOME_NAME = "antigravity";
@@ -25,22 +25,26 @@ export async function antigravityCrewHome(recordDir: string): Promise<string> {
   return home;
 }
 
-/** Where a crewmate's own program folder may hold the account's sign-in, by the path under its record folder. */
-const CREW_SIGN_IN_NAMES = new Set(
-  AGY_OWN_TOKEN_FILE_NAMES.map((name) =>
-    [CREW_HOME_NAME, ANTIGRAVITY_APP_DATA_DIR_NAME, name].join("/").toLowerCase(),
-  ),
+/**
+ * Where a crewmate's own program folder may hold the account's sign-in, by
+ * the start of the `/`-separated path under its record folder: each name of
+ * `AGY_OWN_TOKEN_FILE_NAMES` starts so, and so does a file written beside
+ * one before it is renamed into place. Without case, since a Mac or Windows
+ * folder answers to any case.
+ */
+export const CREW_SIGN_IN = new RegExp(
+  `^${[CREW_HOME_NAME, ANTIGRAVITY_APP_DATA_DIR_NAME, ANTIGRAVITY_TOKEN_FILE_NAME].join("/")}`,
+  "i",
 );
 
 /**
  * Whether a file of a record folder, by its `/`-separated path there, is the
  * sign-in `antigravityCrewHome`'s folder may hold: a link to the account's
  * token, or a token the program wrote there itself. Matched by name alone,
- * since a Windows hard link reads as an ordinary file, and without case,
- * since a Mac or Windows folder answers to any case.
+ * since a Windows hard link reads as an ordinary file.
  */
 export function isCrewSignIn(recordName: string): boolean {
-  return CREW_SIGN_IN_NAMES.has(recordName.toLowerCase());
+  return CREW_SIGN_IN.test(recordName);
 }
 
 /**
@@ -90,6 +94,20 @@ export async function removeStore(store: string, trashDir?: string): Promise<boo
   }
   await rm(at, { recursive: true, force: true, maxRetries: 3 });
   return true;
+}
+
+/**
+ * Removes the sign-in a program's own folder holds, by `isCrewSignIn`'s
+ * names, and leaves its conversations. It follows no link: an earlier
+ * version made `antigravity-cli` a link to the account's own folder, whose
+ * sign-in is not the app's to remove. The next run makes its link again.
+ */
+export async function clearCrewSignIn(store: string): Promise<void> {
+  const dir = join(store, ANTIGRAVITY_APP_DATA_DIR_NAME);
+  if (!(await standsStore(store)) || !(await standsStore(dir))) return;
+  for (const name of await readdir(dir))
+    if (isCrewSignIn([CREW_HOME_NAME, ANTIGRAVITY_APP_DATA_DIR_NAME, name].join("/")))
+      await rm(join(dir, name), { recursive: true, force: true, maxRetries: 3 });
 }
 
 function isGone(error: unknown): boolean {

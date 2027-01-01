@@ -6,6 +6,8 @@
     "one": "{count} Aufgabe in {project} wird jetzt lokal erledigt, ohne Pull Request.",
     "other": "{count} Aufgaben in {project} werden jetzt lokal erledigt, ohne Pull Request."
   },
+  "projectsFirstCommitNotSigned": "{name} wurde hinzugefügt, aber dein Git signiert Commits und konnte den ersten Commit des Projekts nicht signieren, daher hat die App ihn unsigniert unter dem Namen Infinitary geschrieben. Entsperre oder repariere deinen Signaturschlüssel vor dem nächsten Commit.",
+  "projectsFirstCommitSigningUnanswered": "{name} wurde hinzugefügt, aber dein Git signiert Commits und dein Signaturprogramm hat nicht innerhalb von {seconds} Sekunden geantwortet, daher hat die App den ersten Commit des Projekts unsigniert unter dem Namen Infinitary geschrieben. Entsperre es vor dem nächsten Commit.",
   "projectsFolderCopyStranded": "Die Arbeitskopie unter {copy} gehört zu einem Projektordner, der nicht mehr unter {folder} liegt, daher blieb sie, wie sie ist. Wenn der Ordner verschoben wurde, gib seinen neuen Ort unter Einstellungen → Projekte ein.",
   "projectsFolderFollowed": {
     "plural": "count",
@@ -19,6 +21,7 @@
   "projectsFolderNotBundled": "{path} konnte nicht gebündelt werden: {reason}.",
   "projectsForgeAccountUpdate": "{name} muss aktualisiert werden, bevor er an einem Projekt arbeiten kann, das eines von mehreren Konten auf seinem Code-Host verwendet.",
   "projectsHost": "der Host des Projekts",
+  "projectsLeftCopyStays": "Die Arbeitskopie, die diese Aufgabe unter {copy} zurückließ, gehört zu einem anderen Repository und ließ sich nicht vorher sichern und entfernen, daher startete die Aufgabe nicht: {error}",
   "projectsMoveAfterNew": "Ein eigenes Projekt ({key})",
   "projectsMoveAfterRevive": "Wieder ein eigenes Projekt ({key})",
   "projectsMoveApply": "Verschiebung anwenden",
@@ -123,7 +126,7 @@
   "projectsSetupWorkLead": "„Starten“ fügt {name} zu deinen Projekten hinzu und ein Crewmitglied beginnt mit der Arbeit. Nichts ändert sich, bis du auf „Starten“ klickst.",
   "projectsSetupWorkLeadInto": "„Starten“ fügt das Repository {name} zu {project} (Kürzel {key}) hinzu und ein Crewmitglied beginnt mit der Arbeit. Nichts ändert sich, bis du auf „Starten“ klickst.",
   "projectsSetupWorkStart": "Starten",
-  "projectsSetupWorkSuggested": "Vorgeschlagene Einstellungen · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Vorgeschlagene Einstellungen\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{work} in einem Klon von {name}?",
   "projectsSetupWorkTitleFolder": "{work} in {name}?",
   "projectsSetupWorkTitleNew": "{work} in einem neuen Projekt?",

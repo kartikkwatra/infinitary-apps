@@ -1288,9 +1288,9 @@ describe("trusted Secrets settings", () => {
     expect(view.offeredCard).toBeNull();
   });
 
-  // docs/secrets.md, "Saved decisions": Only this time is drawn last, where the
-  // footer draws a card's one default answer.
-  it("a use card's one default answer is Only this time", async () => {
+  // docs/secrets.md, "The Allow menu": a card starts on Allow for this task only
+  // where it offers it, which a service's read does not.
+  it("a card that offers no Allow for this task starts on Only this time alone", async () => {
     const f = fixture();
     await f.settings.put(INPUT);
     await f.request("default-answer");
@@ -1397,14 +1397,14 @@ describe("trusted Secrets settings", () => {
     expect(first.state).toBe("waiting");
     const card = f.cards.at(-1);
     expect(card?.title).toBe(STAGING);
-    // INF-4087's answer 5: refusal first. The default comes first here and the
-    // footer draws it last, so the card reads Not now, Always allow, Allow for
-    // this task, Only this time (INF-7339's plan, piece 4).
+    // The captain's saved answer on INF-18856's plan: a secret's card starts on
+    // Allow for this task. The default comes first here; an older window's
+    // footer draws it last, refusal first (INF-4087's answer 5).
     expect(card?.actions.map((action) => action.label)).toEqual([
+      SECRETS_WORDS.task,
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
       SECRETS_WORDS.always,
-      SECRETS_WORDS.task,
     ]);
     expect(card?.actions.map((action) => action.variant)).toEqual([
       "primary",
@@ -1427,6 +1427,10 @@ describe("trusted Secrets settings", () => {
         (await f.settings.view()).uses.find((one) => one.request === first.request)?.state,
       ).toBe("completed"),
     );
+    // A use can read completed while its private folder is still being removed
+    // and its card still waits to be taken down, which draws it once more. The
+    // drawings are counted below, so the card leaves first.
+    await vi.waitFor(() => expect(f.withdrawn).toContain(card?.id));
     const view = await f.settings.view();
     expect(view.message).toBe(SECRET_APPROVAL_CARD_WORDS.allowed);
     expect(view.rules).toEqual([]);
@@ -1648,7 +1652,7 @@ describe("trusted Secrets settings", () => {
     type Work = Awaited<ReturnType<typeof work>>;
     type Reading = (settings: SecretsSettings, w: Work) => Promise<void>;
     const crew = (settings: SecretsSettings) => settings.commandFor({ task: "task-a" });
-    const use = (id: string) => ({
+    const asked = (id: string) => ({
       id,
       reason: "Read my next planning meeting",
       broker: "calendar",
@@ -1695,18 +1699,18 @@ describe("trusted Secrets settings", () => {
       [
         "an app service's broker",
         {
-          locked: async (s) => expect((await s.broker(use("before"))).state).toBe("unavailable"),
-          unlocked: async (s) => expect((await s.broker(use("after"))).state).toBe("waiting"),
+          locked: async (s) => expect((await s.broker(asked("before"))).state).toBe("unavailable"),
+          unlocked: async (s) => expect((await s.broker(asked("after"))).state).toBe("waiting"),
         },
       ],
       [
         "an app service's use",
         {
           locked: async (s) =>
-            expect(await s.use(use("before"))).toEqual({ state: "unavailable", why: "locked" }),
+            expect(await s.use(asked("before"))).toEqual({ state: "unavailable", why: "locked" }),
           unlocked: async (s, w) => {
             const raised = w.f.cards.length;
-            const using = s.use(use("after"));
+            const using = s.use(asked("after"));
             await vi.waitFor(() => expect(w.f.cards).toHaveLength(raised + 1));
             await w.f.click(SECRETS_WORDS.once, w.f.cards.at(-1), s);
             expect(await using).toMatchObject({ state: "completed" });

@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "discord-channel-names",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Discord approvals name the channel and its server",
+      "body": "When your crew asks to post in Discord, the card now names the channel and its server, and for a thread the channel it is in, where it showed only a long number. Settings lists each Always allow here with the same names, so Remove says which channel it takes back; channels you allowed before get their names too. When Discord does not give a name, you see the channel's number. Each approval still covers one channel.",
+      "docsSite": [
+        "integrations"
+      ],
+      "provenance": {
+        "origin": "change"
+      },
+      "picture": {
+        "dark": "discord-channel-names-dark.webp",
+        "light": "discord-channel-names-light.webp",
+        "alt": "A card asking to send a message on Discord, with a line saying that a yes covers messages in the thread 1.4 rollout of the channel general in the server Harbor Crew"
+      }
+    }
+  ],
+  "exclusions": []
+}

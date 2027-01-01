@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "{name} annulé"
+  "attachCancelled": "{name} annulé",
+  "attachTextGone": "La copie enregistrée d’un texte joint a disparu ou a été modifiée : {files}. Renvoyez le texte pour qu’un équipier puisse le lire."
 }

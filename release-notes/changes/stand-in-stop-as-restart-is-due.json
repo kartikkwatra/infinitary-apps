@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "stand-in-stop-as-restart-is-due",
+      "reason": "Only tests change: the journeys' stand-in service manager starts no other run of a failed job once it took a stop, so a journey's cleanup leaves none behind."
+    }
+  ]
+}

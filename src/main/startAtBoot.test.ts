@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { RUN_AGENT_ENV } from "@core/helper/background";
+import { takeUpCarriedProxy } from "@core/helper/carriedProxy";
 import { loginAgentFile, sessionAgentFile } from "@core/helper/runAgent";
 import type { Launchctl } from "@core/helper/serviceLifecycle";
 import { stopRequested } from "@core/helper/unaskedStop";
@@ -107,6 +108,7 @@ function context(
     launcher: { executable: "/opt/Infinitary/infinitary", args: [] },
     dataDir: join(root, "data"),
     env: {},
+    proxy: {},
     cwd: root,
     systemctl: fake.systemctl,
     loginctl: fake.loginctl,
@@ -838,6 +840,35 @@ describe("starting at sign-in on Windows", () => {
     expect(lines(result.error)).toEqual([...BOOT_WORDS.noTaskScheduler]);
     expect(existsSync(file)).toBe(false);
   });
+});
+
+// infinitary-labs/infinitary-apps#2149: a run started at login gets the proxy the command that set it up had.
+describe("the proxy a start at login uses", () => {
+  const HTTPS_PROXY = "http://dev:s3cret@proxy.example.com:8080";
+  const kinds = {
+    Linux: () => context("on").context,
+    "a Mac": () =>
+      context("on", { platform: "darwin", launchctl: launchd({ session: true }).launchctl })
+        .context,
+    Windows: () => windows().context,
+  };
+
+  it.each(Object.entries(kinds))(
+    "is the one it was set up with on %s, until set up without one or undone",
+    async (_, make) => {
+      const c = make();
+      const used = async (off: boolean, proxy: BootContext["proxy"]) => {
+        expect((await runStartAtBoot({ off }, { ...c, proxy })).code).toBe(0);
+        const env: NodeJS.ProcessEnv = {};
+        await takeUpCarriedProxy(c.dataDir, env);
+        return env.HTTPS_PROXY;
+      };
+      expect(await used(false, { HTTPS_PROXY })).toBe(HTTPS_PROXY);
+      expect(await used(false, {})).toBeUndefined();
+      expect(await used(false, { HTTPS_PROXY })).toBe(HTTPS_PROXY);
+      expect(await used(true, { HTTPS_PROXY })).toBeUndefined();
+    },
+  );
 });
 
 describe("the words of the command", () => {

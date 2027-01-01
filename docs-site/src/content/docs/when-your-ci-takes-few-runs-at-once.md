@@ -25,6 +25,7 @@ Add a `concurrency` block to the workflow that runs your checks.
 The first group stops a replaced version of the same branch: when a crewmate pushes again, the run at the older version is cancelled.
 The second group, on the job, lets one heavy run go at a time and keeps the others waiting in order.
 Batches use branches whose names start with `infinitary-batch/`, so a batch gets a place of its own and never waits behind a task's run.
+If you [name your batches' branches](#name-your-batches-branches) yourself, write that name here instead.
 
 ```yaml
 concurrency:
@@ -102,6 +103,21 @@ pipelines:
 A pipeline whose steps have not started reads as waiting in its CI's queue.
 Bitbucket's files have no key that stops a replaced version of a branch, so an older version's pipeline keeps its place until it ends or someone stops it.
 These lines follow Bitbucket's documentation and have not been run on a test repository.
+
+## Name your batches' branches
+
+To give batch branches a name of your own, open the project in **Settings → Projects** and write it in **Batch branch name**, such as `acme/batch-`.
+The next batch then gets a branch such as `acme/batch-1a2b3c4d`; a batch already open keeps its branch.
+
+When you save, the app looks for the old name in your project's files. If your check files name it, nothing is saved yet, and you choose:
+
+- **Add `acme/batch-` first**: a crewmate adds the new name beside the old one, and batches keep the old name until that change merges.
+- **Use it now**: the next batch takes the new name, and checks that start only on the old one do not run on it.
+
+The crewmate also reads the rules outside your files that it can reach, such as a branch rule set, and asks you before it changes one; a pattern in Jenkins or another check service is yours to change.
+Once a batch under the new name merged with its checks passed and nothing uses the old name, a second change takes the old name out, for you to approve.
+On GitHub, GitLab and Bitbucket Cloud, a check that ran on the last batch and does not start on the first batch with a new name, or is skipped there, holds that batch, and the batch names it.
+This leaves out Bitbucket Data Center, and results that another CI service sends to GitLab or Bitbucket.
 
 ## Ask the first mate
 

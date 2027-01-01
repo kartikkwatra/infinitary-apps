@@ -9,7 +9,6 @@ import {
   type LiveVoiceSpeaker,
   type LiveVoiceStyleSetting,
   type LiveVoiceStyleView,
-  type LiveVoiceView,
   type LiveVoiceWait,
   liveVoiceSourceName,
 } from "@shared/liveVoice";
@@ -20,6 +19,7 @@ import { GroupedPills } from "../design";
 import { FIRSTMATE_SELECT_STYLE } from "./GeneralTab";
 import { HearVoice, type HearVoiceLine } from "./HearVoice";
 import { InfoMark } from "./InfoMark";
+import { SettingError } from "./settingRows";
 
 const NOTE_STYLE: CSSProperties = { fontSize: "var(--text-xs)", color: "var(--fg-3)" };
 
@@ -119,13 +119,16 @@ export function LiveVoiceStyle({
   style,
   modelName,
   disabled,
+  error,
   onSet,
   onHear,
 }: {
   style: LiveVoiceStyleView & { pick: NonNullable<LiveVoiceStyleView["pick"]> };
   modelName: string;
   disabled: boolean;
-  onSet: (sent: LiveVoiceStyleSet) => Promise<LiveVoiceView>;
+  /** Why the last setting was not saved. */
+  error: string | undefined;
+  onSet: (sent: LiveVoiceStyleSet) => void;
   /** Hear it: the sample, or null when the person closed the approval screen. */
   onHear: () => Promise<LiveVoiceSample | null>;
 }) {
@@ -218,13 +221,13 @@ export function LiveVoiceStyle({
               data-live-voice-speaker=""
               value={chosen}
               onChange={(event) =>
-                void onSet({
+                onSet({
                   speaker: {
                     source: pick.source,
                     model: pick.model,
                     speaker: event.target.value || null,
                   },
-                }).catch(() => {})
+                })
               }
               style={{ ...FIRSTMATE_SELECT_STYLE, fontFamily: "var(--font-ui)" }}
             >
@@ -272,7 +275,7 @@ export function LiveVoiceStyle({
           htmlName="live-voice-pace"
           value={style.pace}
           options={LIVE_VOICE_PACES.map((pace) => ({ value: pace, label: PACE_WORDS[pace]() }))}
-          onChange={(pace) => void onSet({ pace }).catch(() => {})}
+          onChange={(pace) => onSet({ pace })}
           disabled={disabled}
         />,
         "pace",
@@ -284,11 +287,12 @@ export function LiveVoiceStyle({
           htmlName="live-voice-wait"
           value={style.wait}
           options={LIVE_VOICE_WAITS.map((wait) => ({ value: wait, label: WAIT_WORDS[wait]() }))}
-          onChange={(wait) => void onSet({ wait }).catch(() => {})}
+          onChange={(wait) => onSet({ wait })}
           disabled={disabled}
         />,
         "wait",
       )}
+      <SettingError error={error} surface="live-voice-style" />
       {notes.map((note) => (
         <span
           key={note.id}

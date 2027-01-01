@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import type { TaskBrowsers } from "../../src/core/browser/taskBrowsers";
+import { importMetaOf } from "../helpers/cjsBundle";
 import { scratchDir } from "../helpers/scratchDirs";
 import { drawnCases, KEYS, TYPED_WORDS } from "./drawnTypedCases";
 import { launchApp } from "./launch";
@@ -41,6 +42,7 @@ test("no picture shows what was typed, or a key, on a page the captain handed ba
     bundle: true,
     platform: "node",
     format: "cjs",
+    define: importMetaOf(bundle),
     external: ["electron"],
     tsconfig: "tsconfig.node.json",
     outfile: bundle,

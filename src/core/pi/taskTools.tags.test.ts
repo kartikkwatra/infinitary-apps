@@ -45,6 +45,7 @@ describe("the first mate's tags on a task", () => {
     const text = await run("create_task", {
       title: "Fix the sign-in",
       goal: "Signing in works after a restart.",
+      kind: "fix",
       tags: ["bug"],
     });
     expect(delegate.tags).toHaveBeenCalledWith({ task: "ab12cd34", names: ["bug"] });
@@ -57,6 +58,7 @@ describe("the first mate's tags on a task", () => {
     const text = await run("create_task", {
       title: "Fix the sign-in",
       goal: "Signing in works after a restart.",
+      kind: "fix",
       tags: ["bug"],
     });
     expect(text).toBe(refusal);

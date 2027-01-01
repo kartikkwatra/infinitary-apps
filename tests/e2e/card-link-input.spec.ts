@@ -52,7 +52,7 @@ function seedCard(userDataDir: string): void {
 
 /** The corner count's words, as it shows them. */
 const counted = (votes: number, notes: number) =>
-  `${m.cardLinkVoteCount({ count: votes })} · ${m.cardLinkNoteCount({ count: notes })}`;
+  `${m.cardLinkVoteCount({ count: votes })}\u2003${m.cardLinkNoteCount({ count: notes })}`;
 const count = (page: Page) => shownEntry(page).locator(`[data-card-link-input="${CARD_ID}"]`);
 const view = (page: Page) => page.locator(`[data-link-input-panel="${CARD_ID}"]`);
 

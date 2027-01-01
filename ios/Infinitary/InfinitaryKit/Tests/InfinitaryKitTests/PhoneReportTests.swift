@@ -37,6 +37,7 @@ struct PhoneReportTests {
         #expect(PhoneReportWriter.wrote(try reply(#"{"text":"Opened a task for the release notes.","eligibility":"completed"}"#)))
         #expect(!PhoneReportWriter.wrote(try reply(#"{"text":"Claude is signed out on this computer.","problem":true}"#)))
         #expect(!PhoneReportWriter.wrote(try reply(#"{"text":"Taken back before any turn read it","eligibility":"completed","withdrawn":true}"#)))
+        #expect(!PhoneReportWriter.wrote(try reply(#"{"text":"Interrupted","interrupted":true}"#)))
         #expect(!PhoneReportWriter.wrote(nil))
     }
 

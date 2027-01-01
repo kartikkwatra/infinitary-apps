@@ -28,7 +28,7 @@ Infinitary 也可以替你完成這些設定。
 - **那裡的一個一般帳號，不是 root。**
   下面的每個步驟都要透過 SSH 登入那個帳號來做。
 - **一個兩台電腦都在的網路。**
-  Infinitary 絕不會把電腦開放到網際網路上，所以除非兩台電腦在同一個區域網路上，否則請讓它們連上同一個私人網路，例如 Tailscale。
+  你的其他電腦無法透過網際網路連上它，所以除非兩台電腦在同一個區域網路上，否則請讓它們連上同一個私人網路，例如 Tailscale。
 - **另一台電腦上還沒設定的 Infinitary。**
   你會在它第一次啟動時加入大副。
   如果你已經在那裡設定了大副，請參閱[如果你的另一台電腦已經有大副](#if-your-other-computer-already-has-a-first-mate)。
@@ -49,6 +49,22 @@ sudo apt install ./infinitary-*.deb
 
 在 Fedora 上，用同樣的方式安裝 .rpm：`sudo dnf install ./infinitary-*.rpm`。
 套件也會安裝 git 和 Xvfb，Infinitary 在那裡執行需要它們。
+
+在 NixOS 上，透過系統設定安裝。
+在該頁面上複製 Nix 配方的連結，然後把配方儲存到你的設定旁邊：
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+把套件加入該設定，然後執行 `sudo nixos-rebuild switch`：
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+配方也會帶來 git 和 Xvfb。
+如果你的設定是 git 儲存庫中的 flake，請先對配方執行 `git add`，因為 Nix 只讀取 git 已知的檔案。
 
 在其他 x64 或 ARM64 Linux 系統上，下載 AppImage，並用 `chmod +x` 讓它可以執行。
 它需要安裝 git、Xvfb 和 FUSE 2，還需要桌上型電腦有、伺服器卻常常缺少的程式庫，例如 GTK 3。
@@ -72,7 +88,7 @@ sudo loginctl enable-linger <your account>
 ```
 
 連接後，如果電腦仍需取得在登入前啟動的權限，你也能在 **設定 → 裝置** 中找到這個指令。
-選擇 **透過 SSH 執行**，即可在視窗中使用自己的 SSH 金鑰執行指令。
+選擇 **透過 SSH 執行**，即可在視窗中使用 SSH 金鑰或該帳號的密碼登入並執行指令。
 
 想確認 Infinitary 正在執行，請使用 `infinitary status`。
 
@@ -146,6 +162,9 @@ infinitary link
 
 用和第 1 步相同的方式安裝新的套件。
 那裡的 Infinitary 會注意到新版本，自己停止，再用新版本重新啟動。
+
+在 NixOS 上，按照第 1 步的方式用新配方覆蓋舊配方，並執行 `sudo nixos-rebuild switch`。
+然後再執行一次 `infinitary start-at-boot`：在那之前，那裡會一直執行舊版本。
 
 若要允許 Ubuntu 或 Fedora 套件免密碼更新，請在大副所在電腦的更新列中選擇指令旁的 **透過 SSH 執行**。
 檢查帳號、位址和指令，然後輸入管理員密碼並選擇 **執行指令**。

@@ -60,7 +60,7 @@ describe("the e2e typed-words lint", () => {
       'await expect(row).not.toHaveText("seen just now");',
       // biome-ignore lint/suspicious/noTemplateCurlyInString: the fixture's own template literal, as source text.
       "await expect(row).toContainText(`Remove ${name}? Its folder stays`);",
-      "await expect(row).toHaveText(/^Revised .* · 2 parts new$/);",
+      "await expect(row).toHaveText(/^Revised .*s2 parts new$/);",
       'await expect(rows).toHaveText(["Pick", "Pick the launch window"]);',
       'await expect(row).toContainText(("Keep my pasted file"));',
       "await expect(level).not.toHaveText(/premium|not in use|low/);",
@@ -74,7 +74,7 @@ describe("the e2e typed-words lint", () => {
       'await expect(row).toContainText(runningAs("Builder"));',
       "await expect(card).toHaveText(TITLE);",
       // biome-ignore lint/suspicious/noTemplateCurlyInString: the fixture's own template literal, as source text.
-      "await expect(line).toHaveText(`${site} · ${DRIVER_WORDS.waiting}`);",
+      "await expect(line).toHaveText(`${site}\u2003${DRIVER_WORDS.waiting}`);",
       'await expect(pill).toHaveText("FM3K-1 queued");',
       'await expect(row).toHaveAttribute("title", "Kept on this Mac for you");',
       'expect(prompt).toContain("Started git in this folder");',

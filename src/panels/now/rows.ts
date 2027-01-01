@@ -13,6 +13,7 @@ import {
   type NowGroup,
   nowGroupOf,
   nowGroupsOf,
+  REOPEN_PLAN_WORDS,
   TASK_PRIORITY_GROUPS,
   type TaskPriorityGroup,
   taskPriorityGroupOf,
@@ -209,7 +210,11 @@ export function rowStartOf(task: PanelTaskRow): RowStart | null {
   const allowance = task.moves?.["start-task"];
   if (!allowance) return null;
   return {
-    label: startMarks(task).startNotice ? m.nowPanelRowTryAgain() : m.nowPanelRowStart(),
+    label: startMarks(task).startNotice
+      ? m.nowPanelRowTryAgain()
+      : task.savedPlan
+        ? REOPEN_PLAN_WORDS.label
+        : m.nowPanelRowStart(),
     reason: allowance.ok ? null : allowance.text,
   };
 }
@@ -278,7 +283,7 @@ const groupsByBoard = new WeakMap<PanelTaskBoard, ReadonlyMap<string, NowGroup |
 function groupsOf(board: PanelTaskBoard): ReadonlyMap<string, NowGroup | null> {
   let groups = groupsByBoard.get(board);
   if (!groups) {
-    // Work closed before the board's week lists in no done · 7d group, such
+    // Work closed before the board's week lists in no done group, such
     // as a plan the board holds as the parent of open parts (`closedPastWeek`).
     const grouped = nowGroupsOf(board);
     for (const task of board.tasks)

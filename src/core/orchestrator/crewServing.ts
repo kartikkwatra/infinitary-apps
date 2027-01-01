@@ -1,5 +1,6 @@
-import type { ClaudeAccessSource } from "@shared/claudeAccess";
+import type { ClaudeAccessSource, GatewayRefusal } from "@shared/claudeAccess";
 import type { FmEvent } from "@shared/events";
+import { gatewayMayNeedSignIn } from "@shared/gatewayRefusal";
 import { offeringKey } from "@shared/modelSlots";
 import { LOCAL_MACHINE_ID, type SessionEvent } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -9,6 +10,7 @@ import type { CrewCore } from "./crewCore";
 import type { TaskRuntime } from "./crewRuntime";
 import { signInCardText } from "./crewSignIn";
 import { signInProvider } from "./crewTurnSignIn";
+import { crewRefusedArg } from "./refusedAccounts";
 import { wakeTakenBy } from "./wakes";
 
 /**
@@ -35,12 +37,21 @@ export class CrewServing {
     const record = this.core.options.tasks.get(task.id);
     const device = record?.deviceId;
     const label = task.accountId ? this.core.options.accounts?.labelOf(task.accountId) : undefined;
+    const place = device ? this.core.options.machines?.placeOf(device) : undefined;
     return signInCardText({
-      where: device ? this.core.options.machines?.placeOf(device).where : undefined,
+      where: place?.where,
+      whereSaid: place?.said.where,
       provider: signInProvider(task.session?.modelRef()?.provider, record?.model),
       label,
       access: this.accessOf(task),
+      gateway: this.gatewayOf(task),
     });
+  }
+
+  /** The address Claude Code's settings name whose refusal stands on the account serving the task. */
+  private gatewayOf(task: TaskRuntime): GatewayRefusal | undefined {
+    const account = this.servingAccount(task);
+    return account ? this.core.facts.serveability()?.cutOff(account)?.gateway : undefined;
   }
 
   /**
@@ -53,7 +64,24 @@ export class CrewServing {
     return account ? this.core.options.accounts?.accessOf?.(account) : undefined;
   }
 
-  async presentSignInCard(task: TaskRuntime): Promise<void> {
+  /**
+   * An open card about an address that refused reads as the refusal now
+   * stands: an allowance reading Anthropic accepts takes its Sign in off.
+   */
+  reviseGatewayCards(): void {
+    for (const task of this.core.tasks.values()) {
+      const card = this.core.cards.get(crewSignInCardId(task.id));
+      const gateway = this.gatewayOf(task);
+      const offersSignIn = card?.actions?.some((action) => action.id === "sign-in") === true;
+      if (gateway && offersSignIn && !gatewayMayNeedSignIn(gateway))
+        void this.presentSignInCard(task, { reviseOnly: true });
+    }
+  }
+
+  async presentSignInCard(
+    task: TaskRuntime,
+    options: { reviseOnly?: boolean } = {},
+  ): Promise<void> {
     let move: { arg: string; modelName: string } | undefined;
     try {
       const plan = await this.core.moves.planMove(task.id);
@@ -68,13 +96,18 @@ export class CrewServing {
     const record = this.core.options.tasks.get(task.id);
     if (!record || TaskService.isClosed(record) || this.core.tasks.get(task.id) !== task) return;
     const access = this.accessOf(task);
+    const refusal = this.gatewayOf(task);
+    // The refusal ended while the move was read: its card is on its way down.
+    if (options.reviseOnly && !refusal) return;
     const account = this.core.ladder.accountOf(task.id);
+    const gateway = refusal && account && { refusal, tryAgainArg: crewRefusedArg(account) };
     const facts = { ...(account ? { account } : {}), ...(move ? { move } : {}) };
     this.core.cards.hostCards.addAuthDecisionCard(
       crewSignInCardId(task.id),
       task.title,
       this.signInCardBody(task),
-      { taskId: task.id, ...facts, ...(access ? { access } : {}) },
+      { taskId: task.id, ...facts, ...(access ? { access } : {}), ...(gateway ? { gateway } : {}) },
+      options,
     );
   }
 

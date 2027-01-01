@@ -1,0 +1,6 @@
+# The link to a computer that runs work comes back while a program there is
+# using a working copy (docs/helper.md, "Leftovers"), with a real program in
+# it, as only Windows refuses the move for one. It writes only throwaway
+# folders under the runner account's temporary folder.
+name: Keep a working copy in use whole when a link returns on Windows
+test: src/core/placed/copyInUse.link.integration.test.ts

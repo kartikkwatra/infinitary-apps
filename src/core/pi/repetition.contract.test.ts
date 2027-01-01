@@ -166,7 +166,7 @@ describe("incremental completed-operation repetition", () => {
       const e = await environment();
       try {
         const content = await pictureResult();
-        const operations = ["A", "B", "C", "A", "B", "C", ...Array(WORKED - 1).fill("A")];
+        const operations = ["A", "B", "C", "A", "B", "C", ...new Array(WORKED - 1).fill("A")];
         // A's completions sit at 0, 3 and 6 onward, so its WORKED-th is here.
         const wakes = WORKED + 3;
         for (const [index, operation] of operations.entries()) {
@@ -294,7 +294,7 @@ describe("incremental completed-operation repetition", () => {
         append(e.path, ...pi(`before-${index}`, { path: "CONTRIBUTING.md" }, result));
       await e.work.scan(e.path, e.deliver);
       expect(e.notices).toHaveLength(1);
-      for (const [index, isError] of [true, ...Array(WORKED).fill(false)].entries()) {
+      for (const [index, isError] of [true, ...new Array(WORKED).fill(false)].entries()) {
         append(e.path, ...pi(`changed-${index}`, { path: "CONTRIBUTING.md" }, result, isError));
         await e.work.scan(e.path, e.deliver);
         expect(e.notices).toHaveLength(index === WORKED ? 2 : 1);

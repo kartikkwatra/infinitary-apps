@@ -6,7 +6,6 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   rmdirSync,
   rmSync,
   statSync,
@@ -20,6 +19,8 @@ import { findFolderHolders } from "../src/core/placed/folderHolders";
 import { stopWithWorker, workerWatcher } from "./e2e/workerApps";
 import { CHROMIUM_TEMP } from "./helpers/browserChromiumTemp";
 import { withoutLoadLine } from "./helpers/noLoadLine";
+import { reachMark } from "./helpers/reachMark";
+import { SCRATCH_FOLDERS_FILE } from "./helpers/runScratchFolders";
 import { leakReport } from "./helpers/runTempRoot";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -79,7 +80,7 @@ function fixtureCommand(
       // the hold of this run's gate group, so a Playwright fixture starts at
       // once, as in CI (docs/testing.md).
       env: withoutLoadLine(childEnv),
-      timeout: 90_000,
+      timeout: env.INFINITARY_FIXTURE_WAIT ? undefined : 90_000,
     },
   };
 }
@@ -111,7 +112,7 @@ function heldRead(shared: string, run: FixtureRun): FixtureRun & { kind?: string
 }
 
 /** `runFixture` without waiting, for what happens beside a run. */
-async function startFixture(...fixture: Parameters<typeof fixtureCommand>) {
+function beginFixture(...fixture: Parameters<typeof fixtureCommand>) {
   const { program, args, options } = fixtureCommand(...fixture);
   const child = spawn(program, args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
@@ -119,8 +120,28 @@ async function startFixture(...fixture: Parameters<typeof fixtureCommand>) {
     stream.setEncoding("utf8").on("data", (text: string) => {
       output += text;
     });
-  const [status] = await once(child, "close");
-  return { status, output };
+  const ended = once(child, "close").then(([status]) => ({ status, output }));
+  return { child, ended };
+}
+
+const startFixture = (...fixture: Parameters<typeof fixtureCommand>) =>
+  beginFixture(...fixture).ended;
+
+/** A run held still at one step of its sweep (fixtures/temp-leak/pauseSweep.ts) until `go`. */
+async function pausedRun(shared: string, step: "read" | "clear") {
+  const marks = scratchDir("infinitary-sweep-marks-");
+  const reached = reachMark(join(marks, "reached"));
+  const run = beginFixture(
+    shared,
+    { INFINITARY_FIXTURE_PAUSE: step, INFINITARY_FIXTURE_MARKS: marks },
+    config,
+    "vitest",
+    [process.execPath, "--import", join(__dirname, "fixtures", "temp-leak", "pauseSweep.ts")],
+  );
+  onTestFinished(() => void run.child.kill("SIGKILL"));
+  const at = await Promise.race([reached.then(() => "paused"), run.ended]);
+  expect(at).toBe("paused");
+  return { ...run, go: () => writeFileSync(join(marks, "go"), "") };
 }
 
 /** The root of a run whose process has ended, as the next run's sweep finds it. */
@@ -179,6 +200,49 @@ function stopFixturePids(file: string): void {
 }
 
 describe("the run's private temp root", () => {
+  // The disk cleanup found both Vitest's transforms and scratch fixtures left by interrupted runs.
+  it.skipIf(process.platform === "win32")(
+    "clears interrupted runs' caches and scratch without touching a live run",
+    async () => {
+      const shared = scratchDir("infinitary-cancel-runs-");
+      const waiting = async () => {
+        const mark = join(scratchDir("infinitary-cancel-mark-"), "ready");
+        const reached = reachMark(mark);
+        const run = beginFixture(shared, { INFINITARY_FIXTURE_WAIT: mark });
+        onTestFinished(async () => {
+          if (run.child.exitCode === null && run.child.signalCode === null) {
+            run.child.kill("SIGKILL");
+            await run.ended;
+          }
+        });
+        expect(await Promise.race([reached.then(() => "ready"), run.ended])).toBe("ready");
+        return { ...run, home: readFileSync(mark, "utf8") };
+      };
+      const live = await waiting();
+      const cacheFolders = () => readdirSync(join(shared, "infinitary-runs")).sort();
+      const own = (pid: number | undefined) =>
+        cacheFolders().filter((name) => name.split("-")[1] === String(pid));
+      const liveFolders = own(live.child.pid);
+      for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
+        const interrupted = await waiting();
+        expect(own(interrupted.child.pid).some((name) => name.startsWith("vitest-"))).toBe(true);
+        interrupted.child.kill(signal);
+        const ended = await interrupted.ended;
+        expect(ended.status, ended.output).not.toBe(0);
+        expect(live.child.exitCode, `live fixture ended during ${signal}`).toBeNull();
+        expect(live.child.signalCode, `live fixture was killed during ${signal}`).toBeNull();
+        expect(own(interrupted.child.pid), signal).toEqual([]);
+        expect(existsSync(interrupted.home), signal).toBe(false);
+        expect(own(live.child.pid), signal).toEqual(liveFolders);
+        expect(existsSync(live.home), signal).toBe(true);
+      }
+      live.child.kill("SIGTERM");
+      await live.ended;
+      expect(readdirSync(shared)).toEqual([]);
+    },
+    240_000,
+  );
+
   it("passes a run whose scratch directories were all removed, and leaves the shared temp dir as it found it", () => {
     const shared = scratchDir("infinitary-shared-tmp-");
 
@@ -548,6 +612,45 @@ describe("a folder a run cannot simply remove", () => {
     expect(readdirSync(shared)).toEqual([]);
   }, 120_000);
 
+  // INF-21467: a run started while another was sweeping the same folder found that run holding
+  // files there, took it for a program left behind, and ended it with its tests unfinished.
+  it.each(["read", "clear"] as const)(
+    "is cleared by a run held at its %s step, which a run started beside it leaves alone",
+    async (step) => {
+      const shared = scratchDir("infinitary-sweep-beside-");
+      const removed = join(scratchDir("infinitary-sweep-outside-"), "infinitary-socket-Q3xR7a");
+      const list = join(endedRoot(shared), SCRATCH_FOLDERS_FILE);
+      writeFileSync(list, `${JSON.stringify(removed)}\n`);
+      const held = await pausedRun(shared, step);
+
+      const beside = await startFixture(shared);
+      held.go();
+
+      for (const run of [beside, await held.ended]) {
+        expect(run.output).toContain("1 passed");
+        expect(run.status, run.output).toBe(0);
+      }
+      expect(readdirSync(shared)).toEqual([]);
+    },
+    120_000,
+  );
+
+  // INF-21467: the run clearing the folder can be killed there, as the run that left it was.
+  it("is cleared by the next run when the run clearing it was killed", async () => {
+    const shared = scratchDir("infinitary-sweep-killed-");
+    writeFileSync(join(endedRoot(shared), "left.txt"), "");
+    const killed = await pausedRun(shared, "clear");
+    killed.child.kill("SIGKILL");
+    await killed.ended;
+    expect(readdirSync(join(shared, "infinitary-runs"))).toHaveLength(1);
+
+    const next = await startFixture(shared);
+
+    expect(next.output).toContain("1 passed");
+    expect(next.status, next.output).toBe(0);
+    expect(readdirSync(shared)).toEqual([]);
+  }, 120_000);
+
   // INF-18343: the run whose test left the folder stopped at it too, before naming the leftover.
   it("is named and cleared by the run whose own test left it", () => {
     const shared = scratchDir("infinitary-shut-stray-");
@@ -577,7 +680,8 @@ describe("a folder a run cannot simply remove", () => {
         {},
         config,
         "vitest",
-        nodeRefused(`file-write-unlink (literal "${realpathSync(held)}")`),
+        // By its own name: the run renames the folder around it before clearing it.
+        nodeRefused('file-write-unlink (regex #"/held$")'),
       );
 
       expect(run.output).toContain("1 passed");
@@ -585,6 +689,7 @@ describe("a folder a run cannot simply remove", () => {
       expect(run.output).toContain(
         `Could not clear ${ended} (ENOTEMPTY); kept it for the next run.`,
       );
+      expect(existsSync(held)).toBe(true);
     },
     120_000,
   );

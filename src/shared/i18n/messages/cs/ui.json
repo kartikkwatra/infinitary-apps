@@ -6,7 +6,9 @@
   "uiCallEnd": "Ukončit hovor",
   "uiCallMute": "Ztlumit",
   "uiCallMuted": "Ztlumeno",
-  "uiCallMutedKey": "Ztlumeno · pravá klávesa {key} zapne mikrofon",
+  "uiCallMutedKey": "Ztlumeno, pravá klávesa {key} zapne mikrofon",
+  "uiCallOtherDevice": "Na zařízení {device} probíhá hovor",
+  "uiCallOtherDeviceUnnamed": "Na jiném zařízení probíhá hovor",
   "uiCallSpoken": "Řečeno během hovoru",
   "uiCallStart": "Zavolat prvnímu důstojníkovi",
   "uiCallUnmute": "Zrušit ztlumení",
@@ -45,7 +47,7 @@
   "uiCardNextQuestion": "Další otázka",
   "uiCardPreviousQuestion": "Předchozí otázka",
   "uiCardPutEveryCardAside": "Dát všechny karty stranou",
-  "uiCardPutEveryCardAsideRest": "Dát všechny karty stranou · každá čeká v Úkolech a vrátí se, až se změní",
+  "uiCardPutEveryCardAsideRest": "Dát všechny karty stranou\u2003každá čeká v Úkolech a vrátí se, až se změní",
   "uiCardRestore": "Obnovit kartu",
   "uiCardStackMarkShownRead": "Označit tuto kartu jako přečtenou",
   "uiCardStackNew": {
@@ -81,6 +83,47 @@
   "uiCardStackShowNew": "Zobrazit další novou kartu",
   "uiCardTaskRecord": "Záznam úkolu",
   "uiCardViews": "Zobrazení",
+  "uiChecksCancelledHeading": "Zrušeny před dokončením",
+  "uiChecksCountCancelled": "zrušeno {count}",
+  "uiChecksCountFailed": "Selhalo: {count}",
+  "uiChecksCountNotPassed": "neprošlo {count}",
+  "uiChecksCountPassed": "Prošlo: {count}",
+  "uiChecksCountRunning": "Běží: {count}",
+  "uiChecksFailed": "Kontrola {check} selhala",
+  "uiChecksFailedCount": {
+    "plural": "count",
+    "one": "Selhala {count} kontrola",
+    "few": "Selhaly {count} kontroly",
+    "many": "Selhalo {count} kontroly",
+    "other": "Selhalo {count} kontrol"
+  },
+  "uiChecksFailedFirst": "Jako první selhala kontrola {check}",
+  "uiChecksFailedFirstMore": {
+    "plural": "count",
+    "one": "Jako první selhala kontrola {check} a po ní {count} další",
+    "few": "Jako první selhala kontrola {check} a po ní {count} další",
+    "many": "Jako první selhala kontrola {check} a po ní {count} další",
+    "other": "Jako první selhala kontrola {check} a po ní {count} dalších"
+  },
+  "uiChecksFailedList": "Neúspěšné kontroly",
+  "uiChecksFailedRunning": "Kontrola {check} selhala. Ostatní kontroly ještě běží.",
+  "uiChecksFold": "Kontroly",
+  "uiChecksNoneFailed": {
+    "plural": "count",
+    "one": "Žádná kontrola neselhala. {count} byla zrušena před dokončením.",
+    "few": "Žádná kontrola neselhala. {count} byly zrušeny před dokončením.",
+    "many": "Žádná kontrola neselhala. {count} bylo zrušeno před dokončením.",
+    "other": "Žádná kontrola neselhala. {count} bylo zrušeno před dokončením."
+  },
+  "uiChecksNotPassed": {
+    "plural": "count",
+    "one": "Neprošla {count} kontrola",
+    "few": "Neprošly {count} kontroly",
+    "many": "Neprošlo {count} kontroly",
+    "other": "Neprošlo {count} kontrol"
+  },
+  "uiChecksNotPassedList": "Kontroly, které neprošly",
+  "uiChecksPassedOnRerun": "Při opakování prošly",
   "uiConsentNotNow": "Teď ne",
   "uiFileViewerNextPage": "Další stránka",
   "uiFileViewerNotViewable": "Tento soubor není PDF, záznam, obrázek ani zvuk, který prohlížeč umí zobrazit. Chcete-li ho otevřít, uložte ho.",
@@ -90,6 +133,14 @@
   "uiFileViewerUnreadable": "Tento soubor se nepodařilo zobrazit. Chcete-li ho otevřít, uložte ho.",
   "uiFileViewerZoomIn": "Přiblížit",
   "uiFileViewerZoomOut": "Oddálit",
+  "uiListShowFewer": "Zobrazit méně",
+  "uiListShowMore": {
+    "plural": "count",
+    "one": "Zobrazit {count} další",
+    "few": "Zobrazit {count} další",
+    "many": "Zobrazit {count} dalšího",
+    "other": "Zobrazit {count} dalších"
+  },
   "uiLogReaderClose": "Zavřít log",
   "uiLogReaderDone": "Hotovo",
   "uiLogReaderFrom": "Log: {title}",
@@ -98,6 +149,20 @@
   "uiLogReaderUnreachable": "Tento log se nepodařilo přečíst. Zkuste to znovu, až bude váš počítač v dosahu.",
   "uiLogReaderUnreadable": "Tento log se nepodařilo přečíst. Váš počítač ho už možná neuchovává.",
   "uiLogReaderUntitled": "Log karty",
+  "uiNamesMore": {
+    "plural": "count",
+    "one": "ještě {count}",
+    "few": "ještě {count}",
+    "many": "ještě {count}",
+    "other": "ještě {count}"
+  },
+  "uiNamesShowAll": {
+    "plural": "count",
+    "one": "Zobrazit {count}",
+    "few": "Zobrazit všechny {count}",
+    "many": "Zobrazit všech {count}",
+    "other": "Zobrazit všech {count}"
+  },
   "uiPercentLeft": "zbývá {percent} %",
   "uiPictureViewerActualSize": "Skutečná velikost",
   "uiPictureViewerClose": "Zavřít prohlížeč obrázků",
@@ -106,9 +171,9 @@
   "uiPictureViewerCopyPicture": "Kopírovat obrázek",
   "uiPictureViewerDemoFrom": "Ukázka: {title}",
   "uiPictureViewerFitToWindow": "Přizpůsobit oknu",
-  "uiPictureViewerHintFitted": "{size} · přizpůsobeno · klikněte nebo Z pro 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · posun tažením nebo rolováním",
-  "uiPictureViewerHintOwn": "{size} · zobrazeno ve vlastní velikosti",
+  "uiPictureViewerHintFitted": "{size}\u2003přizpůsobeno\u2003klikněte nebo Z pro 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003posun tažením nebo rolováním",
+  "uiPictureViewerHintOwn": "{size}\u2003zobrazeno ve vlastní velikosti",
   "uiPictureViewerMenu": "Akce s obrázkem",
   "uiPictureViewerNext": "Další obrázek",
   "uiPictureViewerPartFrom": "{title}, celá obrazovka",
@@ -171,10 +236,10 @@
   "uiTaskFactsPlanDotsName": "Průběh: hotovo {done} z {total}",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "one": "· {count} přeskočeno",
-    "few": "· {count} přeskočeno",
-    "many": "· {count} přeskočeno",
-    "other": "· {count} přeskočeno"
+    "one": "{count} přeskočeno",
+    "few": "{count} přeskočeno",
+    "many": "{count} přeskočeno",
+    "other": "{count} přeskočeno"
   },
   "uiTaskFactsPriority": "Priorita",
   "uiTaskFactsProgress": "Průběh",
@@ -194,7 +259,7 @@
   "uiTaskFactsReasoning": "Uvažování",
   "uiTaskFactsResets": "obnoví se {when}",
   "uiTaskFactsReview": "Posouzení",
-  "uiTaskFactsShowEarlier": "Zobrazit starší · {count}",
+  "uiTaskFactsShowEarlier": "Zobrazit starší\u2003{count}",
   "uiTaskFactsSkipped": "přeskočeno",
   "uiTaskFactsTask": "Úkol",
   "uiTaskPriorityHigh": "Vysoká",
@@ -208,35 +273,35 @@
   "uiTaskResourceRunAhead": "před ním: {ahead}",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "one": "{processors} procesor · deklarováno {memory} GB",
-    "few": "{processors} procesory · deklarováno {memory} GB",
-    "many": "{processors} procesoru · deklarováno {memory} GB",
-    "other": "{processors} procesorů · deklarováno {memory} GB"
+    "one": "{processors} procesor\u2003deklarováno {memory} GB",
+    "few": "{processors} procesory\u2003deklarováno {memory} GB",
+    "many": "{processors} procesoru\u2003deklarováno {memory} GB",
+    "other": "{processors} procesorů\u2003deklarováno {memory} GB"
   },
-  "uiTaskResourceRunDisk": "čeká na místo na disku · volno: {space} GB",
+  "uiTaskResourceRunDisk": "čeká na místo na disku\u2003volno: {space} GB",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "one": "první na řadě · volno: {processors} procesor a {memory} GB",
-    "few": "první na řadě · volno: {processors} procesory a {memory} GB",
-    "many": "první na řadě · volno: {processors} procesoru a {memory} GB",
-    "other": "první na řadě · volno: {processors} procesorů a {memory} GB"
+    "one": "první na řadě\u2003volno: {processors} procesor a {memory} GB",
+    "few": "první na řadě\u2003volno: {processors} procesory a {memory} GB",
+    "many": "první na řadě\u2003volno: {processors} procesoru a {memory} GB",
+    "other": "první na řadě\u2003volno: {processors} procesorů a {memory} GB"
   },
   "uiTaskResourceRunHigh": "vysoká priorita",
   "uiTaskResourceRunLow": "nízká priorita",
   "uiTaskResourceRunPressure": "nedostatek paměti",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "one": "Program na počítači {computer} skončil · zbývá {processes} proces",
-    "few": "Program na počítači {computer} skončil · zbývají {processes} procesy",
-    "many": "Program na počítači {computer} skončil · zbývá {processes} procesu",
-    "other": "Program na počítači {computer} skončil · zbývá {processes} procesů"
+    "one": "Program na počítači {computer} skončil\u2003zbývá {processes} proces",
+    "few": "Program na počítači {computer} skončil\u2003zbývají {processes} procesy",
+    "many": "Program na počítači {computer} skončil\u2003zbývá {processes} procesu",
+    "other": "Program na počítači {computer} skončil\u2003zbývá {processes} procesů"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "one": "Program na tomto počítači skončil · zbývá {processes} proces",
-    "few": "Program na tomto počítači skončil · zbývají {processes} procesy",
-    "many": "Program na tomto počítači skončil · zbývá {processes} procesu",
-    "other": "Program na tomto počítači skončil · zbývá {processes} procesů"
+    "one": "Program na tomto počítači skončil\u2003zbývá {processes} proces",
+    "few": "Program na tomto počítači skončil\u2003zbývají {processes} procesy",
+    "many": "Program na tomto počítači skončil\u2003zbývá {processes} procesu",
+    "other": "Program na tomto počítači skončil\u2003zbývá {processes} procesů"
   },
   "uiTaskResourceRunReadingsUnavailable": "údaje nejsou k dispozici",
   "uiTaskResourceRunRebuild": "má přednost: znovu sestavuje schválenou změnu",

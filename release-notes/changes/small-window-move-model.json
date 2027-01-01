@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "small-window-move-model",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate on a model too small for its instructions asks for a larger model instead of starting over",
+      "body": "When a custom model's context window cannot hold a crewmate's instructions, starting a new conversation only fails the same way. The crewmate no longer tries that: Activity says the task needs a model with a larger window, and your first mate is told to move it to one.",
+      "noPicture": "Only an Activity line's words change; no view's layout changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

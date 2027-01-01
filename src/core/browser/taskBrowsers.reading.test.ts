@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   type FakePage,
   formNodes,
@@ -176,6 +176,32 @@ describe("a task's own browser", () => {
     expect(guards[0]?.rechecks).toBe(1);
   });
 
+  // The review of INF-22134 found it: a browser reads the list once before its
+  // engine starts, so a site the captain adds meanwhile needs the list read again.
+  it("reaches a private site added while the first browser is starting", async () => {
+    let sites = ["chat.corp.example"];
+    let start = () => {};
+    let engine: Promise<void> | undefined;
+    const { browsers, pages } = harness({
+      privateSites: () => sites,
+      holdOpen: () => {
+        engine = new Promise((resolve) => {
+          start = resolve;
+        });
+        return engine;
+      },
+    });
+    const opening = browsers.forTask("t1").navigate({ url: "https://example.com/" });
+    await vi.waitFor(() => expect(engine).toBeDefined());
+    sites = [...sites, "wiki.corp.example"];
+    browsers.privateSitesChanged(sites);
+    start();
+    await opening;
+    expect(pages[0]?.opened.allow({ url: "http://wiki.corp.example/", topLevel: false })).toBe(
+      true,
+    );
+  });
+
   // The captain's choice on the Chrome engine's review: an engine that sends
   // loopback to the guard reaches only the origins its crewmate opened.
   it("lets its guard reach only the loopback origins the crewmate opened, a live-reload socket's port included", async () => {
@@ -298,6 +324,25 @@ describe("a task's own browser", () => {
     expect(opened.text).not.toContain("The browser refused what a site asked of it");
   });
 
+  // Outside request #2029: one clear answer, whichever engine's load gave it.
+  it.each([
+    ["the site's own refusal of a connection without one", "ERR_CONNECTION_RESET", "members"],
+    ["a site the page led to", "ERR_BAD_SSL_CLIENT_AUTH_CERT", "login"],
+  ])("says once that a site asked for a client certificate, after %s", async (_after, code, at) => {
+    const { browsers, pages } = harness();
+    const browser = browsers.forTask("t1");
+    await browser.navigate({ url: "https://skyfare.example/" });
+    const page = pages[0] as FakePage;
+    page.loadOutcome = { ok: false, code };
+    page.opened.onRefused({ kind: "client-certificate", url: `https://${at}.example/` });
+    const opened = (await browser.navigate({ url: "https://members.example/" })).text;
+    expect(opened).toContain(
+      "The page did not open: members.example, or where it led, asked for a client certificate, which this browser never offers. If the task needs this site, say so in your report.",
+    );
+    expect(opened.includes("members.example: it asked for a client certificate")).toBe(false);
+    expect(opened.includes("login.example: it asked")).toBe(at === "login");
+  });
+
   it("says a page that loaded is only missing parts, and when the network has no route", async () => {
     const { browsers, pages, guards } = harness();
     const browser = browsers.forTask("t1");
@@ -338,7 +383,7 @@ describe("a task's own browser", () => {
       }),
     ).toBe(false);
     expect((await browser.inspect({})).text).toContain(
-      "- skyfare.example: it asked for a passkey, which this browser does not have, so it told the site at once that none is available. Look on the page for another way, such as a password or a code; a sign-in is still the captain's to make (emit_card browser_handoff).",
+      "- skyfare.example: it asked for a passkey, which this browser does not have, so it told the site at once that none is available. Look on the page for another way, such as a password or a code; a sign-in is still the captain's to make (infinitary-card-axi emit browser_handoff).",
     );
   });
 

@@ -1,7 +1,10 @@
 import { type BrowserRules, headersFor, NO_BROWSER_RULES, pageRefusal } from "@shared/browserRules";
 import { HERE } from "@shared/deviceNames";
+import { isLoopbackHost } from "@shared/loopback";
 import type { TaskBrowserBlock } from "@shared/taskBrowser";
 import { isPublicAddress, literalAddress } from "./addresses";
+
+export { isLoopbackHost };
 
 /**
  * Where a task browser may go (docs/task-browser.md, "Where a page may go").
@@ -80,16 +83,6 @@ const DEFAULT_PORTS: Record<string, string> = {
   "https:": "443",
   "wss:": "443",
 };
-
-/** Whether a hostname, as `URL` parses it, names this Mac's loopback. */
-export function isLoopbackHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (host === "localhost" || host.endsWith(".localhost")) return true;
-  if (host === "[::1]") return true;
-  const octets = host.split(".");
-  if (octets.length !== 4 || !octets.every((part) => /^\d{1,3}$/.test(part))) return false;
-  return octets[0] === "127" && octets.every((part) => Number(part) <= 255);
-}
 
 /**
  * The origin key a registration and a request share: host and port, with

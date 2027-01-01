@@ -1,4 +1,4 @@
-import { fixedHoldWords } from "@shared/holds";
+import { fixedHoldWords, softHoldWords } from "@shared/holds";
 import { englishOf, type Said, type SaidPart, said, saidPart } from "@shared/i18n/said";
 import { type KeptPullReview, reviewHolds, reviewWho } from "@shared/pullReview";
 import { appTool } from "../axi/appToolWords";
@@ -196,7 +196,7 @@ export function readinessStops(
 export function readinessStop(
   forge: Forge,
   pull: ForgePull,
-  guard: Pick<MergeGuard, "head">,
+  guard: Pick<MergeGuard, "head" | "withoutApproval">,
   /** The review the task keeps for its pull request (`delivery.pullReview`). */
   kept?: KeptPullReview,
 ): PrOutcome | undefined {
@@ -218,7 +218,25 @@ export function readinessStop(
       stop: "moved",
     };
   }
-  if (pull.readiness === "clean") return undefined;
+  if (pull.readiness === "clean") {
+    // Its host would merge it, but the project's own rule waits for an
+    // approval the app read itself (`projectReviewed`). One the host did not
+    // list never counts as given.
+    const asked = pull.review;
+    if (
+      guard.withoutApproval ||
+      !(asked?.projectRule ? asked.state !== "approved" : reviewHolds(asked))
+    )
+      return undefined;
+    const who = asked ? reviewWho(asked) : "";
+    return {
+      ok: false,
+      // i18n-exempt: tool text the first mate reads, never shown to a person
+      text: `Cannot merge yet: this project's merges need a review, and ${place} lists no approval that clears ${label} (${asked?.state}${who ? `: ${who}` : ""}). ${softHoldWords("project-review", "firstmate")}`,
+      ...reasonOf(saidPart("settleHoldProjectReview")),
+      stop: "review",
+    };
+  }
   const { stop, plain, plainSaid } = readinessStops(place)[pull.readiness];
   // A blocked pull request whose review still holds it waits for the
   // reviewers (docs/forge.md, "A review the host requires"); the captain
@@ -229,7 +247,7 @@ export function readinessStop(
     !pull.review || pull.review.state === "unknown"
       ? (heldPullReview(kept, pull.number, pull.headSha) ?? pull.review)
       : pull.review;
-  if (pull.readiness === "blocked" && review && reviewHolds(review)) {
+  if (pull.readiness === "blocked" && review && reviewHolds(review) && !review.projectRule) {
     const who = reviewWho(review);
     // i18n-exempt: tool text the first mate reads, never shown to a person
     const waits = `Cannot merge yet: ${place} holds ${label} for a review (${review.state}${who ? `: ${who}` : ""}).`;

@@ -2,7 +2,7 @@ import { HERE } from "@shared/deviceNames";
 import type { DeviceView } from "@shared/devices";
 import { AUTOMATIC_COMPUTER, PLACEMENT_FACTS_SINCE, type PlacementFacts } from "@shared/placement";
 import type { RepoView } from "@shared/repos";
-import type { ResourceObservation } from "@shared/resources";
+import type { ResourceMemory, ResourceObservation } from "@shared/resources";
 import type { WorkShape } from "@shared/routingPolicy";
 import type Database from "better-sqlite3";
 import { AutomaticPlacement } from "../../src/core/placed/automaticPlacement";
@@ -48,6 +48,40 @@ export function reading(sequence: number): ResourceObservation {
     },
   };
 }
+
+/** A 48 GiB MacBook Pro's real reading at warning: no memory room, two thirds of its processors idle. */
+const WARNING = {
+  totalBytes: 51_539_607_552,
+  swapUsedBytes: 10_867_507_200,
+  freeBytes: 1_129_660_416,
+  purgeableBytes: 32_768,
+  fileBackedBytes: 10_819_354_624,
+  inactiveBytes: 8_612_773_888,
+  speculativeBytes: 27_295_744,
+  memoryPressure: "warning",
+} satisfies ResourceMemory;
+/** The feed's fresh answer for a reading. */
+export function fresh(memory: ResourceMemory, idle: { logicalCpus: number; idleFraction: number }) {
+  return {
+    status: "fresh" as const,
+    ageMs: 0,
+    memoryUsedBytes: memoryUsedBytes(memory),
+    observation: {
+      epoch: EPOCH,
+      sequence: 1,
+      status: "sampled" as const,
+      sampleMs: 1951.6,
+      cpu: idle,
+      memory,
+    },
+  };
+}
+export const SHORT = fresh(WARNING, { logicalCpus: 15, idleFraction: 0.661_932_802_216_834 });
+/** The same pages with the level stood in: the record holds no critical reading. */
+export const CRITICAL = fresh(
+  { ...WARNING, memoryPressure: "critical" },
+  { logicalCpus: 15, idleFraction: 0.661_932_802_216_834 },
+);
 
 /** What this Mac reads about itself for a project it can clone. */
 export const facts: PlacementFacts = {

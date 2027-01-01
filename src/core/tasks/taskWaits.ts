@@ -1,3 +1,4 @@
+import { budgetWords } from "@shared/budgetWords";
 import * as m from "@shared/i18n/messages.generated";
 import { levelWord } from "@shared/levelWords";
 import { providerLabel, type Slot, slotSchema } from "@shared/modelSlots";
@@ -87,8 +88,22 @@ export function taskWaitsOf(input: {
   filing?: CrewFilingState;
   /** The stop its crew declared, which keeps it in the backlog (#357). */
   stop?: CrewStop;
+  /** A plan the captain saved, which waits for them to reopen it. */
+  savedPlan?: boolean;
 }): TaskWait[] {
-  const { record, holding, since, posture, facts, decision, parts, handed, filing, stop } = input;
+  const {
+    record,
+    holding,
+    since,
+    posture,
+    facts,
+    decision,
+    parts,
+    handed,
+    filing,
+    stop,
+    savedPlan,
+  } = input;
   if (record.status !== "open" && record.status !== "active") return [];
   const waits: TaskWait[] = holding.map((task) => ({
     id: `dependency:${task.id}`,
@@ -144,7 +159,9 @@ export function taskWaitsOf(input: {
     waits.push({
       id: "allowance",
       kind: "allowance",
-      label: m.taskWaitAllowanceProvider({ provider: hold.provider }),
+      label: hold.budget
+        ? m.taskWaitBudget({ provider: hold.provider, budget: budgetWords(hold.budget) })
+        : m.taskWaitAllowanceProvider({ provider: hold.provider }),
       ...(hold.resetsAt !== undefined
         ? { next: { kind: "reset" as const, at: hold.resetsAt } }
         : {}),
@@ -186,7 +203,10 @@ export function taskWaitsOf(input: {
   if (
     decision ||
     (record.status === "open" && askingDecision(record) !== null) ||
-    (posture?.state === "idle" && posture.reason === "captain")
+    (posture?.state === "idle" &&
+      posture.reason === "captain" &&
+      // Saving put the plan away, so nothing waits on the captain until they reopen it.
+      !(savedPlan && posture.putOff === "word"))
   )
     waits.push({
       id: "decision",
@@ -216,7 +236,9 @@ export function taskWaitsOf(input: {
           : m.taskStatusStoppedByCrewmate({ why: stop.why })
         : filing
           ? crewFilingWaitWords(filing)
-          : m.taskWaitBacklog(),
+          : savedPlan
+            ? m.taskStatusSavedPlan()
+            : m.taskWaitBacklog(),
       ...(record.backlogSince != null
         ? { since: record.backlogSince }
         : record.shape?.start_wait_since?.policy !== undefined

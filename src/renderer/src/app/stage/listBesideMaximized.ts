@@ -1,3 +1,4 @@
+import { TOP_BAR_HEIGHT } from "@shared/macWindowButtons";
 import { type CSSProperties, useLayoutEffect } from "react";
 import { THREAD_STAGE_MARGIN } from "../../cards/threadGeometry";
 import { firstTabbable, lastTabbable } from "../regions";
@@ -23,6 +24,20 @@ export const CARD_COLUMN_LAYOUT: ShellLayout = {
   railsWidth: 0,
   panelsWidth: 0,
 };
+
+/**
+ * The stack's own lane under a maximized card: its 10 px of air and the 28 px
+ * row of the pager or the view switch.
+ */
+const STACK_LANE = 40;
+/**
+ * The room a maximized card has, top to bottom: the window less the top bar,
+ * 16 px of air at each end, and the stack's lane whenever the stack draws one
+ * (`drawsLane`). It is the stage's `--card-max-height` while the card is
+ * maximized, so every card's own cap (`CARD_MAX_HEIGHT`) reads it.
+ */
+export const maximizedHeight = (lane: boolean) =>
+  `calc(100vh - ${TOP_BAR_HEIGHT}px - 2 * var(--space-4)${lane ? ` - ${STACK_LANE}px` : ""})`;
 
 /** The docked panels' width on the screen's left and right. */
 export function sidePanels(layout: ShellLayout): [left: number, right: number] {

@@ -41,10 +41,11 @@ function keeperOf(pid: number): number {
 const started: ChildProcess[] = [];
 const leftovers: number[] = [];
 
-/** A shell that runs each line it is given, started as the app starts a crewmate's program. */
-function crewShell(detached = true) {
+/** A shell that runs each line it is given, started as the app starts a crewmate's program, or by `starter`. */
+function crewShell(detached = true, starter: string[] = []) {
   const command = asTaskProgram("/bin/bash", ["-c", 'while read -r line; do eval "$line"; done']);
-  const child = spawn(command.file, command.args, { detached, stdio: ["pipe", "pipe", "ignore"] });
+  const [file = "", ...args] = [...starter, command.file, ...command.args];
+  const child = spawn(file, args, { detached, stdio: ["pipe", "pipe", "ignore"] });
   started.push(child);
   const exited = once(child, "exit") as Promise<[number | null, NodeJS.Signals | null]>;
   const answer = async (line: string): Promise<string> => {
@@ -64,6 +65,30 @@ function crewShell(detached = true) {
       return pid;
     },
   };
+}
+
+type Shell = ReturnType<typeof crewShell>;
+
+/** Stops a program until the test's end kills it. */
+async function stop(pid: number): Promise<void> {
+  leftovers.push(pid);
+  process.kill(pid, "SIGSTOP");
+  await expect.poll(() => row(pid)?.state).toBe("T");
+}
+
+/**
+ * The shell with no group of its own: a stand-in for the app starts it, leads the group both are
+ * in and ends as it does, and `stopped` is a stopped program of that group. The system hangs a
+ * group up all at once and wakes it with the same stroke, so while `stopped` stays stopped,
+ * nothing hung up the app.
+ */
+async function crewShellInAppGroup() {
+  // The last `exit` keeps bash from running the keeper in its own place, which would leave no app.
+  const app = 'sleep 300 >/dev/null 2>&1 & echo $!; "$@"; exit $?';
+  const shell = crewShell(true, ["/bin/bash", "-c", app, "app"]);
+  const stopped = Number(await shell.answer(":"));
+  await stop(stopped);
+  return { ...shell, stopped };
 }
 
 describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
@@ -86,10 +111,12 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
   /**
    * The rule: whatever order a crewmate's program leaves leftovers, ends their parent (asked or
    * by force, alone or with its whole process group) and ends itself in, no leftover's parent is
-   * ever a process that stands above the keepers. Every order of up to five of those steps runs, less the ones where a step finds
-   * nothing to act on. A leftover left before a step that ended its parent has ended with it.
+   * ever a process that stands above the keepers. In the app's group none of it hangs the app up
+   * either, which the system did to a group with a stopped program in it (INF-22218). Every order
+   * of up to five of those steps runs, less the ones where a step finds nothing to act on. A
+   * leftover left before a step that ended its parent has ended with it.
    */
-  it("holds every leftover, or has ended it, after each order of up to five steps", async () => {
+  const everyOrder = async (start: () => Promise<Shell & { stopped?: number }>) => {
     type Step = "leave" | "ask" | "force" | "force group" | "end";
     const orders: Step[][] = [];
     const grow = (order: Step[], held: boolean, running: boolean, forced: boolean) => {
@@ -108,7 +135,7 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
     expect(orders).toHaveLength(20 + 22 * 2 + 4 * 4);
 
     const run = async (order: Step[]) => {
-      const shell = crewShell();
+      const shell = await start();
       let held: number[] = [];
       let forced = false;
       const at = (step: number) => `${order.slice(0, step + 1).join(", ")}`;
@@ -136,11 +163,37 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
           expect(lives(pid), at(index)).toBe(true);
           expect(row(parentOf(pid))?.name, at(index)).toBe("infinitary-keep");
         }
+        if (shell.stopped) expect(row(shell.stopped)?.state, at(index)).toBe("T");
       }
       shell.child.kill("SIGKILL");
     };
     for (let next = 0; next < orders.length; next += 8)
       await Promise.all(orders.slice(next, next + 8).map(run));
+  };
+  it("holds every leftover, or has ended it, after each order of up to five steps", () =>
+    everyOrder(async () => crewShell()));
+  it("does so in the app's group too, and hangs up nobody there", () =>
+    everyOrder(crewShellInAppGroup));
+
+  /**
+   * INF-22218. The system hangs a group up as the last program in it ends whose parent is in another
+   * group of the same session. One the keeper adopts would still be such a program, so what is
+   * stopped here keeps its own starter, which left for another session.
+   */
+  it("hangs up nobody in a group of the program's own as it ends beside a stopped program", async () => {
+    const shell = crewShell();
+    const stopped = Number(
+      await shell.answer(
+        "(sleep 300 >/dev/null 2>&1 & echo $!; exec setsid sleep 300 >/dev/null 2>&1) &",
+      ),
+    );
+    const starter = parentOf(stopped);
+    leftovers.push(starter);
+    await expect.poll(() => row(starter)?.group).toBe(starter);
+    await stop(stopped);
+    shell.say("exit 7");
+    expect(await shell.exited).toEqual([7, null]);
+    expect(row(stopped)?.state).toBe("T");
   });
 
   it("ends a leftover that ignores being asked, and what it started, after five seconds, and none left since", async () => {

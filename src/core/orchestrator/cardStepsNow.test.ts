@@ -201,8 +201,8 @@ describe("a crewmate card's steps", () => {
       title: "Run the disk report before I free anything",
       body: "<p>The report shows which caches are safe to free.</p>",
       actions: [
-        { id: "ran", label: "I ran it", default: true },
-        { id: "stop", label: "Stop here" },
+        { id: "ran", label: "I ran it", follows: "Its author takes it from here.", default: true },
+        { id: "stop", label: "Stop here", follows: "Its author takes it from here." },
       ],
       required_actions: [{ ...DISK_REPORT, now: true }],
     } as never);

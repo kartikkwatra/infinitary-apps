@@ -54,6 +54,16 @@ In [der ganzen Unterhaltung](#the-whole-conversation) ist eine zurückgenommene 
 Auf einem iPhone oder iPad steht dasselbe Symbol neben der Nachricht.
 Halte die Nachricht gedrückt für **Deine letzte Nachricht zurücknehmen** oder **Deine letzte Nachricht bearbeiten**, das ihren Wortlaut zurück ins Feld setzt, damit du ihn an ihrer Stelle sendest.
 
+### Deinen ersten Offizier unterbrechen {#interrupt-your-first-mate}
+
+Wenn dein erster Offizier festzuhängen scheint, halte ihn selbst an.
+Solange er an deiner Nachricht arbeitet, steht am Ende des Nachrichtenfelds eine quadratische Schaltfläche, direkt vor dem Telefon oder der Senden-Schaltfläche.
+Drück darauf, drück ⌃C (Ctrl+C unter Linux und Windows) im Nachrichtenfeld oder nutze **Deinen ersten Offizier unterbrechen** in der Befehlssuche.
+Er hält innerhalb weniger Sekunden an und macht nichts rückgängig, was er schon getan hat; was du gerade getippt hast, bleibt stehen.
+Bei deiner Nachricht steht dann **Unterbrochen** und daneben **Erneut versuchen**, womit dein erster Offizier sie noch einmal bekommt.
+Wenn dein erster Offizier 3 Minuten lang nichts gesagt hat, sagt das eine Zeile unter dem Nachrichtenfeld, mit einer Schaltfläche **Unterbrechen**.
+Die Apps für iPhone, iPad und Android haben dieselbe Schaltfläche, dieselbe Zeile und **Erneut versuchen**.
+
 ### Bilder und Dateien hinzufügen {#add-pictures-and-files}
 
 Zieh Dateien auf das Nachrichtenfeld oder drück auf **Dateien hinzufügen**.
@@ -90,12 +100,12 @@ Eine Schaltfläche, die auf deinen Klick wartet, etwa ein Merge, braucht dein Ja
 Alles andere dazwischen, etwa eine andere Karte vorne oder eine geänderte Karte, löscht die Hervorhebung und drückt nichts.
 Einige Schaltflächen bleiben auch dann dein eigener Klick: immer erlauben oder ein Ja dauerhaft machen, ein Merge an den Branch-Regeln vorbei, ein Schritt, den du im Terminal ausführst, Geheimnisse speichern oder hereinholen und Schaltflächen, die die Einstellungen öffnen.
 Mit den Live-Modellen von Gemini und Nova Sonic, die nicht markieren, wo deine Redebeiträge beginnen, bleibt eine Schaltfläche, die auf deinen Klick wartet, dein Klick.
-Bei einem Anruf vom Telefon warten Schaltflächen, die die Einstellungen öffnen, dir den Browser einer Aufgabe übergeben oder über eine Anfrage zu Geheimnissen entscheiden, auf deinen Klick am Computer.
+Bei einem Anruf vom Telefon warten Schaltflächen, die die Einstellungen öffnen oder über eine Anfrage zu Geheimnissen entscheiden, auf deinen Klick am Computer, und eine, die dir den Browser einer Aufgabe übergibt, wartet auf deinen Tipp am Telefon.
 Eine Karte, die du nach ihrem Titel nennst, kommt nach vorn, wo immer sie ist, auch wenn du sie beiseitegelegt hast oder sie in der Karte einer Automatisierung gezeigt wird.
 Du musst den Titel nicht genau sagen: Nenn die Karte mit deinen eigenen Worten, nach ihrer Aufgabe, dem Kürzel ihrer Aufgabe oder danach, wo sie liegt.
 Passen deine Worte zu mehr als einer Karte, fragt er, welche du meinst, und passt keine, sagt er das und nennt die nächstliegende.
 Bei einem Anruf vom Computer kannst du dir die Karten als Liste oder Stapel anzeigen lassen oder das Gespräch öffnen. Stehen die Ansichten nebeneinander, wechselt der Tastaturfokus in die gewünschte Spalte.
-Bei einem Anruf vom Computer kannst du auch einen Teil der Karte vor dir verlangen, etwa eine Überschrift, einen eingeklappten Abschnitt, eine Frage oder eine Abbildung: Dieser Teil rückt an den oberen Rand der Karte und klappt auf, falls er eingeklappt war.
+Bei einem Anruf kannst du auch einen Teil der Karte vor dir verlangen, etwa eine Überschrift, einen eingeklappten Abschnitt, eine Frage oder eine Abbildung: Dieser Teil rückt an den oberen Rand der Karte und klappt auf, falls er eingeklappt war.
 Nenn auch Worte daraus, und dein erster Offizier markiert sie. Er bewegt die Karte nur, wenn du etwas sehen möchtest, und fragt, welchen Teil du meinst, wenn zwei passen.
 Das klappt mit jedem Live-Sprachmodell außer GPT-Live, das nur spricht.
 
@@ -104,12 +114,12 @@ Dort steht jeder Anbieter, über den Infinitary einen Anruf führen kann, ob du 
 
 - **Grok**: Grok Voice, mit einem Grok-Abo. Ein Grok-API-Schlüssel umfasst es nicht.
 - **Google**: die Live-Modelle von Gemini, mit einem Gemini-Schlüssel, den du dort hinzufügst. Er bleibt getrennt vom Gemini-Schlüssel für Entscheidungen.
-- **OpenAI**: GPT-Live und GPT-Realtime, mit einer [eigenen API](/de/subscriptions-and-quota/#custom-api), die deinen OpenAI-Schlüssel unter `https://api.openai.com/v1` nutzt. Ein Codex-Abo umfasst sie nicht.
+- **OpenAI**: GPT-Live und GPT-Realtime, mit einem OpenAI-API-Schlüssel, den du dort hinzufügst, oder einer [eigenen API](/de/subscriptions-and-quota/#custom-api), die deinen OpenAI-Schlüssel unter `https://api.openai.com/v1` nutzt. Ein Codex-Abo umfasst sie nicht.
 - **Amazon Bedrock**: Nova 2.5 Sonic und Nova 2 Sonic, mit einer Amazon-Bedrock-Anmeldung, die ein AWS-Profil in einer Region verwendet, in der Nova Sonic angeboten wird.
 - **OpenRouter**: Grok Voice über OpenRouter, mit einer OpenRouter-Anmeldung.
 
 Jede Stimme, die du wählen kannst, sagt, was sie bei einem Anruf kann und wer dafür bezahlt.
-Ein Anbieter, den du noch nicht nutzen kannst, sagt, was er braucht und warum eine Anmeldung, die du schon hast, nicht zählt, und hat eine Schaltfläche, die den Schritt startet: eine Anmeldung unter Intelligenz, den Gemini-Schlüssel oder das für OpenAI ausgefüllte Formular für eine eigene API.
+Ein Anbieter, den du noch nicht nutzen kannst, sagt, was er braucht und warum eine Anmeldung, die du schon hast, nicht zählt, und hat eine Schaltfläche, die den Schritt startet: eine Anmeldung unter Intelligenz oder den Schlüssel, den Google oder OpenAI braucht.
 Seine Stimmen erscheinen, sobald dieser Schritt erledigt ist.
 Deine erste Wahl bei jedem Anbieter zeigt, was an ihn geht und wer den Anruf abrechnet.
 Danach folgt auf jede Wahl ein kurzer Testanruf, und das Modell bleibt nur gewählt, wenn dieser Anruf klappt; bleibt es nicht gewählt, sagt die Zeile darunter, warum.
@@ -142,6 +152,8 @@ Drück **Anruf beenden** oder noch einmal ⌥⌘C, um aufzulegen; Esc beendet ni
 Wenn ein Anruf abbricht oder nicht starten kann, sagt eine Zeile unter dem Nachrichtenfeld, warum, mit einer Schaltfläche für den nächsten Schritt.
 Mit **Ausblenden** verschwindet die Zeile.
 Ist **Karten über anderen Apps zeigen** unter Einstellungen → Tastatur an, kannst du auch aus dem Nachrichtenfeld unter den Karten anrufen, sogar über einem Spiel im Vollbild. Dieser Anruf endet, wenn die Karten verschwinden. Ein Anruf aus dem Infinitary-Fenster geht weiter, und ein kleiner Chip oben am Bildschirm zeigt ihn, solange eine andere App vorne ist. Während eines Anrufs schaltet ⌃⇧M (Strg+Umschalt+M unter Windows) aus jeder App stumm und wieder laut.
+Während ein Anruf läuft, sagt jeder andere Computer, jedes andere Telefon und jeder andere Browser mit diesem ersten Offizier, auf welchem Gerät er läuft, etwa „Auf Studio läuft ein Anruf“, und **Anruf beenden** beendet ihn dort und schließt das Mikrofon jenes Geräts.
+Du kannst auch deinen ersten Offizier bitten, den Anruf zu beenden.
 Die Apps für iPhone, iPad und Android rufen deinen ersten Offizier genauso an, über deinen Computer ([iPhone und iPad](/de/iphone-and-ipad/#talk-to-your-first-mate)).
 Was ein Anruf sendet und an wen, steht unter [Was deinen Computer verlässt](/de/what-leaves-your-computer/#calls-with-your-first-mate).
 

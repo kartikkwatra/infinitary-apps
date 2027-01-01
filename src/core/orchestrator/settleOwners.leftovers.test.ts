@@ -2,7 +2,8 @@
  * The close's order around what a task left running (INF-3447's approved
  * plan, piece 1; docs/leftover-programs.md, "At the close"): the sweep
  * begins once the record has closed and the crewmate's session has ended,
- * and the working copy goes only after it settles; a stronger-model
+ * and the working copy goes only after it settles, with the close's answer
+ * waiting for neither; a stronger-model
  * retry's earlier attempt hands its stops to the retry while the retry is
  * open, and a retry dropped before it started still begins its own sweep
  * (review findings on INF-3447's piece 1). Drives a real CrewSupervisor
@@ -18,7 +19,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
-import { LeftoverPrograms, openSuccessor } from "../tasks/leftoverPrograms";
+import { keepsDecision, LeftoverPrograms } from "../tasks/leftoverPrograms";
 import { legacyStateOf, seedTask } from "../tasks/seedTask";
 import { readStops, taskStopsCommand } from "../tasks/taskStops";
 
@@ -50,15 +51,16 @@ describe("the close's sweep of leftover programs", () => {
     await tick();
     expect(legacyStateOf(tasks.get(taskId))).toBe("idle");
 
-    const discarded = supervisor.settling.settle.settleTask(taskId, "discard");
-    await vi.waitFor(() => expect(leftovers.begin).toHaveBeenCalledWith(taskId, expect.anything()));
+    // The answer waits for neither (docs/task-record.md, "After the close answers").
+    expect(await supervisor.settling.settle.settleTask(taskId, "discard")).toBe("Discarded.");
+    expect(leftovers.begin).toHaveBeenCalledWith(taskId, expect.anything());
     // The record closed before the sweep began, so no new work reaches the task.
     expect(statusAtBegin).toEqual(["dropped"]);
     await tick();
     expect(workspace.removeTaskWorktree).not.toHaveBeenCalled();
 
     finishSweep();
-    expect(await discarded).toBe("Discarded.");
+    await tick();
     expect(workspace.removeTaskWorktree).toHaveBeenCalledWith(expect.objectContaining({ taskId }));
     expect(leftovers.begin).toHaveBeenCalledTimes(1);
   });
@@ -116,6 +118,6 @@ describe("the close's sweep of leftover programs", () => {
     expect(tasks.get(retry.taskId)?.status).toBe("dropped");
     expect(begun).toEqual([previous.id, retry.taskId]);
     const closedPrevious = tasks.get(previous.id);
-    expect(closedPrevious && openSuccessor(tasks, closedPrevious)).toBeUndefined();
+    expect(closedPrevious && keepsDecision(tasks, closedPrevious).next).toBeUndefined();
   });
 });

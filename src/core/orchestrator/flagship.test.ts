@@ -16,7 +16,7 @@ type FakeAccount = {
   connected?: boolean;
   /** Connected, but withheld from serving: its reason (a missing client, a standing cut-off). */
   withheld?: string;
-  cutOff?: { class: "signed_out" | "no_headroom" | "refused"; resetsAt?: number };
+  cutOff?: ReturnType<FlagshipVaultView["cutOff"]>;
   /** Simulates a non-Pi store (the Claude backend, phase 7). */
   via?: string;
   keepGoingOnCredits?: boolean;
@@ -465,6 +465,18 @@ describe("a paused seat's class, words and ledger (W1 S9)", () => {
     expect(flagship.ineligibilityReason("acct")).toBeUndefined();
     expect(flagship.pauseSentence("acct", { class: "no_headroom" })).toBe(
       "Personal has used up its allowance (resets Fri).",
+    );
+  });
+
+  // Outside issue #3155: a paused first mate said its allowance ran out, and named no budget.
+  it("names a spent budget, its amount and its reset", () => {
+    const budget = { usd: 4, period: "day" } as const;
+    const resetsAt = new Date(2026, 9, 6).getTime();
+    const { flagship } = over(account({ cutOff: { class: "no_headroom", resetsAt, budget } }));
+    const pause = flagship.pause("acct");
+    expect(pause).toEqual({ class: "no_headroom", resetsAt, budget });
+    expect(pause && flagship.pauseSentence("acct", pause)).toBe(
+      "Codex · Personal has spent its budget of $4 a day. It resets Oct 6, 12:00 AM.",
     );
   });
 

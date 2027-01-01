@@ -1,4 +1,5 @@
 import { type ArrangedPanel, arrangePanels, RAIL_SLOTS } from "@shared/panelArrangement";
+import type { ReadGrant } from "@shared/plugins/frameReads";
 import {
   type HostCapabilitySupport,
   type PluginCapabilities,
@@ -7,7 +8,7 @@ import {
   unservableGrants,
 } from "@shared/plugins/manifest";
 import { DEFAULT_LAYOUT, isPanelHidden, type Layout } from "@shared/preferences";
-import { READ_NAMES, type ReadGrant } from "@shared/reads";
+import { READ_NAMES } from "@shared/reads";
 import { SQL_VIEWS } from "@shared/sql";
 import { BUILTIN_SURFACES } from "@shared/surfaces";
 import { useSyncExternalStore } from "react";

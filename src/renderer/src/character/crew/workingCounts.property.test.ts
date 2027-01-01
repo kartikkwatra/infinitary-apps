@@ -56,14 +56,15 @@ function posture(next: () => number): WorkPosture | undefined {
         ? "unknown"
         : ["turn", "job", "guidance", "settlement"].includes(reason)
           ? "active"
-          : reason === "checks"
-            ? pickFrom(next, ["active", "idle"] as const)
+          : reason === "checks" || reason === "timed-wait"
+            ? // A hold or a check-back is active, a put-off until a date idle (issue #1174).
+              pickFrom(next, ["active", "idle"] as const)
             : "idle";
   const extra: Partial<WorkPosture> = {};
   if (reason === "checks" && next() < 0.4)
     extra.batch = pickFrom(next, ["waiting", "in-batch", "paused"] as const);
   if (reason === "checks" && next() < 0.2) extra.maintainers = true;
-  if (reason === "captain" || reason === "timed-wait" || reason === "inactive") {
+  if (state === "idle" && ["captain", "timed-wait", "inactive"].includes(reason)) {
     const roll = next();
     if (roll < 0.25) extra.putOff = "word";
     else if (roll < 0.4) extra.putOff = "date";

@@ -68,5 +68,5 @@ export function attachHomeCrewDevices({
     awake,
   });
   awakeComputers = computers;
-  return { awake, computers, computerName, deviceSetup, settingPress };
+  return { awake, computers, deviceSetup, settingPress };
 }

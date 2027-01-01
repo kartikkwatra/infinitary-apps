@@ -1,5 +1,6 @@
 import type { PanelTaskRow } from "@infinitary/contracts";
 import {
+  FACT_GAP,
   focusWithRing,
   useMinute,
   waitChainWords,
@@ -135,7 +136,7 @@ export function BoardAsksView({
     }
     const stops = waitStopsOf(entry.task);
     const chain = stops ? waitChainWords(stops.line, now) : undefined;
-    const notes = [entry.release, chain].filter(Boolean).join(" · ");
+    const notes = [entry.release, chain].filter(Boolean).join(FACT_GAP);
     return (
       <button
         key={entry.id}
@@ -146,7 +147,7 @@ export function BoardAsksView({
         data-board-ask-folded={entry.folded ? "" : undefined}
         aria-label={[entry.task.key, entry.task.title, entry.status, notes]
           .filter(Boolean)
-          .join(" · ")}
+          .join(", ")}
         {...common}
         onClick={() => onOpen(entry.task)}
       >

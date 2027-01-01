@@ -246,6 +246,8 @@ describe("the first mate's add of an MCP server that asks for a sign-in", () => 
         integrations: home.service,
         integrationInbox: { added: () => {}, link: () => {} } as never,
         integrationDiscord: {} as never,
+        cloudSandboxes: {} as never,
+        repos: {} as never,
       },
       undefined,
       () => {},
@@ -264,7 +266,9 @@ describe("the first mate's add of an MCP server that asks for a sign-in", () => 
     await harness.agent.converse(`add the Notes MCP server at ${standIn.url}`);
 
     const refusal = await change("integration-add-mcp", { name: "Notes", runs: standIn.url });
-    const named = /Offer it with app_change integration-add, value (\{.*\}): /.exec(refusal);
+    const named = /Offer it with infinitary-app-axi change integration-add, value (\{.*\}): /.exec(
+      refusal,
+    );
     expect(named?.[1]).toBeDefined();
     expect(JSON.parse(named?.[1] ?? "")).toEqual({ kind: "mcp", name: "Notes", runs: standIn.url });
     expect(pages).toEqual([]);

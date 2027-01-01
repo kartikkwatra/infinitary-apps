@@ -21,6 +21,7 @@ function sameReview(a: KeptPullReview | undefined, b: KeptPullReview | undefined
     reviewerHandles(a.changesBy) === reviewerHandles(b.changesBy) &&
     codeOwners(a) === codeOwners(b) &&
     a.signInMaySkip === b.signInMaySkip &&
+    a.projectRule === b.projectRule &&
     (a.asks === undefined) === (b.asks === undefined) &&
     reviewerHandles(a.asks) === reviewerHandles(b.asks) &&
     codeOwnerHandles(a.asks) === codeOwnerHandles(b.asks) &&
@@ -34,6 +35,74 @@ function codeOwnerHandles(reviewers: PullReview["asks"]): string {
 
 function codeOwners(review: PullReview): string {
   return (review.waitsOn ?? []).map((reviewer) => (reviewer.codeOwner ? "1" : "0")).join("");
+}
+
+/**
+ * A pull request read with its approvals, its review fact as the project's
+ * own rule reads it (docs/forge.md, "A project whose merges need a review"):
+ * it waits for an approval its host lists, whatever the host requires. A
+ * review the host itself holds it for stays the host's. A host that did not
+ * list the approvals leaves it unknown, which holds the merge too.
+ */
+export function projectReviewed(pull: ForgePull): ForgePull {
+  if (pull.state !== "open" || pull.merged || reviewHolds(pull.review)) return pull;
+  const { state: _state, changesBy: _changes, waitsOn: _waits, ...rest } = pull.review ?? {};
+  const given = pull.approvals;
+  const state = !given
+    ? "unknown"
+    : given.changesBy.length > 0
+      ? "changes-requested"
+      : given.by.length > 0
+        ? "approved"
+        : "required";
+  return {
+    ...pull,
+    review: {
+      ...rest,
+      state,
+      ...(state === "required" && given?.asked?.length ? { waitsOn: given.asked } : {}),
+      ...(state === "changes-requested" ? { changesBy: given?.changesBy } : {}),
+      projectRule: true,
+    },
+  };
+}
+
+/** What the project's own rule still asks of the change a merge card offers. */
+export type OwedReview = {
+  /** The review kept for the version on offer, when one was read. */
+  kept?: KeptPullReview;
+  /** The host itself holds it for a review, so the app cannot merge it without one. */
+  hostHolds: boolean;
+};
+
+/**
+ * The approval the project's Merges need a review still asks for on the
+ * task's own pull request at the version on offer: the one reading the merge
+ * button, Merge without an approval and the Approval state share. Undefined
+ * while the switch is off, for a pull request the crew did not open as its
+ * review draft, and once an approval was read.
+ */
+export function owedProjectReview(
+  delivery:
+    | {
+        pullReview?: KeptPullReview;
+        reviewDraft?: ReviewDraft;
+        prNumber?: number;
+        headSha?: string;
+      }
+    | null
+    | undefined,
+  gateOn: boolean,
+): OwedReview | undefined {
+  if (!gateOn || !delivery?.reviewDraft || delivery.reviewDraft.number !== delivery.prNumber)
+    return undefined;
+  const kept =
+    delivery.pullReview?.number === delivery.prNumber &&
+    delivery.pullReview?.head === delivery.headSha
+      ? delivery.pullReview
+      : undefined;
+  if (kept?.projectRule && kept.state === "approved") return undefined;
+  return { ...(kept ? { kept } : {}), hostHolds: reviewHolds(kept) && !kept?.projectRule };
 }
 
 /**
@@ -53,7 +122,7 @@ function ownPull(tasks: TaskService, taskId: string, number: number): boolean {
  * Keep the review fact a reading of the task's own pull request carries on
  * its delivery (docs/forge.md, "A review the host requires"): the merge
  * card's words, its Approval state and a kept merge's review wait read it.
- * A pull request its host reads clean is held by no review, so the fact
+ * A pull request read clean with no review fact is held by none, so the fact
  * goes; one read without a review fact, or with an unknown one at the
  * version already kept, keeps the last, with a draft's fresh list of who
  * its readying would reach. A reading that changes nothing

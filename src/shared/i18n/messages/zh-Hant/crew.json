@@ -1,6 +1,7 @@
 {
   "crewAPart": "一個部分",
   "crewFirstmateLabel": "大副 - {state}",
+  "crewGatewayCannotStart": "現在沒有 Claude 帳號可以開始這項工作。{refusal}{way}",
   "crewLabelReview": "審查：{name}",
   "crewLabels": "船員標籤",
   "crewNextComputers": "下一組電腦",

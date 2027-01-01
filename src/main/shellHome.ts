@@ -206,10 +206,12 @@ export class ShellHome {
     } catch (error) {
       console.warn(`[shell] could not set the moved record aside: ${String(error)}`);
     }
-    // A move leaves each task's stops here for this computer's work to run
-    // (docs/leftover-programs.md, "A first mate's move"); the copy a
-    // takeover started from carried them, so a step-down leaves them aside.
-    if (aside && work && !handOver.steppedDown)
+    // A move leaves each task's stops here for this computer's work to run,
+    // and what its closes could not stop for the work to list
+    // (docs/leftover-programs.md, "A first mate's move"), and so does a
+    // step-down: the home that took over set them aside, since their
+    // commands were written for this computer ("A takeover").
+    if (aside && work)
       await takeStopsLeftHere(aside, work.dataDir, (line) => console.warn(`[shell] ${line}`)).catch(
         (error: unknown) =>
           console.warn(

@@ -201,13 +201,15 @@ export function isCardOverlayArgv(argv: readonly string[]): boolean {
 /**
  * The installed keys the overlay runs: the shown card's own, as in the
  * window (docs/keyboard.md), Go to the main message, which reaches the
- * overlay's message box, and the call's two, which call, end and mute from
- * the box as in the window (docs/live-voice/in-the-card-overlay.md);
+ * overlay's message box, Interrupt your first mate, whose button is in that
+ * box, and the call's two, which call, end and mute from the box as in the
+ * window (docs/live-voice/in-the-card-overlay.md);
  * none that reach past them - a side panel, a search, another view. Every
  * other key the window would take does nothing in the overlay.
  */
 export function overlayRunsCommand(id: CommandId): boolean {
-  if (id === "focus.main-message" || id === "call.toggle" || id === "call.mute") return true;
+  if (id === "focus.main-message" || id === "firstmate.interrupt") return true;
+  if (id === "call.toggle" || id === "call.mute") return true;
   // The overlay always shows the stack: no key turns it to the list.
   if (id === "cards.view" || id.startsWith("cards.show-")) return false;
   return id.startsWith("cards.") || id.startsWith("focus.card-");

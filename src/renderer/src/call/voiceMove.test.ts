@@ -241,7 +241,11 @@ describe("moves the window's own keys run", () => {
   // The command's refusals read the window: one with no dialog, viewer or card page drawn.
   beforeEach(() => {
     vi.stubGlobal("document", {
-      documentElement: { hasAttribute: () => false, style: { setProperty: vi.fn() } },
+      documentElement: {
+        hasAttribute: () => false,
+        getAttribute: () => "opaque",
+        style: { setProperty: vi.fn() },
+      },
       activeElement: null,
       querySelector: () => null,
       querySelectorAll: () => [],

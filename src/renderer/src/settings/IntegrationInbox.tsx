@@ -8,7 +8,7 @@ import { useShellStore } from "../app/store";
 import { Button, Switch } from "../design";
 import { focusWithRing } from "../design/focus";
 import { useFirstMateName } from "../devices/useFirstMatePlace";
-import { SettingRow } from "./settingRows";
+import { SettingError, SettingRow } from "./settingRows";
 
 /**
  * The box of the captain's own command, `infinitary-axi`, in the inbox's
@@ -25,12 +25,21 @@ export function InboxSection({
   inbox,
   rules,
   loaded,
+  turning,
+  linking,
+  error,
   onTurn,
   onLink,
 }: {
   inbox: IntegrationView | undefined;
   rules: readonly AutomationRule[] | null;
   loaded: boolean;
+  /** Its first turn-on is with the first mate's computer, which alone can add it. */
+  turning: boolean;
+  /** Its short name's link is being made there. */
+  linking: boolean;
+  /** Why its switch and its link were refused. */
+  error: string | undefined;
   onTurn: (on: boolean) => void;
   onLink: () => void;
 }) {
@@ -67,15 +76,24 @@ export function InboxSection({
               : m.settingsIntegrationsCommandIntro({ computer: firstMateName })}
           </p>
         </div>
-        <Switch checked={on} disabled={!loaded} aria-label={INBOX_WORDS.toggle} onChange={onTurn} />
+        <Switch
+          checked={on}
+          disabled={!loaded}
+          pending={turning}
+          aria-label={INBOX_WORDS.toggle}
+          onChange={onTurn}
+        />
       </div>
+      <SettingError error={error} />
       {loaded && !on && inbox && (
         <p className="fm-integrations-door-note" data-inbox-off="kept">
           {INBOX_WORDS.offKept}
         </p>
       )}
       {on && <p className="fm-integrations-door-note">{INBOX_WORDS.reach}</p>}
-      {on && inbox.door && <InboxDoorPanel door={inbox.door} rules={rules} onLink={onLink} />}
+      {on && inbox.door && (
+        <InboxDoorPanel door={inbox.door} rules={rules} linking={linking} onLink={onLink} />
+      )}
     </div>
   );
 }
@@ -108,10 +126,12 @@ function inboxRuleLine(rules: readonly AutomationRule[]): {
 function InboxDoorPanel({
   door,
   rules,
+  linking,
   onLink,
 }: {
   door: IntegrationDoorView;
   rules: readonly AutomationRule[] | null;
+  linking: boolean;
   onLink: () => void;
 }) {
   const { state, copy, status } = useCopyCode(door.line, true);
@@ -145,7 +165,7 @@ function InboxDoorPanel({
               : INBOX_WORDS.offered(link.path.slice(0, link.path.lastIndexOf("/")))}
           </span>
           {link.state === "offered" && (
-            <Button variant="secondary" size="sm" onClick={onLink}>
+            <Button variant="secondary" size="sm" pending={linking} onClick={onLink}>
               {INBOX_WORDS.link}
             </Button>
           )}

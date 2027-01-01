@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FACT_GAP } from "./factGap.ts";
 import { dateTimeFormat } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated";
 import { type TaskStatusInput, type TaskStatusReading, waitChainWords } from "./taskPresentation";
@@ -45,21 +46,42 @@ export function taskWaitText(
   zone?: string,
   line?: NonNullable<TaskStatusInput["waitChain"]>,
 ): string {
-  const clock = (at: number) => waitClock(at, now, zone);
-  // A wait with no next event says nothing of time (INF-6805's plan, item 3), and no
-  // line estimates an end. The one exception is below: background work says when it
-  // began, a fact that already happened.
-  const event = wait.next ? waitEventWords(wait.next.kind, wait.next.at, now, clock) : null;
-  const recorded = detail && wait.since !== undefined ? clock(wait.since) : null;
+  const recorded = detail && wait.since !== undefined ? waitClock(wait.since, now, zone) : null;
   // A lone task wait whose line goes further, or ends in a hold, says where
   // it stops in place of its label, as the tile does (INF-5578).
   if (line) {
     const words = waitChainWords(line, now);
     return recorded ? m.taskWaitLabelRecorded({ label: words, time: recorded }) : words;
   }
-  if (!detail) return event ?? "";
+  if (!detail)
+    return wait.next
+      ? waitEventWords(wait.next.kind, wait.next.at, now, (at) => waitClock(at, now, zone))
+      : "";
   // A task wait's label is the key it waits on, with its mark (`waitedTaskWords`).
-  const label = wait.kind === "dependency" ? m.taskWaitOn({ on: wait.label }) : wait.label;
+  return waitToldAs(
+    wait.kind === "dependency" ? m.taskWaitOn({ on: wait.label }) : wait.label,
+    wait,
+    now,
+    zone,
+  );
+}
+
+/**
+ * A wait as a row under a sentence that already says Waiting on: a task wait
+ * starts at its key instead of saying the words again.
+ */
+export function taskWaitRow(wait: TaskWait, now: number): string {
+  return waitToldAs(wait.label, wait, now);
+}
+
+/** The label with the wait's next event and when it was recorded. */
+function waitToldAs(label: string, wait: TaskWait, now: number, zone?: string): string {
+  const clock = (at: number) => waitClock(at, now, zone);
+  // A wait with no next event says nothing of time (INF-6805's plan, item 3), and no
+  // line estimates an end. The one exception is below: background work says when it
+  // began, a fact that already happened.
+  const event = wait.next ? waitEventWords(wait.next.kind, wait.next.at, now, clock) : null;
+  const recorded = wait.since !== undefined ? clock(wait.since) : null;
   // A known start, never a future event: background work has no end to name, so a job
   // wait without a next event says when it began. The whole line is one message so no
   // language is left with the English label.
@@ -165,14 +187,19 @@ export function waitStopsOf(task: {
  * A failed start's Could not start notice says what the task waits for, and
  * that it may start again by itself, so its Waiting for Start wait would
  * contradict it; the board's tile hides it the same way (`showsKanbanWait`).
+ * A saved plan's status says it waits to be reopened, so its wait would only
+ * say that again.
  */
-function noticeOwns(wait: TaskWait, task: { startNotice?: unknown }): boolean {
-  return wait.kind === "backlog" && Boolean(task.startNotice);
+function saidElsewhere(
+  wait: TaskWait,
+  task: { startNotice?: unknown; savedPlan?: boolean },
+): boolean {
+  return wait.kind === "backlog" && Boolean(task.startNotice || task.savedPlan);
 }
 
 /**
  * The record's existing attention box owns everything except checks, a lone
- * job check-back and a failed start's Waiting for Start, which its notice owns.
+ * job check-back and a backlog wait its notice or its status already says.
  */
 export function recordAttentionWaits(task: {
   waits?: readonly TaskWait[];
@@ -182,13 +209,14 @@ export function recordAttentionWaits(task: {
   activity?: string | null;
   waitingCardId?: string | null;
   startNotice?: unknown;
+  savedPlan?: boolean;
 }): TaskWait[] {
   const waits =
     task.waits?.filter(
       (wait) =>
         wait.kind !== "checks" &&
         wait.kind !== "run" &&
-        !noticeOwns(wait, task) &&
+        !saidElsewhere(wait, task) &&
         (wait.kind !== "decision" || !task.waitingCardId),
     ) ?? [];
   const box = Boolean(
@@ -214,7 +242,7 @@ export function taskWaitStatus(
   if (!task.waits?.length || reading.mark === "done" || reading.mark === "dropped") return reading;
   const owned = new Set(recordAttentionWaits(task).map((wait) => wait.id));
   const remaining = task.waits.filter(
-    (wait) => !checksWait(wait) && !owned.has(wait.id) && !noticeOwns(wait, task),
+    (wait) => !checksWait(wait) && !owned.has(wait.id) && !saidElsewhere(wait, task),
   );
   const reason = remaining
     .map((wait) =>
@@ -244,12 +272,13 @@ export function taskWaitStatus(
     reading.mark === "starting" ||
     reading.mark === "interrupted" ||
     reading.mark === "waiting" ||
-    task.startNotice;
+    task.startNotice ||
+    task.savedPlan;
   if (!warning && represented) return { ...reading, reason };
   return reason
     ? {
         ...reading,
-        reason: [reading.reason, reason].filter(Boolean).join(" · "),
+        reason: [reading.reason, reason].filter(Boolean).join(FACT_GAP),
       }
     : reading;
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "registry-panel-previews-required",
+      "reason": "The public registry checks previews already produced by Share; no shipped app behavior changes."
+    }
+  ]
+}

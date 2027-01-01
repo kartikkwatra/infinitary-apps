@@ -1,8 +1,11 @@
 /** What the home asks a computer that runs work to open, how a conversation there opens again, and what it confirmed it opened against what the home asked. */
+
 import type { CrewApproval } from "@shared/approvalMode";
 import type { HookRun } from "@shared/hooks";
 import { offeringKey } from "@shared/modelSlots";
 import { backendForProvider, type SpeedOffer, speedOfferFor } from "@shared/providers";
+import { cloudRunsOnlyHere } from "@shared/repos";
+import { CLOUD, type ContainerRuntime, isGuest } from "@shared/runsIn";
 import { ROUTED_SEARCH } from "@shared/webSearch";
 import { type PlacedSpec, type PlacedState, placedSpecSchema, workOrders } from "@shared/work";
 import { APP_COMMAND_TOOL_NAME } from "../axi/names";
@@ -58,7 +61,35 @@ const BROWSER_POLICY = contractChange("task-browser-policy");
 /** A computer that builds an unsafe data reader's fence (`fenced-reader.md`). */
 export const FENCED_READER = contractChange("fenced-reader");
 /** A computer that opens a task's container for its commands (`project-runs-in.md`). */
-export const PROJECT_RUNS_IN = contractChange("project-runs-in");
+const PROJECT_RUNS_IN = contractChange("project-runs-in");
+const TART_GUESTS = contractChange("tart-guests");
+/** What a computer must know to hold a task's commands in this. */
+export const runsInChange = (runtime: ContainerRuntime) =>
+  isGuest(runtime) ? TART_GUESTS : PROJECT_RUNS_IN;
+/** A computer that serves a crewmate the app's commands in its shell (`app-tool-commands.md`). */
+export const SERVES_APP_COMMANDS = contractChange("app-tool-commands");
+/** A computer that serves them through a command tool over the tools it holds (`app-command-tool.md`). */
+const SERVES_COMMAND_TOOL = contractChange("app-command-tool");
+
+/**
+ * The refusal for a computer that cannot serve a crewmate the app's commands
+ * the way this session runs them: it would serve the tools whole, in words the
+ * prompt no longer uses, so no conversation opens there until it updates.
+ */
+export function appCommandsRefusal(
+  spec: Pick<SessionSpec, "appCommandTool">,
+  { deviceId, name }: { deviceId: string; name: string },
+  lists: (change: ContractChangeName) => boolean,
+): ComputerBehindError | undefined {
+  const change = spec.appCommandTool ? SERVES_COMMAND_TOOL : SERVES_APP_COMMANDS;
+  if (lists(change)) return undefined;
+  return new ComputerBehindError(
+    // i18n-exempt: served to the first mate, which words it for the captain.
+    `${name} must be updated before a crewmate can work on it: this version gives a crewmate the app's tools as commands, which ${name} cannot serve yet.`,
+    deviceId,
+    change,
+  );
+}
 /** A computer that opens a crewmate under the crew's approval mode (`crew-approval.md`). */
 export const CREW_APPROVAL = contractChange("crew-approval");
 /** A computer that asks the home's action gate before a crewmate's calls (`action-gate.md`). */
@@ -69,6 +100,12 @@ export const PERSONAL_HOOKS = contractChange("personal-hooks");
 
 /** A computer that runs an organization's hooks as the home sends them, refusals included (`organization-hooks.md`). */
 export const ORGANIZATION_HOOKS = contractChange("organization-hooks");
+
+/** A computer that starts a person's hook with its `args` (`hook-args.md`). */
+export const HOOK_ARGS = contractChange("hook-args");
+
+/** A computer that runs a hook's native program where it is installed (`hook-programs-in-place.md`). */
+export const HOOK_PROGRAMS_IN_PLACE = contractChange("hook-programs-in-place");
 
 /** The task's hooks a computer is sent now: the organization's, and the person's while Hooks is on. */
 export function hooksNow(spec: Pick<SessionSpec, "hooks">): HookRun[] | undefined {
@@ -81,8 +118,13 @@ export function hooksNow(spec: Pick<SessionSpec, "hooks">): HookRun[] | undefine
  * a hook to run, or without `organization-hooks.md` while one is the
  * organization's: it would run the crewmate's calls with no hook, or run a
  * hook the policy wrote wrong instead of stopping its calls, so no message
- * is sent there until it updates. It holds only while such a hook is
- * there, read again each time.
+ * is sent there until it updates. A person's hook that stops its calls
+ * (`refuse`) waits for `organization-hooks.md` too, which brought that
+ * field. One without `hook-args.md` waits while a hook has `args`, since it
+ * would run a guard's command alone, and one without
+ * `hook-programs-in-place.md` while a hook names a native program, since it
+ * would look for a kept copy the home does not send and stop every call. It
+ * holds only while such a hook is there, read again each time.
  */
 export function hooksRefusal(
   spec: Pick<SessionSpec, "hooks">,
@@ -93,6 +135,13 @@ export function hooksRefusal(
   const organization = () =>
     (hooksNow(spec) ?? []).some((hook) => hook.organization) && !lists(ORGANIZATION_HOOKS);
   const personal = () => hooksNow(spec) !== undefined && !lists(PERSONAL_HOOKS);
+  const withArgs = () =>
+    (hooksNow(spec) ?? []).some((hook) => hook.args !== undefined) && !lists(HOOK_ARGS);
+  const refusing = () =>
+    (hooksNow(spec) ?? []).some((hook) => hook.refuse !== undefined) && !lists(ORGANIZATION_HOOKS);
+  const program = () =>
+    (hooksNow(spec) ?? []).some((hook) => hook.files.some((file) => file.program !== undefined)) &&
+    !lists(HOOK_PROGRAMS_IN_PLACE);
   if (organization())
     return new ComputerBehindError(
       // i18n-exempt: served to the first mate, which words it for the captain.
@@ -108,6 +157,30 @@ export function hooksRefusal(
       deviceId,
       PERSONAL_HOOKS,
       personal,
+    );
+  if (withArgs())
+    return new ComputerBehindError(
+      // i18n-exempt: served to the first mate, which words it for the captain.
+      "This computer must be updated before a crewmate can work on it while a hook with args is on in Settings, General: this version would run the hook's command without them.",
+      deviceId,
+      HOOK_ARGS,
+      withArgs,
+    );
+  if (refusing())
+    return new ComputerBehindError(
+      // i18n-exempt: served to the first mate, which words it for the captain.
+      "This computer must be updated before a crewmate can work on it while a hook in Settings, General waits to be turned on again.",
+      deviceId,
+      ORGANIZATION_HOOKS,
+      refusing,
+    );
+  if (program())
+    return new ComputerBehindError(
+      // i18n-exempt: served to the first mate, which words it for the captain.
+      "This computer must be updated before a crewmate can work on it while a hook turned on in Settings, General names a program in the captain's home or project folder.",
+      deviceId,
+      HOOK_PROGRAMS_IN_PLACE,
+      program,
     );
   return undefined;
 }
@@ -239,12 +312,13 @@ export function askedSpec(backend: SessionBackend, spec: HeldSpec, there: OpenTh
       deviceId,
       FENCED_READER,
     );
+  if (spec.runsIn === CLOUD) throw new Error(cloudRunsOnlyHere());
   // Sent without it, the task's commands would run on that computer itself.
-  if (spec.runsIn && !takes.listsChange(deviceId, PROJECT_RUNS_IN))
+  if (spec.runsIn && !takes.listsChange(deviceId, runsInChange(spec.runsIn)))
     throw new ComputerBehindError(
-      "The computer must be updated before it can run this task's commands in a container.",
+      "The computer must be updated before it can run this task's commands in a container or a virtual machine.",
       deviceId,
-      PROJECT_RUNS_IN,
+      runsInChange(spec.runsIn),
     );
   return placedSpecSchema.parse({
     binding: {
@@ -268,6 +342,9 @@ export function askedSpec(backend: SessionBackend, spec: HeldSpec, there: OpenTh
     },
     instructions: spec.instructions.base,
     ...(spec.homeSource ? { homeSource: spec.homeSource } : {}),
+    // Set only for a computer that lists `builder-text` (`CrewSessions.openBound`).
+    ...(spec.callbacks?.guides === "builder" ? { builderText: true } : {}),
+    ...(spec.withoutSource ? { withoutSource: true } : {}),
     ...(spec.runbookSkills ? { runbookSkills: spec.runbookSkills } : {}),
     ...(spec.runbooks
       ? { runbooks: runbooksThere(spec.runbooks, takes.listsChange(deviceId, PROJECT_RUNBOOKS)) }
@@ -289,15 +366,13 @@ export function askedSpec(backend: SessionBackend, spec: HeldSpec, there: OpenTh
     // Only to a computer that builds the fence, refused above for any other.
     ...(spec.fenced ? { fenced: true } : {}),
     ...(spec.runsIn ? { runsIn: spec.runsIn } : {}),
-    // Served commands, it binds the bridged tools there too, for its shell alone
-    // or for the command tool that computer builds over them in place of the home's;
-    // served tools, it binds the command-only ones there for its shell alone.
+    // It binds the app's tools there too, for its shell alone or for the
+    // command tool that computer builds over them in place of the home's.
     tools: [
       ...(spec.appCommandTool
         ? spec.tools.filter((tool) => tool.name !== APP_COMMAND_TOOL_NAME)
         : spec.tools),
       ...(spec.appCommands ?? []),
-      ...(spec.shellCommands ?? []),
     ].map((tool) => tool.name),
     ...(spec.appCommands
       ? spec.appCommandTool
@@ -417,7 +492,7 @@ export function sameModel(
 export type OpenOutcome<S> =
   | { state: S; browserlessReplacement?: string }
   | { needsOpen: true }
-  | { notOpened: string; leftOut?: true };
+  | { notOpened: string; leftOut?: true; folderMissing?: string };
 
 /**
  * Reads an open's answer as exactly one outcome: its state; `needsOpen`, only
@@ -432,16 +507,21 @@ export function openOutcome<S>(
     needsOpen?: true | undefined;
     notOpened?: string | undefined;
     leftOut?: true | undefined;
+    folderMissing?: string | undefined;
   },
   asked: Pick<PlacedSpec, "reattach" | "notOpened">,
 ): OpenOutcome<S> {
-  const { state, needsOpen, notOpened, leftOut } = answer;
+  const { state, needsOpen, notOpened, leftOut, folderMissing } = answer;
   const given = [state !== undefined, needsOpen === true, notOpened !== undefined];
   if (given.filter(Boolean).length === 1) {
     if (state !== undefined) return { state };
     if (needsOpen && asked.reattach) return { needsOpen: true };
     if (notOpened !== undefined && asked.notOpened)
-      return { notOpened, ...(leftOut ? { leftOut } : {}) };
+      return {
+        notOpened,
+        ...(leftOut ? { leftOut } : {}),
+        ...(folderMissing ? { folderMissing } : {}),
+      };
   }
   // i18n-exempt: an internal failure the home catches; no person reads it.
   throw new Error("The computer's answer to an open said nothing sure about what opened there.");

@@ -1,9 +1,10 @@
 import { join } from "node:path";
-import { onTestFinished, vi } from "vitest";
+import { type MockInstance, onTestFinished, vi } from "vitest";
 import type { Batches } from "../../src/core/batches/batches";
 import type { ConfirmedFix } from "../../src/core/batches/trial";
 import { batchesViewOf } from "../../src/core/batches/viewSources";
 import { KeptApproval } from "../../src/core/orchestrator/keptApproval";
+import type { MergeDirections } from "../../src/core/orchestrator/mergeDirections";
 import { createOwnBatches } from "../../src/core/orchestrator/ownBatches";
 import type { SettleServiceHost } from "../../src/core/orchestrator/settleHost";
 import { SettleLocks } from "../../src/core/orchestrator/settleLocks";
@@ -13,7 +14,7 @@ import type { MergeAuthorization } from "../../src/core/storage/taskRecordTypes"
 import { TaskService } from "../../src/core/tasks/taskService";
 import { gitStarts } from "../../src/core/workspace/gitStarts";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
-import { seedProject } from "../../src/core/workspace/seedProject";
+import { type ProjectSeed, seedProject } from "../../src/core/workspace/seedProject";
 import type { BatchHoldRow } from "../../src/shared/batches";
 import { BatchHostForge, standInGit } from "./batchHost";
 import { freshDatabase } from "./database";
@@ -73,29 +74,37 @@ type OwnGit = NonNullable<Parameters<typeof createOwnBatches>[0]["git"]>;
 /** The project's folder where a test names none: not there, so git could only refuse it. */
 const NO_FOLDER = "/code/meter";
 
-/** The running test's homes with no folder, each as the end of the tries under way on its tip. */
-const withoutFolder = new Set<() => Promise<unknown>>();
+/**
+ * The running test's homes with no folder, by each run of the app they had. Held weakly, or a test
+ * of hundreds of homes would keep every one's database until it ends; a try still under way on a
+ * run's tip keeps its own run.
+ */
+const withoutFolder = new Set<WeakRef<Batches>>();
+let refused: MockInstance<typeof gitStarts.start> | undefined;
 
 /**
  * Refuses every git the app starts as git refuses `NO_FOLDER`, with no program started, until the
  * running test ends: the app asks git more than `standInGit` answers, such as for the tip it kept,
  * and in a case of 49 homes those starts alone can take most of a unit test's 5 seconds.
  */
-function refuseGit(triesEnded: () => Promise<unknown>): void {
+function refuseGit(run: Batches): void {
   if (withoutFolder.size === 0) {
     const stderr = `fatal: cannot change to '${NO_FOLDER}': No such file or directory\n`;
-    const refused = vi.spyOn(gitStarts, "start").mockImplementation(async () => {
+    const refusing = vi.spyOn(gitStarts, "start").mockImplementation(async () => {
       throw Object.assign(new Error(`Command failed: git\n${stderr}`), { code: 128, stderr });
     });
     onTestFinished(async () => {
-      const ends = [...withoutFolder];
+      const runs = [...withoutFolder];
       withoutFolder.clear();
       // No pass waits for its tries, and one still under way would start git once this is undone.
-      await Promise.allSettled(ends.map((ended) => ended()));
-      refused.mockRestore();
+      await Promise.allSettled(runs.map((held) => held.deref()?.fitted(REPO)));
+      refusing.mockRestore();
     });
+    refused = refusing;
   }
-  withoutFolder.add(triesEnded);
+  // A spy keeps every call's answer, and V8 keeps the home that asked in a refusal's stack.
+  refused?.mockClear();
+  withoutFolder.add(new WeakRef(run));
 }
 
 export function home(
@@ -104,11 +113,14 @@ export function home(
   options: {
     stalled?: true;
     mergeDecision?: SettleServiceHost["mergeDecision"];
+    mergeOutdated?: MergeDirections["outdated"];
     approvalsRead?: SettleServiceHost["approvalsRead"];
     /** The project's folder at home, where a test runs real git; without one, no git starts. */
     path?: string;
     /** When the batches' clock starts (epoch ms): git refuses to date a commit in 1970's first minutes. */
     startsAt?: number;
+    /** The project's host, where a test's git is real (`GitBatchHost`). */
+    forge?: BatchHostForge;
   } = {},
 ) {
   const db = freshDatabase();
@@ -121,7 +133,7 @@ export function home(
     origin: "https://github.com/acme/meter.git",
     delivery: "queue-pr",
   });
-  const forge = new BatchHostForge();
+  const forge = options.forge ?? new BatchHostForge();
   let clock = options.startsAt ?? 10_000;
   const tick = () => {
     clock += 1;
@@ -149,6 +161,7 @@ export function home(
   const start = () =>
     createOwnBatches({
       mergeDecision: options.mergeDecision,
+      mergeOutdated: options.mergeOutdated,
       approvalsRead: options.approvalsRead,
       repos,
       forgeFor: () => forge,
@@ -184,6 +197,8 @@ export function home(
           if (id !== null) heard.steered.push({ taskId, wake: wake as TypedWake });
           return id;
         },
+        allOfKind: (kind) => store.allOfKind(kind),
+        withdraw: (ids) => store.withdraw(ids),
       },
       late: () => ({
         settling: {
@@ -215,11 +230,12 @@ export function home(
           }
         : {}),
     });
-  let batches = start();
-  /** Every run of the app this home has had. */
-  const runs = [batches];
-  if (options.path === undefined)
-    refuseGit(() => Promise.allSettled(runs.map((run) => run.fitted(REPO))));
+  const open = () => {
+    const run = start();
+    if (options.path === undefined) refuseGit(run);
+    return run;
+  };
+  let batches = open();
   /** A change whose merge card the captain approved, put in line as the merge does. */
   const approve = (change: Change, approval: MergeAuthorization = approvalOf(change)) => {
     insertTask(tasks, { id: change.id, repoId: REPO, branch: branchOf(change) });
@@ -234,6 +250,10 @@ export function home(
     });
   };
   return {
+    /** Adds another project beside `REPO`. */
+    addProject(seed: ProjectSeed): void {
+      seedProject(db, seed);
+    },
     tasks,
     repos,
     forge,
@@ -242,6 +262,8 @@ export function home(
     board,
     approvals,
     approve,
+    /** What each lane still has to be handed. */
+    undelivered: (recipient: string) => store.allFor(recipient),
     enqueue: (change: Parameters<Batches["enqueue"]>[1]) => batches.enqueue(REPO, change),
     pass: () => batches.pass(REPO),
     /** One pass, with `act` run while it waits on the host for the batch's pull request. */
@@ -268,8 +290,24 @@ export function home(
     batches: () => batches,
     restart() {
       heard.ticks.length = 0;
-      batches = start();
-      runs.push(batches);
+      batches = open();
     },
   };
 }
+
+type Home = ReturnType<typeof home>;
+
+/** The app's minute look at its batches. */
+export const look = (at: Home) => at.heard.ticks.find((tick) => tick.name === "batches")?.run(0);
+
+/** What the first mate was told of an approved fix that stopped. */
+export const fixTold = (at: Home) =>
+  at.heard.told.flatMap(({ wake }) =>
+    wake.facts.kind === "batch-fix-stopped" ? [wake.facts] : [],
+  );
+
+/** What a crewmate was told of one, and which task's. */
+export const fixSteered = (at: Home) =>
+  at.heard.steered.flatMap(({ taskId, wake }) =>
+    wake.facts.kind === "batch-fix-stopped" ? [{ taskId, facts: wake.facts }] : [],
+  );

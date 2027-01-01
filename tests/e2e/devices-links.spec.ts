@@ -199,9 +199,9 @@ test("a device says what it is when it connects, and Devices names a phone a pho
     await expect(await row(studio.deviceId)).not.toContainText(aDevice({ system: "ios" }));
     // INF-1456: a computer's row names its chip, as it said it at pairing.
     await expect(await row(studio.deviceId)).toContainText(
-      `${aDevice({ system: "linux" })} · ${chipWords("x64", "linux")} · `,
+      `${aDevice({ system: "linux" })}\u2003${chipWords("x64", "linux")}\u2003`,
     );
-    await expect(await row(quiet.deviceId)).toContainText(`${aDevice({})} · joined `);
+    await expect(await row(quiet.deviceId)).toContainText(`${aDevice({})}\u2003joined `);
   } finally {
     for (const connection of connections) await connection.close();
     await app.close();
@@ -309,7 +309,7 @@ test("A phone opens its code by keyboard, joins read-only and can stop an unused
       true,
     );
     // INF-7401's approved plan, piece 6, the captain's pick of two steps: with
-    // no phone yet, the panel first shows the App Store code, and I have the
+    // no phone yet, the panel first shows the code to get the app, and I have the
     // app moves on to joining, by keyboard too.
     const getApp = page.locator('[data-panel-state="app"]');
     await expect(

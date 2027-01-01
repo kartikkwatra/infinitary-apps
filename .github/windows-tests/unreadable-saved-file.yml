@@ -1,0 +1,7 @@
+# A saved file the account cannot read (docs/saved-data/temporary-folder.md):
+# Windows alone lets a program ask about a file's access without reading its
+# access list, so only there could the message blame another folder. It
+# denies reading one throwaway file under the runner account's temporary
+# folder and takes that back.
+name: Name a saved file a Windows account cannot read
+test: src/core/storage/unreadableFile.windows.integration.test.ts

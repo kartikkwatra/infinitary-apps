@@ -6,7 +6,7 @@
  * the rechecks the first mate's close as done makes after reading the
  * delivery.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   HEAD,
   PR,
@@ -140,6 +140,55 @@ describe("the order a close takes", () => {
     },
   );
 
+  // Intent (docs/task-record.md, "After the close answers"): the one who asked
+  // for a close goes on once it is recorded, however long the copy takes to go.
+  it.each<[string, (world: SettleWorld) => Promise<{ ok: boolean; text: string }>, string]>([
+    [
+      "the captain's merge",
+      (world) => world.settle.reportCardSettle(TASK, "merge-pr"),
+      `Merged #${PR} on GitHub.`,
+    ],
+    [
+      "the first mate's own merge",
+      (world) => {
+        world.live.autonomy = true;
+        return world.settle.settleTaskDetailed(TASK, "merge-pr");
+      },
+      `Merged #${PR} on GitHub.`,
+    ],
+    [
+      "the first mate's drop",
+      (world) => world.settle.settleTaskDetailed(TASK, "discard"),
+      "Discarded.",
+    ],
+    [
+      "a close as done",
+      (world) => {
+        world.live.pull = undefined;
+        return world.done.close(TASK, { why: "released", evidence: "Shipped in 1.4." });
+      },
+      "Shipped in 1.4.",
+    ],
+  ])(
+    "answers %s while the working copy is still being saved and removed",
+    async (_way, close, words) => {
+      const world = settleWorld();
+      let gone = (): void => {};
+      world.retireCopy = () =>
+        new Promise((resolve) => {
+          gone = () => resolve({ outcome: "removed", kept: null });
+        });
+      const answer = await close(world);
+      expect(answer).toMatchObject({ ok: true });
+      expect(answer.text).toContain(words);
+      await vi.waitFor(() => expect(world.closing.puttingAway(TASK)).toBe(true));
+      expect(world.tasks.get(TASK)).toMatchObject({ workspaceState: "present" });
+      gone();
+      await world.closing.workspaceRetired(TASK);
+      expect(world.tasks.get(TASK)).toMatchObject({ workspaceState: "removed" });
+    },
+  );
+
   it("keeps a typed failure's facts on a failed turn's close", () => {
     const world = settleWorld();
     const cutOff = { class: "no_headroom" as const, resetsAt: 5_000 };
@@ -226,7 +275,7 @@ describe("a release close rechecks after reading its delivery", () => {
     const world = released();
     world.live.work = { dirty: true, unlandedCommits: 0 };
     const answer = await world.done.close(TASK, { why: "released", evidence: "Shipped in 1.4." });
-    expect(answer.text).toContain("uncommitted edits, saved.");
+    expect(answer.text).toContain("uncommitted edits, kept.");
     expect(world.log).toContain("retire worktree: done/none");
   });
 });

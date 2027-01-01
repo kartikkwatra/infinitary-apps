@@ -275,7 +275,7 @@ describe("a switch to another model asked mid-turn", () => {
     const h = await busyTask();
     await h.supervisor.moves.requestMove(h.taskId, { by: "captain", model: key(CODEX) });
     await h.supervisor.disposeAll();
-    h.inbox.resetInFlight();
+    h.inbox.holds.resetInFlight();
     expect(h.tasks.get(h.taskId)?.shape?.model_switch).toMatchObject({ model: key(CODEX) });
     const after = restart(h);
     await after.steer.steerCrewmate(h.taskId, "carry on");
@@ -650,7 +650,7 @@ describe("a change of effort asked mid-turn", () => {
     const h = await busyTask();
     askEffort(h.supervisor, h, "low");
     await h.supervisor.disposeAll();
-    h.inbox.resetInFlight();
+    h.inbox.holds.resetInFlight();
     expect(h.tasks.get(h.taskId)?.shape?.effort_switch).toMatchObject({ running: "xhigh" });
     const after = restart(h);
     await after.steer.steerCrewmate(h.taskId, "carry on");
@@ -838,7 +838,7 @@ async function play(order: Event[]): Promise<void> {
       await nextTurn(h, () => supervisor.steer.steerCrewmate(h.taskId, "next turn"));
     } else {
       await supervisor.disposeAll();
-      h.inbox.resetInFlight();
+      h.inbox.holds.resetInFlight();
       supervisor = restart(h);
       await nextTurn(h, () => supervisor.steer.steerCrewmate(h.taskId, "carry on"));
       turnEnds();
@@ -1019,7 +1019,7 @@ async function playEffort(order: EffortEvent[]): Promise<void> {
       await nextTurn(h, () => supervisor.steer.steerCrewmate(h.taskId, "next turn"));
     } else {
       await supervisor.disposeAll();
-      h.inbox.resetInFlight();
+      h.inbox.holds.resetInFlight();
       supervisor = restart(h);
       await nextTurn(h, () => supervisor.steer.steerCrewmate(h.taskId, "carry on"));
       if (modelWaits === undefined && !effortWaits) opens += 1;

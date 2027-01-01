@@ -16,7 +16,7 @@ export type DeliveryFactKind =
   | "pull-request"
   /** A commit the close named on the main branch. */
   | "commit"
-  /** The task's working copy: commits and uncommitted edits, saved by the close. */
+  /** The task's working copy: commits and uncommitted edits, kept, and saved before the copy goes. */
   | "work"
   /** The task that carries this one's work on. */
   | "carrier"

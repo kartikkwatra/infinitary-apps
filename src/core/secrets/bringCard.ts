@@ -1,7 +1,9 @@
+import { FACT_GAP } from "@shared/factGap";
 import { SECRET_BRING_CARD_WORDS, SECRET_BRING_ELSEWHERE_HIDDEN } from "@shared/secretBring";
 import { KEY_HIDDEN } from "../keyFormats";
 import { escapeCardText } from "../orchestrator/cardText";
 import type { WaitingBring } from "./bring";
+import { COMMAND_STYLE, commandDrawn, shellWords } from "./commandText";
 
 /** Where the key stands among the page's words, as a person reads a hidden value in any language. */
 const KEY_DOTS = "••••••••";
@@ -13,13 +15,6 @@ export function bringCardId(task: string, id: string): string {
 /** The bring card's title: how many secrets and from which tool, in the asker's word, or from which website. */
 export function bringCardTitle(bring: WaitingBring): string {
   return SECRET_BRING_CARD_WORDS.title(bring.rows ? bring.rows.length : null, bring.tool);
-}
-
-/** A program and its arguments as one line a person can read: each argument quoted only when it must be. */
-export function commandLine(program: string, args: readonly string[]): string {
-  const quoted = (arg: string) =>
-    /^[A-Za-z0-9_./:=+@%,-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`;
-  return [program, ...args].map(quoted).join(" ");
 }
 
 /**
@@ -42,7 +37,7 @@ export function bringCardBody(bring: WaitingBring, notice?: string): string {
     source.kind === "run"
       ? row(
           words.runs,
-          `<code data-secret-bring-runs>${text(commandLine(source.program.path, source.argv.slice(1)))}</code>`,
+          `<div data-secret-bring-runs>${commandDrawn(shellWords([source.program.path, ...source.argv.slice(1)]), "command")}</div>`,
         ) + row(words.folder, `<code>${text(source.folder)}</code>`)
       : source.kind === "file"
         ? row(words.reads, `<code data-secret-bring-reads>${text(source.file.path)}</code>`)
@@ -62,6 +57,7 @@ export function bringCardBody(bring: WaitingBring, notice?: string): string {
     .secret-bring dd { margin:0; min-width:0; color:var(--fg-1); overflow-wrap:anywhere; }
     .secret-bring dd.secret-bring-quiet { color:var(--fg-2); }
     .secret-bring code { font-family:var(--font-mono); font-size:var(--text-sm); }
+${COMMAND_STYLE.slice(1)}
     .secret-bring small { display:block; margin-top:2px; font-size:var(--text-sm); color:var(--fg-3); }
     .secret-bring-fine { margin:12px 0 0; color:var(--fg-3); font-size:var(--text-sm); }
     @media (max-width:480px) {
@@ -81,7 +77,7 @@ export function bringCardBody(bring: WaitingBring, notice?: string): string {
               `${bring.unlocks
                 .map(
                   ({ name, label, ref, version, place }) =>
-                    `<div><code>${text(name)}</code> ← ${text(label)}${place ? ` (${text(place)})` : ""} · <code>${text(ref)}</code> · ${text(words.version(version))}</div>`,
+                    `<div><code>${text(name)}</code> ← ${text(label)}${place ? ` (${text(place)})` : ""}${FACT_GAP}<code>${text(ref)}</code>${FACT_GAP}${text(words.version(version))}</div>`,
                 )
                 .join("")}<small>${text(words.unlockOnce)}</small>`,
             )

@@ -38,10 +38,12 @@ const TASK_WORDS = "Work behind";
 const FIRSTMATE = "Which project should the font fix land in";
 
 /**
- * A 14-inch laptop's window, short of the 864 px page that keeps the stage's
- * full air: the stage gives a card 520 px, under the list's own 528 px cap.
+ * As tall as the smallest window's page at Size 125%: the stage gives a card
+ * 312 px and the list caps itself at 307 px, so a put-aside line drawn
+ * outside that cap reaches over the pager. A page taller than about 590 px
+ * has the room to hide it.
  */
-const LAPTOP = { width: 1200, height: 864 } as const;
+const LAPTOP = { width: 1200, height: 512 } as const;
 
 const list = () => document.querySelector<HTMLElement>("[data-card-list-resting]");
 const pagerLane = () => document.querySelector<HTMLElement>("[data-card-pager-lane]");
@@ -111,7 +113,7 @@ test("the card list keeps within the stage's room and sizes its key column to th
   // Section: open, the fold still ends above the pager, the first mate row's
   // key is whole, and every row, waiting or put aside, keeps one key column.
   await userEvent.click(asideLine() as HTMLButtonElement);
-  await expect.poll(() => firstmateKey()?.textContent).toMatch(/ · First mate$/);
+  await expect.poll(() => firstmateKey()?.textContent).toMatch(/\sFirst mate$/);
   const asideWords = [
     ...document.querySelectorAll<HTMLElement>("[data-card-list-resting] [data-list-aside-row]"),
   ].map((row) => row.textContent ?? "");

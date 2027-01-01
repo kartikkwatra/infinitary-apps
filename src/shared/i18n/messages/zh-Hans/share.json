@@ -50,7 +50,7 @@
   "shareNotesShow": "显示批注，{notes}",
   "shareNotesTab": {
     "plural": "count",
-    "other": "批注 · {count}"
+    "other": "批注\u2003{count}"
   },
   "shareOpenLink": "打开",
   "sharePausedHeading": "这个页面已暂停",

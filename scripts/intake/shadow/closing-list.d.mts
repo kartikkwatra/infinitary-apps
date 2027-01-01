@@ -1,0 +1,17 @@
+import type { Find } from "./closing.mjs";
+import type { Release } from "./closing-facts.mjs";
+import type { OpenIssue } from "./digest-store.mjs";
+import type { GitHubReader } from "./github.mjs";
+export type Read = Record<string, { at: string; files: string[] }>;
+export type State = { day: string | null; used: number; digested: number; failed: Record<string, number>; read: Read; restsUntil: string | null };
+export const ISSUES_PER_RUN: number;
+export const ISSUES_PER_DAY: number;
+export const ISSUES_BY_HAND: number;
+export const DIGEST_BATCHES: number;
+export const DIGESTS_PER_DAY: number;
+export const GOES_FIRST: string[];
+export function othersRun(gh: Pick<GitHubReader, "read">): Promise<boolean>;
+export function newestStable(releases: Release[]): Release | null;
+export function owedReadings(input: { open: OpenIssue[]; read: Read; release: Release | null; changed: (from: string, to: string) => Set<string> }): number[];
+export function nextState(input: { state: State; open: OpenIssue[]; finds: Find[]; stopped: { until: string | null } | null; passedOver: number[]; release: Release | null; digesting?: number[]; made?: number[]; limited?: number[]; now: number }): State;
+export function digestBatches(input: { named: number[]; lacking: number[]; state: State }): { batches: number[][]; counted: number };

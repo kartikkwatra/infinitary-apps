@@ -24,7 +24,7 @@
   "fseventsdOffChanged": "Computer cleanup est de nouveau activé, donc Infinitary a laissé le redémarrage automatique tel quel.",
   "fseventsdOffThere": "La fenêtre administrateur n’apparaît que sur {computer}. Appuyez sur « Désactiver le redémarrage automatique » dans Infinitary sur ce Mac.",
   "fseventsdOffer": "Un redémarrage devrait libérer l’essentiel de cette mémoire. macOS demande une autorisation d’administration et Infinitary enregistre d’abord un échantillon de diagnostic de dix secondes. Les apps qui surveillent des fichiers devront peut-être être rouvertes.",
-  "fseventsdPressureLine": "{heading} · Empreinte mémoire de fseventsd : {size} Go",
+  "fseventsdPressureLine": "{heading}\u2003Empreinte mémoire de fseventsd : {size} Go",
   "fseventsdReadingChanged": "La mesure a changé. Infinitary n’a demandé aucun redémarrage.",
   "fseventsdRecovered": "{size} récupérés sur {computer}",
   "fseventsdReplaced": "Le service de suivi des fichiers a redémarré sur {computer}",

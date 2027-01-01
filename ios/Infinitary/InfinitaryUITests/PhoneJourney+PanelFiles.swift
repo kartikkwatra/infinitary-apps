@@ -57,7 +57,7 @@ extension PhoneJourney {
         _ = try await home("card-action-held")
         XCTAssertTrue(cancel.waitForPresence(timeout: 20), app.debugDescription)
         XCTAssertTrue(strip.progressIndicators["panel-file-progress"].exists, app.debugDescription)
-        XCTAssertEqual(line.label, "\(name) · 1.0 MB of 1.2 MB")
+        XCTAssertEqual(line.label, "\(name), 1.0 MB of 1.2 MB")
         let waiting = try await copies()
         XCTAssertTrue(waiting.contains { $0.hasSuffix("/.part") }, "The first piece waits in its part file")
         reveal(strip)
@@ -78,7 +78,7 @@ extension PhoneJourney {
         let failure = strip.staticTexts["panel-file-failure"]
         XCTAssertTrue(failure.waitForPresence(timeout: 20), app.debugDescription)
         XCTAssertEqual(failure.label, refusal)
-        XCTAssertEqual(line.label, "\(name) · 1.2 MB")
+        XCTAssertEqual(line.label, "\(name), 1.2 MB")
         XCTAssertFalse(viewerClose.exists, "A refused read opened its file")
         reveal(strip)
         picture("panel-file-refused")
@@ -116,7 +116,7 @@ extension PhoneJourney {
         tapOnPhone(cardShow, repeatDiscarded: false)
         _ = try await home("card-action-held")
         XCTAssertTrue(cancel.waitForPresence(timeout: 20), app.debugDescription)
-        XCTAssertEqual(line.label, "\(name) · 1.0 MB of 1.2 MB")
+        XCTAssertEqual(line.label, "\(name), 1.0 MB of 1.2 MB")
         reveal(shelf)
         // Both appearances: the release note's hero pair is cut from them, a card whose page holds only its Show.
         try await appearances("panel-card-file-reading", showing: shelf)

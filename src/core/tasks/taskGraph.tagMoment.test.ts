@@ -96,7 +96,7 @@ describe("a side-effect task whose moment is a tag", () => {
     });
     const reply = tasks.get("reply")!;
     expect(queryTasks(tasks, { key: reply.key }).rows[0]?.waiting).toMatch(
-      new RegExp(`^Waiting for a tag holding ${fix.key} · since `),
+      new RegExp(`^Waiting for a tag holding ${fix.key}\\u2003since `),
     );
 
     tagHolds("reply", [fix]);
@@ -141,7 +141,7 @@ describe("a side-effect task whose moment is a tag", () => {
     expect(tasks.graph.waitingOn("reply").map((r) => r.id)).toEqual(["part"]);
     const reply = tasks.get("reply")!;
     expect(queryTasks(tasks, { key: reply.key }).rows[0]?.waiting).toMatch(
-      new RegExp(`^Waiting for a tag holding ${part.key} · since `),
+      new RegExp(`^Waiting for a tag holding ${part.key}\\u2003since `),
     );
 
     tagHolds("reply", [part]);

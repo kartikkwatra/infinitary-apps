@@ -26,12 +26,12 @@ import { runWindowsDnsSd } from "./windowsDnsSd";
 const LOOK_SECONDS = 3;
 
 /**
- * A run still going after this long is stopped, and the look goes on with
- * what it heard: the dial waits for the look, so a run that never ends would
- * hold every later dial. avahi-browse has no time limit of its own, and can
- * wait forever for a home that stops announcing while its address is being
- * resolved. Longer than `LOOK_SECONDS` and the five seconds Avahi gives one
- * address, so it cuts no run that would have ended by itself.
+ * The longest one run of the search may take, in milliseconds, whatever the
+ * program does. The link sets its next try only once a dial ends, so one
+ * endless run would keep this computer from its home for good. avahi-browse
+ * makes one: with `--terminate` it waits forever when a home withdraws its
+ * announcement while its address is being looked up, as a home that quits
+ * does. It stays well above `LOOK_SECONDS` and what a program needs to start.
  */
 const RUN_LIMIT_MS = 10_000;
 
@@ -66,7 +66,7 @@ export function readAvahiReached(line: string): string | null {
   return splitDialAddress(at) ? at : null;
 }
 
-/** Runs `args` to its end, or to `RUN_LIMIT_MS`, handing each line to `line`; never rejects. */
+/** Runs `args` to its end or `RUN_LIMIT_MS`, handing each line to `line`; never rejects. */
 function runToEnd(
   run: DnsSdRun,
   args: readonly string[],
@@ -76,7 +76,7 @@ function runToEnd(
   if (signal?.aborted) return Promise.resolve();
   return new Promise<void>((resolve) => {
     let ended = false;
-    let limit: ReturnType<typeof setTimeout> | undefined;
+    let limit: NodeJS.Timeout | undefined;
     const done = () => {
       ended = true;
       clearTimeout(limit);

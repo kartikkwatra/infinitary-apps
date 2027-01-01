@@ -8,13 +8,18 @@
  *   outer   waits for inner, and takes over when inner is killed
  *   inner   the program's parent, and each leftover's
  *
- * All three are child subreapers. Outer and inner each lead a process group of
- * their own, which the app's signals to the program's group never reach and no one
- * kill of a group ends both of, and stay while a leftover runs. Asked to stop, a
- * keeper ends the leftovers and not the program. Killed outright, the one that is
- * left ends them at once, before a second kill could reach what stands above, and
- * keeps none past the program's end. Only kills that end every keeper before that,
- * all three or, once front is gone, outer and inner, leave nothing between. */
+ * All three are child subreapers. Outer and inner each lead a session of their own,
+ * which the app's signals to the program's group never reach and no one kill of a
+ * group ends both of, and stay while a leftover runs. A group of their own in the
+ * app's session is not enough: as a program ends whose parent is in another group of
+ * its session, Linux may hang up the program's whole group if any process there is
+ * stopped, and the app is in that group when it gave the program none of its own.
+ *
+ * Asked to stop, a keeper ends the leftovers and not the program. Killed outright, the
+ * one that is left ends them at once, before a second kill could reach what stands
+ * above, and keeps none past the program's end. Only kills that end every keeper
+ * before that, all three or, once front is gone, outer and inner, leave nothing
+ * between. */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
@@ -291,24 +296,21 @@ int main(int argc, char **argv) {
   if (outer < 0) { perror("fork"); return 126; }
   if (outer == 0) {
     close(report[0]);
-    close(go[1]);
-    setpgid(0, 0);
     prctl(PR_SET_CHILD_SUBREAPER, 1);
     pid_t self = getpid();
     pid_t inner = fork();
     if (inner < 0) { perror("fork"); _exit(126); }
     if (inner == 0) {
-      setpgid(0, 0);
+      close(go[1]);
       prctl(PR_SET_CHILD_SUBREAPER, 1);
       prctl(PR_SET_PDEATHSIG, SIGUSR1);
       pid_t child = fork();
       if (child < 0) { perror("fork"); _exit(126); }
       if (child == 0) {
-        setpgid(0, group);
-        *program = getpid();
-        tell_front(report[1], STARTED);
+        /* One word from front and one from outer. */
         char word;
-        if (read(go[0], &word, 1) != 1) _exit(126);
+        for (int told = 0; told < 2; told++)
+          if (read(go[0], &word, 1) != 1) _exit(126);
         sigaction(SIGCHLD, &was, NULL);
         sigprocmask(SIG_SETMASK, &old, NULL);
         execvp(argv[1], argv + 1);
@@ -317,12 +319,21 @@ int main(int argc, char **argv) {
         _exit(failed == ENOENT ? 127 : 126);
       }
       *program = child;
+      /* After the fork, since a program born in the new session could not be in the
+       * app's group; before front is told, which then lets the program run. */
+      setsid();
+      tell_front(report[1], STARTED);
       let_go(words, length);
       /* A signal of its own, for an outer that ended before it could be told of. */
       if (getppid() != self) raise(SIGUSR1);
       keep(report[1], self);
     }
     below = inner;
+    setsid();
+    /* The program waits for this too: a job's stop tells the keepers from the job's own
+     * programs by the group outer leads (src/core/jobs/jobManager.ts). */
+    if (write(go[1], "", 1) != 1) {}
+    close(go[1]);
     let_go(words, length);
     keep(report[1], 0);
   }

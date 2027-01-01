@@ -7,6 +7,7 @@ import {
   type OtherHome,
   STANDBY_CHANGE,
   STANDBY_COPY_PACKS_CHANGE,
+  STANDBY_KEPT_JOBS_CHANGE,
   STANDBY_SECRETS_CHANGE,
   STANDBY_SECRETS_HYBRID_CHANGE,
   STANDBY_TAKE_OVER_CHANGE,
@@ -155,6 +156,7 @@ export function standbyCopies(
     },
     speaksCopy: (deviceId) => speaks(deviceId, STANDBY_CHANGE),
     speaksPacks: (deviceId) => speaks(deviceId, STANDBY_COPY_PACKS_CHANGE),
+    speaksKeptJobs: (deviceId) => speaks(deviceId, STANDBY_KEPT_JOBS_CHANGE),
     onReach: (listener) => workDevices.onWorkDevice((contact) => listener(contact.deviceId)),
     speaksTakeOver: (deviceId) =>
       workDevices.version(deviceId)?.changes?.includes(STANDBY_TAKE_OVER_CHANGE) ?? false,

@@ -30,14 +30,16 @@ public struct PhoneConversationRound: Decodable, Identifiable, Sendable, Equatab
         public let words: String?
         /// The captain took the message back before any turn read it (`PhoneLastTurn.Reply.withdrawn`).
         public let withdrawn: Bool?
+        /// The captain interrupted the turn that read it (`PhoneLastTurn.Reply.interrupted`).
+        public let interrupted: Bool?
         public init(_ reply: PhoneLastTurn.Reply) {
             text = reply.text; problem = reply.problem; eligibility = reply.eligibility; words = reply.words
-            withdrawn = reply.withdrawn
+            withdrawn = reply.withdrawn; interrupted = reply.interrupted
         }
-        /// The line as the phone shows it: its own words for a message withdrawn unread.
-        public var shown: String { withdrawn == true ? PhoneMessages.shellLastTurnRevertedUnread() : text }
+        /// The line as the phone shows it: its own words for a message withdrawn unread or interrupted.
+        public var shown: String { PhoneLastTurn.Reply.line(text, withdrawn: withdrawn, interrupted: interrupted) }
         /// The whole reply as the Conversation shows it.
-        public var whole: String { withdrawn == true ? shown : words ?? text }
+        public var whole: String { withdrawn == true || interrupted == true ? shown : words ?? text }
     }
 
     /// Unique and ordered with `at`; the page cursor names it.
@@ -60,7 +62,7 @@ public struct PhoneConversationRound: Decodable, Identifiable, Sendable, Equatab
     /// The words of the message this one replaced, which the captain took back to send it.
     public let replaces: String?
     /// The message's id and when the computer accepted it, from the last turn, which a take back names; nil on a round
-    /// the last turn does not hold, or from an older computer.
+    /// the last turn does not hold, or from an older computer. A page names a message an interrupt set aside itself.
     public internal(set) var askId: String?
     public internal(set) var sentAt: Double?
     /// What the captain sent beside their words (`sent-pictures`, `sent-files`): the pictures, read one by one, and the
@@ -81,7 +83,7 @@ public struct PhoneConversationRound: Decodable, Identifiable, Sendable, Equatab
         return files.first?.shownName ?? PhoneMessages.phoneComposerPictureOnly()
     }
 
-    private enum Keys: String, CodingKey { case id, at, kind, you, label, card, reply, answer, through, takenBack, replaces, sent, files, words, spoken, callTurn }
+    private enum Keys: String, CodingKey { case id, at, kind, you, label, card, reply, answer, through, takenBack, replaces, sent, files, words, spoken, callTurn, askId }
 
     public init(from decoder: Decoder) throws {
         let keys = try decoder.container(keyedBy: Keys.self)
@@ -97,7 +99,7 @@ public struct PhoneConversationRound: Decodable, Identifiable, Sendable, Equatab
         typedAsMessage = kind == .reply && keys.contains(.reply)
         takenBack = try keys.decodeIfPresent(Bool.self, forKey: .takenBack) ?? false
         replaces = try keys.decodeIfPresent(String.self, forKey: .replaces)
-        askId = nil; sentAt = nil
+        askId = try keys.decodeIfPresent(String.self, forKey: .askId); sentAt = nil
         // A shape this phone does not know is left out, as the Mac's view leaves it, never a round lost.
         sent = (try? keys.decodeIfPresent(PhoneSentPictures.self, forKey: .sent)).flatMap { $0 }
         files = (try? keys.decodeIfPresent([PhoneSentFile].self, forKey: .files)).flatMap { $0 } ?? []

@@ -599,7 +599,7 @@ describe("after-merge steps at the merge", () => {
     const words = afterMergeWords(crew, firstmate);
     expect(words).toContain(`${filed[0]?.key} "${filed[0]?.title}"`);
     expect(words).toContain(`${row?.key} "${INF2959_RULE_STEP.title}": ${INF2959_RULE_STEP.goal}`);
-    expect(words).toContain("settle_task done, why finished");
+    expect(words).toContain("infinitary-task-axi settle done, why finished");
   });
 
   it("refuses a first mate's step that names a task or a project, and takes its wait as a link", () => {
@@ -787,6 +787,30 @@ describe("after-merge steps that hold the rest's waiters", () => {
     expect(tasks.capture.asksAbove(storage.id).map((ask) => ask.id)).toContain("ask");
     expect(tasks.graph.discoveredOrigins(storage.id).map((task) => task.id)).toEqual([slice.id]);
     expect(tasks.capture.originAbout(storage.id)).toEqual(line);
+  });
+
+  // The same coverage for a task the first mate filed for what this change left open and the
+  // change then names as its next step: the merge's link takes the place of the finding's, and the
+  // task still reads as found there.
+  it("covers a found task a step starts, which still names the change it was found on", () => {
+    const { tasks, slice } = secrets(() => []);
+    tasks.capture.openAsk({ id: "ask", text: "Move the integration secrets." });
+    tasks.capture.attachAsk("ask", slice.id, "tool:spawn_crewmate");
+    const found = seedTask(tasks, {
+      id: "inf16591",
+      title: "Clear the old secrets file",
+      repoId: "infinitary",
+      status: "queued",
+      startPolicy: "on-request",
+    });
+    tasks.graph.linkFound(found.id, slice.id, true);
+    declare(tasks, slice, [{ task: found.key }]);
+
+    tasks.close(slice.id, { status: "done", reason: "merged", actor: "host" });
+
+    expect(tasks.capture.askCoverage(["ask"]).work.map((task) => task.id)).toContain(found.id);
+    expect(tasks.graph.discoveredFrom(slice.id).map((task) => task.id)).toEqual([found.id]);
+    expect(tasks.capture.originAbout(found.id)).toMatchObject({ kind: "from", key: slice.key });
   });
 
   // Review finding named-step-joins-late: a task filed before the message

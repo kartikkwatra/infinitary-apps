@@ -22,8 +22,8 @@
  * published on its production track is such a build, whatever moved it there:
  * the workflow's move, or Play Console, where a move leaves alone the AI labels
  * set on the listing's pictures, which the Android Publisher API has no field for.
- * Each build's contract is its upload run's commit, the version code being that
- * run's number.
+ * Each build's contract is its source's, the version code being its upload run's
+ * number: that run's commit, or the source a replacement's run is titled with.
  *
  * release.yml's phone job runs it from the workflow's own commit, in a clone with
  * main and the release's source commit, and reads each contract from git. Play's
@@ -38,8 +38,10 @@
  *
  * A rehearsal says what a live release would wait for, and never fails on it.
  */
+import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { ANDROID_PACKAGE, playToken } from "./android-release.ts";
 import { legacyJobName, splitLevel } from "./ci-job-names.mjs";
@@ -124,10 +126,20 @@ const passed = (jobs: readonly Job[], purpose: string) =>
   jobs.some((job) => splitLevel(job.name)?.purpose === purpose && job.conclusion === "success");
 
 /**
+ * The commit an Android upload run built. A build that replaces a crashed one is
+ * built off main, on the source its run's title names (android-release.yml's
+ * run-name; scripts/android-fix-source.ts), while the run's own commit is main's
+ * newest, which that build does not hold.
+ */
+export function androidSource(run: Run): string {
+  return / — internal track from ([a-f0-9]{40})$/.exec(run.display_title)?.[1] ?? run.head_sha;
+}
+
+/**
  * The Android builds android-release.yml confirmed on Play's internal track,
  * newest first: an upload run whose internal job passed. A build's version code
  * is its upload run's number (scripts/android-release.ts), and its commit that
- * run's. As on TestFlight, a build once confirmed stays one.
+ * run's source. As on TestFlight, a build once confirmed stays one.
  */
 export async function playInternalBuilds(
   runs: readonly Run[],
@@ -136,7 +148,7 @@ export async function playInternalBuilds(
   const builds: PhoneBuild[] = [];
   for (const run of runs) {
     if (/ — move build \d+ to \w+$/.test(run.display_title)) continue;
-    if (passed(await jobsOf(run), PLAY_INTERNAL_JOB)) builds.push({ build: String(run.run_number), source: run.head_sha });
+    if (passed(await jobsOf(run), PLAY_INTERNAL_JOB)) builds.push({ build: String(run.run_number), source: androidSource(run) });
   }
   return builds;
 }
@@ -164,7 +176,7 @@ export const PLAY_PUBLISHED = "RELEASE_LIFECYCLE_STATE_PUBLISHED";
 
 /**
  * The Android builds Play has published on its production track, highest
- * version code first, each with the commit of the upload run its version code
+ * version code first, each with the source of the upload run its version code
  * names, or null when no upload run is listed. A staged rollout publishes the
  * new build beside the one it replaces, and both reach phones, so every
  * published build counts, as the App Store's live build does for the iPhone.
@@ -181,7 +193,7 @@ export function playLiveBuilds(
   }
   return [...codes].sort((a, b) => b - a).map((code) => {
     const upload = runs.find((run) => run.run_number === code && !/ — move build /.test(run.display_title));
-    return { build: String(code), source: upload?.head_sha ?? null };
+    return { build: String(code), source: upload ? androidSource(upload) : null };
   });
 }
 
@@ -234,6 +246,29 @@ export async function storeRelease(
 
 function contractAt(commit: string): Contract {
   return contractOf(versionSourceAt(commit, process.cwd()) ?? "");
+}
+
+/**
+ * Brings a replacement's source into the clone at `cwd`, which holds main and the
+ * release's source alone: a replacement is on neither. GitHub gives any commit a
+ * branch or tag still holds by its id.
+ */
+export async function haveCommit(commit: string, cwd: string, token = "", pause: (ms: number) => Promise<unknown> = delay): Promise<void> {
+  const git = (...args: string[]) => {
+    // The token rides this fetch alone, never the clone's saved config or a command line.
+    const header = token ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader", GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}` } : {};
+    try {
+      execFileSync("git", args, { cwd, stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, ...header } });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (let tried = 0; !git("cat-file", "-e", `${commit}^{commit}`); tried++) {
+    if (tried === 3) throw new Error(`The Android build's source ${commit} could not be fetched, so its contract is unread. Its android-v tag keeps it on GitHub; make that tag if it is missing (docs/android/release-steps.md).`);
+    if (tried > 0) await pause(tried * 10_000);
+    git("fetch", "--no-tags", "--no-recurse-submodules", "origin", commit);
+  }
 }
 
 /** How a read waits out GitHub or Play not answering: the pause between tries, and how long one read waits. */
@@ -520,15 +555,23 @@ async function androidOrder(channel: "alpha" | "stable", desktop: Contract, repo
     const builds = await playInternalBuilds(runs, jobs);
     if (builds.length === 0)
       return say("No Android build reached Play's internal track yet, so this alpha waits for no Android build.");
-    const fits = builds.find((build) => phoneChanges(contractAt(build.source), desktop));
+    let fits: PhoneBuild | undefined;
+    for (const build of builds) {
+      await haveCommit(build.source, process.cwd(), env.GH_TOKEN);
+      if (!phoneChanges(contractAt(build.source), desktop)) continue;
+      fits = build;
+      break;
+    }
     if (fits)
       return say(`The Android build ${fits.build} on Play's internal track keeps changing things on contract ${desktop.major}.`);
     return refuse(
       `no Android build on Play's internal track changes things on contract ${desktop.major} (view floor ${desktop.floor ?? desktop.major}). Run android-release.yml from main and wait for its internal track job before this alpha.`,
     );
   }
+  const releases = handedPlayReleases(env.PLAY_PRODUCTION);
+  for (const { source } of playLiveBuilds(releases, runs)) if (source) await haveCommit(source, process.cwd(), env.GH_TOKEN);
   const order = androidStableOrder(
-    handedPlayReleases(env.PLAY_PRODUCTION),
+    releases,
     runs,
     (source) => phoneChanges(contractAt(source), desktop),
     desktop.major,
@@ -539,7 +582,7 @@ async function androidOrder(channel: "alpha" | "stable", desktop: Contract, repo
 /**
  * What a stable waits for on Android: every build Play has published on its
  * production track (playLiveBuilds) must keep changing things on the stable's
- * contract, which `changes` answers from the build's commit; while Play
+ * contract, which `changes` answers from the build's source; while Play
  * publishes none, it waits for no Android build. `line` says why, as a refusal
  * or as the job's line.
  */

@@ -1,4 +1,5 @@
 import type { LiveAttachment } from "@shared/cards";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { PAGE_ATTACHMENT_WORDS } from "@shared/projectPage";
 import { type AttachmentStanding, attachmentStanding, canOpenAgain } from "@shared/taskBrowser";
@@ -163,8 +164,9 @@ export function CardAttachmentStrip({
           <>
             <span style={{ fontFamily: "var(--font-mono)", color: "var(--fg-1)" }}>
               {line.site}
-            </span>{" "}
-            · {line.words}
+            </span>
+            {FACT_GAP}
+            {line.words}
           </>
         ) : standing === "same" ? null : (
           m.taskBrowserStaleAttachment()
@@ -274,8 +276,9 @@ export function PageAttachmentStrip({
           <>
             <span style={{ fontFamily: "var(--font-mono)", color: "var(--fg-1)" }}>
               {attachment.path}
-            </span>{" "}
-            · {PAGE_ATTACHMENT_WORDS}
+            </span>
+            {FACT_GAP}
+            {PAGE_ATTACHMENT_WORDS}
           </>
         )}
       </span>

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batch-branch-name-other-hosts",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "Renamed batches keep their checks on GitLab and Bitbucket too",
+      "body": "After you change a project's batch branch name, the first batch with the new name is compared with the last one on GitLab and Bitbucket Cloud as well, and on GitHub for checks from other services. If a check that ran last time does not start within ten minutes, or is skipped, the batch holds and names it instead of merging without it. If the check rightly had nothing to do, answer the hold as passed.",
+      "docsSite": [
+        "when-your-ci-takes-few-runs-at-once"
+      ],
+      "noPicture": "The hold looks the same as the one GitHub projects already have.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "platform-tests-own-worker",
+      "reason": "Tests only: three test files that read as a Mac run in workers of their own, so the next file in a shared worker never reads their stand-in; nothing the app ships changes."
+    }
+  ]
+}

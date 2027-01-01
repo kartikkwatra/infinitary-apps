@@ -41,6 +41,8 @@ export const addedItemSchema = z.object({
   commit: z.string().optional(),
   /** The newer version listed, which Update asks for. */
   update: z.string().optional(),
+  /** What its author says that version brings; absent when they say nothing or it was not read. */
+  updateNote: z.string().optional(),
   /** A newer version's card waits for its answer. */
   asking: z.literal(true).optional(),
   withdrawn: z.enum(LISTING_WITHDRAWN_REASONS).optional(),

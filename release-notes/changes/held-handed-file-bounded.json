@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "held-handed-file-bounded",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A file a crewmate hands on no longer slows the app when your computer holds it",
+      "body": "When a crewmate's report hands on a file that your computer will not let Infinitary read yet, such as one on a network drive that stopped answering or one macOS is asking you about, the crewmate is told after 4 seconds which file it was and that it can report again once the file can be read. Before, several such files at once could hold up the app's other file reads for over a second, and the report waited with no end. A large file that keeps copying still finishes, however long it takes.",
+      "noPicture": "No view changed: the crewmate reads the refusal in its own conversation.",
+      "noDocsSite": "The docs site does not describe how a crewmate's report hands on files.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

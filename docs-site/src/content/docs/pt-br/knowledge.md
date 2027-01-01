@@ -64,6 +64,8 @@ Ao lado de cada uma, ele diz para quem a diretriz é, como o nome de um projeto 
 Uma diretriz de **Em todo lugar** não tem nome ao lado, já que todos a leem.
 Clique em uma diretriz para lê-la, ou no link que as conta, como **Todas as diretrizes (6)**, para ver todas.
 
+Um cartão que cita uma diretriz mostra o identificador dela, como `d:release-review`, como link: coloque o ponteiro ou o teclado sobre ele para ler a diretriz, ou clique nele para abri-la em **Conhecimento**.
+
 Para mudar ou desativar uma diretriz, diga ao seu imediato, como “pare de me perguntar antes de mesclar em website”.
 O Conhecimento não tem nenhum botão que mude uma diretriz por si só.
 Quando seu imediato descobre que uma diretriz talvez não valha mais, ele pode oferecer desativá-la em um cartão, e você escolhe.

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "remove-embedded-sign-in",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Remove now takes the sign-in cookies a site set inside another site's page",
+      "body": "When a task's browser runs in Google Chrome or Microsoft Edge, Remove on a signed-in site now also clears the cookies that site set while it was shown inside another site's page. Before, Infinitary said the site was signed out, yet a later task that opened that other page could still be signed in inside it. If you removed a site before this update, Remove all clears what stayed.",
+      "noPicture": "No screen changes: Remove looks the same, and the browser keeps none of the site's cookies.",
+      "noDocsSite": "The crew's browser page already says Remove signs a site out on that computer at once; this fix makes it hold for these cookies too.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

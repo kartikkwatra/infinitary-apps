@@ -20,6 +20,7 @@ import releaseIdentity from "../packaging/release-identity.json" with { type: "j
 import {
   buildFolderWatchHelper,
   buildFseventsdRestartHelper,
+  buildGraphicsUseHelper,
 } from "../scripts/build-load-supervisor.ts";
 import { ARCHES, manifestEntry } from "../scripts/ensure-bundled-git.ts";
 import { SIGNING_TEAMS } from "../scripts/release-signing-team.ts";
@@ -859,8 +860,13 @@ describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
     plantAppTailscale(contents);
     buildFseventsdRestartHelper();
     buildFolderWatchHelper();
+    buildGraphicsUseHelper();
     mkdirSync(join(contents, "Resources", "load-bin"));
-    for (const name of ["infinitary-fseventsd-restart", "infinitary-folder-watch"]) {
+    for (const name of [
+      "infinitary-fseventsd-restart",
+      "infinitary-folder-watch",
+      "infinitary-graphics-use",
+    ]) {
       const helper = join(contents, "Resources", "load-bin", name);
       writeFileSync(helper, readFileSync(join(root, "vendor", "load-bin", name)));
       chmodSync(helper, 0o755);
@@ -894,7 +900,7 @@ describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
       const result = verifyApp(fixtureApp());
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
-      expect(result.stdout).toContain("11 Mach-O files, 6 single-arch under mac.x64ArchFiles");
+      expect(result.stdout).toContain("12 Mach-O files, 6 single-arch under mac.x64ArchFiles");
       expect(result.stdout).toMatch(/, git version \d+\.\d+\.\d+\)$/m);
     },
   );
@@ -948,6 +954,17 @@ describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
       "the folder watch program (Contents/Resources/load-bin/infinitary-folder-watch) is missing or not executable",
+    );
+  });
+
+  it.skipIf(!darwin)("fails a bundle without the graphics use program, naming it", () => {
+    // docs/helper/graphics-use.md: without it a run that fills the chip goes unnoticed (INF-17878).
+    const app = fixtureApp();
+    rmSync(join(app, "Contents/Resources/load-bin/infinitary-graphics-use"));
+    const result = verifyApp(app);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "the graphics use program (Contents/Resources/load-bin/infinitary-graphics-use) is missing or not executable",
     );
   });
 
@@ -1611,7 +1628,15 @@ describe("the alpha (roadmap 1.2)", () => {
 
   it.skipIf(homebrew === null)(
     "passes Homebrew's own style cops (the real consumer's read of both casks)",
-    () => {
+    (ctx) => {
+      // nix-homebrew keeps Homebrew's own files, without git, in the read-only nix store; the
+      // folder `brew --repository` names there holds none of them, so nothing can be cloned.
+      // A run of many files shows only a skip count, so the reason is printed as well.
+      if (!existsSync(join(homebrew as string, "Library", "Homebrew"))) {
+        const reason = `${homebrew} holds no Homebrew checkout to clone, as under nix-homebrew`;
+        console.warn(`Skipped Homebrew's style cops: ${reason}`);
+        ctx.skip(reason);
+      }
       const work = realpathSync(scratchDir("infinitary-cask-"));
       // Homebrew reads a file as a cask by its place under Casks/, as in the tap.
       const dir = join(work, "Casks");

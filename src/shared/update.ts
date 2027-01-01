@@ -28,6 +28,13 @@ export const updateWorkSchema = z.object({
    * Absent from an older core, and from a save with no limit.
    */
   until: z.number().optional(),
+  /**
+   * Saving: the update waits until the words written or dictated in a window
+   * on the computer it updates are sent or cleared, with no crew's work held
+   * (docs/alpha.md, "Words not yet sent"). Absent otherwise, and from a core
+   * before `update-waits-for-words.md`.
+   */
+  words: z.literal(true).optional(),
 });
 export type UpdateWork = z.infer<typeof updateWorkSchema>;
 
@@ -71,6 +78,13 @@ export const updateStatusSchema = z.object({
    * from the app could not finish. Empty when there is none.
    */
   upgradeCommand: z.string(),
+  /**
+   * A Nix configuration, the system's or Home Manager's, installs this copy
+   * (`nix-configuration-copy.md`): the offered version comes from replacing
+   * the recipe there and rebuilding, so there is no command to run here.
+   * Absent for every other copy, and from an older core.
+   */
+  nixConfiguration: z.literal(true).optional(),
   /**
    * Present when the app installs the offered version itself (a deb, an rpm
    * or an AppImage on Linux; docs/alpha.md "Updates on Linux").

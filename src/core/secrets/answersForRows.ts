@@ -12,6 +12,7 @@ import {
   offersLasting,
   type SecretAsk,
   secretStillWaiting,
+  secretStoreClosed,
 } from "./approvalCard";
 import { allowingKeys } from "./keptDecisions";
 import { inPressTurn } from "./pressTurns";
@@ -21,12 +22,13 @@ import { SECRET_REQUEST_LIFETIME_MS, type SecretRequests } from "./requests";
 type RowAnswers = readonly { name: string; values: readonly string[] }[] | undefined;
 /** The listed rows a click allows and refuses. */
 type Picked = { ticked: string[]; unticked: string[] };
+type RowsAllow = "once" | "task" | "project" | "always";
 
 /**
  * The answers of a Secrets card listing several uses (docs/secrets.md, "Uses
  * that wait together"; INF-10968's plan, part 1). A click answers exactly the
  * rows this offer listed (`rows`), read off the click's boxes: Only this time,
- * Allow for each task and Always allow ask the system once for every ticked
+ * Allow for each task, For each project and Always allow ask the system once for every ticked
  * row still waiting, each row getting its own proof bound to its own digest,
  * and refuse every row read unticked; Not now refuses every listed row. A
  * click whose reading of a row is no answer the box offers runs nothing.
@@ -38,6 +40,8 @@ type Picked = { ticked: string[]; unticked: string[] };
 export function answersForRows(context: {
   owner: { protected: ProtectedSecrets; requests: SecretRequests };
   rows: readonly string[];
+  /** The computer whose store keeps the secrets. */
+  home: string;
   ask: (request: string) => SecretAsk & { operation: string; operations?: readonly string[] };
   now: () => number;
   /** Says a line in the status line; null clears it. */
@@ -45,7 +49,7 @@ export function answersForRows(context: {
   settle: (message?: string) => Promise<void>;
   /** Draws the card again with only Not now and `message`, while an allow is being answered. */
   pressing: (message: string) => Promise<void>;
-  offers: { where: CardAllowsWhere; forTask: boolean; always: boolean };
+  offers: { where: CardAllowsWhere; forTask: boolean; forProject: boolean; always: boolean };
 }): {
   label: string;
   run: (proof?: unknown, answers?: RowAnswers) => Promise<void>;
@@ -91,9 +95,9 @@ export function answersForRows(context: {
       else await settle();
     } else await settle();
   };
-  const answer = async (kind: "once" | "task" | "always", picked: Picked) => {
+  const answer = async (kind: RowsAllow, picked: Picked) => {
     if ((await owner.protected.status()) !== "available") {
-      await say(words.locked);
+      await say(secretStoreClosed(owner.protected, context.home));
       return;
     }
     // Each ticked row still waits and binds what its row showed; one that
@@ -126,14 +130,16 @@ export function answersForRows(context: {
     const count = ticked.length;
     const proofs = await owner.protected.confirmUses(
       ticked,
-      kind === "task" ? "task" : "once",
+      kind === "always" ? "once" : kind,
       {
         reason:
           kind === "always"
             ? SECRET_ROWS_WORDS.confirmAlways(count)
             : kind === "task"
               ? SECRET_ROWS_WORDS.confirmTask(count)
-              : SECRET_ROWS_WORDS.confirmOnce(count),
+              : kind === "project"
+                ? SECRET_ROWS_WORDS.confirmProject(count)
+                : SECRET_ROWS_WORDS.confirmOnce(count),
         asked: () => ticked.some(({ request }) => owner.requests.pending(request) !== undefined),
       },
       proposal
@@ -167,39 +173,39 @@ export function answersForRows(context: {
   };
   // Only an allow this computer confirms shows a prompt here.
   const prompts = context.offers.where === "here";
-  const allow =
-    (kind: "once" | "task" | "always") => async (_proof?: unknown, answers?: RowAnswers) => {
-      // `CardActions` refuses such a click before it reaches here; this keeps
-      // any other caller from reading an unknown answer as a tick.
-      const picked = read(answers);
-      if (!picked) {
-        await context.settle();
-        return;
+  const allow = (kind: RowsAllow) => async (_proof?: unknown, answers?: RowAnswers) => {
+    // `CardActions` refuses such a click before it reaches here; this keeps
+    // any other caller from reading an unknown answer as a tick.
+    const picked = read(answers);
+    if (!picked) {
+      await context.settle();
+      return;
+    }
+    press = { said: false, settled: false };
+    try {
+      if (prompts) {
+        context.say(m.secretsApprovalPromptOpen());
+        await context.pressing(m.secretsApprovalPromptOpen());
       }
-      press = { said: false, settled: false };
-      try {
-        if (prompts) {
-          context.say(m.secretsApprovalPromptOpen());
-          await context.pressing(m.secretsApprovalPromptOpen());
-        }
-        await inPressTurn(owner.protected, () => answer(kind, picked));
-      } finally {
-        const { said, settled } = press;
-        press = undefined;
-        if (prompts && !said) context.say(null);
-        // An allow that ended without drawing the card again leaves the card it pressed on with only Not now.
-        if (prompts && !settled) await context.settle();
-      }
-    };
+      await inPressTurn(owner.protected, () => answer(kind, picked));
+    } finally {
+      const { said, settled } = press;
+      press = undefined;
+      if (prompts && !said) context.say(null);
+      // An allow that ended without drawing the card again leaves the card it pressed on with only Not now.
+      if (prompts && !settled) await context.settle();
+    }
+  };
   const deny = async () => {
     for (const request of rows)
       if (owner.requests.status(request)?.state === "waiting") await owner.requests.deny(request);
     await context.settle();
   };
-  const { where, forTask, always } = context.offers;
+  const { where, forTask, forProject, always } = context.offers;
   const lasting = offersLasting(where);
   // The footer draws the default last, so this reads Not now, Always allow,
-  // Allow for each task, then Only this time, as a one-use card does.
+  // For each project, Allow for each task, then Only this time, as a one-use
+  // card does.
   return [
     ...(where === "nowhere"
       ? []
@@ -207,6 +213,15 @@ export function answersForRows(context: {
     { label: SECRETS_WORDS.deny, run: deny, kind: "deny" },
     ...(lasting && always
       ? [{ label: SECRETS_WORDS.always, run: allow("always"), kind: "allow-always" as const }]
+      : []),
+    ...(lasting && forProject
+      ? [
+          {
+            label: SECRETS_WORDS.eachProject,
+            run: allow("project"),
+            kind: "allow-project" as const,
+          },
+        ]
       : []),
     ...(where !== "nowhere" && forTask
       ? [{ label: SECRETS_WORDS.eachTask, run: allow("task"), kind: "allow-task" as const }]

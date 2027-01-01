@@ -154,6 +154,16 @@ describe("Usage's unpriced models", () => {
     expect(tokens).not.toContain("tokens recorded");
     expect(tokens).toContain("428.20M");
   });
+
+  // The ask: the code font is for figures, and words use the reading font.
+  it("sets a figure in the code font and Not available in the reading font", () => {
+    const value = (unit: "usd" | "tokens") =>
+      renderToStaticMarkup(
+        <ModelList summary={geminiOnly()} unit={unit} open={null} onModel={() => {}} />,
+      );
+    expect(value("usd")).toContain("<span>Not available</span>");
+    expect(value("tokens")).toContain('<span class="fm-usage-mono">428.20M</span>');
+  });
 });
 
 describe("Usage's cost per task", () => {
@@ -179,7 +189,7 @@ describe("Usage's cost per task", () => {
 
   it("breaks the line and its band where a week has too few finished tasks", () => {
     // Six tasks a day for the first ten days and the last five, none between.
-    const days = [...Array(10).keys()].map((day) => 29 - day).concat([4, 3, 2, 1, 0]);
+    const days = [...new Array(10).keys()].map((day) => 29 - day).concat([4, 3, 2, 1, 0]);
     const markup = renderCost(costs(days.flatMap((day) => [day, day, day, day, day, day])));
     expect(markup.match(/data-usage-cost-line="/g)?.length).toBe(2);
     expect(markup.match(/data-usage-cost-band="/g)?.length).toBe(2);

@@ -8,7 +8,7 @@ import {
   SENTENCE,
   STATUS,
 } from "../scripts/contributor-agreement.mjs";
-import { loadYamlFile } from "./helpers/releaseWorkflows";
+import { firstTry, loadYamlFile } from "./helpers/releaseWorkflows";
 
 // INF-5262 builds INF-5254's approved plan (the captain's pick: "Our own
 // check: the record stays in your project"): an outside contributor accepts
@@ -453,7 +453,7 @@ describe("contributor-agreement.yml", () => {
   it("runs from the project's default branch, never from the pull request's files", () => {
     expect(Object.keys(workflow.on).toSorted()).toEqual(["issue_comment", "pull_request_target"]);
     const steps = Object.values(workflow.jobs).flatMap((job) => job.steps);
-    const checkouts = steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+    const checkouts = firstTry(steps).filter((step) => step.uses?.startsWith("actions/checkout@"));
     expect(checkouts).toHaveLength(1);
     for (const step of checkouts) {
       // No ref or repository: the event's own commit, which for both events
@@ -470,7 +470,7 @@ describe("contributor-agreement.yml", () => {
         "scripts/intake-labels.mjs",
       ]);
     }
-    expect(steps.filter((step) => step.run)).toEqual([]);
+    expect(firstTry(steps).filter((step) => step.run)).toEqual([]);
   });
 
   it("holds only the writes it needs, and no secret", () => {

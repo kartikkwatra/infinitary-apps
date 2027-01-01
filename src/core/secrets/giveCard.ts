@@ -15,9 +15,11 @@ import {
   type CardAllowsWhere,
   SECRET_REQUEST_STYLE,
   type SecretIdentities,
+  secretCardNotice,
   secretCheckedLine,
 } from "./approvalCard";
 import type { GiveFacts } from "./brokers";
+import { commandDrawn } from "./commandText";
 
 type Use = SecretsView["uses"][number];
 
@@ -96,7 +98,9 @@ export function secretGiveBody(
         ? text(value)
         : as === "strong"
           ? `<b>${text(value)}</b>`
-          : `<code${as === "command" ? ' class="secret-request-cmd"' : ""}>${text(value)}</code>`;
+          : as === "command"
+            ? commandDrawn(value, `command/${use.request}`)
+            : `<code>${text(value)}</code>`;
     const note = added ? ` <span class="secret-request-as">${text(words.added)}</span>` : "";
     return `${values.map(one).join("<br>")}${note}`;
   };
@@ -112,7 +116,7 @@ export function secretGiveBody(
   // i18n-exempt: only markup; its words come from the catalog
   return `${SECRET_REQUEST_STYLE}
   <div class="secret-request">
-    ${notice ? `<p role="status">${text(notice)}</p>` : ""}
+    ${secretCardNotice(notice)}
     <dl aria-label="${text(card.listRequest)}">
       ${row(card.secret, `<ul aria-label="${text(card.listSecrets)}">${secrets}</ul>`)}
       ${giveRows(give)

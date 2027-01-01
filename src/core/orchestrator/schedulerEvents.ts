@@ -17,6 +17,12 @@ export type ListenedEvent = {
   name: string;
   event: string;
   label: string;
+  /**
+   * The kind of integration that tells it (`google`, `mcp`, `discord`), or
+   * the app's own source for its events (`tasks`): with `event`, what a
+   * person's words for it are found by (`automationEventWhen`).
+   */
+  kind: string;
   /** How often to look, in ticks. */
   every: number;
   /** The turned-on rules on this event that look share `every`: n of them each look every `every` times n ticks. */

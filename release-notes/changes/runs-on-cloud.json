@@ -1,0 +1,26 @@
+{
+  "entries": [
+    {
+      "id": "runs-on-cloud",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Choose a cloud sandbox in Runs on, for a project or one task",
+      "body": "Cloud sandbox is now one of the places Runs on offers, beside your computers. Choose it for a project in Settings, tell your first mate to run one task there, or pick it under Computer when you approve a plan. Before a project's code first goes to a provider, a card asks you, and says what the monthly limit is and about how many tasks that covers. A task you send there waits when the provider cannot take it, says why, and never runs on a computer instead. Its details show the provider and what it has cost so far.",
+      "picture": {
+        "dark": "runs-on-cloud-dark.webp",
+        "light": "runs-on-cloud-light.webp",
+        "alt": "A card asking whether the meterlab project's code may go to E2B, naming the task that would run there, the $10 monthly limit and about how many tasks that is, with Allow and Run on a computer"
+      },
+      "docsSite": [
+        "glossary",
+        "integrations",
+        "projects",
+        "what-leaves-your-computer",
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

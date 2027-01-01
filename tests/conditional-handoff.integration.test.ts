@@ -26,6 +26,7 @@ it.each(["choice", "report"] as const)(
           blocked_by: ["REPAIR"],
           needs_merge: ["REPAIR"],
           origin: stage === "choice" ? "card-fm-compatibility" : "REPAIR",
+          kind: "fix",
         });
       const created = host.tasks.list().filter((t) => !before.has(t.id));
       expect(created, answer.text).toHaveLength(1);

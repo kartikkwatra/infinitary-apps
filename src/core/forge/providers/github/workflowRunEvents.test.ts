@@ -185,7 +185,7 @@ afterEach(async () => {
 });
 
 /**
- * The project's address before it moved, and the repository's number,
+ * The project's address before it moved, and the repository id,
  * which GitHub's redirect from the old address names.
  */
 const OLD_REPO = "infinitary-labs/firstmate-3000";
@@ -194,7 +194,7 @@ const REPO_NUMBER = 1061840823;
 async function setup() {
   /**
    * What GitHub holds now, newest first as it lists runs. `moved` answers
-   * the old address with GitHub's redirect to the repository by its number;
+   * the old address with GitHub's redirect to the repository by its id;
    * `gone` answers every read of the repository's runs with GitHub's 404;
    * `limited` answers every read of a repository with GitHub's recorded
    * refusal for its secondary rate limit; `used` counts the hour's 5,000

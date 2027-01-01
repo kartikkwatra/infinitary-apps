@@ -9,6 +9,7 @@ import {
   SECRETS_WORDS,
   secretsNamed,
 } from "../../src/shared/secrets";
+import { pressAllow } from "./allowMenu";
 import type { LaunchedApp } from "./launch";
 import { joinByLink } from "./replacedPage";
 import { crewUse, launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
@@ -91,13 +92,7 @@ for (const fromHome of [false, true])
         );
         expect(keep.state).toBe("waiting");
         const title = SECRET_APPROVAL_CARD_WORDS.title(secretsNamed([label]), null);
-        await pressKey(
-          shownCard(pro.page, title).getByRole("button", {
-            name: SECRETS_WORDS.always,
-            exact: true,
-          }),
-          "Enter",
-        );
+        await pressAllow(shownCard(pro.page, title), "always");
         await expect
           .poll(async () =>
             ((await homeView()).alwaysAllowed ?? []).includes(

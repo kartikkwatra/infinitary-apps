@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "automation-event-rules-in-your-language",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Automations that wait for an event read in your language",
+      "body": "In Settings → Automation on your computer and your phones, a rule that runs when something happens, such as When a message arrives in Google, now says so in the language you chose for the app. An event from a panel or another source the app has no words for keeps its own English name inside the sentence. Your first mate still reads the rule in English.",
+      "picture": {
+        "dark": "automation-event-rules-in-your-language-dark.webp",
+        "light": "automation-event-rules-in-your-language-light.webp",
+        "alt": "Settings → Automation in German: a rule reads Wenn in Tasks eine Aufgabe geschlossen wird"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

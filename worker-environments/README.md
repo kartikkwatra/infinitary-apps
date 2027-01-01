@@ -99,7 +99,7 @@ When its input ends, a driver finishes the requests it has begun and exits, and 
 
 | Method | Takes | Returns |
 | --- | --- | --- |
-| `initialize` | The caller's protocol version | The driver's name, version, platforms, isolation and capabilities |
+| `initialize` | The caller's protocol version | The driver's name, version, provider, platforms, isolation and capabilities |
 | `environment/create` | The caller's id and a spec | The environment |
 | `environment/get` | An id | The environment |
 | `environment/list` | An owner | That owner's environments |
@@ -107,7 +107,11 @@ When its input ends, a driver finishes the requests it has begun and exits, and 
 
 `initialize` comes first on each connection.
 Each optional method a driver answers is named in its capabilities: `environment/stop`, `environment/start`, `environment/pause`, `environment/resume`, `environment/snapshot`, `environment/fork`, `lease/renew`, `file/read`, `file/write`, `port/open`, `network/set` and `template/prepare`.
-This draft has schemas for the five required methods and for `lease/renew`.
+This draft has schemas for the five required methods, and for `environment/start`, `environment/pause`, `environment/resume` and `lease/renew`.
+`environment/start` takes an id and its owner, starts a `stopped` environment again with every file it held and a new lease, and returns the environment.
+`environment/pause` takes the same, stops every process of a `ready` environment where it is and keeps its memory, and returns the environment as `paused`.
+`environment/resume` makes it `ready` again, with the same processes, files and variables and a clock that tells the right time.
+Repeating either succeeds, and a command sent to a paused environment fails as the provider's.
 
 An answer to `initialize`:
 
@@ -115,6 +119,7 @@ An answer to `initialize`:
 {
   "protocolVersion": "0.1",
   "driver": { "name": "docker", "version": "0.1.0" },
+  "provider": null,
   "platforms": [{ "os": "linux", "arch": "amd64" }],
   "isolation": "container",
   "capabilities": {
@@ -127,10 +132,14 @@ An answer to `initialize`:
     "paid": false,
     "setup": true,
     "disk": false,
-    "methods": ["lease/renew"]
+    "methods": ["environment/start", "lease/renew"]
   }
 }
 ```
+
+`provider` says whose machines the environments run on, by the name a person knows, such as `E2B`.
+It is `null` when they run on the computer the driver runs on.
+What a command receives in an environment with a provider reaches that provider's machine, so an orchestrator should name the provider when it asks for consent, and a driver must never answer `null` for one.
 
 An answer to `environment/create`:
 
@@ -195,7 +204,8 @@ The process's input, output, error stream and exit code are the command's own.
 - Ending the exec process with TERM, INT or HUP ends the command and the processes it started.
   An exec process that is killed outright cannot do that, and may leave the command running until the environment ends.
 - `--env NAME` passes one variable, any number of times.
-  The driver reads the value from its own environment.
+  The driver reads the value from its own environment and hands it on unchanged.
+  It refuses a name it cannot hand on, such as one its own programs read or a shell sets for itself, with a `spec` failure on `env.NAME`.
   The value must not appear in any process's arguments or in what the provider stores.
 - `--failure-file PATH` tells the driver's failures from the command's.
   When the command never ran or its environment went away, the driver writes a failure there and exits with 125.
@@ -267,6 +277,25 @@ A worker started with a journal folder appends every outgoing message to `outbox
 
 After a dropped stream or a restart, the orchestrator attaches again from the last number it saw.
 It must see every later message once and in order.
+A message counts once its line is whole, so one still being written waits.
+The helper ends with 65 when the outbox holds fewer messages than were seen, as when a new environment took the old one's place.
+The orchestrator then starts a session anew, since no later attach can fill the gap.
+A message sent to a stream that then drops may not have arrived, so a sender that needs an answer waits for it and sends again.
+
+The worker must run in a session of its own, so that the end of the exec that started it does not end it.
+[`lib/journal.ts`](lib/journal.ts) starts a worker that way with `setsid`, attaches, and follows a journal across drops.
+
+## Files and work over exec
+
+An orchestrator needs nothing beyond the exec face to work with a workspace whose mode is `inside`:
+
+- Git moves commits both ways with the driver as its transport, as [`lib/git.ts`](lib/git.ts) writes the address.
+  The orchestrator runs both the push in and the fetch out, so the inside starts neither.
+- [`lib/files.ts`](lib/files.ts) reads, writes and lists files with a POSIX shell inside.
+  Bytes must read back as they were written, and a write whose bytes arrived only in part must leave the old file as it was.
+  Once every byte is inside, a dropped stream no longer stops the write; a kill or a full disk in its last copy can still cut the file short.
+
+`file/read` and `file/write` are for a provider whose own interface does this faster.
 
 ## Carried services
 
@@ -287,6 +316,8 @@ Each line is one frame, in both directions:
 ```
 
 The relay opens a connection, each side sends any number of data frames, and each side sends one end.
+A machine that was paused, or whose stream was cut, can still run the relay from before.
+So a relay that starts ends the one that holds its port, and the orchestrator counts a service as ready once a connection from inside reaches it.
 [`helpers/relay.sh`](helpers/relay.sh) is a relay for images with BusyBox.
 [`helpers/relay.pl`](helpers/relay.pl) is the same relay for images with Perl.
 [`helpers/dial.sh`](helpers/dial.sh) goes the other way: it joins its own streams to one port on loopback inside, for a server that a command started.
@@ -323,7 +354,9 @@ node kit/run.ts -- node "$PWD/drivers/container/main.ts" --runtime docker
 ```
 
 The driver's command follows `--`.
-The kit needs git here and an image with a shell, git and BusyBox inside, and `--image` names another than its own.
+The kit needs git here, and inside an image with a shell, git and either BusyBox or Perl; `--image` names another than its own.
+For a driver of virtual machines, `--vm-image` names the machine's image and `--os macos` says it is a macOS guest.
+`--beside-vm-image` and `--open-network` are for a computer with room for one such guest, and for a guest that starts slowly without a network; `kit/run.ts` says what each changes.
 It prints a report, `--report PATH` writes it to a file, and it exits with 1 when a check failed.
 
 | Level | What it holds |
@@ -346,13 +379,15 @@ The numbered checks:
 10. Reach one of the orchestrator's services from inside.
 11. Find the environment by owner, then destroy it.
 
-The named checks hold the six rules and the exec face's promises.
+The named checks hold the six rules, the exec face's promises, files over exec, the start of a stopped environment, and pause then resume.
 An optional capability is checked whenever a driver claims it, and reported as not claimed otherwise.
 
-## The driver in this folder
+## The drivers in this folder
+
+### Containers
 
 [`drivers/container`](drivers/container/main.ts) drives the `docker`, `podman` and Apple `container` command lines.
-It needs Node 24 and no package.
+Both drivers need Node 24 and no package.
 
 | | Docker and Podman | Apple container |
 | --- | --- | --- |
@@ -372,6 +407,51 @@ It keeps one small folder for each id it has seen, under `WORKENV_DRIVER_STATE` 
 That record is how a retired id stays retired, so every process that drives one runtime must share it.
 
 It refuses to pass a variable whose name the runtime's own program reads, such as `PATH`, `HOME` or `DOCKER_HOST`.
+
+### Cloud providers
+
+[`drivers/cloud`](drivers/cloud/main.ts) drives [E2B](https://e2b.dev), [boat.dev](https://boat.dev) and [Agent37](https://agent37.com), and says that every environment there is paid.
+`--provider` names one, and its key is read from a variable.
+
+| | E2B | boat.dev | Agent37 |
+| --- | --- | --- | --- |
+| Key | `E2B_API_KEY` | `BOAT_API_KEY` | `AGENT37_API_KEY` |
+| Isolation | `vm` | `vm` | `container` |
+| Exec face over | its process stream | SSH | SSH over a WebSocket |
+| Who ends a lease | the provider | the provider | a program inside, and then the provider's sleep |
+
+A stopped environment keeps its files and starts again.
+The network is `open`, the workspace is `inside`, and a size is met by the smallest the provider sells that holds it.
+An environment starts from a `template` the provider has, and the driver installs nothing.
+A port inside has no address that answers without a token or the account's key, unless somebody inside opens it at boat.dev.
+E2B sets a size by the template, so the driver builds one there from the template asked for, once for each size, and it stays in the account.
+
+The key goes to the provider alone.
+It is in no program the driver starts, in nothing inside and in no error.
+A command and its variables travel on the stream's input, so neither is on a command line or in what a provider keeps of the commands it started.
+For SSH the driver makes a key of its own, reads none of the person's settings or keys, and checks each machine's host key.
+
+`WORKENV_CLOUD_ADDRESS` names one address that answers in the provider's place, for a run without an account.
+
+### Tart's virtual machines
+
+[`drivers/tart`](drivers/tart/main.ts) drives the `tart` command line on a Mac with Apple silicon, for Linux and macOS guests.
+It needs Node 24 and no package, and an image with Tart's guest agent, as Cirrus Labs' have.
+
+| | Tart 2.42 and later | Before 2.42 |
+| --- | --- | --- |
+| Isolation | `vm` | `vm` |
+| Workspace | `inside` | `inside` |
+| Network | `none`, `open` | `open` |
+| Optional methods | start, pause, resume | start |
+| Refused | a lease, `folders`, `diskMiB`, a list of hosts, every base but `vmImage`, another architecture | the same |
+
+A guest that names no size gets 2 processors and 4096 MiB for Linux, and 4 processors and 8192 MiB for macOS.
+A macOS guest needs at least 4 processors and 4096 MiB.
+Commands run as the image's own user.
+Tart has no labels, so the machine's name holds a digest of its owner, and the driver's folder for the id holds the rest.
+macOS runs at most two macOS guests at a time on one Mac, and a create past that fails as the provider's.
+The driver never changes, stops or deletes a machine or an image it did not make.
 
 ## Security considerations
 

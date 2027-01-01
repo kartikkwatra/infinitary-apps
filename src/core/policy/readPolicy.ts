@@ -37,7 +37,7 @@ import {
 } from "@shared/managedPolicy";
 import { z } from "zod";
 import { hostEnv } from "../hostEnv";
-import { hostPlatform } from "../platform";
+import { hostPlatform, WINDOWS_PROGRAM_DATA } from "../platform";
 import { windowsPowerShellEnv } from "../storage/ownerOnly";
 
 /**
@@ -78,9 +78,6 @@ export type PolicyPlaces = {
   /** The Windows policy key, under `SOFTWARE\Policies`, and the hives it is read in. */
   registry?: { key: string; hives: readonly PolicyHive[] };
 };
-
-/** Windows' own shared app data folder, where it is installed in the usual place. */
-const WINDOWS_PROGRAM_DATA = "C:\\ProgramData";
 
 /**
  * This account's name, for its own profile folder on a Mac; unknown where
@@ -530,11 +527,23 @@ function jsonText(text: string): unknown {
 }
 
 /**
+ * A hook's `shell` as text. One that is not text is kept as its JSON, which
+ * is never `bash`, so the hook stops its calls; refusing it would make the
+ * source unreadable, which adds no hook at all. A longer one is cut for the
+ * same reason, and what is left is still not `bash`.
+ */
+function shellText(shell: unknown): string | undefined {
+  if (shell === undefined) return undefined;
+  const text = typeof shell === "string" ? shell : JSON.stringify(shell);
+  return text.slice(0, POLICY_HOOK_EVENT_MAX);
+}
+
+/**
  * An organization's hooks in Claude Code's shape, or null when the value is
  * not that shape within the caps: no hook is cut out, since that would
  * loosen what the source holds, so its source is unreadable. A hook's own
- * keys beyond its type, command, time limit and arguments say nothing
- * about what runs, so they are left out.
+ * keys beyond its type, command, time limit, arguments, shell and `if` say
+ * nothing about what runs, so they are left out.
  */
 export function policyHooksOf(value: unknown): PolicyHooks | null {
   const object = (item: unknown): item is Record<string, unknown> =>
@@ -564,6 +573,7 @@ export function policyHooksOf(value: unknown): PolicyHooks | null {
           command: hook.command,
           timeout: hook.timeout,
           args: hook.args,
+          shell: shellText(hook.shell),
           if: hook.if,
         });
         if (!parsed.success) return null;

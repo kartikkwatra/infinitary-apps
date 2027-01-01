@@ -23,6 +23,14 @@
     "ipad": 180114,
     "iphone": 207058
   },
+  "settings-community": {
+    "ipad": 205726,
+    "iphone": 200505
+  },
+  "settings-items": {
+    "ipad": 241907,
+    "iphone": 227125
+  },
   "panels": {
     "ipad": 172611,
     "iphone": 168230
@@ -59,7 +67,10 @@
     "iphone": 54295
   },
   "cards-merge": {
-    "iphone": 181119
+    "iphone": 263088
+  },
+  "cards-stack": {
+    "iphone": 224987
   },
   "cards-form": {
     "iphone": 219196
@@ -95,13 +106,23 @@
     "iphone": 99900
   },
   "cards-drafts": {
-    "iphone": 84495
+    "ipad": 119444,
+    "iphone": 129193
   },
   "cards-run": {
     "iphone": 80941
   },
+  "cards-end": {
+    "iphone": 240000
+  },
+  "cards-new-version": {
+    "iphone": 72000
+  },
   "cards-copy": {
     "iphone": 60000
+  },
+  "cards-capture": {
+    "iphone": 180000
   },
   "sent-rows": {
     "iphone": 240000
@@ -141,6 +162,10 @@
   },
   "take-over": {
     "iphone": 135745
+  },
+  "browser": {
+    "iphone": 224856,
+    "ipad": 123846
   },
   "move-reach": {
     "ipad": 96543
@@ -224,5 +249,9 @@
   "big-home": {
     "ipad": 195081,
     "iphone": 195252
+  },
+  "panels-folded": {
+    "ipad": 158269,
+    "iphone": 235231
   }
 }

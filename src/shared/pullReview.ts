@@ -29,6 +29,16 @@ export const pullReviewerSchema = z.strictObject({
 });
 export type PullReviewer = z.infer<typeof pullReviewerSchema>;
 
+/**
+ * Who approved a pull request, whose newest review asks for changes, and who
+ * was asked and has not approved, as the host lists them.
+ */
+export type PullApprovals = {
+  by: PullReviewer[];
+  changesBy: PullReviewer[];
+  asked?: PullReviewer[];
+};
+
 /** The review fact a forge reads with a pull request. */
 export const pullReviewSchema = z.strictObject({
   state: z.enum(PULL_REVIEW_STATES),
@@ -57,6 +67,13 @@ export const pullReviewSchema = z.strictObject({
    * approvers), not people marking it ready would request a review from.
    */
   asksEligible: z.literal(true).optional(),
+  /**
+   * The project's own rule holds it, its host's does not: the crew's review
+   * draft in a project whose merges need a review waits for an approval the
+   * app reads itself, whatever the host requires (docs/forge.md, "A project
+   * whose merges need a review").
+   */
+  projectRule: z.literal(true).optional(),
 });
 export type PullReview = z.infer<typeof pullReviewSchema>;
 

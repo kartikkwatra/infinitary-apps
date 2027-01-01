@@ -7,6 +7,22 @@ use Socket;
 
 my ($service, $port) = @ARGV;
 my $most = 16 * 1024 * 1024;
+
+# One relay a port. A machine that was paused, or whose stream was cut, can
+# still run the relay from before, which holds the port and is read by nobody.
+# The lock is what tells a relay that runs from a number another process has now.
+open(my $mark, '+>>', ($ENV{TMPDIR} || '/tmp') . "/.workenv-relay-$port") or die "mark: $!\n";
+my $turns = 0;
+until (flock($mark, 2 | 4)) {
+  die "another relay keeps port $port\n" if ++$turns > 100;
+  seek($mark, 0, 0);
+  my ($before) = (readline($mark) || '') =~ /^(\d+)$/;
+  kill('TERM', $before) if $before;
+  select(undef, undef, undef, 0.1);
+}
+truncate($mark, 0);
+syswrite($mark, "$$\n");
+
 socket(my $listener, PF_INET, SOCK_STREAM, 0) or die "socket: $!\n";
 setsockopt($listener, SOL_SOCKET, SO_REUSEADDR, 1);
 bind($listener, sockaddr_in($port, INADDR_LOOPBACK)) or die "bind: $!\n";

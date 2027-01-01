@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "web-page-opening-screen",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "The web page says how it is loading",
+      "body": "Opening Infinitary in a browser you paired no longer starts on a black page. It says which computer it is reaching, then that it is loading your cards, and on a slow connection how much of Infinitary has loaded, as a percentage. If your computer does not answer, your phone is offline or a part does not arrive, it says so and offers Try again.",
+      "picture": {
+        "dark": "web-page-opening-screen-dark.webp",
+        "light": "web-page-opening-screen-light.webp",
+        "alt": "The web page while it opens: the first mate over the line Loading Infinitary, with the percentage that arrived and a bar."
+      },
+      "noDocsSite": "The page on controlling from a web browser says how to pair and use one, and nothing about how it loads; the screen itself says what to do.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

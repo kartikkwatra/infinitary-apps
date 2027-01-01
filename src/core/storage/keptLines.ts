@@ -41,6 +41,10 @@ export const KEPT_KEYS = {
     "tempRemoved",
     "tempKept",
     "tempPending",
+    // What of a task's folder stays because something is mounted in it, said
+    // once for each reason (`noteMounts`).
+    "leftoverMounts",
+    "cacheMounts",
     // A closed task's other files, which another computer reports again after
     // the home restarts (`ClosedTaskFiles`).
     "keptFiles",
@@ -71,6 +75,9 @@ export const KEPT_KEYS = {
     // A merge approval, one line for each: when its merge began to wait
     // (`mergeSpans`).
     "mergeAuthorization",
+    // A workspace commit a turn made, one line for each (`commitLiveTurn`):
+    // whose card offers a new version of what it changed (`NewVersionOffers`).
+    "commit",
     // Every field edit: the policies a crewmate was not told of yet, and who
     // set the internal step mark (`updateTaskFields`).
     "changes",

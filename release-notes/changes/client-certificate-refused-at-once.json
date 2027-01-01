@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "client-certificate-refused-at-once",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A site that asks for a client certificate gets a clear refusal",
+      "body": "When a task's browser opens a site that asks for a client certificate, which it never offers, your crewmate is now told so within a few seconds and can use or stop the browser right away. A crewmate can also stop its browser while a page is still opening, instead of waiting for the page.",
+      "noPicture": "No screen changes: this changes what a task's browser answers its crewmate.",
+      "noDocsSite": "No page covers client certificates or a crewmate's own stop.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

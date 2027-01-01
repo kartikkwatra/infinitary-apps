@@ -104,7 +104,12 @@ export function resetDeps(services: CoreServices): ResetPrepareDeps {
         actor: "captain",
       }),
     leftoversSettled: (id) => services.leftovers.settled(id),
-    worktreesSettled: () => services.workspace.poolSettled(),
+    // Each closed task's copy is saved before it reaches the pool, that of
+    // one closed just before the reset included.
+    worktreesSettled: async () => {
+      await services.supervisor.settling.closing.workspacesRetired();
+      await services.workspace.poolSettled();
+    },
     keptJobs: () => services.keptRunning.list().jobs,
     removeKeptJob: (id) => services.keptRunning.remove(id),
     // Projects the app cloned live in its folder and go with it; one it

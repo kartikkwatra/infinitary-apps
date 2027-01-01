@@ -7,7 +7,7 @@ Repo rule: an affected phone request runs the parts near its change, and every o
 - every part an edited file reaches that fewer than 50 parts own (`SHARED_FILE_OWNERS` in `scripts/phone-part-owners.ts`),
   on the iPhone,
   and on the iPad and the Duo its row names when the change edits the phone app's screens;
-- for a file 50 or more parts own, one iPhone pass of the core set, `PHONE_CORE_PARTS` in `scripts/phone-test-plan.ts`, about 28 recorded minutes.
+- for a file 50 or more parts own, one iPhone pass of the core set, `PHONE_CORE_PARTS` in `scripts/phone-test-plan.ts`, about 35 recorded minutes.
 
 The summary and `phone-placement` (`waiting`) name the parts a request leaves for the full run.
 A generated file read by its changed entries counts the parts those entries reach, not its owners.

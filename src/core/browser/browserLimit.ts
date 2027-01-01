@@ -15,7 +15,7 @@ export type ComputerSize = {
   processors: number;
 };
 
-const GIB = 1024 ** 3;
+export const GIB = 1024 ** 3;
 /**
  * Memory set aside per browser, together with the crewmate driving it: it
  * keeps four browsers on the common 16 GB computer, and a browser on

@@ -29,6 +29,8 @@ test("the Share panel lists a value found by its name, and its switch asks for a
   bridge.answer("inf:card-links:preview", (cardId, _choices, look) =>
     built(cardId, null, { ...look, style: "" }),
   );
+  // This home has no share service to ask, so it offers no preview for posts.
+  bridge.answer("inf:card-links:post", { offered: false });
   await openSize();
   await openWindow(bridge);
   await expect.element(page.getByRole("region", { name: TITLE, exact: true })).toBeVisible();

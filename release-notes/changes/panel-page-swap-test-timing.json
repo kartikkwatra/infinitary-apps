@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "panel-page-swap-test-timing",
+      "reason": "The browser test of a panel page's swap answers every question the frame watchdog asks from the page's mount on, so a slow runner no longer fails it. No shipped behavior changed."
+    }
+  ]
+}

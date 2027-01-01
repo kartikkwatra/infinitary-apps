@@ -2,7 +2,7 @@ import { checkMissingLogin } from "../accounts/loginMissing";
 import type { AntigravityHome } from "../antigravity/antigravityHome";
 import type { ResolveClaudeSettings } from "../claude/claudeAccess";
 import { claudeReportingDeps } from "../claude/claudeCostPolicy";
-import { claudePersonSetupDeps } from "../claude/claudeNetwork";
+import { claudePersonSetupDeps } from "../claude/claudePersonEnv";
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { createClaudeSessionFactory } from "../claude/session";
 import type { JobManager } from "../jobs/jobManager";
@@ -76,6 +76,7 @@ export function startHomeSessionFactories({
         configDirOf: (accountId) => claudeStoreDirOf(vault, accountId) ?? defaultClaudeConfigDir(),
         loginFolders,
         clock,
+        runBash: (input) => jobs.run(input),
         onRateLimit: recordClaudeRateLimit,
         onLimitRefused: homeQuota.limitRefused,
         onServed: (accountId) => vault.noteAccepted(accountId),

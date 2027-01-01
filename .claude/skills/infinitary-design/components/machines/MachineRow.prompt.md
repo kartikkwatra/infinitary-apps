@@ -1,8 +1,8 @@
 A device's row in Settings → Devices' Your devices list (`components/devices/DevicesTab.prompt.md`): this computer, another computer, or running as another user on this computer.
 ```jsx
-<MachineRow name="This computer" detail="MacBook Pro · your first mate lives here" summary="Runs notes · Signed in to Codex, Claude and GitHub" state="1 task" busy/>
-<MachineRow name="Mac mini" detail="a computer · joined today 15:02 · seen just now" summary="Runs website and api · Signed in to Codex, Claude and GitHub" state="1 task" busy action={<Button variant="secondary" size="sm">Remove</Button>}/>
-<MachineRow name="Running as Builder" tone="warn" detail="another user on this computer · runs work only, while Builder is logged in · out of reach since 15:10" summary="Runs api · Signed in to Codex and GitHub" state="out of reach"/>
+<MachineRow name="This computer" detail="MacBook Pro your first mate lives here" summary="Runs notes Signed in to Codex, Claude and GitHub" state="1 task" busy/>
+<MachineRow name="Mac mini" detail="a computer joined today 15:02 seen just now" summary="Runs website and api Signed in to Codex, Claude and GitHub" state="1 task" busy action={<Button variant="secondary" size="sm">Remove</Button>}/>
+<MachineRow name="Running as Builder" tone="warn" detail="another user on this computer runs work only, while Builder is logged in out of reach since 15:10" summary="Runs api Signed in to Codex and GitHub" state="out of reach"/>
 ```
 It sits inside the list box, which draws the `--line-1` hairline between rows.
 The dot is `ok` while the device answers, `warn` while it is out of reach, and `idle` while it is being set up or its connection is being made.

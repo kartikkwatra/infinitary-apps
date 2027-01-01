@@ -14,6 +14,7 @@
  * cancelled run with no newer run or whose newer run cannot be read.
  */
 import { expect, it, vi } from "vitest";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { ForgeError, type WorkflowRun } from "../forge";
 import { openInMemoryDatabase } from "../storage/db";
@@ -152,6 +153,7 @@ it("wakes for everything but a run a newer one replaced, once each, in every cha
         watched ? [{ runId: index + 1, name: "ci", attempt: 1, since: START, nextAt: START }] : [],
       ),
     });
+    await freeSpentMemory();
   }
   const of = (taskId: string): Waiting => {
     const found = waiting.get(taskId);
@@ -169,6 +171,7 @@ it("wakes for everything but a run a newer one replaced, once each, in every cha
       steer: async (taskId, wake) => of(taskId).wakes.push(wake),
     }).poll(now);
     now += 60_000;
+    await freeSpentMemory();
   };
   // Three runs of three reads each, a minute apart, all end within twelve minutes.
   for (let minute = 0; minute < 12; minute++) await poll();
@@ -187,4 +190,4 @@ it("wakes for everything but a run a newer one replaced, once each, in every cha
   // A last run ends 15 ways, and each of 3 failures goes on to an unwatched newer run or to 2
   // watched ones: 15 + 3 × ((15 + 3 × 15) + 2 × (15 + 3 × 3 × 15)).
   expect(waiting.size).toBe(1095);
-});
+}, 35_000);

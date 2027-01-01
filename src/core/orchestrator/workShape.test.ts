@@ -27,6 +27,7 @@ import type { TaskRecord } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
 import { isCardClosedSteer } from "./captainWakes";
+import { SUPERVISOR_STEER } from "./crewRuntime";
 import type { CrewmateSpec } from "./crewSession";
 import { renderWake } from "./wakes";
 import { branchFromSource, handOffShape, sourceComingHome } from "./workShape";
@@ -304,7 +305,12 @@ describe("the deliverable axis (Task B)", () => {
       });
       crewmate.finishPrompt();
       await tick();
-      await supervisor.steer.steerCrewmate(taskId, "INF-599's helpers still hold the lock.");
+      // The app's own line: a message from the first mate would hold the task open (outside #3305).
+      await supervisor.steer.steerInternal(
+        taskId,
+        { facts: { kind: "turn-resumed", stopped: "quit" } },
+        SUPERVISOR_STEER,
+      );
       await tick();
       expect(tasks.get(taskId)?.activity).toBe("running");
       if (endsWithAbort) {
@@ -636,14 +642,13 @@ describe("the deliverable axis (Task B)", () => {
    * sorts it when it starts (FI3-598). The follow-up has no intent: its
    * brief is the one rendered at filing, before any kind existed.
    */
-  async function filedFollowup(kind: "research" | "fix", commands = false) {
+  async function filedFollowup(kind: "research" | "fix", channel = false) {
     const origin = fakeCrewmate();
     const followup = fakeCrewmate();
     const harness = setup(origin, {
       crewmates: [followup],
-      ...(commands
+      ...(channel
         ? {
-            appToolCommands: () => true,
             taskCommands: {
               grant: (taskId: string) => ({
                 env: { INFINITARY_AXI_KEY: `/k/${taskId}` },
@@ -703,17 +708,17 @@ describe("the deliverable axis (Task B)", () => {
     };
   }
 
-  // INF-10193: the filing keeps the origin line's tool for the crewmate that reads it,
-  // whose words are known only once its conversation opens.
-  it("names the origin read in a follow-up's own crewmate's words, whatever its filer's", async () => {
-    const tools = await filedFollowup("research");
-    const commands = await filedFollowup("research", true);
-    for (const { filed } of [tools, commands])
-      expect(filed.prompt).toContain("card with the {{tool:tasks}} query");
-    expect(tools.brief).toContain("card with the tasks query");
-    expect(commands.brief).toContain("card with the infinitary-task-axi tasks query");
-    expect(commands.brief).not.toContain("{{tool:");
-    // A change is handed its origin's findings, so the line goes in commands words too.
+  // INF-10193: the crewmate a follow-up starts reads its origin by a command it can run,
+  // in its shell or through its command tool.
+  it("names the origin read by its command in a follow-up's brief", async () => {
+    for (const { filed, brief } of [
+      await filedFollowup("research"),
+      await filedFollowup("research", true),
+    ]) {
+      expect(filed.prompt).toContain("card with the infinitary-task-axi tasks query");
+      expect(brief).toContain("card with the infinitary-task-axi tasks query");
+    }
+    // A change is handed its origin's findings, so the line goes.
     const change = await filedFollowup("fix", true);
     expect(change.brief.split("Recorded origin ").length).toBe(2);
     expect(change.brief).not.toContain("Read the origin's report and card");
@@ -727,7 +732,9 @@ describe("the deliverable axis (Task B)", () => {
     expect(brief).toContain("this task's deliverable is an answer, not a change");
     expect(brief).toContain("Rigor: none - this task ships nothing");
     // An answer gets no origin section, so it keeps the line telling it to read the origin.
-    expect(brief).toContain("Read the origin's report and card with the tasks query");
+    expect(brief).toContain(
+      "Read the origin's report and card with the infinitary-task-axi tasks query",
+    );
     expect(brief).not.toContain("Recorded origin ");
     expect(spec.onOpenChange).toBeUndefined();
     expect(spec.onCheckChange).toBeUndefined();
@@ -744,7 +751,9 @@ describe("the deliverable axis (Task B)", () => {
     // A change is handed its origin's findings, so its origin reaches it
     // once: the section, without the filing's line telling it to go and read them.
     expect(brief.split("Recorded origin ").length).toBe(2);
-    expect(brief).not.toContain("Read the origin's report and card with the tasks query");
+    expect(brief).not.toContain(
+      "Read the origin's report and card with the infinitary-task-axi tasks query",
+    );
     expect(await spec.onOpenChange?.({ title: "t", body: "b" })).toBe("opened");
     expect(await spec.onCheckChange?.()).toBe("green");
   });
@@ -815,7 +824,9 @@ describe("the deliverable axis (Task B)", () => {
     });
     await tick();
     const brief = builderCrew.promptCalls[0] ?? "";
-    expect(brief).toContain(`grounded in ${key}`);
+    // Answered only in words, so whether it is the spec is theirs to read.
+    expect(brief).toContain(`This task names ${key} `);
+    expect(brief).not.toContain("whose answer is the spec for it");
     expect(brief).toContain("Found it: the claim query filters on repo_id.");
     // The card is a file of the builder's own the brief names, whole, past
     // the old 16 KiB cut; the brief itself carries none of its HTML.
@@ -826,7 +837,9 @@ describe("the deliverable axis (Task B)", () => {
     expect(brief).not.toContain("Full scoped clause.");
     expect(brief).toContain("build it as adjusted");
     expect(brief).toContain('"tiltDeg":57');
-    expect(brief).toContain("latest submitted settings/answers");
+    // Sent with a reply, so what it changed is context, not a submitted form.
+    expect(brief).toContain("context, not permission; questions they left alone are not listed");
+    expect(brief).not.toContain("latest submitted settings/answers");
     expect(brief).toContain(earlyAmendment);
     expect(brief).toContain("- crewmate: Later discussion 14");
     // A blank message says nothing, so the thread quotes none.
@@ -1073,7 +1086,9 @@ describe("the deliverable axis (Task B)", () => {
     expect(brief).toContain(`grounded in ${originKey}`);
     expect(brief).toContain("The meter test races its timer.");
     expect(brief).not.toContain("Recorded origin ");
-    expect(brief).not.toContain("Read the origin's report and card with the tasks query");
+    expect(brief).not.toContain(
+      "Read the origin's report and card with the infinitary-task-axi tasks query",
+    );
   });
 
   it("keeps the card whole in the brief when its file cannot be written", async () => {

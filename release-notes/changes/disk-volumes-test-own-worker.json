@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "disk-volumes-test-own-worker",
+      "reason": "Tests only: the disk reading's test file runs in a worker of its own, so its stand-in for Node's timers reaches the code it checks whichever file ran before it; nothing the app ships changes."
+    }
+  ]
+}

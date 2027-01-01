@@ -10,7 +10,7 @@ import {
   type ReleaseUpload,
 } from "../../api";
 import { ForgeError, type ForgeFailure, ForgeWriteError, isSignInForgeFailure } from "../../forge";
-import { gitlabLimitIn } from "../../hostCalls";
+import { CallsHeld, gitlabLimitIn } from "../../hostCalls";
 import { RELEASE_UPLOAD_TIMEOUT_MS } from "../../releaseFile";
 import { retryAfterSecondsOf } from "../github/failures";
 import { gitlabReleaseFileCalls } from "./api";
@@ -134,6 +134,7 @@ export class GitLabClient {
     try {
       response = await this.send(token, method, path, body);
     } catch (caught) {
+      if (caught instanceof CallsHeld) throw caught;
       const message = caught instanceof Error ? caught.message : String(caught);
       throw new ForgeError("transient", `could not reach ${this.place}: ${message}`);
     }
@@ -220,6 +221,7 @@ export class GitLabClient {
     try {
       response = await this.send(token, method, path, body, { raw: true, redirect: "manual" });
     } catch (caught) {
+      if (caught instanceof CallsHeld) throw caught;
       const message = caught instanceof Error ? caught.message : String(caught);
       throw new ForgeError("transient", `could not reach ${this.place}: ${message}`);
     }

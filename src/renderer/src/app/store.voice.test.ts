@@ -6,6 +6,7 @@ import { voiceController } from "../voice/voiceController";
 import { TRANSCRIBE_FAILED } from "./composer";
 import { useShellStore } from "./store";
 import { resetShell, settle } from "./storeTestKit";
+import { holdsUnsentWords } from "./unsentWords";
 import { VOICE_MODEL_DOWNLOAD_FAILED } from "./voice";
 
 /**
@@ -142,6 +143,28 @@ describe('a recording that ends (docs/composer.md, "Voice")', () => {
       focusCaret: { request: 5, at: 17 },
     });
     expect(send).not.toHaveBeenCalled();
+  });
+
+  // Intent (#3530): an update never restarts the app while a dictation records
+  // or its words are not yet safe, so each stage counts as words not yet sent.
+  it("holds an update from the hold until its words are sent or the recording is abandoned", async () => {
+    expect(holdsUnsentWords(state())).toBe(false);
+    await record();
+    expect(holdsUnsentWords(state())).toBe(true);
+    state().acceptRecording();
+    expect(holdsUnsentWords(state())).toBe(true);
+    transcribed.resolve("fix the reply row");
+    await settle();
+    expect(state()).toMatchObject({ transcribing: false, inputText: "fix the reply row " });
+    expect(holdsUnsentWords(state())).toBe(true);
+    state().submit();
+    await settle();
+    expect(send).toHaveBeenCalledWith("fix the reply row");
+    expect(holdsUnsentWords(state())).toBe(false);
+
+    await record();
+    state().abandonRecording();
+    expect(holdsUnsentWords(state())).toBe(false);
   });
 
   it("says a recording it could not transcribe could not be, and keeps what was typed", async () => {

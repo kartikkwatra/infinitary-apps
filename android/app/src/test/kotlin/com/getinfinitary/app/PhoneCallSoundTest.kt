@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -39,7 +40,8 @@ import java.util.concurrent.TimeUnit
  * What the phone's own microphone and loudspeaker do while a call's sound still opens (docs/live-voice.md, "Sound"): the
  * plan's rule that the microphone is open only while a call is on, the release note's that a call starts listening only
  * once its sound plays, and the captain's ask (INF-17105) that the audio "can actually be heard", in a headset too. How
- * long the sound waits is `PhoneCallOpeningTest`'s.
+ * long the sound waits is `PhoneCallOpeningTest`'s. Once it is open, the plan's rule for cards (INF-17658) that a call
+ * "takes the microphone and leaves the camera", so a card's page never ends one (docs/live-voice/a-card-during-a-call.md).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [35], shadows = [PhoneCallSoundTest.Output::class, PhoneCallSoundTest.Devices::class])
@@ -128,6 +130,38 @@ class PhoneCallSoundTest {
         assertEquals(AudioRecord.RECORDSTATE_STOPPED, recorder?.recordingState)
         until("The sound still opens after the hang-up") { failed != null }
         assertFalse(opened)
+    }
+
+    private enum class Takes { Page, OtherApp, PhoneCall, PageAsThePhoneRings }
+
+    /**
+     * Every order of up to three takers. Android tells the call of each the same way and names none; what tells a page's
+     * apart is that WebView asked the app for the audio service first, which `PageSound.asked` stands for here and
+     * `CardsCaptureJourney` sees WebView do.
+     */
+    @Test fun onlyAPageOfTheAppsOwnTakesTheSoundAndLeavesTheCallOn() {
+        val audio = ApplicationProvider.getApplicationContext<Context>().getSystemService(AudioManager::class.java)
+        Output.plays = true
+        val orders = generateSequence(listOf(emptyList<Takes>())) { shorter -> shorter.flatMap { order -> Takes.entries.map { order + it } } }
+            .take(4).toList().flatten()
+        assertEquals(1 + 4 + 16 + 64, orders.size)
+        for (order in orders) {
+            var on = false
+            var ended = 0
+            shadowOf(audio).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+            scope.launch { sound.start({}, { ended++ }, {}); on = true }
+            until("The sound never opened before $order") { on }
+            for ((at, take) in order.withIndex()) {
+                val asked = shadowOf(audio).lastAudioFocusRequest
+                if (take == Takes.Page || take == Takes.PageAsThePhoneRings) PageSound.asked()
+                if (take == Takes.PageAsThePhoneRings) shadowOf(audio).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+                asked.listener.onAudioFocusChange(if (take == Takes.PhoneCall) AudioManager.AUDIOFOCUS_LOSS_TRANSIENT else AudioManager.AUDIOFOCUS_LOSS)
+                assertEquals("The call after ${order.take(at + 1)}", if (take == Takes.Page) 0 else 1, ended)
+                if (take != Takes.Page) break
+                assertNotSame("The call never took the sound back after ${order.take(at + 1)}", asked, shadowOf(audio).lastAudioFocusRequest)
+            }
+            sound.stop()
+        }
     }
 
     @Test fun aCallWaitsForItsBluetoothHeadsetAndThenSaysItPlaysThere() {

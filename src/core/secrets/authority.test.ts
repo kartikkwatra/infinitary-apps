@@ -151,6 +151,46 @@ describe("protected authority record", () => {
   });
 });
 
+// Intent: INF-7303, "Protect the list: no new prompts, but one way in
+// stays": the locks the copies' Secrets are sealed to live in this record,
+// so a program that writes the data folder can neither add nor swap one.
+describe("the copies' confirmed locks", () => {
+  const lock = { device: "mini", key: "TUNvd0JRWURLMlZ1QXlFQQ==", at: 1 };
+
+  it("starts empty on a new home, keeps rules and devices when the locks change, and keeps the locks when rules change", async () => {
+    const dir = scratchDir("secrets-authority-");
+    const { load } = await owner(dir);
+    const authority = await loaded(load);
+    expect(authority.authority.standbyLocks).toEqual([]);
+    await authority.save(authority.proposal({ rules: [allowDeploy], devices: [] }).authority);
+    expect(await authority.saveStandbyLocks([lock])).toBe("stored");
+    await authority.save(
+      authority.proposal({ rules: [allowDeploy, { ...allowDeploy, id: "again" }], devices: [] })
+        .authority,
+    );
+    const reopened = await loaded(load);
+    expect(reopened.authority.standbyLocks).toEqual([lock]);
+    expect(reopened.authority.rules.map((rule) => rule.id)).toEqual(["allow-deploy", "again"]);
+  });
+
+  it("refuses a record whose locks a program added or swapped", async () => {
+    const dir = scratchDir("secrets-authority-");
+    const { load } = await owner(dir);
+    expect(await (await loaded(load)).saveStandbyLocks([lock])).toBe("stored");
+    const file = join(dir, "authority.json");
+    const record = JSON.parse(readFileSync(file, "utf8"));
+    record.authority.standbyLocks = [{ ...lock, key: "UGxhbnRlZEtleQ==" }];
+    writeFileSync(file, JSON.stringify(record));
+    expect(await load()).toBe("tampered");
+  });
+
+  it("refuses two locks for one computer", async () => {
+    const dir = scratchDir("secrets-authority-");
+    const authority = await loaded((await owner(dir)).load);
+    expect(await authority.saveStandbyLocks([lock, { ...lock, at: 2 }])).toBe("invalid");
+  });
+});
+
 // Intent: outside request #372, the approved plan's part B - a computer that
 // controls a home that cannot confirm the person confirms only setting up one
 // approving device there; that way never changes a decision or another device.

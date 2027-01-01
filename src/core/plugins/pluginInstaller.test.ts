@@ -175,6 +175,24 @@ describe("PluginInstaller", () => {
         },
       ],
       [
+        // Only a panel of the person's own runs code an offer could name (the approved panel-offers plan).
+        "offers-actions",
+        'offers actions to the crew ("offers"), and only one of your own panels may',
+        {
+          "manifest.json": manifest({
+            offers: [
+              {
+                id: "add_meal",
+                description: "Add a meal.",
+                effect: "changes",
+                input: { type: "object", properties: {} },
+              },
+            ],
+          }),
+          "panel.tsx": PANEL,
+        },
+      ],
+      [
         // A folder of the person's own may leave it out (#2052, `folderMaker.bounded.test.ts`).
         "no-version",
         "names no author name and version",

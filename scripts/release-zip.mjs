@@ -17,8 +17,39 @@ import { splitLevel } from "./ci-job-names.mjs";
 /** The signing job's purpose, after its trigger (release.yml's `release` job). */
 export const SIGNING_JOB = "Build, sign and notarize (Mac)";
 
-/** The checked zip's artifact name, which ends in the attempt that made it. */
-export const ZIP_ARTIFACT = /^release-handoff-\d+-zip$/;
+/** The checked zip's artifact name, which holds the attempt that uploaded it. */
+export const ZIP_ARTIFACT = /^release-handoff-(\d+)-zip$/;
+
+/** The run's checked zips GitHub still holds, the newest first. */
+async function checkedZips({ github, repo, runId }) {
+  const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+    ...repo,
+    run_id: runId,
+    per_page: 100,
+  });
+  return artifacts
+    .filter((each) => ZIP_ARTIFACT.test(each.name) && !each.expired)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
+/**
+ * The checked zip the signing job of an attempt before `attempt` kept, by its
+ * artifact id, or null when none did or GitHub no longer holds it. The signing
+ * job hands that zip over again instead of its rebuild, so an update check
+ * GitHub did not run again still names the zip the upload takes (docs/alpha.md,
+ * "The update check").
+ */
+export async function findKeptZip({ github, repo, runId, attempt, log = (line) => console.log(line) }) {
+  const [kept] = (await checkedZips({ github, repo, runId })).filter(
+    (each) => Number(ZIP_ARTIFACT.exec(each.name)[1]) < attempt,
+  );
+  log(
+    kept
+      ? `An earlier attempt kept its checked zip as artifact ${kept.id}, ${kept.name}.`
+      : "No earlier attempt of this run kept a checked zip: this attempt's is the one to hand over.",
+  );
+  return kept?.id ?? null;
+}
 
 /**
  * Reads run `runId` every `pauseMs` until the signing job's checked zip is
@@ -42,16 +73,11 @@ export async function findSignedZip({
     });
     const signing = jobs.find((job) => splitLevel(job.name)?.purpose === SIGNING_JOB);
     if (signing) {
-      const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
-        ...repo,
-        run_id: runId,
-        per_page: 100,
-      });
       // A job not started yet has no start time, so nothing counts as its own.
       const started = Date.parse(signing.started_at);
-      const [zip] = artifacts
-        .filter((each) => ZIP_ARTIFACT.test(each.name) && !each.expired && Date.parse(each.created_at) >= started)
-        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+      const [zip] = (await checkedZips({ github, repo, runId })).filter(
+        (each) => Date.parse(each.created_at) >= started,
+      );
       if (zip) {
         log(`The signing job's checked zip is artifact ${zip.id}, ${zip.name}.`);
         return zip.id;

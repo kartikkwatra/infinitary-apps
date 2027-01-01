@@ -17,7 +17,7 @@ import type { AddressInfo } from "node:net";
 import { dirname, join, relative } from "node:path";
 import type { Card } from "@shared/cards";
 import { FILES_COMMAND } from "@shared/files";
-import { AHEAD_CARD_WORDS, GOOGLE_DATA_KEPT, NOTICE_ACCEPTED } from "@shared/integrations";
+import { GOOGLE_DATA_KEPT, NOTICE_ACCEPTED } from "@shared/integrations";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { outsideDataDeletedNote } from "@shared/savedOutsideData";
 import { secretBringRows } from "@shared/secretBring";
@@ -40,19 +40,24 @@ import {
 } from "../../../tests/helpers/placedWorld";
 import { hitLine, placeOfHit, scanFor } from "../../../tests/helpers/plantedWords";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import {
+  type Answered,
+  collectEach,
+  keptBy,
+  shellAnswer,
+  shellCommand,
+} from "../../../tests/helpers/shellAnswers";
 import { renderFilesReply } from "../axi/fileCommands";
 import { renderIntegrationReply } from "../axi/integrationCommands";
-import type { ChannelReply } from "../axi/protocol";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
+import { type LocalityChallenge, placeLocalityChallenge } from "../devices/locality";
 import { ABILITIES_FILE, LIST_FILE } from "../devices/pairingRecords";
 import { CardFileReads } from "../files/cardFileReads";
 import { saveIntoDownloads } from "../files/downloadsSave";
 import * as hostEnvironment from "../hostEnv";
 import { CREWMATE_INTEGRATIONS_LINE, INTEGRATIONS_COMMAND } from "../integrations";
 import { READ_HOUR_MS } from "../integrations/outsideReads";
-import { renderWake } from "../orchestrator/wakes";
 import { crewmatePlacedDir, crewmateSessionsDir, crewmateTempDir } from "../paths";
-import { backgroundJobReceipt } from "../pi/bashWords";
 import { CREWMATE_STOPS_LINE } from "../pi/piResources";
 import type { SecretAskEnded } from "../secrets/asks";
 import { type SecretBringEnded, SecretBrings } from "../secrets/bring";
@@ -283,7 +288,7 @@ describe("the integrations command on a computer that runs work", () => {
     ]);
     expect(answers[0]?.output).toContain(kept[0]?.id);
     const card = home.supervisor.cards.snapshot().find((one) => one.taskId === "t-ahead");
-    expect(card?.title).toBe(AHEAD_CARD_WORDS.title("GitHub"));
+    expect(card?.title).toBe("Let “website” use GitHub?");
     expect(github.seen).toEqual([]);
   });
 
@@ -421,16 +426,22 @@ describe("the files command between this Mac and a computer that runs work", () 
 
   /**
    * A computer that runs work as another macOS user on this Mac, as the world joins it, with this
-   * Mac's files command over a scratch home folder.
+   * Mac's files command over a scratch home folder. `unlisted`: the devices list does not have it
+   * on this Mac, so the home asks it, through the folder `shared` leaves.
    */
-  async function withFiles() {
+  async function withFiles(options: { unlisted?: boolean; shared?: () => LocalityChallenge } = {}) {
     const homeFolder = realpathSync(scratchDir("infinitary-files-home-folder-"));
     mkdirSync(join(homeFolder, "Documents"));
     mkdirSync(join(homeFolder, "Projects"));
     const at = await world(undefined, {
       jobs: true,
       taskChannel: entry,
-      files: { home: homeFolder, name: "MacBook Pro" },
+      files: {
+        home: homeFolder,
+        name: "MacBook Pro",
+        ...(options.shared ? { shared: options.shared } : {}),
+      },
+      ...(options.unlisted ? { unlisted: true } : {}),
     });
     return { at, home: at.home(), homeFolder };
   }
@@ -511,6 +522,77 @@ describe("the files command between this Mac and a computer that runs work", () 
     // Each was read on that computer, as its own user, never by this Mac's own reader.
     expect(existsSync(join(home.paths.userData, "file-reach", "set-aside"))).toBe(false);
     expect(readdirSync(join(at.dataDir, "file-reach"))).toEqual([]);
+  });
+
+  // docs/files/another-user.md, "How the home knows": the folder listed, nothing there, and an answer that says neither.
+  describe("for a task whose computer the home asks where it runs", () => {
+    const PRIVATE =
+      "is in a private folder - Desktop, Documents, Library or ~/.ssh - which the files command never copies for another user on the same computer.";
+    const NEITHER =
+      "Nothing was read: the computer where your first mate lives could not check with";
+    /** Every computer here is on one disk, so what another one does not have is taken away before it looks. */
+    const notThere = () => {
+      const left = placeLocalityChallenge();
+      left.dispose();
+      return left;
+    };
+    /** Its file in the folder's place, which no computer lists. */
+    const notFolder = () => {
+      const left = placeLocalityChallenge();
+      return { ...left, folder: left.path };
+    };
+
+    it.each([
+      {
+        where: "as another user on this Mac",
+        leave: placeLocalityChallenge,
+        names: "MacBook Pro",
+        letter: PRIVATE,
+        clips: "copied:",
+        readHere: false,
+      },
+      {
+        where: "on a computer of its own",
+        leave: notThere,
+        names: "MacBook Pro",
+        letter: "copied:",
+        clips: "copied:",
+        readHere: true,
+      },
+      {
+        where: "on a computer that does not say which",
+        leave: notFolder,
+        names: NEITHER,
+        letter: NEITHER,
+        clips: NEITHER,
+        readHere: false,
+      },
+    ])("reads this Mac's files $where as far as that task may", async (is) => {
+      let looks = 0;
+      const { at, home, homeFolder } = await withFiles({
+        unlisted: true,
+        shared: () => {
+          looks += 1;
+          return is.leave();
+        },
+      });
+      writeFileSync(join(homeFolder, "Projects", "clips.csv"), "clip,length\nintro,12\n");
+      writeFileSync(join(homeFolder, "Documents", "letter.txt"), "dear");
+      const [computers, letter, clips] = await runThere(at, "t-where", [
+        FILES_COMMAND,
+        `${FILES_COMMAND} get home:~/Documents/letter.txt`,
+        `${FILES_COMMAND} get home:~/Projects/clips.csv`,
+      ]);
+      expect(looks).toBe(3);
+      expect(computers?.output).toContain(is.names);
+      expect(letter?.output).toContain(is.letter);
+      expect(clips?.output).toContain(is.clips);
+      const copied = [is.letter, is.clips].filter((words) => words === "copied:");
+      expect([letter, clips].filter((answer) => answer?.exit === 0)).toHaveLength(copied.length);
+      const handover = join(at.folders("t-where").temp, "handover");
+      expect(existsSync(handover) ? readdirSync(handover) : []).toHaveLength(copied.length);
+      expect(existsSync(join(home.paths.userData, "file-reach", "set-aside"))).toBe(is.readHere);
+    });
   });
 
   it("copies a file from the computer that runs work for a task on this Mac, piece by piece over the connection", async () => {
@@ -1224,7 +1306,10 @@ describe("Google content on a computer that runs work", () => {
 
   it("replaces what it read there and in this Mac's copy on the captain's delete, counts it, and its next turn reads the note", async () => {
     // The current work major includes deletion without the retired minor name.
-    const { at, home, outsideData, there, here, calls } = await readThere([]);
+    const { at, home, outsideData, there, here, calls } = await readThere([
+      "placed-project-address",
+      "app-tool-commands",
+    ]);
 
     expect(await outsideData.deleteNow()).toEqual({ conversations: 1, waiting: 0 });
     // Replaced on the computer, in this Mac's copy of its record and in the
@@ -1442,10 +1527,8 @@ describe("Google content on a computer that runs work", () => {
     expect(hits().map(hitLine)).toEqual([]);
   });
 
-  // INF-17476: Google content also goes "from the task folders a move or join
-  // set aside under moved-away", on the computer the first mate left too. The
-  // folder set aside there is a copy of what a real read and save left.
-  it("goes from a task folder set aside there on the captain's delete, a saved attachment with it", async () => {
+  // INF-20701 limits Delete to the live record, including when a worker holds an old copy.
+  it("counts only the live task on Delete and leaves the worker's set-aside copy byte for byte", async () => {
     const { google, at, outsideData } = await withGoogle();
     const id = google.deliver({
       ...LENA,
@@ -1470,12 +1553,12 @@ describe("Google content on a computer that runs work", () => {
     writeFileSync(handedOver, "from the captain");
     expect(filesHolding(aside, LENA.subject)).not.toEqual([]);
 
-    // The live conversation, and the closed task's whose set-aside copy that computer cleaned.
-    expect(await outsideData.deleteNow()).toEqual({ conversations: 2, waiting: 0 });
-    expect(filesHolding(aside, LENA.subject)).toEqual([]);
-    expect(filesHolding(aside, NOTE)).not.toEqual([]);
-    expect(filesHolding(aside, "Lena's message is answered.")).not.toEqual([]);
-    expect(readdirSync(dirname(handedOver))).toEqual(["00112233445566aa-brief.pdf"]);
+    const before = join(scratchDir("infinitary-placed-aside-before-delete-"), "copy");
+    cpSync(aside, before, { recursive: true });
+
+    expect(await outsideData.deleteNow()).toEqual({ conversations: 1, waiting: 0 });
+    expect(sameFiles(aside, before)).toEqual({ missing: [], differing: [] });
+    expect(sameFiles(before, aside).missing).toEqual([]);
   });
 
   it("counts a computer on an older major as unreachable until updated, then replaces its content", async () => {
@@ -1562,11 +1645,6 @@ async function standInGitHub() {
   return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen };
 }
 
-/** The model runs one command in its shell, in the foreground. */
-function shellCommand(command: string) {
-  return { name: "bash", args: { command, description: "Reach the integrations" } };
-}
-
 function systemOf(request: StubRequest | undefined): string {
   return (request?.body.system ?? []).map((block) => block.text ?? "").join("\n");
 }
@@ -1578,128 +1656,6 @@ function firstTurnOf(request: StubRequest | undefined): string {
   return Array.isArray(content)
     ? (content as { text?: string }[]).map((block) => block.text ?? "").join("\n")
     : "";
-}
-
-/** What the shell answered the model's last command, as its next request carries it. */
-function shellAnswer(request: StubRequest | undefined): Answered {
-  const content = request?.body.messages?.at(-1)?.content;
-  const result = Array.isArray(content)
-    ? (content as { type?: string; content?: unknown }[]).findLast(
-        (block) => block.type === "tool_result",
-      )?.content
-    : undefined;
-  return answerOf(textOf(result));
-}
-
-type Answered = { exit: number; output: string };
-
-/** A command's answer in the bash tool's words: `exit <code>`, then what it printed. */
-function answerOf(text: string): Answered {
-  const [first = "", ...rest] = text.split("\n");
-  return { exit: Number(/^exit (\d+)$/.exec(first)?.[1] ?? Number.NaN), output: rest.join("\n") };
-}
-
-/** What the model's request told it last: the shell's answer to its command, or a wake's words. */
-function lastHeard(request: StubRequest): string {
-  const content = request.body.messages?.at(-1)?.content;
-  if (!Array.isArray(content)) return textOf(content);
-  return (content as { type?: string; text?: string; content?: unknown }[])
-    .map((block) => (block.type === "tool_result" ? textOf(block.content) : (block.text ?? "")))
-    .join("\n");
-}
-
-function textOf(content: unknown): string {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-  return (content as { text?: string }[]).map((block) => block.text ?? "").join("");
-}
-
-/** Stands for the part of a composer's words a reader looks for around them. */
-const HOLE = "\u0000";
-
-/** The job a shell's answer is the receipt for, read in the bash tool's own words; none when it finished. */
-function jobOf(heard: string): string | undefined {
-  const [before = "", after = ""] = backgroundJobReceipt(HOLE).split(HOLE);
-  const end = heard.startsWith(before) ? heard.indexOf(after, before.length) : -1;
-  return end < 0 ? undefined : heard.slice(before.length, end);
-}
-
-/**
- * How job `job` ended, read from its exit wake in the renderer's own words
- * (`renderWake`): the exit it names and its output's tail; none while the
- * job still runs.
- */
-function jobEnd(heard: string, job: string): Answered | undefined {
-  const wake = (exitCode: number, tail?: string) =>
-    renderWake({
-      facts: {
-        kind: "job-exit",
-        to: "crewmate",
-        jobId: job,
-        command: HOLE,
-        exitCode,
-        durationMs: 0,
-        ...(tail === undefined ? {} : { tail }),
-      },
-    });
-  // The words before the command and between it and the exit, then those
-  // between the run's time and the output's tail.
-  const [opening = "", toExit = ""] = sharedStart(wake(0), wake(1)).split(HOLE);
-  const [toTail = ""] = wake(0, HOLE)
-    .slice(sharedStart(wake(0, HOLE), wake(0)).length)
-    .split(HOLE);
-  const at = heard.indexOf(opening);
-  if (at < 0) return undefined;
-  const exit = heard.indexOf(toExit, at + opening.length);
-  const rest = exit < 0 ? "" : heard.slice(exit + toExit.length);
-  const tail = rest.indexOf(toTail);
-  return {
-    exit: Number.parseInt(rest, 10),
-    output: tail < 0 ? "" : rest.slice(tail + toTail.length),
-  };
-}
-
-function sharedStart(a: string, b: string): string {
-  let at = 0;
-  while (at < a.length && a[at] === b[at]) at += 1;
-  return a.slice(0, at);
-}
-
-/**
- * A task command's words for an answer kept past the shell's limit, which
- * its bare command reads: what any of its commands prints when its answer
- * is kept (`running`), or when it came while a kept one still runs (the
- * `busy` refusal), in the words of the renderer that prints them.
- */
-function keptBy(
-  bare: string,
-  render: (command: string, reply: ChannelReply<never>, help: string[]) => string,
-): { bare: string; kept: (heard: string) => boolean } {
-  // A command's name as its words print it, plain, so the printed form quotes nothing new.
-  const any = "anycommand";
-  let busy = "";
-  try {
-    render(any, { kind: "busy", command: any }, []);
-  } catch (error) {
-    busy = (error as Error).message;
-  }
-  if (!busy) throw new Error(`${bare} prints a busy reply rather than refusing it.`);
-  // Its help differs by command: the one that reads the answer is not told never to run again.
-  const [running = ""] = render(any, { kind: "running", command: any }, []).split("\nhelp");
-  const shapes = [running, busy].map((words) => words.split(any).filter(Boolean));
-  return {
-    bare,
-    kept: (heard) =>
-      shapes.some((pieces) => {
-        let at = 0;
-        for (const piece of pieces) {
-          at = heard.indexOf(piece, at);
-          if (at < 0) return false;
-          at += piece.length;
-        }
-        return true;
-      }),
-  };
 }
 
 const INTEGRATIONS_KEPT = keptBy(INTEGRATIONS_COMMAND, renderIntegrationReply);
@@ -1718,48 +1674,6 @@ const SECRETS_KEPT = {
     }
   },
 };
-
-/**
- * A crewmate on the computer that runs work runs each command from its
- * shell there, one after another, then ends its turn with `done`; what it
- * returns fills with how each command answered. A command whose answer is
- * kept past the shell's limit is collected as the product tells it to, by
- * the bare command, and a background job's receipt waits for the job's
- * end, which carries the command's exit and output. On a loaded computer
- * any command can outlast the shell's 3 s limit, so a case never depends
- * on that limit holding (INF-1534, INF-4283; the journeys' stand-ins do the
- * same, INF-1141).
- */
-function collectEach(
-  commands: readonly string[],
-  tool: { bare: string; kept: (heard: string) => boolean },
-  done: string,
-): Answered[] {
-  const answers: Answered[] = [];
-  let job: string | undefined;
-  const run = (command: string) => ({ tools: [shellCommand(command)] });
-  const waiting = { text: "Waiting for the answer." };
-  model((request, index) => {
-    if (index === 0) return run(commands[0] ?? tool.bare);
-    if (answers.length === commands.length) return { text: done };
-    const heard = lastHeard(request);
-    let answer: Answered | undefined;
-    if (job !== undefined) {
-      answer = jobEnd(heard, job);
-      if (!answer) return waiting;
-      job = undefined;
-    } else {
-      job = jobOf(heard);
-      if (job !== undefined) return waiting;
-      answer = answerOf(heard);
-    }
-    if (tool.kept(answer.output)) return run(tool.bare);
-    answers.push(answer);
-    const next = commands[answers.length];
-    return next ? run(next) : { text: done };
-  });
-  return answers;
-}
 
 function filesHolding(root: string, text: string | Buffer): string[] {
   const found: string[] = [];

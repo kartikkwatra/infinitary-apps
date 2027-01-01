@@ -37,6 +37,8 @@ export type CommandEnd = {
   of: JoinedRun | null;
   /** When its own record says it stopped; null for an end that left none. */
   at: number | null;
+  /** Why a start failed, in the words its own record kept. */
+  reason?: string;
   /** Its record says too many stop signals nobody asked for came, so it stays stopped. */
   held?: true;
 };
@@ -106,6 +108,9 @@ export function runEnd(
     exitCode: stop.exitCode,
     of,
     at: Number.isNaN(at) ? null : at,
+    ...(stop.reason === "start-failed" && stop.lines.length > 0
+      ? { reason: stop.lines.join(" ") }
+      : {}),
     ...(stop.reason === "signal" && stop.unasked?.held ? { held: true } : {}),
   };
 }
@@ -149,6 +154,7 @@ export function commandNotice(input: {
     state: waits ? "waiting" : "stopped",
     ending: end.ending,
     ...(end.held ? { held: true } : {}),
+    ...(end.reason ? { reason: end.reason } : {}),
   };
 }
 

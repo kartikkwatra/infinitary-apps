@@ -7,6 +7,8 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { ownFiles } from "../../intake-labels.mjs";
+import { discordAuthor, relayedFor } from "../discord-mark.mjs";
 import { readMethodTemplates } from "../draft-check.mjs";
 import { isBotCrewReply } from "../outside.mjs";
 import { newestOutsideAct } from "./gate.mjs";
@@ -29,6 +31,8 @@ const isBot = (user) => user?.type === "Bot" || /\[bot\]$/.test(user?.login ?? "
 /**
  * Reads every item of `numbers` as "What a round reads" says; an item it cannot read is named.
  * `actAt` is the newest outside act among everything read, older comments than the reader gets too.
+ * An issue filed from Discord names that person as its author, and so does each comment that carries
+ * their words over ("Filed from Discord").
  */
 export async function fetchItems(gh, numbers) {
   const permissions = new Map();
@@ -47,14 +51,16 @@ export async function fetchItems(gh, numbers) {
     try {
       const issue = await gh.read(`/{repo}/issues/${number}`);
       const all = await gh.readAll(`/{repo}/issues/${number}/comments?per_page=100`, { maxPages: 10 });
+      const onDiscord = discordAuthor(issue);
+      const writes = async (comment) => !relayedFor(comment) && (await canWrite(comment.user));
       const facts = [];
-      for (const { user, created_at: createdAt } of all) facts.push({ bot: isBot(user), canWrite: await canWrite(user), createdAt });
+      for (const comment of all) facts.push({ bot: isBot(comment.user), canWrite: await writes(comment), createdAt: comment.created_at });
       const comments = [];
       for (const comment of all.slice(-NEWEST_COMMENTS)) {
         comments.push({
-          author: comment.user?.login ?? "",
+          author: relayedFor(comment) ?? comment.user?.login ?? "",
           bot: isBot(comment.user),
-          canWrite: await canWrite(comment.user),
+          canWrite: await writes(comment),
           ...(isBotCrewReply(comment, crewmateLine) ? { crewReply: true } : {}),
           createdAt: comment.created_at,
           body: clip(comment.body, COMMENT_CHARS),
@@ -65,8 +71,9 @@ export async function fetchItems(gh, numbers) {
         kind: issue.pull_request ? "pull" : "issue",
         state: issue.state,
         title: clip(issue.title, 500),
-        author: issue.user?.login ?? "",
-        authorCanWrite: await canWrite(issue.user),
+        author: onDiscord ?? issue.user?.login ?? "",
+        authorCanWrite: !onDiscord && (await canWrite(issue.user)),
+        ...(onDiscord ? { fromDiscord: true } : {}),
         labels: (issue.labels ?? []).map((label) => (typeof label === "string" ? label : label.name)),
         createdAt: issue.created_at,
         actAt: newestOutsideAct({ createdAt: issue.created_at, comments: facts }),
@@ -104,7 +111,10 @@ async function readPull(gh, number, comments) {
   );
   const facts = { head, statuses, maintainerCanModify: Boolean(pull.maintainer_can_modify) };
   if (!REQUIRED_STATUSES.every((context) => statuses[context] === "success")) return { ...facts, conflicts: await conflictsOf(gh, number, pull), read: false };
-  const files = await gh.readAll(`/{repo}/pulls/${number}/files?per_page=100`, { maxPages: FILE_PAGES });
+  const { files, complete } = await ownFiles(pull, {
+    compare: (basehead, page) => gh.read(`/{repo}/compare/${encodeURIComponent(basehead)}?per_page=1&page=${page}`),
+    list: () => gh.readAll(`/{repo}/pulls/${number}/files?per_page=100`, { maxPages: FILE_PAGES }),
+  });
   const checkRuns = await gh.read(`/{repo}/commits/${head}/check-runs?per_page=100`);
   const waiting = await gh.read(`/{repo}/actions/runs?head_sha=${head}&status=action_required&per_page=100`);
   const note = [...comments].reverse().find((c) => /^<!-- failed-checks /.test(c.body ?? ""));
@@ -121,7 +131,7 @@ async function readPull(gh, number, comments) {
       deletions: file.deletions,
       patch: file.patch === undefined ? null : clip(file.patch, PATCH_CHARS),
     })),
-    filesCut: files.length >= FILE_PAGES * 100,
+    filesCut: !complete,
     checks: (checkRuns.check_runs ?? []).map((run) => ({ name: run.name, status: run.status, conclusion: run.conclusion })),
     runsWaiting: (waiting.workflow_runs ?? []).map((run) => run.id),
     failedCheckNote: note ? note.body.split("\n", 1)[0] : null,

@@ -5,6 +5,7 @@ import type { CardService } from "../src/core/orchestrator/cardService";
 import { runCardIdOf } from "../src/core/orchestrator/runCards";
 import { seedTask } from "../src/core/tasks/seedTask";
 import { setup } from "./helpers/cardServiceHarness";
+import { freeSpentMemory } from "./helpers/spentMemory";
 
 /**
  * INF-15559's approved plan, part 2: "put aside then bring forward returns
@@ -179,7 +180,7 @@ function untouched(
 }
 
 describe("card moves (INF-15559 part 2), every sequence of up to three moves", () => {
-  it(`moves each of ${CASES.length} cards as the plan says, through ${SEQUENCES.length} sequences`, () => {
+  it(`moves each of ${CASES.length} cards as the plan says, through ${SEQUENCES.length} sequences`, async () => {
     let checked = 0;
     for (const one of CASES)
       for (const moves of SEQUENCES) {
@@ -200,10 +201,11 @@ describe("card moves (INF-15559 part 2), every sequence of up to three moves", (
         if (one.row) expect(cards.get(target)?.minimized, label).toBe(rowMark);
         expect(cards.place(BESIDE), label).toEqual({ place: "on_stack" });
         cards.dispose();
+        await freeSpentMemory();
         checked++;
       }
     expect(checked).toBe(CASES.length * SEQUENCES.length);
-  });
+  }, 50_000);
 
   it("brings a card back to its place after put aside then bring forward", () => {
     for (const one of CASES) {

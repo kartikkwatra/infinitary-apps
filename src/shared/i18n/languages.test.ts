@@ -41,14 +41,14 @@ describe("resolveLanguage", () => {
 describe("textDirection", () => {
   it("runs Arabic, Hebrew and the right-to-left pseudo-language right to left", () => {
     expect(["ar", "ar-EG", "he", "iw", "fa", "ur", "ar-XB"].map(textDirection)).toEqual(
-      Array(7).fill("rtl"),
+      new Array(7).fill("rtl"),
     );
   });
 
   it("runs every other planned language, and an unreadable tag, left to right", () => {
     expect(
       ["en", "en-XA", "zh-Hans", "ja", "ko", "de", "pt-BR", "not a tag"].map(textDirection),
-    ).toEqual(Array(8).fill("ltr"));
+    ).toEqual(new Array(8).fill("ltr"));
   });
 });
 

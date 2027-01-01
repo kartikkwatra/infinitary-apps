@@ -14,13 +14,22 @@ import {
   RECENT_COST_DAYS,
   taskCostWords,
 } from "../../src/shared/costLimit";
+import * as m from "../../src/shared/i18n/messages.generated";
+import type { TaskView } from "../../src/shared/tasks";
+import { taskShortTitle } from "../../src/shared/taskTitle";
 import { scratchDir } from "../helpers/scratchDirs";
+import { pressAllow } from "./allowMenu";
 import { launchApp } from "./launch";
+import { MOCK_PROVIDER_ID, mockModelsJson } from "./mockModels";
+import { SPAWN_PROMPT_MARKER, startMockProvider } from "./mockProvider";
 import { seedHostedOrigins } from "./projectSeed";
 import { projectLine, projectSettings } from "./projects";
+import { promptInput } from "./prompt";
 import { recordCard, taskKeyLinks, taskKeyPart } from "./rails";
 import { readSavedData } from "./savedData";
+import { COST_LIMIT_MARKER, COST_LIMIT_REPORT, costLimitCrew } from "./scenarios/costLimit";
 import { settingRow } from "./settings";
+import { showCard, shownCard } from "./stack";
 import { SEEDED_USAGE_TASKS, seedUsageLedger } from "./usage";
 import { focusOn, pressKey, pressWindowKey, typeInto } from "./windowKeys";
 
@@ -64,13 +73,13 @@ test("the captain sets the app's cost limit by keys and sees which recent tasks 
     await typeInto(amount, "8");
     await pressKey(amount, "Enter");
     await expect(row).toContainText(costLimitDescription({ limit: { usd: 8 }, recent: recent(2) }));
-    expect(saved()).toEqual({ usd: 8 });
+    await expect.poll(saved).toEqual({ usd: 8 });
 
     await focusOn(toggle);
     await pressKey(toggle, "Space");
     await expect(toggle).not.toBeChecked();
     await expect(amount).toHaveCount(0);
-    expect(saved()).toEqual({ none: true });
+    await expect.poll(saved).toEqual({ none: true });
   } finally {
     await launched.close();
   }
@@ -163,5 +172,82 @@ test("the captain sets a project's cost limit by keys and reads family spend in 
     );
   } finally {
     await launched.close();
+  }
+});
+
+/** The stand-in model at $30 a million input tokens, so one 50,000-token response costs $1.50. */
+function pricedModelsJson(port: number): string {
+  const config = JSON.parse(mockModelsJson(port));
+  config.providers[MOCK_PROVIDER_ID].models[0].cost = {
+    input: 30,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+  };
+  return JSON.stringify(config);
+}
+
+/**
+ * The spending limit's card with one Allow button (INF-18856's approved plan,
+ * part 1; docs/usage.md, "The cost limit"): a crewmate whose first response
+ * passes a $1 limit stops, its card starts on $1 more, and No limit for this
+ * task, picked from the menu by keys, lifts the limit of that task alone and
+ * lets it finish. No account or outside service.
+ */
+test("a task past its limit goes on with the yes picked from its card's Allow menu", async () => {
+  test.setTimeout(180_000);
+  const userDataDir = scratchDir("infinitary-cost-card-");
+  const provider = await startMockProvider({
+    scenarios: [costLimitCrew],
+    // The request that sorts the task into a kind quotes its words too, and its cost counts on the task.
+    inputTokens: (body) =>
+      body.includes(COST_LIMIT_MARKER) && body.includes("You are a crewmate") ? 50_000 : undefined,
+  });
+  const launched = await launchApp({
+    userDataDir,
+    reuseMockProvider: provider,
+    modelsJson: pricedModelsJson,
+  });
+  try {
+    const { page } = launched;
+    await page.evaluate(() => window.infinitary.settings.setCostLimit({ usd: 1 }));
+    const input = promptInput(page);
+    await input.click();
+    await input.fill(`${SPAWN_PROMPT_MARKER} ${COST_LIMIT_MARKER}`);
+    await input.press("Enter");
+    const asking = () =>
+      page.evaluate(async (marker) => {
+        const { tasks } = await window.infinitary.tasks.board();
+        return tasks.find((row) => row.title.includes(marker));
+      }, COST_LIMIT_MARKER);
+    await expect.poll(async () => Boolean(await asking()), { timeout: 30_000 }).toBe(true);
+    const task = (await asking()) as TaskView;
+    const title = m.allowTitleCost({ task: taskShortTitle(task), limit: "$1" });
+    const titles = () =>
+      page.evaluate(async () => (await window.infinitary.cards.list()).map((card) => card.title));
+    await expect.poll(titles, { timeout: 60_000 }).toContain(title);
+    await showCard(page, title);
+    const card = shownCard(page, title);
+    const outcome = () =>
+      page.evaluate(
+        async (id) => (await window.infinitary.tasks.detail(id))?.outcome ?? "",
+        task.id,
+      );
+    await expect(card.getByRole("button", { name: "Allow $1 more", exact: true })).toBeVisible();
+    await expect(card.locator("[data-allow-reach]")).toHaveText(m.allowReachMore({ amount: "$2" }));
+    expect(await outcome()).toBe("");
+
+    await pressAllow(card, "no-limit");
+    await expect.poll(outcome, { timeout: 60_000 }).toContain(COST_LIMIT_REPORT);
+    expect(
+      readSavedData(userDataDir, (db) => {
+        const store = new CostLimitStore(db);
+        return { limit: store.taskLimit(task.id)?.limit, hold: store.hold(task.id) };
+      }),
+    ).toEqual({ limit: { none: true }, hold: undefined });
+    await expect(card).toHaveCount(0);
+  } finally {
+    await launched.close();
+    await provider.close();
   }
 });

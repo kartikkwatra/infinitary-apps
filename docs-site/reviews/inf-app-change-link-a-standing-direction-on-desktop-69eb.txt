@@ -1,0 +1,11 @@
+reviewed ar/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc
+reviewed de/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc
+reviewed es/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc
+reviewed fr/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc
+reviewed ja/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc
+reviewed ko/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc
+reviewed pt-br/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc
+reviewed ru/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc
+reviewed vi/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc
+reviewed zh-hans/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc
+reviewed zh-hant/knowledge.md #see-change-or-retire-a-direction read=f580c732456d2b6b lines=3c4c3cbc

@@ -9,7 +9,25 @@ export function isAutomation(thing: Account): boolean;
 export const WORKFLOW_BOT: string;
 /** Whether a comment's words open with the crewmate line. */
 export function opensAsCrew(body: string | null | undefined, crewmateLine: string): boolean;
+/** What a script asks an author for. */
+export type Basic = "conflict" | "size" | "releaseNote" | "languages" | "commits" | "maintainerEdits";
+export const BASICS: readonly Basic[];
+/** The first line of the script's one comment on a version. */
+export function basicsMark(sha: string, asks: readonly Basic[]): string;
+/** The line that gives a reviewed version back to the maintainers. */
+export function handBackMark(sha: string): string;
+/** The version either of those comments speaks of, and what it asks for. */
+export function readScriptMark(body: string | null | undefined): { sha: string; asks: Basic[] } | null;
+/** The version a crew comment gives back, or null. */
+export function readHandBack(body: string | null | undefined): string | null;
 /** Whether a comment is a reply GitHub's side of intake posted. */
 export function isBotCrewReply(comment: Account & { body?: string | null }, crewmateLine: string): boolean;
+/** Whether the collaborator permission of an item's or comment's author has to be read to know if they can write. */
+export function mayWrite(thing: Account & { author_association?: string }): boolean;
+/** Why intake leaves an item alone, or null when it answers it. */
+export function leftAlone(
+  item: Account,
+  facts: { labels: readonly string[]; canWrite: boolean; base?: string; fromDiscord?: boolean },
+): "registry" | "automation" | "canWrite" | null;
 /** Whether an item's author is an outside person, from GitHub's collaborator permission for that login. */
 export function isOutside(thing: Account, permission: string): boolean;

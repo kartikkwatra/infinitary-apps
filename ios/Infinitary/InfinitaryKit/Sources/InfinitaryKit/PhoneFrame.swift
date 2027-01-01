@@ -13,6 +13,7 @@ struct PhoneFrame: Sendable {
         case computers([PhoneComputerPresence])
         case feed([ActivityLine])
         case conversation(PhoneConversationState)
+        case turn(PhoneFirstmateTurn?)
         case lastTurn(PhoneLastTurn?)
         case firstRun(PhoneFirstRun)
         case failed
@@ -26,6 +27,10 @@ struct PhoneFrame: Sendable {
     let answer: Data?
     /// A push the computer's panels hear, read into the form they take, when the session asked for it (`panels`).
     let panelPayload: PhoneJSON?
+    /// The card list as of this frame, when it is a card push: what the connection's next changed cards are read against.
+    let cardBase: PhoneCardBase?
+    /// A picture of a task's browser, read here so its bytes never cross the main thread as text.
+    let browserPicture: PhoneBrowserPicture?
     /// Whether the parsing ran on the main thread, kept so a test can show the session's decoding left it.
     let onMain = Thread.isMainThread
 
@@ -44,35 +49,62 @@ struct PhoneFrame: Sendable {
     /// whole board, read again on the main thread at every task write, stalled the screens as the board's own decoding did.
     /// `pieces` are the frame's text as it arrived, joined here since a long card list's join alone held the main thread
     /// for most of a frame. `held` is the card list the session holds: a card the computer sent again unchanged stays the
-    /// one held, with the words worked out for it.
+    /// one held, with the words worked out for it. `base` is the list the connection's card pushes added up to so far:
+    /// changed cards alone (`cards-delta`) read as the whole list they make of it, and throw when they do not follow from it.
     @concurrent static func decode(_ pieces: [String], reads: [Int: String], home: String? = nil, panels: Bool = false,
-                                   held: [PhoneCard] = []) async throws -> PhoneFrame {
+                                   held: [PhoneCard] = [], base: PhoneCardBase? = nil) async throws -> PhoneFrame {
         var whole = Data()
         whole.reserveCapacity(pieces.reduce(0) { $0 + $1.utf8.count })
         for piece in pieces { whole.append(contentsOf: piece.utf8) }
-        return try read(whole, reads: reads, home: home, panels: panels, held: held)
+        return try read(whole, reads: reads, home: home, panels: panels, held: held, base: base)
     }
 
-    static func read(_ data: Data, reads: [Int: String], home: String? = nil, panels: Bool = false, held: [PhoneCard] = []) throws -> PhoneFrame {
+    static func read(_ data: Data, reads: [Int: String], home: String? = nil, panels: Bool = false, held: [PhoneCard] = [],
+                     base: PhoneCardBase? = nil) throws -> PhoneFrame {
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw PhoneError.invalidReply }
         switch object["t"] as? String {
         case "push":
             guard let channel = object["channel"] as? String, let value = object["payload"] else { break }
+            if channel == PhoneContract.changedCards {
+                return try changedCards(object, value: value, home: home, panels: panels, held: held, base: base)
+            }
             let panelPayload = panels && PhonePanelRequest.pushes.contains(channel) ? try? PhoneJSON.read(value) : nil
-            return PhoneFrame(object: object, payload: payload(channel, value: value, pushed: true, home: home, held: held), answer: nil,
-                              panelPayload: panelPayload)
+            let payload = Self.payload(channel, value: value, pushed: true, home: home, held: held)
+            var cardBase: PhoneCardBase?
+            if case .cards(let cards) = payload { cardBase = PhoneCardBase(seq: object["seq"], raw: value, cards: cards) }
+            return PhoneFrame(object: object, payload: payload, answer: nil, panelPayload: panelPayload, cardBase: cardBase)
         case "result":
             guard object["ok"] as? Bool == true, let id = object["id"] as? Int, let value = object["value"] else { break }
             let answer = try? JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)
             let payload = reads[id].flatMap { payload($0, value: value, pushed: false, home: home, held: held) }
             return PhoneFrame(object: object, payload: payload, answer: answer)
+        case "live":
+            guard object["channel"] as? String == PhoneContract.browserFrame else { break }
+            return PhoneFrame(object: object, payload: nil, answer: nil, browserPicture: PhoneBrowserPicture.read(object["payload"]))
         default: break
         }
         return PhoneFrame(object: object, payload: nil, answer: nil)
     }
 
-    private init(object: [String: Any], payload: Payload?, answer: Data?, panelPayload: PhoneJSON? = nil) {
-        self.object = object; self.payload = payload; self.answer = answer; self.panelPayload = panelPayload
+    /// The whole list that changed cards make of `base`, as the whole list's own push would read.
+    private static func changedCards(_ object: [String: Any], value: Any, home: String?, panels: Bool, held: [PhoneCard],
+                                     base: PhoneCardBase?) throws -> PhoneFrame {
+        guard let change = value as? [String: Any], let upserts = change["upserts"] as? [Any], let ids = change["ids"] as? [String],
+              let base, change["baseSeq"] as? Int == base.seq,
+              case .cards(let cards) = payload("inf:cards", value: upserts, pushed: true, home: home, held: held),
+              let changed = PhoneCardBase(seq: object["seq"], raw: upserts, cards: cards),
+              let next = base.applying(changed, ids: ids) else { throw PhoneError.invalidReply }
+        let raw = next.raw
+        var whole = object
+        whole["channel"] = "inf:cards"; whole["payload"] = raw
+        return PhoneFrame(object: whole, payload: .cards(next.cards), answer: nil,
+                          panelPayload: panels && PhonePanelRequest.pushes.contains("inf:cards") ? try? PhoneJSON.read(raw) : nil, cardBase: next)
+    }
+
+    private init(object: [String: Any], payload: Payload?, answer: Data?, panelPayload: PhoneJSON? = nil, cardBase: PhoneCardBase? = nil,
+                 browserPicture: PhoneBrowserPicture? = nil) {
+        self.object = object; self.payload = payload; self.answer = answer; self.panelPayload = panelPayload; self.cardBase = cardBase
+        self.browserPicture = browserPicture
     }
 
     private static func payload(_ channel: String, value: Any, pushed: Bool, home: String?, held: [PhoneCard]) -> Payload? {
@@ -97,6 +129,7 @@ struct PhoneFrame: Sendable {
             return decoded([PhoneComputerPresence].self, Payload.computers)
         case (PhoneContract.feed, false): return decoded([ActivityLine].self, Payload.feed)
         case (PhoneRequest.conversationState.rawValue, false): return decoded(PhoneConversationState.self, Payload.conversation)
+        case (PhoneContract.firstmateTurn, true): return decoded(PhoneFirstmateTurnPush.self) { .turn($0.turn) }
         case (PhoneRequest.lastTurn.rawValue, false): return decoded(PhoneLastTurn?.self, Payload.lastTurn)
         case (PhoneRequest.firstRun.rawValue, false): return decoded(PhoneFirstRun.self, Payload.firstRun)
         default: return nil
@@ -109,8 +142,45 @@ struct PhoneFrame: Sendable {
     func computers() throws -> [PhoneComputerPresence] { if case .computers(let value) = payload { return value }; throw PhoneError.invalidReply }
     func feed() throws -> [ActivityLine] { if case .feed(let value) = payload { return value }; throw PhoneError.invalidReply }
     func conversation() throws -> PhoneConversationState { if case .conversation(let value) = payload { return value }; throw PhoneError.invalidReply }
+    func turn() throws -> PhoneFirstmateTurn? { if case .turn(let value) = payload { return value }; throw PhoneError.invalidReply }
     func lastTurn() throws -> PhoneLastTurn? { if case .lastTurn(let value) = payload { return value }; throw PhoneError.invalidReply }
     func firstRun() throws -> PhoneFirstRun { if case .firstRun(let value) = payload { return value }; throw PhoneError.invalidReply }
+}
+
+/// The card list one connection's card pushes add up to, each card as the computer wrote it and as it was read.
+struct PhoneCardBase: Sendable {
+    /// The number of the push it is the list of.
+    let seq: Int
+    private let ids: [String]
+    private let read: [String: PhoneCard]
+    /// Each card's own JSON, which the panels are handed; nothing mutates it after parsing.
+    private nonisolated(unsafe) let written: [String: Any]
+
+    /// Nil when the push has no number, or its cards are not each named once.
+    init?(seq: Any?, raw: Any, cards: [PhoneCard]) {
+        guard let seq = seq as? Int, let raw = raw as? [Any], raw.count == cards.count else { return nil }
+        let ids = cards.map(\.id)
+        let written = Dictionary(zip(ids, raw), uniquingKeysWith: { first, _ in first })
+        guard written.count == ids.count else { return nil }
+        self.init(seq: seq, ids: ids, read: Dictionary(uniqueKeysWithValues: zip(ids, cards)), written: written)
+    }
+
+    private init(seq: Int, ids: [String], read: [String: PhoneCard], written: [String: Any]) {
+        self.seq = seq; self.ids = ids; self.read = read; self.written = written
+    }
+
+    var cards: [PhoneCard] { ids.compactMap { read[$0] } }
+    var raw: [Any] { ids.compactMap { written[$0] } }
+
+    /// The list `ids` names, each card from `changed` or from this one; nil when neither holds one of them.
+    func applying(_ changed: PhoneCardBase, ids: [String]) -> PhoneCardBase? {
+        var read: [String: PhoneCard] = [:], written: [String: Any] = [:]
+        for id in ids {
+            guard let card = changed.read[id] ?? self.read[id], let raw = changed.written[id] ?? self.written[id] else { return nil }
+            read[id] = card; written[id] = raw
+        }
+        return PhoneCardBase(seq: changed.seq, ids: ids, read: read, written: written)
+    }
 }
 
 /// INF-2832 (`frame-parts`): a frame longer than one piece comes as a `parts` message naming its length in UTF-8

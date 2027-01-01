@@ -74,6 +74,61 @@ function holder(mib: number): {
   };
 }
 
+/**
+ * A Node program standing for a crewmate's shell: told `start`, it holds
+ * `ownMib` megabytes itself and starts a second program, a heavy run's, whose
+ * number it prints; told `hold`, that program holds up to `runMib` more, and
+ * the shell prints its answer once that program has ended.
+ */
+function runner({ ownMib, runMib }: { ownMib: number; runMib: number }): {
+  child: ChildProcess;
+  say: (word: "start" | "hold") => Promise<string>;
+} {
+  const run = `
+    process.stdin.once("data", () => {
+      const held = [];
+      let refused = false;
+      try {
+        while (held.length * 16 < ${runMib}) held.push(Buffer.alloc(16 * 1024 * 1024, 1));
+      } catch {
+        refused = true;
+      }
+      process.stdout.write(JSON.stringify({ heldMib: held.length * 16, refused }), () => process.exit(1));
+    });
+  `;
+  const source = `
+    const { spawn } = require("node:child_process");
+    let own, program;
+    process.stdin.on("data", (chunk) => {
+      if (chunk.toString().trim() === "hold") return program.stdin.write("go\\n");
+      own = Buffer.alloc(${ownMib} * 1024 * 1024, 1);
+      program = spawn(process.execPath, ["-e", ${JSON.stringify(run)}], {
+        stdio: ["pipe", "pipe", "inherit"],
+        windowsHide: true,
+      });
+      let text = "";
+      program.stdout.on("data", (part) => (text += part));
+      program.once("close", () => console.log(text));
+      console.log(program.pid);
+    });
+    process.stdin.once("end", () => program?.kill());
+  `;
+  const child = spawn(process.execPath, ["-e", source], {
+    env: hostEnv(),
+    stdio: ["pipe", "pipe", "inherit"],
+    windowsHide: true,
+  });
+  children.push(child);
+  return {
+    child,
+    say: async (word) => {
+      const answer = once(child.stdout as NodeJS.ReadableStream, "data");
+      child.stdin?.write(`${word}\n`);
+      return String((await answer)[0]).trim();
+    },
+  };
+}
+
 describe.skipIf(!windows)("task programs under the crew job's memory limit", () => {
   it("refuses a task program past the limit, names its task, and leaves the app's own allocations alone", async () => {
     const jobs = new WindowsJobs();
@@ -86,10 +141,12 @@ describe.skipIf(!windows)("task programs under the crew job's memory limit", () 
 
     expect(answer.refused).toBe(true);
     expect(answer.heldMib).toBeLessThan(256);
-    expect(jobs.crewRefusals()).toContainEqual({
-      pid,
-      task: { owner: "task-a", label: "node hold 512" },
-    });
+    const refusal = jobs.crewRefusals().find((each) => each.pid === pid);
+    expect(refusal?.task).toEqual({ owner: "task-a", label: "node hold 512" });
+    // #3556: the refusal gives what the program had committed, more than the buffers it kept
+    // and at most the limit that refused it and the 16 MiB piece it was refused.
+    expect(refusal?.peakBytes).toBeGreaterThan(answer.heldMib * MIB);
+    expect(refusal?.peakBytes).toBeLessThanOrEqual((256 + 17) * MIB);
     // The app's own process is outside the crew job: the same 512 MiB is not refused.
     const own = Buffer.alloc(512 * MIB, 1);
     expect(own.length).toBe(512 * MIB);
@@ -116,6 +173,32 @@ describe.skipIf(!windows)("task programs under the crew job's memory limit", () 
     expect(new Set(refused.map(({ task }) => task.owner))).toEqual(new Set(["task-b"]));
     // Each refusal is read once.
     expect(jobs.crewRefusals()).toEqual([]);
+  });
+
+  // #3556: a heavy run is a job inside its shell's, and its refusal must give what the run itself
+  // had committed, not its shell's other programs, still once every program of the run has ended.
+  it("gives what a heavy run had committed, apart from its shell's other programs and after it ended", async () => {
+    const jobs = new WindowsJobs();
+    expect(jobs.openCrew(512 * MIB)).toBe(true);
+    const shell = runner({ ownMib: 96, runMib: 1024 });
+    expect(
+      jobs.lead(shell.child.pid as number, undefined, { owner: "task-a", label: "shell" }),
+    ).toBeTruthy();
+    const run = Number(await shell.say("start"));
+    expect(jobs.lead(run)).toBeTruthy();
+    // The line reads the jobs while the run is alive; the crew's watch reads the port only
+    // after the run was refused and ended.
+    jobs.members();
+
+    const { heldMib, refused } = JSON.parse(await shell.say("hold"));
+    expect(refused).toBe(true);
+    await expect.poll(() => jobs.members()?.has(run)).toBe(false);
+
+    const refusal = jobs.crewRefusals().find((each) => each.pid === run);
+    expect(refusal?.task).toEqual({ owner: "task-a", label: "shell" });
+    expect(refusal?.peakBytes).toBeGreaterThan(heldMib * MIB);
+    // The shell's own 96 MiB are under the same limit, so a count holding both passes this.
+    expect(refusal?.peakBytes).toBeLessThanOrEqual((512 - 96 + 17) * MIB);
   });
 
   it("leads a program for no task outside the crew job, as the app's own reads run", async () => {
@@ -284,7 +367,7 @@ describe.skipIf(!windows)("the crew job after the app that made it exits", () =>
     const answer = await program.hold();
 
     expect(answer.refused).toBe(true);
-    expect(restarted.crewRefusals()).toContainEqual({ pid, task });
+    expect(restarted.crewRefusals()).toContainEqual(expect.objectContaining({ pid, task }));
     expect(restarted.crewTasks()).toEqual(new Map([[pid, task]]));
   });
 
@@ -302,6 +385,8 @@ describe.skipIf(!windows)("the crew job after the app that made it exits", () =>
     const answer = await program.start();
 
     expect(answer.refused).toBe(true);
-    expect(restarted.crewRefusals()).toContainEqual({ pid: answer.pid, task });
+    expect(restarted.crewRefusals()).toContainEqual(
+      expect.objectContaining({ pid: answer.pid, task }),
+    );
   });
 });

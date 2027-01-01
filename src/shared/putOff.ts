@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { storedBuildSettingsSchema } from "./buildSettings.ts";
 import {
   ANYTHING_ELSE_ANSWER,
   CARD_MAX_ANSWERS,
@@ -7,7 +8,7 @@ import {
   cardAnswerSchema,
 } from "./cardAnswers.ts";
 import { cardNotesSchema } from "./cardNotes.ts";
-import { type StoredReviewModelPick, storedReviewModelPickSchema } from "./reviewModelPick.ts";
+import { storedReviewModelPickSchema } from "./reviewModelPick.ts";
 
 /**
  * When a put-off choice comes back (INF-3846 piece 3, docs/card-authoring.md
@@ -16,7 +17,9 @@ import { type StoredReviewModelPick, storedReviewModelPickSchema } from "./revie
  * Automation event rule names it), or the captain's word, which only the
  * captain or the first mate on their words brings back. Each but the word
  * waits through an Automation rule; each is a typed fact the host holds and
- * it reads no words.
+ * it reads no words. `backlog` on the word is a plan's Save and defer
+ * (docs/card-authoring.md, "The handoff"): the card's own started task goes
+ * back to the backlog in the same write, and its start brings the card back.
  */
 export const putOffUntilSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("close"), task: z.string().min(1).max(64) }),
@@ -27,17 +30,22 @@ export const putOffUntilSchema = z.discriminatedUnion("kind", [
     event: z.string().min(1).max(48),
     filter: z.record(z.string(), z.string()).optional(),
   }),
-  z.object({ kind: z.literal("word") }),
+  z.object({ kind: z.literal("word"), backlog: z.literal(true).optional() }),
 ]);
 export type PutOffUntil = z.infer<typeof putOffUntilSchema>;
+
+/** Whether a put-off saves its card's task to the backlog, where the task's start brings the card back. */
+export function savesToBacklog(until: PutOffUntil | undefined): boolean {
+  return until?.kind === "word" && until.backlog === true;
+}
 
 /**
  * What the captain left on a card when it was put off, given back when it
  * comes back (INF-13176 part put-off-keeps-picks, docs/card-authoring.md
  * "Not until"): the body's picks by question, the words in the card's own
- * field, its queued notes and its review button's model pick, as its draft
- * held them (`@shared/cardDrafts`), or a Not until click's sent answers and
- * that model pick. It lives here rather than beside the draft's own schema
+ * field, its queued notes, its review button's model pick and its approval's
+ * settings, as its draft held them (`@shared/cardDrafts`), or a Not until
+ * click's sent answers and those picks. It lives here rather than beside the draft's own schema
  * because `./cards` reads this module.
  */
 export const keptCardDraftSchema = z.strictObject({
@@ -45,6 +53,7 @@ export const keptCardDraftSchema = z.strictObject({
   words: z.string().max(CARD_REPLY_MAX_CHARS).optional(),
   notes: cardNotesSchema.optional(),
   reviewModel: storedReviewModelPickSchema.optional(),
+  buildSettings: storedBuildSettingsSchema.optional(),
 });
 export type KeptCardDraft = z.infer<typeof keptCardDraftSchema>;
 
@@ -53,18 +62,24 @@ export type KeptCardDraft = z.infer<typeof keptCardDraftSchema>;
  * the body's answers the captain sent with the click. The field's words
  * (`anything_else`) went to the author with the click, and a skipped
  * question sent only the card's own Default, so neither comes back as a
- * pick. The review button's model pick rides only its own press, so the
- * click passes it from the card's draft. Undefined when nothing is left.
+ * pick. The review button's model and the approval's settings ride only
+ * their own press, so the click passes them from the card's draft. Undefined
+ * when nothing is left.
  */
 export function keptDraftOfAnswers(
   answers: readonly CardAnswer[] | undefined,
-  reviewModel: StoredReviewModelPick | undefined,
+  menus: Pick<KeptCardDraft, "reviewModel" | "buildSettings"> | undefined,
 ): KeptCardDraft | undefined {
   const kept = (answers ?? []).filter(
     (answer) => answer.name !== ANYTHING_ELSE_ANSWER && answer.skipped !== true,
   );
-  if (kept.length === 0 && !reviewModel) return undefined;
-  return { answers: kept, ...(reviewModel ? { reviewModel } : {}) };
+  const { reviewModel, buildSettings } = menus ?? {};
+  if (kept.length === 0 && !reviewModel && !buildSettings) return undefined;
+  return {
+    answers: kept,
+    ...(reviewModel ? { reviewModel } : {}),
+    ...(buildSettings ? { buildSettings } : {}),
+  };
 }
 
 /**
@@ -95,5 +110,24 @@ export const keptPutOffSchema = z.object({
   moved: z.number().int().nonnegative().optional(),
   /** What the captain left on the card, absent when it held nothing (`keptCardDraftSchema`). */
   draft: keptCardDraftSchema.optional(),
+  /**
+   * How that draft stood on the opening it left: the questions still holding
+   * the app's own pick (Recommend defaults), and its last revision. Read only
+   * when the ended card takes that draft back, such as when the put-off's task
+   * closes; absent after a Not until click, whose answers went.
+   */
+  stood: z
+    .object({ appPicks: z.array(z.string()), revision: z.number().int().nonnegative() })
+    .optional(),
 });
 export type KeptPutOff = z.infer<typeof keptPutOffSchema>;
+
+/** The tasks whose plan the captain saved, each by the put-off that keeps its card. */
+export function savedPlanTasks(
+  kept: Iterable<{ putOff: Pick<KeptPutOff, "task" | "until"> }>,
+): ReadonlySet<string> {
+  const tasks = new Set<string>();
+  for (const { putOff } of kept)
+    if (putOff.task && savesToBacklog(putOff.until)) tasks.add(putOff.task);
+  return tasks;
+}

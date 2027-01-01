@@ -54,6 +54,8 @@
   "keptReview": "Waiting for review: the merge waits for {who} to approve it. Your merge is kept and runs once they approve.",
   "keptReviewChanges": "Changes requested: {who} asked for changes, and the merge waits for their review. Your merge is kept and runs once they approve.",
   "keptReviewChangesUnnamed": "Changes requested: a reviewer asked for changes, and the merge waits for their review. Your merge is kept and runs once it is approved.",
+  "keptReviewProject": "Waiting for review: this project’s merges need a review, and no one has approved this one yet. Your merge is kept and runs once someone approves it.",
+  "keptReviewProjectUnread": "Waiting for review: this project’s merges need a review, and {place} did not say who has approved this one. Your merge is kept and runs once the app reads an approval.",
   "keptReviewUnnamed": "Waiting for review: {place} holds the merge for a required approval. Your merge is kept and runs once it is approved.",
   "keptSignIn": "Cannot merge yet: the app's {place} sign-in is needed. Your merge is kept and runs once you sign in again.",
   "keptUnclear": "Cannot merge yet: {place} did not give a clear answer. Your merge is kept and the app tries again shortly."

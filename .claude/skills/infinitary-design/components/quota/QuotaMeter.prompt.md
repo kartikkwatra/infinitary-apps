@@ -1,4 +1,4 @@
-One quota window as a 3px bar: "62% left · on pace · resets Fri".
+One quota window as a 3px bar: "62% left on pace resets Fri".
 ```jsx
 <QuotaMeter label="weekly" percentRemaining={62} pace="on_pace" resetText="resets Fri" clockPercent={38}/>
 ```

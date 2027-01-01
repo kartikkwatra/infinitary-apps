@@ -69,6 +69,20 @@ Tu inicio de sesión se queda en la computadora donde vive tu primer oficial.
 Si un inicio de sesión deja de funcionar, una tarjeta te pide que vuelvas a iniciar sesión.
 El trabajo que lo necesita espera hasta que lo hagas.
 
+### Una organización que bloquea Infinitary {#an-organization-that-blocks-infinitary}
+
+Una organización de GitHub puede limitar qué apps abren sus proyectos privados, y GitHub los oculta a Infinitary hasta que la organización lo apruebe.
+Cuando GitHub nombra la organización, **Agregar proyecto** y tu primer oficial también la nombran, y una tarea que no puede iniciarse espera en una tarjeta que la nombra.
+Hay dos maneras de seguir:
+
+- Uno de los propietarios de la organización aprueba Infinitary en su página de GitHub, a la que enlaza la tarjeta.
+  Un miembro puede pedírselo en la misma página.
+- Eliges **Usar GitHub CLI** en **Configuración → Integraciones**, en la computadora donde se ejecuta la tarea.
+  Infinitary le pide a GitHub CLI su inicio de sesión solo cuando lo eliges.
+
+Si la organización exige en cambio su inicio de sesión único, la tarjeta enlaza a esa página de GitHub.
+La tarea se inicia sola cuando GitHub abra el proyecto.
+
 ### Varias cuentas en un mismo sitio que aloja el código {#several-accounts-on-one-host}
 
 Puedes iniciar sesión en GitHub, GitLab, GitHub Enterprise o Bitbucket con más de una cuenta, y cada proyecto usa exactamente una de ellas para todo: clonar, insertar, sus solicitudes de incorporación de cambios y el nombre que llevan sus confirmaciones.
@@ -156,7 +170,35 @@ En la página del proyecto, en **Configuración → Proyectos**, **Se ejecuta de
 En un contenedor, los comandos llegan a la red y a la copia y las carpetas de la tarea, no a los demás archivos de tu computadora.
 Instala tú la app de contenedores y mantenla en marcha en cada computadora que ejecute las tareas del proyecto; si no, esas tareas no empiezan.
 Antigravity ejecuta sus comandos en la propia computadora, así que no toma tareas en un proyecto así.
+En una Mac con Apple silicon, la lista también ofrece una máquina virtual con Linux o macOS en **Tart**, que instalas tú. La de macOS incluye Xcode.
+La primera máquina virtual de cada computadora descarga su sistema, a menudo decenas de gigabytes, y macOS permite como máximo dos máquinas virtuales con macOS a la vez en una Mac.
 Una tarea ya iniciada se queda donde está cuando cambias esto.
+
+### Sandboxes en la nube {#cloud-sandboxes}
+
+Un sandbox en la nube ejecuta los comandos de tu tripulación en las computadoras de un proveedor, con tu propia cuenta allí.
+Conecta E2B, boat.dev o Agent37 una vez en **Configuración → Integraciones**, y cualquiera de tus proyectos puede usarlo (consulta [cómo conectar uno](/es/integrations/#cloud-sandboxes)).
+
+Para enviar allí todas las tareas nuevas de un proyecto, elige **Sandbox en la nube** en **Se ejecuta en**, en la página del proyecto en **Configuración → Proyectos**.
+Para enviar una sola tarea, díselo a tu primer oficial antes de que empiece, por ejemplo: "ejecuta la corrección de la documentación en un sandbox en la nube".
+Cuando apruebas un plan, el menú junto al botón también lo ofrece, en **Computadora**.
+
+Cuando eliges **Sandbox en la nube** para un proyecto, Infinitary nombra los proveedores a los que iría su código, que cobran a tu cuenta allí mientras un sandbox está en marcha.
+No envía nada allí antes de que presiones **Permitir**, y un proveedor que conectes después pide su propio sí.
+Cuando una sola tarea es la primera en ir, pregunta una tarjeta.
+Dice cuál es el límite mensual y para cuántas tareas alcanza, más o menos.
+**Permitir** también cubre las tareas posteriores del proyecto, y **Ejecutar en una computadora** inicia la tarea en una computadora.
+Una tarea nueva va al primero de esos proveedores, en tu orden, cuya clave funciona y cuyo límite mensual tiene margen.
+Una tarea que ningún proveedor puede tomar espera, por ejemplo mientras se alcanzó el límite mensual o el proveedor está en pausa, y nunca se ejecuta en una computadora en su lugar.
+Sus detalles dicen por qué espera y, después, qué proveedor la ejecuta y cuánto ha costado hasta ahora.
+Una tarea que ya empezó se queda con su proveedor hasta que la saques de allí.
+Para hacerlo, presiona **Mover a una computadora** en su registro o díselo a tu primer oficial.
+Sus archivos y confirmaciones llegan a la computadora donde vive tu primer oficial, el sandbox se elimina cuando han llegado y la misma conversación sigue allí.
+Cuando un tripulante dice que a su sandbox le falta algo que el trabajo necesita, como Xcode, una tarjeta pregunta si mover la tarea.
+
+La clave de API se queda en [Secretos](/es/secrets/), en la computadora donde vive tu primer oficial, así que esa computadora ejecuta estas tareas.
+Por ahora tiene que ser una Mac o una computadora con Linux.
+Los modelos de Antigravity no pueden trabajar allí.
 
 ## Centrarse en un proyecto {#focus-on-one-project}
 
@@ -201,8 +243,9 @@ Déjala vacía para usar la rama predeterminada del proyecto.
 Un nombre que no es una rama donde vive el proyecto se rechaza, y el trabajo no empieza desde otra rama.
 Una solicitud de incorporación que apuntes a otra rama sigue apuntando allí.
 Cuando nombras una rama para un solo trabajo, esa tarea empieza desde ella y su cambio va a ella.
+Un plan que apruebas puede nombrar una para cada parte: la tarjeta del plan la muestra bajo esa parte, y al aprobar el plan se crea la rama que el plan indica como nueva.
 Ese cambio abre su propia solicitud de incorporación y se fusiona por separado cuando lo apruebas, aunque el proyecto fusione en lotes.
-Los detalles de la tarea y su tarjeta de fusión nombran esa rama.
+Los detalles de la tarea nombran esa rama, y cada tarjeta de fusión nombra la rama a la que va su cambio.
 **Adónde van los cambios** ofrece:
 
 - **solicitudes de incorporación de cambios**: cada cambio se ofrece como una solicitud de incorporación de cambios en GitHub, GitLab o Bitbucket.
@@ -214,6 +257,7 @@ Un proyecto que solo se aloja en la computadora donde vive tu primer oficial ofr
 Cuando un cambio está listo, su tripulante te trae una tarjeta de fusión.
 El botón de la tarjeta dice lo que hace, como **Fusionar la solicitud de incorporación de cambios**, **Fusionar la rama** o **Fusionar en el próximo lote**.
 Si las comprobaciones todavía están en curso, el botón dice **Fusionar cuando se superen las comprobaciones**, e Infinitary fusiona cuando se superen.
+En GitHub, para una solicitud de incorporación de cambios cuentan las ejecuciones de flujos de trabajo que inició ella misma y las que inició una inserción en su propia rama; una ejecución iniciada a mano o según un horario ni frena su fusión ni la permite.
 
 En un proyecto con solicitudes de incorporación de cambios por lotes, el panel **Lotes** te deja llevar sus lotes a mano, y tu primer oficial hace lo mismo cuando se lo pides.
 **Empezar ahora** empieza el lote en espera antes de que termine la espera entre lotes.
@@ -223,6 +267,7 @@ Estos botones funcionan igual en la ventana de Infinitary en otra computadora qu
 Sus comprobaciones que siguen en marcha donde vive el proyecto se cancelan, salvo en Bitbucket Data Center, cuyas comprobaciones ejecuta otro servicio.
 **Volver a intentar** aparece al frente en un lote retenido cuando un ajuste bloquea la fusión, no hay ninguna reparación trabajando en él o nada lo está moviendo (su reparación se detuvo, no hay comprobaciones en curso y no viene ninguna corrección); vuelve a combinar el lote y ejecuta de nuevo todas las comprobaciones.
 Cuando nada está moviendo un lote retenido, tu primer oficial se entera una vez y lo pone en marcha: avisa a la reparación, vuelve a intentar el lote o te dice qué lo detiene.
+Cuando una corrección aprobada se detiene de camino a un lote retenido, porque falló al combinarse o nada se movió durante cinco minutos, tu primer oficial y la reparación se enteran una vez, con el motivo.
 Un lote espera las comprobaciones que ejecuta su propia solicitud de incorporación de cambios, aunque la rama de cada cambio no haya ejecutado ninguna.
 Cuando un lote espera dos horas sin que empiece ninguna comprobación, tu primer oficial se entera una vez y ofrece una salida, como desactivar **Exigir comprobaciones en las solicitudes de incorporación de cambios** en un proyecto cuyas solicitudes no ejecutan comprobaciones.
 Cuando las comprobaciones de un lote se superan, el panel **Lotes** dice **fusionando** en lugar de **comprobando**.
@@ -235,7 +280,8 @@ Esa línea también dice cuántos chocan con otro cambio o con la rama a la que 
 El resultado de cada cambio aparece en cuanto termina su propia prueba y se mantiene hasta que termina la siguiente.
 Los números se mantienen tras un reinicio y después de fusionarse un lote: la línea termina entonces con cuánto hace de la comprobación, como **comprobado hace 8 min**, hasta que una nueva la reemplaza.
 Mientras las comprobaciones de un lote retenido se ejecutan de nuevo con su corrección, esa línea cuenta los cambios en espera contra la versión de esa ejecución, marcada **en ejecución anticipada**, y no pide reconstruir ningún cambio hasta que esa ejecución pase a ser la versión del lote; sin esa ejecución, dice cuántos esperan la reparación del lote.
-Su tarjeta de detalles, desde el botón de la cabecera del panel o desde la fila de un lote, que la abre en ese lote, enumera cada comprobación fallida, la corrección y los cambios del lote, y cómo encaja cada cambio en espera en el siguiente lote, incluso cuando se comprueba contra la instantánea de un lote retenido sin mezclar el trabajo en espera con su reparación.
+Su tarjeta de detalles, desde el botón de la cabecera del panel o desde la fila de un lote, que la abre en ese lote, dice qué comprobación falló primero y cuántas más después, quién lo arregla y con qué corrección, y cómo encaja cada cambio en espera en el siguiente lote, incluso cuando se comprueba contra la instantánea de un lote retenido sin mezclar el trabajo en espera con su reparación.
+**Comprobaciones** y **Cambios** quedan plegados debajo con su número, y las listas más largas muestran cinco filas hasta que pidas el resto.
 
 Cuando las comprobaciones de tu proyecto vuelven a escribir sus archivos generados en un lote (los archivos que su `.gitattributes` marca como `linguist-generated`), un cambio que choca con el lote solo en esos archivos entra de todos modos.
 Esos archivos conservan la copia del lote, el lote los vuelve a escribir y la descripción de la solicitud de incorporación de cambios del lote los nombra.
@@ -261,6 +307,7 @@ Lo que falla o te necesita sigue llegando como tarjeta, igual que una nota que e
 
 **Las fusiones necesitan revisión** se activa sola cuando las reglas del proyecto, o su primera solicitud de incorporación de cambios, muestran que una fusión espera la revisión de una persona, y también puedes activarla o desactivarla tú.
 Mientras está activada, cada solicitud de incorporación de cambios se abre como borrador, y **Enviar a revisión** en su tarjeta la marca como lista para revisión.
+La fusión espera entonces hasta que Infinitary lea una aprobación, aunque el host del proyecto no la exija, salvo que hagas clic en **Fusionar sin aprobación**.
 Si el servicio del proyecto rechaza los borradores, la solicitud no se abre hasta que desactives esta opción.
 
 Con este ajuste desactivado, puedes enviar a revisión un borrador existente de la tarea sin aprobar su fusión.

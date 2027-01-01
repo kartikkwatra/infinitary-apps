@@ -166,6 +166,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "destructive",
     "Ends a shared card's link; the service deletes its copy and the link stops opening",
   ],
+  "inf:card-links:post-switch": [
+    "consent",
+    "The person's choice to let apps and our server read a shared card's preview picture and title",
+  ],
   "inf:card-link-input:remove": [
     "destructive",
     "Removes a viewer's note and its replies from a shared card's page and from the app",
@@ -181,6 +185,18 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:task:interrupt": [
     "consent",
     "The captain's own key or click in a task's Crewmate tab; nothing is set",
+  ],
+  "inf:firstmate:interrupt": [
+    "consent",
+    "The captain's own key or click on the first mate's turn, which no agent may end; nothing is set",
+  ],
+  "inf:accounts:try-again": [
+    "consent",
+    "The captain's own Try again on an account an address refused; only their word ends a refusal, and it starts no sign-in",
+  ],
+  "inf:firstmate:try-again": [
+    "consent",
+    "The captain's own click on a message whose turn they interrupted; nothing is set",
   ],
   "inf:task:switch-model": [
     "consent",
@@ -404,6 +420,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "consent",
     "The captain's press after the notice that this computer's Tailscale name appears in public certificate logs",
   ],
+  "inf:browsers:any-device": [
+    "consent",
+    "The captain's own switch beside the words that strangers can then reach this computer's page",
+  ],
   "inf:browsers:frame-mount": [
     "window",
     "A paired browser's own window drawing a card or panel; nothing is set",
@@ -511,6 +531,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "consent",
     "The captain's own Add on a listed item in Community puts up its consent card, whose click alone adds it; the first mate starts the same add through install_plugin",
   ],
+  "inf:settings:listings:link": [
+    "consent",
+    "The captain's own word on their shared copies in Community: which item a listing is, or that a change stays theirs alone, which holds it back from a later share",
+  ],
   "inf:settings:runbooks:remove": [
     "destructive",
     "Deletes an added runbook's files and its panels' saved data on the captain's Remove in Settings → Runbooks; the first mate removes one through the runbook installer's remove action",
@@ -568,6 +592,11 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:own-window:here": [
     "window",
     "This computer's window saying it is open beside a first mate a command started; nothing is set",
+  ],
+  "inf:own-window:unsent-words": [
+    "window",
+    // i18n-exempt: a channel's coverage reason, read by the coverage check, never shown
+    "This computer's window saying whether it holds words not yet sent, which holds an update of the first mate's program; nothing is set",
   ],
   "inf:own-window:answer": [
     "window",
@@ -670,6 +699,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "other-computer",
     "A computer's own server woken or restarted by its guard, told to its home; no one asks it in the app",
   ],
+  "inf:work:memory-stopped": [
+    "other-computer",
+    "A program a computer's guard stopped, told to its home; no one asks it in the app",
+  ],
   "inf:work:policy": [
     "other-computer",
     "A computer's administrator policy, told to its home; no one changes it in the app",
@@ -689,7 +722,6 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "window",
     "Where the phone that started a call plays the voice, as it reads its own sound",
   ],
-  "inf:call:end": ["window", "Hangs up the call this window started"],
   "inf:settings:live-voice:set": [
     "consent",
     "Picks the model a call's speech goes to; only the person's own approval screen and test call keep a pick",
@@ -703,6 +735,11 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "Keeps the Gemini key the person typed in Secrets for calls; the first mate hands over a kept one by its reference with give_secret",
   ],
   "inf:live-voice:key:remove": ["credential", "Forgets the Gemini key kept for calls"],
+  "inf:live-voice:openai-key:set": [
+    "credential",
+    "Keeps the OpenAI key the person typed in Secrets for calls; the first mate hands over a kept one by its reference with give_secret",
+  ],
+  "inf:live-voice:openai-key:remove": ["credential", "Forgets the OpenAI key kept for calls"],
 };
 
 /** Field exceptions name state inside a claimed request that no action changes, with their ground. */
@@ -1023,6 +1060,10 @@ export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionExc
   "inf:keyboard:letter-ran": ["window", "The window confirms it ran a single-letter shortcut"],
   "inf:keyboard:record": ["window", "Keyboard settings recording the person's own presses"],
   "inf:window:control": ["window", "The window's own minimize, maximize and close buttons"],
+  "inf:window:solid": [
+    "window",
+    "The window drops its see-through material under a page that covers it; Window wash is the setting behind it",
+  ],
   "inf:window:browser-menu": [
     "window",
     "The window's own Copy, Paste and Select all for a right click on a task's page; only the person's pick acts",

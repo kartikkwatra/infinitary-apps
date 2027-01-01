@@ -6,6 +6,7 @@ import {
 } from "./checkSnapshot";
 import { type ChecksSpan, checksSpanOf, runChecksSpanOf } from "./checksSpan";
 import type { FactDotState } from "./factDot";
+import { FACT_GAP } from "./factGap";
 import { wordedLine } from "./i18n/said.ts";
 import { type ModelChoice, type ModelChoiceCandidate, modelChoiceLine } from "./modelChoice";
 import { type ModelReason, modelReasonLine } from "./modelReason";
@@ -488,7 +489,7 @@ function deliveryOf(task: Pick<TaskView, "status" | "delivery">): TaskDelivery |
   const review = facts.reviewVerdict
     ? {
         dot: earlier ? ("warn" as const) : REVIEW_DOT[facts.reviewVerdict],
-        words: `${earlier ? REVIEW_EARLIER_WORDS : carried ? reviewCarriedWords(carried.key) : REVIEW_WORDS[facts.reviewVerdict]}${facts.reviewSha ? ` ${facts.reviewSha.slice(0, 7)}` : ""}${!earlier && facts.reviewSameFiles ? ` · ${reviewSameFilesWords()}` : ""}${facts.reviewRisk ? ` · risk ${facts.reviewRisk}` : ""}`,
+        words: `${earlier ? REVIEW_EARLIER_WORDS : carried ? reviewCarriedWords(carried.key) : REVIEW_WORDS[facts.reviewVerdict]}${facts.reviewSha ? ` ${facts.reviewSha.slice(0, 7)}` : ""}${!earlier && facts.reviewSameFiles ? `${FACT_GAP}${reviewSameFilesWords()}` : ""}${facts.reviewRisk ? `, risk ${facts.reviewRisk}` : ""}`,
       }
     : null;
   return change || checks || review ? { change, checks, review } : null;

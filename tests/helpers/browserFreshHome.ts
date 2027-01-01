@@ -65,6 +65,7 @@ const ASKED: HomeRead[] = [
   ["inf:usage:task-costs", [{ period: DEFAULT_USAGE_QUERY.period }]],
   ["inf:settings:listings:find", [{ words: "", each: true, read: "newest" }]],
   ["inf:settings:listings:find", [{ words: "", each: true }]],
+  ["inf:settings:listings:copies", [false]],
 ];
 
 /**

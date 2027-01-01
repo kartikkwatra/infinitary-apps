@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { pipeline } from "node:stream/promises";
 import Database from "better-sqlite3";
 import { HANDOVER_FILE_BYTES } from "../tasks/handoverFiles";
+import { DATABASE_SIDECARS, SQLITE_HEADER } from "./heldTogether";
 
 /**
  * One checked file set aside whole, as the files command copies it
@@ -44,11 +45,6 @@ export type SetAsideChildMessage =
   | { type: "set"; database: boolean }
   | { type: "refused"; words: string }
   | { type: "failed"; message: string };
-
-const SQLITE_HEADER = Buffer.from("SQLite format 3\0", "binary");
-
-/** The files SQLite opens by name beside a database: its log, its shared memory and its journal. */
-const DATABASE_SIDECARS = ["-wal", "-shm", "-journal"];
 
 /**
  * How a checked file is opened: to read, never through a link at its end,
@@ -104,10 +100,22 @@ export function changedRefusal(path: string): FileRefusal {
   return new FileRefusal(`${path} changed while it was being read; ask for it again.`);
 }
 
+/**
+ * The words for a path with nothing at it, and for one no computer of this
+ * kind could have, such as a drive's on a Mac. A home reads both off a
+ * computer that runs work (`./sameDisk.ts`), older versions included, so
+ * rewording either needs the old words read there too.
+ */
+export const noFileWords = {
+  nothingAt: (path: string) => `There is nothing at ${path}.`,
+  // i18n-exempt: served to a crewmate in English, and read by a home in these exact words
+  notFull: (path: string) => `Name ${path} by its full path, or from the home folder as ~/...`,
+} as const;
+
 export function unreadable(path: string, error: unknown): FileRefusal {
   return new FileRefusal(
     (error as NodeJS.ErrnoException)?.code === "ENOENT"
-      ? `There is nothing at ${path}.`
+      ? noFileWords.nothingAt(path)
       : `${path} could not be read: ${reasonOf(error)}.`,
   );
 }

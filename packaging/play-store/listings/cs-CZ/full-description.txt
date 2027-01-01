@@ -1,15 +1,28 @@
-Infinitary pro Android vás udržuje ve spojení s aplikací Infinitary na vašem počítači, kde první důstojník a posádka agentů AI pracují na vašich projektech s vašimi vlastními předplatnými modelů.
+Infinitary je vaše vlastní AI studio. Jeden první důstojník převezme, co chcete, naplánuje to a každou část předá posádce agentů AI. Pracují vedle sebe na vašem vlastním počítači. Co potřebuje vás, vrátí se jako karta.
 
-Z telefonu můžete:
-- Odpovídat na karty, které vám první důstojník předloží: volbu, plán ke schválení, změnu ke sloučení.
-- Posílat prvnímu důstojníkovi zprávy a fotky a úkoly spouštět, nasměrovávat, zastavovat nebo v nich pokračovat.
-- Vidět každý úkol a to, na čem pracuje každý člen posádky, a sledovat aktivitu svého počítače v reálném čase.
-- Mít několik počítačů, třeba jeden doma a jeden v práci, a přepínat mezi nimi.
+Tato aplikace přenese posádku do vašeho telefonu.
 
-Widget na ploše ukáže, co na vás čeká. Podržením ikony aplikace můžete poslat zprávu, zjistit, co čeká, nebo otevřít kartu. Na tabletech a skládacích telefonech můžete mít úkoly a Domů vedle sebe, když je dost místa. Na podporovaných skládacích telefonech se rozložení může rozdělit v místě ohybu.
+Odpovídejte na karty, ne na chaty
+Každá karta žádá o jedno rozhodnutí a nakreslí ho: plán ke schválení, možnosti k porovnání nebo hotovou změnu s jejími riziky a důkazy. Odpovězte klepnutím, nebo vlastními slovy.
 
-Vaše práce zůstává vaše. Vaše zprávy a odpovědi jdou jen do vašeho vlastního počítače, přes šifrované spojení, které důvěřuje jen klíči vašeho počítače. Aby k vám karty z počítače docházely i při zavřené aplikaci, telefon se také zaregistruje u přenosové služby Infinitary pro upozornění, která předává zapečetěné karty, aniž by je mohla přečíst. Aplikace nic neposílá poskytovatelům AI, nepotřebuje žádný účet a nezobrazuje reklamy.
+Začněte práci odkudkoli
+Řekněte prvnímu důstojníkovi, co chcete, a přidejte fotky, pokud pomohou. Úkoly můžete spouštět, pokračovat v nich, řídit je i zastavit a sledovat, co každý člen posádky dělá.
 
-Jak začít: nainstalujte Infinitary z webu getinfinitary.com na svůj počítač Mac, s Windows nebo s Linuxem, pak otevřete Nastavení, Zařízení, „Telefon“ a naskenujte kód touto aplikací.
+Předejte rutinu
+První důstojník umí práci opakovat podle rozvrhu a výsledek vám přinese jako kartu.
+
+Mějte vše na očích
+Widget na ploše ukazuje, co na vás čeká a kdo pracuje. Panely, které jste si vytvořili na počítači, máte s sebou. Tablety a skládací zařízení drží úkoly a domovskou obrazovku vedle sebe.
+
+Vaše počítače, vaše předplatná
+Posádka běží na vašich vlastních počítačích Mac, s Windows nebo s Linuxem a používá předplatná AI, která už máte. Připojte více počítačů a přepínejte mezi nimi.
+
+Vaše práce zůstává vaše
+Vaše zprávy a odpovědi jdou jen do vašeho vlastního počítače, přes šifrované spojení, které důvěřuje jen klíči vašeho počítače. Aby k vám karty z počítače docházely i při zavřené aplikaci, telefon se také zaregistruje u přenosové služby Infinitary pro upozornění, která předává zapečetěné karty, aniž by je mohla přečíst. Aplikace nic neposílá poskytovatelům AI, nepotřebuje žádný účet a nezobrazuje reklamy. Její kód je open source.
+
+Některé karty mohou používat vaši kameru nebo mikrofon, dokud jsou otevřené, třeba malá hra, která sleduje vaše pohyby. Pokaždé to na kartě povolujete vy, aplikace to ukazuje po celou dobu, kdy je to zapnuté, a nic z toho, co karta vidí nebo slyší, se neodešle, dokud v ní něco nestisknete.
+
+Jak začít
+Nainstalujte Infinitary z webu getinfinitary.com na svůj počítač Mac, s Windows nebo s Linuxem, pak otevřete Nastavení, Zařízení, „Telefon“ a naskenujte kód touto aplikací.
 
 Ještě nemáte počítač? Klepněte na „Prohlédnout si ukázku“ a vyzkoušejte aplikaci na smyšlené práci.

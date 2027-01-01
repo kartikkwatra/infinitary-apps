@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "Não continuou depois que o app foi reaberto. {reason}"
+  "restartCarriedOn": "Continuou sozinha depois que o app foi reaberto.",
+  "restartNotCarriedOn": "Não continuou depois que o app foi reaberto. {reason}",
+  "restartStopped": "Parou depois que o app foi reaberto: {reason}.",
+  "restartWaiting": "Não continuou depois que o app foi reaberto: {reason}.",
+  "restartWhyComputerReopened": "o computador dela foi reaberto e ainda não confirmou uma nova solicitação",
+  "restartWhyComputerUpdate": "o computador dela precisa ser atualizado primeiro",
+  "restartWhyMustUpdateOn": "o Infinitary em {computer} precisa ser atualizado primeiro",
+  "restartWhyNewGuidance": "novas orientações chegaram antes de a recuperação automática ser confirmada",
+  "restartWhyNoConversation": "a conversa salva dela não está disponível",
+  "restartWhyNoRequestYet": "a recuperação automática ainda não iniciou nenhuma solicitação",
+  "restartWhyNotResumable": "a tarefa dela não pode ser retomada",
+  "restartWhyOutOfReach": "o computador dela está fora de alcance ou ainda se atualizando",
+  "restartWhyRestartingOn": "o Infinitary em {computer} está sendo reiniciado",
+  "restartWhySignIn": "a assinatura dela está esperando o login ou a cota",
+  "restartWhySubscriptionGone": "ela rodava numa assinatura que o Infinitary não oferece agora",
+  "restartWhyUpdating": "o Infinitary está sendo atualizado",
+  "restartWhyUpdatingOn": "o Infinitary em {computer} está sendo atualizado"
 }

@@ -25,5 +25,10 @@
   "keyboard.scope.window": "En cualquier lugar de la ventana",
   "keyboard.scope.message-field": "En el mensaje principal y en la respuesta de una tarjeta",
   "keyboard.scope.main-message": "En el mensaje principal",
-  "share.imageAlt": "«Tu propio estudio de IA» junto al primer oficial de Infinitary, un cubo luminoso con dos ojos"
+  "share.imageAlt": "«Tu propio estudio de IA» junto al primer oficial de Infinitary, un cubo luminoso con dos ojos",
+  "notInStable.line": "Aún no está en ninguna versión estable: {change}. Consulta {link}.",
+  "notInStable.several": "Aún no están en ninguna versión estable (consulta {link}):",
+  "notInStable.alpha": "{change} (en alfa desde {version})",
+  "notInStable.unreleased": "{change} (en ninguna versión cuando se publicó esta página)",
+  "notInStable.link": "Estable o alfa"
 }

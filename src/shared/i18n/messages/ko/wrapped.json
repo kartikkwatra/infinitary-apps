@@ -15,7 +15,7 @@
   "wrappedLabelTasks": "완료한 작업",
   "wrappedLabelTokens": "토큰",
   "wrappedModelShare": "{name} {share}",
-  "wrappedNameAndBrand": "{name} · {brand}",
+  "wrappedNameAndBrand": "{name}\u2003{brand}",
   "wrappedNoteCalls": "내가 내린 결정",
   "wrappedNoteCost": "정가 기준 추정",
   "wrappedNoteCourse": "내 결정 중",
@@ -30,7 +30,7 @@
   "wrappedOneLinePerDay": "하루에 선 하나",
   "wrappedOrbitLineOne": "명의 선원이",
   "wrappedOrbitLineTwo": "동시에 작업",
-  "wrappedOrbitTitle": "{brand} · {when}",
+  "wrappedOrbitTitle": "{brand}\u2003{when}",
   "wrappedOtherModels": "기타",
   "wrappedRunUnit": {
     "plural": "count",

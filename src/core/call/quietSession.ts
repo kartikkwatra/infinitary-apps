@@ -114,6 +114,11 @@ export async function openQuietVoice(input: {
   detector: SpeechDetector;
   events: VoiceEvents;
   times?: QuietTimes;
+  /**
+   * Whether a session that would not open again refused for the account's
+   * limit, which ends the call as `provider-limited` rather than `failed`.
+   */
+  limited?: (error: unknown) => boolean;
 }): Promise<VoiceSession> {
   const { events, limits, detector } = input;
   const times = input.times ?? {
@@ -338,7 +343,10 @@ export async function openQuietVoice(input: {
         openedAt = active = Date.now();
         line.release(next);
       },
-      (error: unknown) => finish("failed", { error: failureOf(error) }),
+      (error: unknown) =>
+        finish(input.limited?.(error) ? "provider-limited" : "failed", {
+          error: failureOf(error),
+        }),
     );
   };
 

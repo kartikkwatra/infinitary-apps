@@ -1,7 +1,8 @@
-import { mkdir, readdir, rename } from "node:fs/promises";
+import { access, mkdir, readdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { placedTaskIdSchema } from "@shared/workIdentity";
 import { FolderBusyError, lockFolder } from "../helper/lock";
+import { FIRST_MATE_LEFT_DIR, KEPT_LEFTOVERS_FILE, takeKept } from "../tasks/leftBehind";
 import { handOverStops, holdsStops, stopsFile } from "../tasks/taskStops";
 
 /**
@@ -14,9 +15,15 @@ import { handOverStops, holdsStops, stopsFile } from "../tasks/taskStops";
  * and its close order runs the stops here and leaves each kept job running,
  * kept until the task's own close while the task is open.
  *
+ * What the first mate's own closes could not stop here, each task's
+ * `leftovers.json`, which a move never carries either, goes to that task's
+ * folder in the work's `FIRST_MATE_LEFT_DIR`, after anything it keeps
+ * already: the work lists it as this computer's, and a cleanup look clears
+ * it here.
+ *
  * It takes them only while the work folder is free, before its run starts
  * there; a run already holding it leaves them in the set-aside record.
- * Answers the tasks whose stops it took.
+ * Answers the tasks whose stops or leftovers it took.
  */
 export async function takeStopsLeftHere(
   aside: string,
@@ -30,10 +37,16 @@ export async function takeStopsLeftHere(
   } catch {
     return [];
   }
-  const left: string[] = [];
-  for (const name of names)
-    if (placedTaskIdSchema.safeParse(name).success && (await holdsStops(join(crewmates, name))))
-      left.push(name);
+  const left: { task: string; stops: boolean; leftovers: boolean }[] = [];
+  for (const task of names) {
+    if (!placedTaskIdSchema.safeParse(task).success) continue;
+    const stops = await holdsStops(join(crewmates, task));
+    const leftovers = await access(join(crewmates, task, KEPT_LEFTOVERS_FILE)).then(
+      () => true,
+      () => false,
+    );
+    if (stops || leftovers) left.push({ task, stops, leftovers });
+  }
   if (!left.length) return [];
   let release: () => void;
   try {
@@ -42,25 +55,26 @@ export async function takeStopsLeftHere(
     if (!(error instanceof FolderBusyError)) throw error;
     // i18n-exempt: a log line, never shown
     log(
-      `the stops ${left.length} task(s) registered here stay with the moved record: its work runs already`,
+      `the stops and leftovers of ${left.length} task(s) stay with the moved record: its work runs already`,
     );
     return [];
   }
   const taken: string[] = [];
   try {
-    for (const task of left) {
+    for (const { task, stops, leftovers } of left) {
       const from = join(crewmates, task);
       const to = join(workDir, "tasks", task);
       try {
-        if (await holdsStops(to)) handOverStops(from, to);
-        else {
+        if (stops && (await holdsStops(to))) handOverStops(from, to);
+        else if (stops) {
           await mkdir(to, { recursive: true, mode: 0o700 });
           await rename(stopsFile(from), stopsFile(to));
         }
+        if (leftovers) await takeKept(from, join(workDir, FIRST_MATE_LEFT_DIR, task));
         taken.push(task);
       } catch (error) {
         // i18n-exempt: a log line, never shown
-        log(`the stops of ${task} stay with the moved record: ${String(error)}`);
+        log(`the stops and leftovers of ${task} stay with the moved record: ${String(error)}`);
       }
     }
   } finally {

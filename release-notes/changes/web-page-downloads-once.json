@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "web-page-downloads-once",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Your first mate opens faster in a web browser",
+      "body": "The page now downloads about 1.9 MB the first time in place of 13.9 MB. Your browser then keeps those files until the app updates, so later visits open without downloading them again.",
+      "noPicture": "The page looks the same; it only arrives sooner.",
+      "noDocsSite": "No page says how long the web page takes to open.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

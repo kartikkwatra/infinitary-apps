@@ -19,6 +19,7 @@ import {
 } from "@shared/managedPolicy";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ResolveClaudeSettings } from "../claude/claudeAccess";
+import { policyHooksOf } from "../policy/readPolicy";
 import { HomeHooks } from "./homeHooks";
 import { afterCall, afterWords, beforeCall, type CrewHooks } from "./hookStep";
 import { organizationRuns } from "./organizationHooks";
@@ -132,6 +133,29 @@ describe("an organization's hooks at the gate", () => {
     expect(stopped.stop?.hook).toBe(`Organization policy: ${deny}`);
   });
 
+  it.each([
+    ["sets a variable to a path first", "/bin/sh -c 'LOG=/var/log/guard.log GUARD'"],
+    ["follows a long option with one dash", "/bin/bash -noprofile -c '. /dev/null; GUARD'"],
+    ["starts with a dash", `/usr/bin/perl -e '-f "GUARD" and exec "GUARD"' 2>/dev/null`],
+  ])("runs a guard from inline code that %s", async (_case, command) => {
+    const guard = script(installed, "guard.sh", "exit 2");
+    const policy = policyOf([
+      source("/policy.json", { hooks: pre(command.replaceAll("GUARD", guard)) }),
+    ]);
+    const stopped = await beforeCall(
+      crewHooks(
+        store({}, () => policy),
+        policy,
+      ),
+      "claude",
+      work,
+      "Bash",
+      { command: "ls" },
+    );
+    expect(stopped.stop?.answer).toBe("deny");
+    expect(ran()).toEqual(["guard.sh"]);
+  });
+
   it("runs ahead of the person's hooks, and a stop leaves the person's unrun", async () => {
     const allow = script(installed, "org-allow.sh", "exit 0");
     const personal = script(join(home, ".claude", "hooks"), "mine.sh", "exit 0");
@@ -200,6 +224,18 @@ describe("an organization's hooks at the gate", () => {
     ],
     ["a path inside the working copy", "hooks/guard.sh", {}, "project's folder"],
     [
+      "a path inside the working copy as a shell's inline code",
+      "/bin/bash -c 'hooks/guard.sh --strict'",
+      {},
+      "project's folder",
+    ],
+    [
+      "a script inside the working copy after an interpreter's option",
+      "/usr/bin/ruby -rfileutils $CLAUDE_PROJECT_DIR/guard.rb",
+      {},
+      "project's folder",
+    ],
+    [
       "the project's folder by Claude Code's variable",
       "$CLAUDE_PROJECT_DIR/guard.sh",
       {},
@@ -243,6 +279,88 @@ describe("an organization's hooks at the gate", () => {
         PreToolUse: [{ matcher: "Bash", hooks: [{ type: "prompt" }] }],
       }),
     ).toEqual([]);
+  });
+});
+
+/**
+ * INF-23612 found that a policy hook's
+ * `shell` was dropped, so one written for PowerShell ran in the system
+ * shell. The rule, from docs/hooks.md, "An organization's hooks": a hook
+ * that asks for a shell other than bash never runs, and stops every call it
+ * covers before it and fails every result after it, whatever else it names.
+ */
+describe("an organization's hook that names a shell", () => {
+  const SHELLS: [shell: unknown, runs: boolean][] = [
+    [undefined, true],
+    ["bash", true],
+    ["powershell", false],
+    ["pwsh", false],
+    ["sh", false],
+    ["Bash", false],
+    ["", false],
+    ["bash ", false],
+    [`bash${" ".repeat(9000)}`, false],
+    [null, false],
+    [5, false],
+    [["bash"], false],
+    [{ name: "bash" }, false],
+  ];
+  const OTHER_FAULTS: Record<string, unknown>[] = [
+    {},
+    { command: "guard.ps1" },
+    { timeout: 601 },
+    { args: ["--deny"] },
+    { if: "Bash(git push *)" },
+  ];
+
+  it("runs only in bash, and otherwise stops every call it covers, for each shell, moment, matcher and other fault", async () => {
+    const guard = script(installed, "guard.sh", "exit 0");
+    for (const [shell, runs] of SHELLS)
+      for (const event of ["PreToolUse", "PostToolUse"])
+        for (const matcher of [undefined, "Bash", "Ba.*", "("])
+          for (const fault of OTHER_FAULTS) {
+            const label = JSON.stringify({ shell, event, matcher, fault }).slice(0, 200);
+            const read = policyHooksOf({
+              [event]: [{ matcher, hooks: [{ type: "command", command: guard, shell, ...fault }] }],
+            });
+            expect(read, label).not.toBeNull();
+            const policy = policyOf([source("/policy.json", { hooks: read ?? {} })]);
+            const crew = crewHooks(
+              store({}, () => policy),
+              policy,
+            );
+            const call = { command: "ls" };
+            const words =
+              event === "PreToolUse"
+                ? (await beforeCall(crew, "claude", work, "Bash", call)).stop?.words
+                : (await afterCall(crew, "claude", work, "Bash", call, "ok")).fail?.words;
+            const clean = matcher !== "(" && !("command" in fault || "timeout" in fault);
+            if (runs && clean && !("args" in fault)) {
+              expect(words, label).toBeUndefined();
+              expect(ran(), label).toEqual(["guard.sh"]);
+              rmSync(order);
+              continue;
+            }
+            expect(ran(), label).toEqual([]);
+            expect(words, label).toContain("in a way Infinitary cannot run");
+            if (!runs && clean && !("args" in fault))
+              expect(words, label).toContain("a shell other than bash");
+          }
+  });
+
+  it("lists it in Settings as stopping its calls, with the shell as the reason", async () => {
+    const hooks = policyHooksOf({
+      PreToolUse: [
+        {
+          matcher: "Bash",
+          hooks: [{ type: "command", command: "/opt/guard", shell: "powershell" }],
+        },
+      ],
+    });
+    const policy = policyOf([source("/policy.json", { hooks: hooks ?? {} })]);
+    const [row] = (await store({}, () => policy).view()).organization;
+    expect(row).toMatchObject({ problem: "args", problemField: "shell" });
+    expect(row?.sources).toEqual([{ kind: "file", location: "/policy.json" }]);
   });
 });
 

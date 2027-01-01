@@ -25,5 +25,10 @@
   "keyboard.scope.window": "창 어디서나",
   "keyboard.scope.message-field": "메인 메시지 칸과 카드 답장에서",
   "keyboard.scope.main-message": "메인 메시지 칸에서",
-  "share.imageAlt": "‘나만의 AI 스튜디오’ 문구와 Infinitary의 일등항해사인, 두 눈이 달린 빛나는 정육면체"
+  "share.imageAlt": "‘나만의 AI 스튜디오’ 문구와 Infinitary의 일등항해사인, 두 눈이 달린 빛나는 정육면체",
+  "notInStable.line": "아직 안정 버전에 없는 변경: {change}. ‘{link}’를 참고하세요.",
+  "notInStable.several": "아직 안정 버전에 없는 변경(‘{link}’ 참고):",
+  "notInStable.alpha": "{change}({version}부터 알파에 있음)",
+  "notInStable.unreleased": "{change}(이 페이지를 게시할 때는 어떤 릴리스에도 없었음)",
+  "notInStable.link": "안정 버전 또는 알파"
 }

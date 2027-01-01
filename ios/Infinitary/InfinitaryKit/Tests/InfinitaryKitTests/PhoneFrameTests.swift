@@ -124,6 +124,46 @@ struct PhoneFrameTests {
         #expect(frame.frame["payload"] as? String == "Boje é😀 zurück")
     }
 
+    private func cardChanges() throws -> [String: Any] {
+        let url = try #require(Bundle.module.url(forResource: "PhoneCardChanges", withExtension: "json", subdirectory: "Fixtures"))
+        return try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    }
+
+    /// The rule sending only changed cards holds to: a held list with the changes applied equals the whole list, order
+    /// included, on the changes the computer's own test writes (`cardDeltas.bounded.test.ts`).
+    @MainActor @Test func changedCardsReadAsTheWholeListTheyMake() async throws {
+        let record = try cardChanges()
+        let start = try #require(record["start"] as? [String: Any])
+        func push(_ channel: String, _ seq: Any?, _ payload: Any?) throws -> [String] {
+            [try text(["t": "push", "seq": try #require(seq), "channel": channel, "payload": try #require(payload)])]
+        }
+        let first = try await PhoneFrame.decode(try push("inf:cards", start["seq"], start["cards"]), reads: [:])
+        var base = try #require(first.cardBase), held = try first.cards()
+        for change in try #require(record["changes"] as? [[String: Any]]) {
+            let name = Comment(rawValue: change["name"] as? String ?? "")
+            let whole = try await PhoneFrame.decode(try push("inf:cards", change["seq"], change["cards"]), reads: [:], panels: true)
+            let changed = try await PhoneFrame.decode(try push(PhoneContract.changedCards, change["seq"], change["payload"]), reads: [:],
+                                                      panels: true, held: held, base: base)
+            #expect(try changed.cards() == whole.cards(), name)
+            #expect(changed.pushChannel == "inf:cards", name)
+            #expect(changed.panelPayload == whole.panelPayload && whole.panelPayload != nil, name)
+            #expect(!changed.onMain, name)
+            // A card that did not change stays the one held, with the words worked out for it.
+            for card in try changed.cards() {
+                if let same = held.first(where: { $0 == card }) { #expect(card.worded === same.worded, name) }
+            }
+            base = try #require(changed.cardBase); held = try changed.cards()
+        }
+        for astray in try #require(record["astray"] as? [[String: Any]]) {
+            let frame = try push(PhoneContract.changedCards, 5, astray["payload"])
+            await #expect(throws: PhoneError.self, Comment(rawValue: astray["name"] as? String ?? "")) {
+                try await PhoneFrame.decode(frame, reads: [:], base: first.cardBase)
+            }
+        }
+        let unheld = try push(PhoneContract.changedCards, 5, ["baseSeq": 4, "ids": ["card-tide"], "upserts": [Any]()])
+        await #expect(throws: PhoneError.self) { try await PhoneFrame.decode(unheld, reads: [:]) }
+    }
+
     private func cardsPush(_ titles: [String: String]) throws -> [String] {
         let facts = #"[{"text":"Apply","said":{"m":"projectsMoveApply"}}]"#.replacingOccurrences(of: "\"", with: "&quot;")
         let cards: [[String: Any]] = titles.sorted { $0.key < $1.key }.map { id, title in

@@ -24,6 +24,9 @@
  * for the journeys that fold the emulator. The last lines name the build's milliseconds and each class's; a class's are
  * the times `scripts/android-part-times.json` keeps. A run with a failed class then names the failed classes and prints
  * each failed test's words from its JUnit report, so the job's log keeps them once the reports' artifact expires.
+ * `OLDER_ANDROID` names the API level of an older Android version's emulator (android.yml's older-android job). The run
+ * then refuses an emulator of another version or too small a heap, leaves the keyboard's settings alone, since those
+ * images' Gboard keeps none where API 36's does and the join journey types no key, and has the journey hold Home open.
  * While a class runs on the device, the runner follows the adb server's device list (`watchLink`). A class whose run saw
  * the device leave that list, or whose test run ended before every test reported, keeps the device's and the adb
  * server's own record of that moment (`keepLinkRecord`), and the log names what happened, whether the class passed.
@@ -52,7 +55,15 @@ import {
   FOLD_STATES_FILE,
   foldStatesFromZero,
 } from "./android-devices.ts";
-import { adbAsync, adbThroughDrop, BACK_MS, type DeviceList, type LinkWatch, watchLink } from "./android-adb-link.ts";
+import {
+  type AdbAnswer,
+  adbAsync,
+  adbThroughDrop,
+  BACK_MS,
+  type DeviceList,
+  type LinkWatch,
+  watchLink,
+} from "./android-adb-link.ts";
 import { keepAndroidJourneyPass, readAndroidJourneyPasses } from "./android-journey-passes.ts";
 import {
   DEVICE_BRIDGE_APK,
@@ -61,6 +72,7 @@ import {
   instrumentPassed,
   instrumentReport,
   readInstrumentOutput,
+  type InstrumentRun,
 } from "./android-instrument.ts";
 import { ANDROID_PARTS, type AndroidPartRow } from "./android-test-plan.ts";
 
@@ -174,7 +186,7 @@ async function requireTypedKeysAsSent(deviceControl: number, scratch: string) {
   );
 }
 
-async function startHome(scratch: string, live: boolean, starts: readonly string[]): Promise<{ child: ChildProcess; control: string }> {
+export async function startHome(scratch: string, live: boolean, starts: readonly string[]): Promise<{ child: ChildProcess; control: string }> {
   const output = join(scratch, "home.json");
   rmSync(output, { force: true });
   const child = spawn(process.execPath, ["scripts/phone-test-home.ts", output, ...starts], {
@@ -194,7 +206,7 @@ async function startHome(scratch: string, live: boolean, starts: readonly string
   throw new Error("The test home was not ready in 3 minutes");
 }
 
-function stopHome(child: ChildProcess): Promise<void> {
+export function stopHome(child: ChildProcess): Promise<void> {
   return new Promise((done) => {
     if (child.exitCode !== null) return done();
     child.once("exit", () => done());
@@ -376,7 +388,12 @@ function keepLinkRecord(record: string, watched: { lists: readonly DeviceList[];
     writeFileSync(join(record, "device-log.txt"), `The device was not back within 3 minutes: ${back.error ?? back.stderr}\n`);
     return;
   }
-  const log = openSync(join(record, "device-log.txt"), "w");
+  keepDeviceLog(record);
+}
+
+/** Writes the device's whole log since boot, its kernel lines included, to `device-log.txt` in `folder`. */
+function keepDeviceLog(folder: string) {
+  const log = openSync(join(folder, "device-log.txt"), "w");
   try {
     spawnSync("adb", ["logcat", "-d", "-b", "all", "-v", "threadtime"], { stdio: ["ignore", log, log], timeout: 180_000 });
   } finally {
@@ -384,8 +401,17 @@ function keepLinkRecord(record: string, watched: { lists: readonly DeviceList[];
   }
 }
 
-function gradle(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
-  const child = spawn("./gradlew", ["--stacktrace", ...args], { cwd: join(REPO, "android"), stdio: "inherit", env });
+/**
+ * With no daemon, so Gradle and the Kotlin compiler it starts end with each build: kept, they hold 3 to 4 GB beside an
+ * emulator given 8 GB, and a hosted machine of 16 GB runs out while a later journey's home builds its panels
+ * (docs/testing/android-journeys-memory.md). `gradlew --stop` would also end the builds of anyone else on the computer.
+ */
+export function gradle(
+  args: string[],
+  env: NodeJS.ProcessEnv = process.env,
+  cwd = join(REPO, "android"),
+): Promise<number> {
+  const child = spawn("./gradlew", ["--no-daemon", "--stacktrace", ...args], { cwd, stdio: "inherit", env });
   return new Promise((done) => {
     child.once("error", () => done(1));
     child.once("exit", (code) => done(code ?? 1));
@@ -400,7 +426,9 @@ const TEST_APK = join(REPO, "android/app/build/outputs/apk/androidTest/debug/app
  * Runs one instrumented class on the emulator, detached from the adb link (scripts/android-instrument.ts): the app is
  * installed fresh, the class's script starts in a session of its own, and the runner asks each second whether it is
  * done. A drop only fails that question; the runner waits for the emulator to come back and asks again, so the class
- * runs on through it and is never run twice. Its raw output and the bridge's log are kept beside its JUnit report.
+ * runs on through it and is never run twice. Its raw output and the bridge's log are kept beside its JUnit report. A
+ * class that failed keeps its pictures there too, and one whose bridge ended before it started the device's log, which
+ * shows the apps that had started by then (`keepFailure`).
  */
 async function runOnDevice(
   testClass: string,
@@ -439,7 +467,45 @@ async function runOnDevice(
   writeFileSync(join(kept, `TEST-${testClass}.xml`), instrumentReport(testClass, read));
   for (const test of read.tests) console.log(`${test.className}.${test.name}: ${outcomeWord(test.code)}`);
   if (read.runFailure) console.error(`${testClass}: ${read.runFailure}`);
-  return instrumentPassed(read) ? 0 : 1;
+  if (instrumentPassed(read)) return 0;
+  await keepFailure(testClass, read, kept);
+  return 1;
+}
+
+/** Keeps in `kept` what tells why a class failed: its pictures, or the device's log for one whose bridge ended first. */
+export async function keepFailure(
+  testClass: string,
+  read: InstrumentRun,
+  kept: string,
+  run: (args: readonly string[]) => Promise<AdbAnswer> = adbAsync,
+) {
+  if (read.neverStarted) keepDeviceLog(kept);
+  else await keepJourneyPictures(testClass, kept, run);
+}
+
+/** Where `picture(name)` in Journey.kt and StylusJourney.kt writes: the app's external files folder on the emulator. */
+const DEVICE_PICTURES = `/sdcard/Android/data/${PACKAGE}/files/journey-pictures`;
+
+/**
+ * Copies a failed class's pictures off the emulator into `journey-pictures` beside its report, so the job's
+ * `android-journeys-job-<n>` artifact holds them. It runs before the next class's reinstall, which deletes the app's
+ * external files. A class that took no picture leaves no folder; a copy that fails is named in the log and fails nothing.
+ */
+export async function keepJourneyPictures(
+  testClass: string,
+  kept: string,
+  run: (args: readonly string[]) => Promise<AdbAnswer> = adbAsync,
+): Promise<number> {
+  const listed = await run(["shell", `ls ${DEVICE_PICTURES} 2>/dev/null`]);
+  const names = listed.status === 0 ? listed.stdout.split(/\s+/).filter((name) => name.endsWith(".png")) : [];
+  if (names.length === 0) return 0;
+  const pulled = await run(["pull", DEVICE_PICTURES, kept]);
+  if (pulled.status !== 0) {
+    console.error(`${testClass}: its ${names.length} pictures could not be copied off the emulator: ${pulled.stderr.trim()}`);
+    return 0;
+  }
+  console.log(`${testClass}: kept ${names.length} pictures in ${join(kept, "journey-pictures")}`);
+  return names.length;
 }
 
 const outcomeWord = (code?: number) =>
@@ -487,6 +553,33 @@ export function shapeArguments(shape: AndroidShape, deviceControl: string): Reco
   return args;
 }
 
+/** How long the join journey holds Home open on an older Android version, as INF-21216's runs did by hand. */
+export const HOLD_HOME_SECONDS = 30;
+
+/** The app heap an older version's emulator must give, in MB: the least a phone of 2 GB or more gives an app. */
+export const OLDER_HEAP_MB = 128;
+
+/**
+ * Why the emulator is not the older one the job was dealt, or undefined when it is. The API 29 image gives an app 16 MB
+ * on the default screen, which a journey can run out of where no phone would, so android.yml raises the heap.
+ */
+export function olderEmulatorFault(api: string, read: { sdk: string; heapSize: string; growthLimit: string }): string | undefined {
+  if (read.sdk !== api) return `The emulator runs API ${read.sdk || "unknown"}, not the API ${api} this job checks`;
+  // Android caps an app at the growth limit where the image sets one, and at the heap size otherwise.
+  const heap = read.growthLimit || read.heapSize;
+  if (!(Number(/^(\d+)m$/.exec(heap)?.[1]) >= OLDER_HEAP_MB))
+    return `The emulator gives an app ${heap || "an unknown heap"}, under the ${OLDER_HEAP_MB}m this job needs`;
+  return undefined;
+}
+
+function requireOlderEmulator(api: string) {
+  const prop = (name: string) => adb("shell", "getprop", name).trim();
+  const read = { sdk: prop("ro.build.version.sdk"), heapSize: prop("dalvik.vm.heapsize"), growthLimit: prop("dalvik.vm.heapgrowthlimit") };
+  console.log(`older Android emulator: ${JSON.stringify(read)}`);
+  const fault = olderEmulatorFault(api, read);
+  if (fault) throw new Error(fault);
+}
+
 async function main() {
   const classes = (process.argv[2] ?? "").split(",").filter(Boolean);
   if (classes.length === 0) throw new Error("usage: node scripts/android-journeys.ts <class>[,<class>...]");
@@ -514,13 +607,15 @@ async function main() {
   if (shape !== BASE_SHAPE && !(shape in ANDROID_SHAPE_SPECS)) throw new Error(`No emulator shape is named ${shape}`);
   const scratch = mkdtempSync(join(tmpdir(), "android-journeys-"));
   if (shape === "foldable") await alignFoldStates(scratch);
-  if (onDevice) leaveTypedKeysAsSent(scratch);
+  const older = process.env.OLDER_ANDROID;
+  if (older) requireOlderEmulator(older);
+  if (onDevice && !older) leaveTypedKeysAsSent(scratch);
   const deviceControl = await startDeviceControl();
   // The test APK stays installed for every class, and the bridge runs from a copy of it the app's reinstall leaves alone.
   if (onDevice) {
     adb("install", "-r", "-t", TEST_APK);
     adb("push", TEST_APK, DEVICE_BRIDGE_APK);
-    await requireTypedKeysAsSent(deviceControl.port, scratch);
+    if (!older) await requireTypedKeysAsSent(deviceControl.port, scratch);
   }
   const times: Record<string, number> = {};
   const failed: string[] = [];
@@ -537,7 +632,7 @@ async function main() {
   for (const testClass of classes) {
     const started = Date.now();
     const row = rowOf(testClass);
-    const starts = [...(row?.settings ? ["--settings"] : []), ...(row?.call ? ["--call"] : [])];
+    const starts = [...(row?.settings ? ["--settings"] : []), ...(row?.call ? ["--call"] : []), ...(row?.browser ? ["--browser"] : [])];
     const { child, control } = await startHome(scratch, row?.live === true, starts);
     let watch: LinkWatch | undefined;
     try {
@@ -568,7 +663,7 @@ async function main() {
       const follow = [row?.standby ? "standby-state" : "", row?.reach ? "reach-listens" : ""]
         .filter(Boolean)
         .map((path) => ({ control, path }));
-      const deviceArguments = { joinLink: link, control, ...shapeArguments(shape, `http://127.0.0.1:${deviceControl.port}`) };
+      const deviceArguments = { joinLink: link, control, ...shapeArguments(shape, `http://127.0.0.1:${deviceControl.port}`), ...(older ? { holdHomeSeconds: HOLD_HOME_SECONDS } : {}) };
       watch = watchLink();
       const kept = classResults(testClass);
       const run = { testClass, arguments: deviceArguments, ports: [...new Set(ports)], follow };

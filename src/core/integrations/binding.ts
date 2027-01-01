@@ -1,3 +1,4 @@
+import type { IntegrationCloudView } from "@shared/cloudSandboxes";
 import type { ForgeSignInState } from "@shared/forges";
 import type {
   IntegrationAppChoice,
@@ -12,9 +13,10 @@ import type {
 import type { McpServerFacts } from "@shared/mcpPolicy";
 import { appWords } from "@shared/outsideData";
 import type { PanelIntegrationUse } from "@shared/personal/contracts";
-import type { IntegrationScope } from "@shared/writeAsk";
+import type { IntegrationAsk, IntegrationScope } from "@shared/writeAsk";
 import type { z } from "zod";
 import type { GivenKey, KeyPlace, KeyPlaceRefused, KeyPlaceTarget } from "../secrets/keyPlaces";
+import type { AnswersField } from "../yeses/outsideYeses";
 import type { HostReading } from "./answerWatch";
 
 /**
@@ -121,6 +123,11 @@ export type IntegrationActionSpec = {
    * connection.
    */
   scope?: (input: unknown) => IntegrationScope;
+  /**
+   * What the captain's yes to a checked input brings that the input itself
+   * does not show, for the approval card to say (`IntegrationAsk.warns`).
+   */
+  warns?: (input: unknown) => IntegrationAsk["warns"];
 };
 
 /**
@@ -130,12 +137,18 @@ export type IntegrationActionSpec = {
  * finding 5). The full shape stays `show`'s. Read on the input side, so a
  * field with a default is not one a caller must give.
  */
-export function requiredInputs(spec: IntegrationActionSpec): string[] {
+function requiredInputs(spec: IntegrationActionSpec): string[] {
   const schema = spec.schema ?? spec.input.toJSONSchema({ io: "input" });
   const required = (schema as { required?: unknown }).required;
   return Array.isArray(required)
     ? required.filter((name): name is string => typeof name === "string")
     : [];
+}
+
+/** One action as a list names it: its rule, and the inputs it requires when it has any. */
+export function listedAction(spec: IntegrationActionSpec, rule: string): Record<string, unknown> {
+  const required = requiredInputs(spec);
+  return { name: spec.name, rule, ...(required.length > 0 ? { required } : {}) };
 }
 
 /**
@@ -280,6 +293,8 @@ export type IntegrationConnection = {
   outOfCredits?: true;
   /** A Discord row's bot, for Settings alone (`IntegrationView.discord`). */
   discord?: IntegrationDiscordView;
+  /** An account at a cloud sandbox provider, for Settings alone (`IntegrationView.cloud`). */
+  cloud?: IntegrationCloudView;
 };
 
 /** An action's answer: words for the caller, or a refusal that says why and what to do. */
@@ -299,6 +314,12 @@ export type IntegrationAnswer = {
   refused?: "refused" | "invalid";
   /** A refusal's words from the place itself, which end `text` after the app's own (`PlaceError`). */
   said?: string;
+  /**
+   * A send the app stopped because the place holds something other than what
+   * was approved: the person is told too, on their click's line or, when a
+   * standing yes let it run, on one of its own. No agent reads this fact.
+   */
+  heldBack?: true;
   /** A task's call kept for the captain's approval card: the id of the ask that waits there. */
   asking?: string;
   /**
@@ -474,6 +495,13 @@ export type IntegrationBinding = {
    */
   one?: IntegrationOneConnection;
   /**
+   * Its connections are the person's own panels
+   * (docs/integrations.md, "A panel's own actions"): they come and go with
+   * the panels, so nothing adds or removes one here, and no panel reaches
+   * one, since a panel never calls another.
+   */
+  panels?: true;
+  /**
    * A kind whose identity exists even while signed out. Its id, default
    * name and saved name belong to it; another connection cannot take them
    * while it is absent. `several` marks a kind that takes several
@@ -542,10 +570,15 @@ export type IntegrationBinding = {
   ) => Promise<string>;
   /**
    * Sign one connection in again in the person's browser (an MCP server's
-   * whose sign-in ended); throws words when it cannot. Its actions and
-   * rules stay as they were.
+   * whose sign-in ended), and try the new sign-in before it hands `commit`
+   * the save that puts it in the earlier one's place, as `editRuns` does.
+   * When it cannot, it throws words and the earlier one stays as it was.
    */
-  signInAgain?: (id: string, signIn: IntegrationSignInHandle) => Promise<void>;
+  signInAgain?: (
+    id: string,
+    signIn: IntegrationSignInHandle,
+    commit: (save: () => void) => void,
+  ) => Promise<void>;
   /**
    * Sign in where the person signs in in their own browser (Google's
    * loopback sign-in) and answer the connection's id once it comes back;
@@ -586,6 +619,8 @@ export type IntegrationBinding = {
    * it is not such a file.
    */
   keepClientFile?: (text: string, target?: IntegrationSignInTarget) => Promise<void>;
+  /** Forget the client kept for the next account, which has not signed in yet. */
+  forgetClient?: () => Promise<void>;
   /** Ask the place who the person is now, and keep its answer as the health. */
   check: (id: string) => Promise<void>;
   /** Discover the replacement before handing its synchronous publish to the service. */
@@ -610,7 +645,11 @@ export type IntegrationBinding = {
   ) => Promise<void>;
   /** A key field of the binding's own that a kept secret can be given to. */
   keyField?: IntegrationKeyField;
-  /** Forget the connection's sign-in, and tell the place to forget it where it can. */
+  /**
+   * Forget the connection's sign-in, and tell the place to forget it where it
+   * can. An `IntegrationRefusal` keeps the row and says why; any other failure
+   * leaves it forgotten here.
+   */
   remove: (id: string) => void | Promise<void>;
   /** Refresh action facts before the service checks a grant (MCP can change tools). */
   prepare?: (id: string) => Promise<void>;
@@ -635,13 +674,35 @@ export type IntegrationBinding = {
    * reviewer's reading (`CallConsent.insteadOfAsking`): the call to make
    * when another of its own tools sends the same one at once, or why it
    * could never run. It runs nothing. Answering nothing, or absent, the call
-   * goes on to the crew's mode and the captain's yeses.
+   * goes on to the crew's mode and the captain's yeses, and so does one that
+   * tool would send at once but for the task being told to change nothing
+   * (`AnswersField`).
    */
   insteadOfAsking?: (
     id: string,
     action: string,
     input: unknown,
     taskId: string,
+  ) => Promise<string | AnswersField | undefined>;
+  /**
+   * What a call's card says its yes covers, where the place must be asked for
+   * the name, in place of its scope's own words: the same scope, read before
+   * the ask is kept. A refusal answers the call, and no card is raised.
+   * Answering nothing, or absent, the scope's words stand.
+   */
+  scopeWords?: (
+    id: string,
+    action: string,
+    input: unknown,
+  ) => Promise<{ words: string } | { refused: IntegrationAnswer } | undefined>;
+  /**
+   * Better words for a place Always allow here kept, by its scope's key and
+   * the words it has, where the place itself must be asked for the name
+   * (`KeptPlaceNames`). Answering nothing, the kept words stand.
+   */
+  keptScopeWords?: (
+    id: string,
+    kept: { scope: string; words: string },
   ) => Promise<string | undefined>;
   /** Look for one event since the cursor (null: start from now). */
   look?: (

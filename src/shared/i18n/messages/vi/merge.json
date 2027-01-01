@@ -1,4 +1,5 @@
 {
+  "mergeApprovalEnded": "Phê duyệt gộp này của ứng dụng đã kết thúc: {why}.",
   "mergeButtonAfterFixing": "Gộp sau khi sửa các sự cố",
   "mergeButtonAnyway": "Vẫn gộp",
   "mergeButtonBatch": "Gộp trong lô tiếp theo",
@@ -11,6 +12,7 @@
   "mergeButtonSendForReview": "Gửi đi rà soát",
   "mergeButtonSkippingRules": "Gộp, bỏ qua quy tắc",
   "mergeButtonWhenChecksPass": "Gộp khi các kiểm tra đạt",
+  "mergeButtonWithoutApproval": "Gộp mà không cần phê duyệt",
   "mergeContinues": "Tác vụ sẽ tiếp tục sau lần gộp này.",
   "mergeDirectionAsk": "Theo chỉ dẫn {id}, bạn quyết định lần hợp nhất này.",
   "mergeDirectionAtVersion": "Phiên bản {head}: {answer}",
@@ -20,7 +22,7 @@
   "mergeDirectionNone": "Không có chỉ dẫn thường trực nào áp dụng cho lần hợp nhất này.",
   "mergeDirectionPermit": "Chỉ dẫn {id} của bạn cho phép hợp nhất thay đổi này.",
   "mergeDirectionReadingStopped": "Chỉ dẫn {id} của bạn áp dụng cho lần hợp nhất này, nhưng mô hình quyết định không đọc rõ được nó nói gì về việc hợp nhất, nên lần hợp nhất này hỏi bạn.",
-  "mergeDirectionSource": "Theo chỉ dẫn {id} của bạn: “{words}”",
+  "mergeDirectionSource": "Theo chỉ dẫn {id} của bạn.",
   "mergeDirectionStale": "Việc hợp nhất này cần một đề xuất mới vì phiên bản hoặc quyết định phê duyệt đã thay đổi.",
   "mergeDirectionUnread": "Mô hình quyết định không đọc rõ được chỉ dẫn {id} của bạn nói gì về việc hợp nhất, nên lần hợp nhất này hỏi bạn.",
   "mergeDirectionUnsure": "Mô hình quyết định không xác định được liệu có chỉ dẫn nào áp dụng cho lần hợp nhất này hay không.",

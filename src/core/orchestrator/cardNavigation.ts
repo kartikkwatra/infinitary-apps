@@ -1,16 +1,11 @@
+import { isPlayableBody, REVISION_TARGETS_MAX } from "@shared/cardBodyShape";
 import {
   cardNavigationParts,
   type NavigationPart,
   normalizedCardMarkup,
   unmatchedParts,
 } from "@shared/cardParts";
-import {
-  type Card,
-  type CardRevisionLinks,
-  isPlayableBody,
-  REVISION_TARGETS_MAX,
-  type RevisionTarget,
-} from "@shared/cards";
+import type { Card, CardRevisionLinks, RevisionTarget } from "@shared/cards";
 import { englishOf, type Said, said } from "@shared/i18n/said";
 import { actionsKey } from "@shared/quietRevision";
 import { cutText } from "@shared/textCut";

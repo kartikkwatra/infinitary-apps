@@ -123,6 +123,20 @@ function modelScope(
   return view.allModels;
 }
 
+/** The model group whose own limit bounds `modelId`, as the window names it ("opus"), when one does. */
+export function modelLimitOf(
+  provider: QuotaProviderView,
+  nowMs: number,
+  modelId: string,
+): string | undefined {
+  const row = routingRow(provider, nowMs);
+  const scope = row && modelScope(row, nowMs, modelId)?.scope;
+  // i18n-exempt: part of a name served to the first mate, never shown to a person
+  return scope?.startsWith("model:")
+    ? scope.slice("model:".length).split("+").join(" and ")
+    : undefined;
+}
+
 /** When the least headroom resets, or when the last spent bound with a known future reset does. */
 export function limitingResetOf(
   provider: QuotaProviderView,

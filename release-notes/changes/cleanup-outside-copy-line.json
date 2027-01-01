@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "cleanup-outside-copy-line",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Tasks no longer wait minutes to start or close while the app tidies their project",
+      "body": "After bringing a project up to date, the app tidies its history in the background. On a large project that could take many minutes, and every task starting or closing there waited until it ended. The long part now runs beside them.",
+      "noPicture": "No screen changes: starts and closes that waited for the tidying no longer do.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

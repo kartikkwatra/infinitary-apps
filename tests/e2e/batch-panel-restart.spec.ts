@@ -8,6 +8,7 @@ import * as words from "../../resources/runbooks/batches/panel/messages.generate
 import { openDatabase } from "../../src/core/storage/db";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import type { BatchRecord } from "../../src/shared/batches";
+import { FACT_GAP } from "../../src/shared/factGap";
 import { launchChecking } from "./batchPanelChecking";
 import { batchesPanel, PANEL, REPO } from "./batchPanelFixtures";
 import { panelBody } from "./frames";
@@ -52,7 +53,7 @@ test("the waiting changes keep their counts through an app restart, with their a
   };
   try {
     const before = await opened(launched.page);
-    await expect(before.counts).toHaveText(read.join(" · "), { timeout: 30_000 });
+    await expect(before.counts).toHaveText(read.join(FACT_GAP), { timeout: 30_000 });
     await launched.close();
 
     // The project's address answers nothing after the restart, so no check of this run finishes.
@@ -81,7 +82,7 @@ test("the waiting changes keep their counts through an app restart, with their a
         words.batchesPanelPracticeCheckedAgo({
           duration: words.batchesPanelMinutes({ count: minutes }),
         }),
-      ].join(" · ");
+      ].join(FACT_GAP);
     // The launch itself can cross a minute or two.
     const ages = [8, 9, 10].map(aged);
     await expect
@@ -109,7 +110,7 @@ test("the waiting changes keep their counts through an app restart, with their a
     // The address answers again: the next check's own result replaces the saved one.
     git("config", "--unset", `url.${missing}.insteadOf`);
     git("config", `url.${repoDir}.insteadOf`, ORIGIN);
-    await expect(after.counts).toHaveText(read.join(" · "), { timeout: 60_000 });
+    await expect(after.counts).toHaveText(read.join(FACT_GAP), { timeout: 60_000 });
   } finally {
     await launched.close();
     await github.close();

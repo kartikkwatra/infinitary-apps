@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-browser-test-bundles-address",
+      "reason": "Tests only: the task browser's Windows picture test and its journeys give their one-file bundles the file address the folder reads need as they load, a connection test reads a long hello in pieces as a socket does, and the reset test that reads as a Mac runs in its own worker; nothing the app ships changes."
+    }
+  ]
+}

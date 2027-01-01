@@ -19,7 +19,9 @@ struct PhoneProjectFocusTests {
         let kept: [Kept]
         let cards: [PhoneCard]
         let holds: [Holds]
+        let tallied: Tallied
     }
+    private struct Tallied: Decodable { let board: PhoneBoard; let pills: Pills }
     private struct Line: Decodable { let kind: String; let taskKey: String?; let text: String; let at: Double }
     private struct Pills: Decodable { let projects: [Pill]; let waiting: Int; let working: Int; let idle: Int }
     private struct Pill: Decodable { let id: String; let key: String; let name: String; let waiting: Int; let working: Int; let idle: Int }
@@ -45,6 +47,14 @@ struct PhoneProjectFocusTests {
         #expect(pills.idle == mac.pills.idle)
         #expect(pills.shown == mac.shown)
         #expect(PhoneProjectFocus.pills(mac.one).shown == mac.oneShown)
+    }
+
+    // Issue #1174: the header counts a task waiting for a time as idle.
+    @Test func tasksWaitingForATimeCountIdle() throws {
+        let tallied = try fixture().tallied
+        let pills = PhoneProjectFocus.pills(tallied.board)
+        #expect([pills.waiting, pills.working, pills.idle] as [Int] == [tallied.pills.waiting, tallied.pills.working, tallied.pills.idle])
+        #expect([pills.waiting, pills.working, pills.idle] as [Int] == [0, 0, 2])
     }
 
     /// INF-9261, the captain's "Split by color: ember counts crew working now, cyan the rest": each task reads working

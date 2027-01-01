@@ -31,11 +31,14 @@ describe("the answer check after a task's close", () => {
   async function atWork() {
     const f = setup({ silent: true, ownTurn: runOnOwnTurn });
     await f.agent.converse(WORDS);
-    await toolsOf(f.specs).get("spawn_crewmate")?.execute("spawn", {
-      title: TITLE,
-      goal: "Build the panels in isolation",
-      user_words: WORDS,
-    });
+    await toolsOf(f.specs)
+      .get("spawn_crewmate")
+      ?.execute("spawn", {
+        title: TITLE,
+        goal: "Build the panels in isolation",
+        user_words: WORDS,
+        shape: { kind: "fix" },
+      });
     await vi.waitFor(() => expect(f.crewSpecs).toHaveLength(1));
     await finish(f, "Started the panels.");
     expect(states(f)).toEqual(["covered"]);

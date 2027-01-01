@@ -4,6 +4,17 @@ The home writes and syncs a task's kept answers (`calls.jsonl`) and begun marks 
 The write waits there as well as the sync, because on macOS a write that makes a file longer waits for any sync under way on that disk, another program's included, for up to seconds.
 The home's place in the task's events (`state.json`) is written and synced there too (`PlacedLedger.keepPlace`, `src/core/storage/awayFile.ts`).
 
+- **Read on a thread.**
+  A restart loads every task placed on a computer as that computer is heard, and parsing their files on the main thread would hold it for up to a second.
+  So a load reads `calls.jsonl` on a thread of its own (`AppendLogThread`), which hands back where each line sits without its answer.
+  A conversation's open, its events and every callback wait for that read before they go on (`PlacedLedger.indexed`, `Placed.ledgerRead`).
+  The task is not caught up until then (`PlacedSessions.ready`), so words waiting for it stay on its lane, unclaimed.
+  A task with no conversation to open again has its lane go on once its own read has ended and the roster is read,
+  whichever comes last,
+  without waiting for the other tasks' (`PlacedSessions.releaseAhead`).
+  A move can commit during the wait, so callbacks and events are judged again after it as at the door (`PlacedRequests.refusalOf`).
+  A computer whose version numbers no stays has an earlier conversation's answers set aside as its roster loads the task (`PlacedSessions.takeCount`), before that read ends;
+  the set-aside reads none of them, and the log thread reads them where they went (`PlacedLedger.setAside`).
 - **In order.**
   Each file's lines are written in the order they were asked.
   While a begun mark waits for the disk, the task's callbacks asked after it and its events sent after it wait too, so each starts in the order it came (`PlacedLedger.begin`, `allBegun`).
@@ -11,6 +22,9 @@ The home's place in the task's events (`state.json`) is written and synced there
   Clearing words from outside writes `calls.jsonl` again in place,
   so it runs among the answers' writes and none is written while it runs (`PlacedLedger.rewriteCalls`):
   one written between its last look at the file and its rename would be lost.
+  The answers sit elsewhere in the file then, so the next callback has the log thread read it again,
+  and callbacks and events that come during that read wait for it, so each still starts in the order it came (`PlacedLedger.indexed`).
+  Events need none of those answers, so they never start that read themselves (`PlacedLedger.indexUnderWay`).
 - **A place is written over the one before it.**
   One write, always of the same 64 bytes, covers the whole earlier place, so a stop leaves one or the other and never part of each.
   Making a new file and renaming it waits for a sync under way, as a write that makes a file longer does; writing over the file seldom does, so a crash seldom finds the older place.

@@ -13,56 +13,18 @@
  * RELEASED_MIGRATIONS_AT, and a named commit that cannot be read fails.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { baseRef } from "./check-changed.ts";
 import { printErrors } from "./github-errors.ts";
+import { nextOrder, ORDER_FILE, orderIn, orderText, STEPS_FOLDER, stepsIn, WRITE_ORDER } from "./migration-list.ts";
 
-export const STEPS_FOLDER = "src/core/storage/migration-steps";
-export const ORDER_FILE = "src/core/storage/migrationOrder.generated.ts";
 export const LIST_FILE = "src/core/storage/migrations.ts";
-
-const WRITE = "node scripts/migration-order.ts --write";
 
 /** Each hyphenated word starts with a letter, so two file names never give one import name. */
 const STEP_NAME = /^[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*$/;
-
-/** The steps an order file names, in order. */
-export function orderIn(text: string): string[] {
-  return [...text.matchAll(/^import \{ migration as \w+ \} from "\.\/migration-steps\/([^"]+)";$/gm)].map(
-    (match) => match[1] as string,
-  );
-}
-
-/**
- * The order to write: every step main holds, as main orders them, then the
- * steps `current` names, then the rest by name. `current` is only a hint: a
- * batch that settled a clash holds one side's copy, which can lack a step of
- * the other or be written before main's newest.
- */
-export function nextOrder(
-  released: readonly string[],
-  current: readonly string[],
-  steps: readonly string[],
-): string[] {
-  return [...new Set([...released, ...current.filter((name) => steps.includes(name)), ...[...steps].sort()])];
-}
-
-export function orderText(order: readonly string[]): string {
-  const alias = (name: string) => `${name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())}Step`;
-  return [
-    `// Written by \`${WRITE}\` from src/core/storage/migration-steps/. Never edit it by hand.`,
-    'import type { Migration } from "./migration";',
-    ...order.map((name) => `import { migration as ${alias(name)} } from "./migration-steps/${name}";`),
-    "",
-    order.length === 0
-      ? "export const MIGRATION_STEPS: readonly Migration[] = [];"
-      : ["export const MIGRATION_STEPS: readonly Migration[] = [", ...order.map((name) => `  ${alias(name)},`), "];"].join("\n"),
-    "",
-  ].join("\n");
-}
 
 /** The entries of the `MIGRATIONS` list as written, without the comments between them. */
 export function listEntries(text: string): string[] {
@@ -110,9 +72,9 @@ export function orderProblems(
       problems.push(`${STEPS_FOLDER}/${name}.ts is on main and gone here; put it back, or bring main in, since databases have run it`);
   if (problems.length) return problems;
   if (released.some((name, at) => current[at] !== name))
-    problems.push(`${ORDER_FILE}: main's steps no longer come first in main's order; run ${WRITE}`);
+    problems.push(`${ORDER_FILE}: main's steps no longer come first in main's order; run ${WRITE_ORDER}`);
   else if (current.length !== steps.length || steps.some((name) => !current.includes(name)))
-    problems.push(`${ORDER_FILE}: does not name each file in ${STEPS_FOLDER}/ once; run ${WRITE}`);
+    problems.push(`${ORDER_FILE}: does not name each file in ${STEPS_FOLDER}/ once; run ${WRITE_ORDER}`);
   return problems;
 }
 
@@ -129,9 +91,7 @@ function main(): number {
 
   const released = orderIn(at(ORDER_FILE) ?? "");
   const releasedList = at(LIST_FILE);
-  const steps = readdirSync(resolve(root, STEPS_FOLDER))
-    .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
-    .map((name) => name.slice(0, -".ts".length));
+  const steps = stepsIn(root);
   const current = existsSync(resolve(root, ORDER_FILE)) ? orderIn(here(ORDER_FILE)) : [];
   const write = process.argv.includes("--write");
   const order = write ? nextOrder(released, current, steps) : current;
@@ -140,7 +100,7 @@ function main(): number {
     ...orderProblems(released, order, steps),
   ];
   if (!write && !problems.length && here(ORDER_FILE) !== orderText(order))
-    problems.push(`${ORDER_FILE}: edited by hand; run ${WRITE}`);
+    problems.push(`${ORDER_FILE}: edited by hand; run ${WRITE_ORDER}`);
   if (problems.length) {
     printErrors(problems, { title: "Migration order" });
     return 1;

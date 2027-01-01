@@ -61,6 +61,8 @@ export type GoogleWorld = {
   panelAsks: IntegrationAsk[];
   /** The administrator's MCP limits every call reads as it is sent, which the test sets. */
   policy: { mcp: McpPolicy };
+  /** The app quits and opens again on the same computer: `integrations` and `binding` are new ones over what was saved. */
+  restart: () => Promise<void>;
 };
 
 /**
@@ -128,85 +130,99 @@ export async function googleWorld(
   const readers = new Set<string>();
   const panelAsks: IntegrationAsk[] = [];
   const policy: { mcp: McpPolicy } = { mcp: NO_MCP_POLICY };
-  const binding = googleIntegration({
-    root: dir,
-    keys: keys.keys,
-    ...(runClient && setup.client ? { client: setup.client } : {}),
-    endpoints: setup.endpoints,
-    // The person's browser: it opens the page and follows Google back to the app.
-    open:
-      browser ??
-      (async (url) => {
-        opened.push(url);
-        pages.push(await (await fetch(url)).text());
-      }),
-    now: () => clock.now,
-    changed: () => integrations?.changed(),
-    mcpPolicy: () => policy.mcp,
-    schedule: (run, ms) => {
-      const timer = {
-        ms,
-        run: () => {
-          timers.splice(timers.indexOf(timer), 1);
-          run();
+  const openBinding = () =>
+    googleIntegration({
+      root: dir,
+      keys: keys.keys,
+      ...(runClient && setup.client ? { client: setup.client } : {}),
+      endpoints: setup.endpoints,
+      // The person's browser: it opens the page and follows Google back to the app.
+      open:
+        browser ??
+        (async (url) => {
+          opened.push(url);
+          pages.push(await (await fetch(url)).text());
+        }),
+      now: () => clock.now,
+      changed: () => integrations?.changed(),
+      mcpPolicy: () => policy.mcp,
+      schedule: (run, ms) => {
+        const timer = {
+          ms,
+          run: () => {
+            timers.splice(timers.indexOf(timer), 1);
+            run();
+          },
+        };
+        timers.push(timer);
+        return () => {
+          if (timers.includes(timer)) timers.splice(timers.indexOf(timer), 1);
+        };
+      },
+    });
+  const openService = (binding: ReturnType<typeof googleIntegration>) =>
+    new IntegrationsService({
+      bindings: [
+        binding,
+        ...(withMcp
+          ? [
+              mcpIntegration({
+                root: dir,
+                env: () => hostEnv(),
+                belowUi: (file, args) => atUtilityQos(file, args),
+                cwd: () => dir,
+                version: "0.0.0-test",
+                changed: () => integrations?.changed(),
+              }),
+            ]
+          : []),
+      ],
+      store: new IntegrationSettingsStore(dir),
+      readers: { is: (taskId) => readers.has(taskId), holds: () => undefined },
+      asks: {
+        keep: (taskId, ask) => tasks.delivery.keepWriteAsk(taskId, ask),
+        keepForFirstmate: (ask) => {
+          firstmateAsks.push(ask);
+          return `integration-ask-${ask.id}`;
         },
-      };
-      timers.push(timer);
-      return () => {
-        if (timers.includes(timer)) timers.splice(timers.indexOf(timer), 1);
-      };
-    },
-  });
-  integrations = new IntegrationsService({
-    bindings: [
-      binding,
-      ...(withMcp
-        ? [
-            mcpIntegration({
-              root: dir,
-              env: () => hostEnv(),
-              belowUi: (file, args) => atUtilityQos(file, args),
-              cwd: () => dir,
-              version: "0.0.0-test",
-              changed: () => integrations?.changed(),
-            }),
-          ]
-        : []),
-    ],
-    store: new IntegrationSettingsStore(dir),
-    readers: { is: (taskId) => readers.has(taskId), holds: () => undefined },
-    asks: {
-      keep: (taskId, ask) => tasks.delivery.keepWriteAsk(taskId, ask),
-      keepForFirstmate: (ask) => {
-        firstmateAsks.push(ask);
-        return `integration-ask-${ask.id}`;
+        keepForPanel: (ask) => {
+          panelAsks.push(ask);
+          return { card: `integration-ask-${ask.id}` };
+        },
+        take: (taskId, askId) => tasks.delivery.takeWriteAsk(taskId, askId),
+        record: (taskId, askId, outcome) =>
+          tasks.delivery.recordWriteAskOutcome(taskId, askId, outcome),
+        allow: (taskId, allowance) => tasks.delivery.allowIntegration(taskId, allowance),
+        allowances: (taskId) => tasks.delivery.integrationAllowances(taskId),
       },
-      keepForPanel: (ask) => {
-        panelAsks.push(ask);
-        return { card: `integration-ask-${ask.id}` };
+      reads,
+      files: {
+        refusal: (taskId) => refusals.get(taskId),
+        save: async (taskId, name, bytes) => {
+          const file = handoverFileName(name, createHash("sha256").update(bytes).digest("hex"));
+          const folder = join(handover, taskId);
+          mkdirSync(folder, { recursive: true, mode: 0o700 });
+          writeFileSync(join(folder, file), bytes, { mode: 0o600 });
+          return { file, path: join(folder, file) };
+        },
       },
-      take: (taskId, askId) => tasks.delivery.takeWriteAsk(taskId, askId),
-      record: (taskId, askId, outcome) =>
-        tasks.delivery.recordWriteAskOutcome(taskId, askId, outcome),
-      allow: (taskId, allowance) => tasks.delivery.allowIntegration(taskId, allowance),
-      allowances: (taskId) => tasks.delivery.integrationAllowances(taskId),
-    },
-    reads,
-    files: {
-      refusal: (taskId) => refusals.get(taskId),
-      save: async (taskId, name, bytes) => {
-        const file = handoverFileName(name, createHash("sha256").update(bytes).digest("hex"));
-        const folder = join(handover, taskId);
-        mkdirSync(folder, { recursive: true, mode: 0o700 });
-        writeFileSync(join(folder, file), bytes, { mode: 0o600 });
-        return { file, path: join(folder, file) };
+      // The task's own timeline, as the host notes it (homeIntegrations.ts), with no decision model on.
+      jobs: {
+        models: () => ({
+          decide: () => Promise.reject(new Error("no decision model runs in this world")),
+          allowsUse: () => false,
+          switchMark: () => 0,
+        }),
+        note: (taskId, text, as) =>
+          tasks.note(taskId, text, { news: as?.news ?? false, feed: true, actor: "host" }),
       },
-    },
-    now: () => clock.now,
-    push: (view) => pushed.push(JSON.stringify(view)),
-  });
+      now: () => clock.now,
+      push: (view) => pushed.push(JSON.stringify(view)),
+    });
+  const binding = openBinding();
+  integrations = openService(binding);
   cleanup.push(() => integrations?.dispose());
-  return {
+  const world: GoogleWorld = {
     google,
     dir,
     tasks,
@@ -226,7 +242,15 @@ export async function googleWorld(
     readers,
     panelAsks,
     policy,
+    restart: async () => {
+      await integrations?.dispose();
+      keys.restart();
+      world.binding = openBinding();
+      integrations = openService(world.binding);
+      world.integrations = integrations;
+    },
   };
+  return world;
 }
 
 /** Every argument after `cleanup`. */

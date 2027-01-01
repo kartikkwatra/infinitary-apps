@@ -52,7 +52,7 @@ export function secretAskBody(
     .secret-ask-reason { margin:0; color:var(--fg-1); overflow-wrap:anywhere; }
     .secret-ask-asked { margin:2px 0 0; font-size:var(--text-sm); color:var(--fg-3); overflow-wrap:anywhere; }
     .secret-ask-how { margin-top:var(--space-4); }
-    .secret-ask-how > h3 { margin:0 0 var(--space-2); font:11px var(--font-mono); letter-spacing:var(--tracking-label); text-transform:uppercase; color:var(--fg-3); }
+    .secret-ask-how > h3 { margin:0 0 var(--space-2); font-size:var(--text-sm); font-weight:500; color:var(--fg-3); }
     .secret-ask-how-body { color:var(--fg-1); overflow-wrap:anywhere; }
     .secret-ask-how-body > :last-child { margin-bottom:0; }
     .secret-ask-how-body :is(h3, h4, h5) { margin:var(--space-3) 0 var(--space-1); font-size:var(--text-sm); }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "tool-list-under-its-limit",
+      "reason": "Internal: a crewmate on Antigravity is served the app's tools without the empty field lists their schemas carried, so the list stays under the size the app keeps for it, and two tests get the room their work needs. Every tool and field stays, and nothing a person sees in the app changes."
+    }
+  ]
+}

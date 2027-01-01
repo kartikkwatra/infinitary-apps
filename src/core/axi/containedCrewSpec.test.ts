@@ -1,3 +1,4 @@
+import type { ContainerRuntime } from "@shared/runsIn";
 import { describe, expect, it } from "vitest";
 import { codingSpec } from "../../../tests/helpers/codingSession";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -6,9 +7,10 @@ import type { BoundTool } from "../session/tools";
 import { AXI_ADDRESS_ENV, AXI_KEY_ENV } from "./channel";
 import { containedCrewSpec, sandboxedCrewSpec } from "./crewCommandTool";
 
-// INF-18976's goal: "The app's commands take ... the app's existing command tool", "A protected run
-// is refused by name until its own piece", "No command inside waits in the line of heavy runs", and
-// a program's script, which the app runs on the computer (docs/programs.md), starts nowhere.
+// INF-18976's goal: "The app's commands take ... the app's existing command tool", "No command
+// inside waits in the line of heavy runs", and a program's script, which the app runs on the
+// computer (docs/programs.md), starts nowhere. INF-18983's: "The ask stays the check and inject
+// commands, and the app's command tool accepts them for a task in an environment".
 
 /** A channel nobody answers, so a line that passes fails at the channel and one refused never gets there. */
 const shell: TaskShell = {
@@ -16,14 +18,17 @@ const shell: TaskShell = {
   path: [],
 };
 
-const contained = (more: { shell?: TaskShell; tools?: BoundTool[] } = {}) =>
+const contained = (
+  more: { shell?: TaskShell; tools?: BoundTool[] } = {},
+  runtime: ContainerRuntime = "docker",
+) =>
   containedCrewSpec(
     codingSpec({
       binding: { backend: "claude", accountId: "acct-1" },
       cwd: scratchDir("inf-contained-"),
       ...more,
     }),
-    { enter: "/enter/t1", runtime: "Docker" },
+    { enter: "/enter/t1", runtime },
   );
 
 async function answer(command: string): Promise<string> {
@@ -41,7 +46,6 @@ describe("the app's commands of a crewmate whose shell is in a container", () =>
   it.each([
     ["infinitary-load-axi run --processors 2 --memory-mib 512 -- pnpm test", "waits in line"],
     ["infinitary-load-axi", "waits in line"],
-    ["infinitary-secrets-axi inject --request '{}'", "protected run"],
     [
       `infinitary-secrets-axi bring --from '{"source":{"run":["op","read","op://work/key"]}}'`,
       "source's run",
@@ -62,6 +66,7 @@ describe("the app's commands of a crewmate whose shell is in a container", () =>
     "infinitary-stops-axi",
     "infinitary-browser-axi open http://127.0.0.1:5173 --start 'pnpm dev'",
     "infinitary-secrets-axi",
+    "infinitary-secrets-axi inject --request '{}'",
     `infinitary-secrets-axi bring --from '{"source":{"file":"/work/.env"}}'`,
     "infinitary-load-axi --help",
     "infinitary-task-axi program --help",
@@ -79,6 +84,15 @@ describe("the app's commands of a crewmate whose shell is in a container", () =>
     });
     const spec = contained({ shell, tools: [tool("start_program"), tool("report")] });
     expect(spec.tools.map((one) => one.name)).toEqual(["report", "app_command"]);
+  });
+
+  // INF-18978: a task runs "in a Linux or macOS guest", and its crewmate must know which one it is in.
+  it("names the place and system its shell is in", () => {
+    const told = (runtime: ContainerRuntime) =>
+      contained({ shell }, runtime).instructions.base.match(/own ([a-z ]+ \(.*?\))/)?.[1];
+    expect(told("docker")).toBe("container (Docker, Linux)");
+    expect(told("tart-linux")).toBe("virtual machine (Tart, Linux)");
+    expect(told("tart-macos")).toBe("virtual machine (Tart, macOS)");
   });
 
   it("is refused a session under a policy that sandboxes every command on the computer", () => {

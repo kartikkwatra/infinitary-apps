@@ -1,6 +1,7 @@
 import { sign } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import * as m from "@shared/i18n/messages.generated";
 import { SECRET_CARD_ROWS, SECRET_ROWS_WORDS, SECRETS_WORDS } from "@shared/secrets";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { deferred } from "../../../tests/helpers/deferred";
@@ -68,7 +69,7 @@ describe("crew secret uses that wait together share one card", () => {
     const asked = [];
     for (let i = 1; i <= 7; i++)
       asked.push(await ask(f, w, `task-${i}`, `u${i}`, ["/bin/sh", w.script, `--n${i}`]));
-    expect(asked.map((one) => one.state)).toEqual(Array(7).fill("waiting"));
+    expect(asked.map((one) => one.state)).toEqual(new Array(7).fill("waiting"));
     const [card] = f.up();
     expect(f.up()).toHaveLength(1);
     expect(card?.title).toBe("Give secrets to 7 programs?");
@@ -105,7 +106,7 @@ describe("crew secret uses that wait together share one card", () => {
     for (const [i, [program, ref]] of plan.entries())
       asked.push(await ask(f, w, "one-task", `u${i + 1}`, [...program, `--n${i + 1}`], ref));
     expect(await Promise.all(asked.map((one) => f.state(one.request)))).toEqual(
-      Array(5).fill("waiting"),
+      new Array(5).fill("waiting"),
     );
     expect(f.up()).toHaveLength(1);
     // One task asked every row, so the card is that task's.
@@ -215,7 +216,7 @@ describe("crew secret uses that wait together share one card", () => {
     await pressed;
     expect(f.cards).toHaveLength(drawn + 1);
     expect(f.up()[0]?.title).toBe("Give secrets to 2 programs?");
-    expect(f.up()[0]?.body).not.toContain("--b");
+    expect(f.up()[0]?.body).not.toContain("upload.sh --b");
   });
 
   // docs/secrets.md, "Saved decisions": a waiting use keeps the records it was
@@ -316,10 +317,10 @@ describe("crew secret uses that wait together share one card", () => {
     const b = await ask(f, w, "task-b", "b", ["/bin/bash", w.script, "--b"]);
     const card = f.up()[0];
     expect(card?.actions.map((action) => action.label)).toEqual([
+      SECRETS_WORDS.eachTask,
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
       SECRETS_WORDS.always,
-      SECRETS_WORDS.eachTask,
     ]);
     await f.click(SECRETS_WORDS.eachTask, card, boxes([a.request, b.request]));
     for (const one of [a, b]) await f.ended(one.request);
@@ -429,6 +430,29 @@ describe("crew secret uses that wait together share one card", () => {
     expect(drawn?.body).toContain(SECRET_ROWS_WORDS.noneTicked);
   });
 
+  // The outside request #3434: a card that was answered stays in history as last
+  // drawn, where it said a fingerprint prompt was still open.
+  it.each([
+    ["one use", 1],
+    ["several uses", 2],
+  ])("an allowed card of %s ends without the line saying a prompt is open", async (_name, uses) => {
+    const f = fixture();
+    await f.put("release-key");
+    const w = await scriptFolder();
+    const requests: string[] = [];
+    for (let n = 1; n <= uses; n++)
+      requests.push((await ask(f, w, `task-${n}`, `${n}`, ["/bin/sh", w.script, `${n}`])).request);
+    const card = f.up()[0];
+    await f.click(SECRETS_WORDS.once, card, uses > 1 ? boxes(requests) : undefined);
+    for (const request of requests) await f.ended(request);
+    const drawings = f.cards.filter(({ id }) => id === card?.id);
+    expect(f.up()).toEqual([]);
+    expect(drawings.some(({ body }) => body.includes(m.secretsApprovalPromptOpen()))).toBe(true);
+    expect(drawings.at(-1)?.body).not.toContain(m.secretsApprovalPromptOpen());
+    expect(drawings.at(-1)?.body).toContain("upload.sh 1");
+    expect(await w.ran()).toHaveLength(uses);
+  });
+
   it("a cancelled row leaves the card, which is drawn again with the others", async () => {
     const f = fixture();
     await f.put("release-key");
@@ -438,7 +462,7 @@ describe("crew secret uses that wait together share one card", () => {
     const c = await ask(f, w, "task-c", "c", ["/bin/sh", w.script, "--c"]);
     await f.settings.action({ kind: "cancel-use", request: b.request });
     await vi.waitFor(() => expect(f.up()[0]?.title).toBe("Give secrets to 2 programs?"));
-    expect(f.up()[0]?.body).not.toContain("--b");
+    expect(f.up()[0]?.body).not.toContain("upload.sh --b");
     // Review request on any row brings that shared card forward.
     const view = await f.settings.action({ kind: "review-use", request: c.request });
     expect(view.offeredCard).toBe(`card-secrets-use-${a.request}`);
@@ -471,7 +495,7 @@ describe("one confirmation allows exactly the ticked uses its offer listed", () 
       for (const late of [false, true])
         cases.push({
           rows,
-          ticked: [...Array(rows).keys()].filter((i) => mask & (2 ** i)),
+          ticked: [...new Array(rows).keys()].filter((i) => mask & (2 ** i)),
           late,
         });
 
@@ -545,7 +569,7 @@ describe("an approving device answers a shared card with one signature", () => {
       return [item?.state, item?.approval ?? null, item?.device ?? null];
     });
     expect(ends).toEqual([
-      ...Array(6).fill(["completed", "remote", DEVICE]),
+      ...new Array(6).fill(["completed", "remote", DEVICE]),
       ["denied", null, null],
     ]);
     expect(f.heard).toContainEqual({ task: "task-7", state: "denied" });

@@ -9,6 +9,9 @@ const JOB_STOPPED_BY_OWNER = contractChange("job-stopped-by-owner");
 /** How a job really ended and where its output is (`job-real-ends.md`). */
 const JOB_REAL_ENDS = contractChange("job-real-ends");
 
+/** That a task's move ended it (`moved-client-jobs.md`). */
+const MOVED_CLIENT_JOBS = contractChange("moved-client-jobs");
+
 /**
  * A job's end as the home hears it (`inf:work:job-exit`), in the words its
  * contract reads: a home known to be older hears a Claude client's end
@@ -29,6 +32,7 @@ export function jobEndForHome(
     outcome,
     unseen,
     paused,
+    moved,
     startedAt,
     ownerId: _owner,
     ...exit
@@ -49,5 +53,6 @@ export function jobEndForHome(
           ...(startedAt !== undefined ? { startedAt } : {}),
         }
       : {}),
+    ...(moved && listsChange(homeChanges, MOVED_CLIENT_JOBS) ? { moved } : {}),
   };
 }

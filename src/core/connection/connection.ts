@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Server as NetServer, Socket } from "node:net";
 import type { Duplex } from "node:stream";
+import { CARDS_DELTA_CHANNEL } from "@shared/cardChanges";
 import type { CardDraft } from "@shared/cardDrafts";
 import {
   channelIn,
@@ -26,13 +27,7 @@ import {
   PAIR_PATH,
   REPLACED_PUSH_CHANNEL,
 } from "@shared/connection";
-import {
-  contractAccess,
-  readsEndedCards,
-  readsSeenUpdate,
-  readsSharedCards,
-  takesWork,
-} from "@shared/contractFeatures";
+import { contractAccess, readsSharedCards, takesWork } from "@shared/contractFeatures";
 import {
   type DeviceRole,
   deviceMayBe,
@@ -41,7 +36,7 @@ import {
   isPhoneSystem,
 } from "@shared/devices";
 import { type FmEvent, isStreamedEvent } from "@shared/events";
-import { changesFeed } from "@shared/feed";
+import { changesFeed } from "@shared/feedRule";
 import { HOME_MOVED_LIVE } from "@shared/homeMove";
 import {
   type CoreInvokeChannel,
@@ -70,27 +65,8 @@ import type { LoopbackEnds } from "../placed/loopbackCaller";
 import { LocalYesRefusal } from "../policy/localYes";
 import { isLoopback, listenAddresses, listenOn } from "./addresses";
 import { callLiveAbout } from "./callFrames";
-import {
-  CARD_ANSWER_SKIPPED,
-  CARD_ANSWERED_BY_CREWMATE,
-  CARD_APP_NOTE,
-  CARD_ASKED_REPLIED,
-  CARD_DRAFTS_CHANGE,
-  CARD_FILE_KIND,
-  CARD_LIVE_READS,
-  CARD_NOTE_PLACES,
-  CARD_VOICE_PRESSES,
-  cardPushFor,
-  FIRSTMATE_CARD_EFFORT,
-  FSEVENTSD_AUTO_RESTART,
-  FSEVENTSD_RESOURCE_READING,
-  MERGE_CARD_FILES,
-  PLAN_STEPS_IN_BODY,
-  REVISION_LINK_SAID,
-  SENT_FILES,
-  SENT_PICTURES,
-  THREAD_LINE_SAID,
-} from "./cardCompatibility";
+import { CARD_DRAFTS_CHANGE, cardPushFor } from "./cardCompatibility";
+import { CARDS_DELTA_CHANGE, type CardChange, CardDeltas, cardsDeltaFrame } from "./cardDeltas";
 import { describeCatchUp, watchCatchUp } from "./catchUpLog";
 import { connectionContacts } from "./connectionContacts";
 import { connectionCuts } from "./connectionCuts";
@@ -104,9 +80,10 @@ import {
 } from "./connectionTypes";
 import { CONTRACT_CHANGES, changeLists, contractChange, listsChange } from "./contractChanges";
 import * as controlOff from "./controlOff";
+import { ConversationNotOpenError } from "./conversationNotOpen";
 import { bindConnectionListener } from "./deviceListener";
 import { answerOutcome, answerRequest, type RequestAnswerSeams } from "./deviceRequest";
-import { readsCallBetweenParts, readsFrameParts } from "./frameParts";
+import { readsAnswersBetweenParts, readsCallBetweenParts, readsFrameParts } from "./frameParts";
 import { beat, newHeartbeat } from "./heartbeat";
 import { heldAsks } from "./heldAsks";
 import { answerApp } from "./homeApp";
@@ -114,14 +91,17 @@ import { answerSource } from "./homeSource";
 import {
   DEFAULT_JOURNAL_LIMITS,
   EventJournal,
+  type JournalEntry,
   type ReplayEntry,
   replacedFrame,
   replayBytes,
   replayOf,
+  WHOLE_LISTS,
 } from "./journal";
 import { cameThrough, type Listened, listenChange } from "./listenChange";
 import { type OpenLocalDoor, openLocalDoor } from "./localDoor";
 import { FIRST_REQUEST_ID, OrderTooLongError } from "./orderFrame";
+import { OrderUnansweredError, orderLimitMs } from "./orderLimits";
 import { answerPair } from "./pairRequest";
 import { phoneNamedPush } from "./phoneNamed";
 import { socketRoute } from "./remoteRoute";
@@ -157,6 +137,7 @@ import { holdStaged } from "./stagedText";
 import { actionReadsFor } from "./taskAllow";
 import {
   COMPUTER_READINGS_LIVE,
+  cardReadsFor,
   EVERY_VIEW_ASKS,
   STREAMED_EVENTS_LIVE,
   type Unnumbered,
@@ -576,6 +557,58 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           send(client, JSON.stringify({ t: "push", seq, channel: spelled, payload }), about);
       }
     };
+    /** A numbered push as one device reads it. */
+    const pushFor = (
+      client: Client,
+      entry: JournalEntry,
+      terminalSteps: ReturnType<typeof terminalStepFrames>,
+      name: string | undefined,
+    ): string =>
+      phoneNamedPush(
+        client,
+        entry.channel,
+        terminalSteps(
+          cardPushFor(
+            entry,
+            client.spelling,
+            client.cardReads,
+            client.sharedCards,
+            client.actionReads,
+            client.unreadLook,
+          ),
+          client.spelling,
+          terminalReadsOf(client),
+        ),
+        name,
+      );
+    let cardDeltas = new CardDeltas();
+    /**
+     * The changed cards alone, for a view that reads them and was sent the
+     * card push they change; undefined where it gets the whole list: its
+     * first card push, one written under another name of this computer, or
+     * one that would leave more waiting than the whole list, which replaces
+     * every card push still waiting.
+     */
+    const changedCardsFor = (
+      client: Client,
+      change: CardChange,
+      wholeBytes: number,
+      terminalSteps: ReturnType<typeof terminalStepFrames>,
+      name: string | undefined,
+    ): string | undefined => {
+      const { sentCards } = client;
+      if (!listsChange(client.changes, CARDS_DELTA_CHANGE)) return undefined;
+      if (sentCards?.seq !== change.baseSeq || (client.phone && sentCards.name !== name))
+        return undefined;
+      const text = cardsDeltaFrame(
+        change,
+        pushFor(client, change.upserts, terminalSteps, name),
+        client.spelling,
+      );
+      if (text === undefined) return undefined;
+      const waiting = client.out.waitingPushes(WHOLE_LISTS.get("inf:cards") ?? new Set());
+      return waiting + Buffer.byteLength(text) < wholeBytes ? text : undefined;
+    };
     // Never throws into the core's emit. A push that cannot be written would
     // leave every device with a hole it cannot see, so they all start over.
     const detach = events.subscribe((channel, payload) => {
@@ -604,43 +637,43 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           channel === "inf:event" && changesFeed(payload as FmEvent)
             ? ({ changesFeed: true } as const)
             : {};
+        const cards = channel === "inf:cards" ? cardDeltas.next(payload) : undefined;
         const entry = journal.record(
-          (seq) => JSON.stringify({ t: "push", seq, channel, payload, ...stamp }),
+          cards?.frame ?? ((seq) => JSON.stringify({ t: "push", seq, channel, payload, ...stamp })),
           channel,
           devices.any() || (browsers?.any() ?? false),
         );
         // A whole list pushed is what a reload would read of it now.
         const read = WHOLE_LIST_READS[channel];
         if (read) reloadWeights.set(read, entry.bytes);
+        const change = cards?.change();
         const terminalSteps = terminalStepFrames(entry, { payload, ...stamp });
+        const changedSteps =
+          change && terminalStepFrames(change.upserts, { payload: change.cards });
         const encoded = encodedOnce();
-        for (const client of clients)
-          if (client.welcomed && client.role === "view")
-            send(
-              client,
-              phoneNamedPush(
-                client,
-                channel,
-                terminalSteps(
-                  cardPushFor(
-                    entry,
-                    client.spelling,
-                    client.cardReads,
-                    client.sharedCards,
-                    client.actionReads,
-                    client.unreadLook,
-                  ),
-                  client.spelling,
-                  terminalReadsOf(client),
-                ),
-                homeName(),
-              ),
-              { seq: entry.seq, channel, spelling: client.spelling },
-              encoded,
-            );
+        const name = homeName();
+        for (const client of clients) {
+          if (!client.welcomed || client.role !== "view") continue;
+          const changed =
+            change && changedSteps
+              ? changedCardsFor(client, change, entry.bytes, changedSteps, name)
+              : undefined;
+          send(
+            client,
+            changed ?? pushFor(client, entry, terminalSteps, name),
+            {
+              seq: entry.seq,
+              channel: changed === undefined ? channel : CARDS_DELTA_CHANNEL,
+              spelling: client.spelling,
+            },
+            encoded,
+          );
+          if (cards) client.sentCards = { seq: entry.seq, name };
+        }
       } catch (error) {
         onProblem(`could not send ${channel}: ${(error as Error).message}`);
         journal = new EventJournal(options.journal ?? DEFAULT_JOURNAL_LIMITS);
+        cardDeltas = new CardDeltas();
         for (const client of clients) cut(client, CONNECTION_CLOSE.behind, "behind");
       }
     });
@@ -704,6 +737,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         },
         get phone() {
           return client.phone === true;
+        },
+        get device() {
+          return client.device === LOCAL_DEVICE ? undefined : client.device.id;
         },
         get browser() {
           return client.browser ? client.device.id : undefined;
@@ -785,46 +821,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       client.appVersion = hello.appVersion;
       client.changes = hello.changes;
       client.unreadLook = unreadLook(hello);
-      client.cardReads = {
-        updates:
-          isPhoneSystem(hello.system) || readsSeenUpdate(hello.protocolVersion, hello.changes),
-        ended: isPhoneSystem(hello.system) || readsEndedCards(hello.protocolVersion, hello.changes),
-        // A view that has typed notes draws them, a phone that lists them included; one without reads plain lines.
-        annotations: viewHas(hello, "card-annotations"),
-        // An older desktop reads a card strictly; a phone ignores the field and draws no Save.
-        files: isPhoneSystem(hello.system) || viewHas(hello, "card-files"),
-        // An older desktop reads a card's file strictly; a phone ignores the origin.
-        fileOrigins: isPhoneSystem(hello.system) || listsChange(hello.changes, MERGE_CARD_FILES),
-        // An older desktop reads a card's file strictly; a phone ignores the kind.
-        fileKinds: isPhoneSystem(hello.system) || listsChange(hello.changes, CARD_FILE_KIND),
-        // A view without the command's mark, the phone included, gets the line without it.
-        through: viewHas(hello, "from-the-command"),
-        // A view from before the voice's presses reads the mark as the command's alone.
-        throughVoice: listsChange(hello.changes, CARD_VOICE_PRESSES),
-        // An older desktop or phone reads answers strictly: a view gets the mark once its hello lists it.
-        skipped: listsChange(hello.changes, CARD_ANSWER_SKIPPED),
-        // A view that draws no place, the phone included, reads each such note as a line of words.
-        places: listsChange(hello.changes, CARD_NOTE_PLACES),
-        // An older desktop reads a card strictly; a phone ignores the lists until it answers them.
-        liveReads: isPhoneSystem(hello.system) || listsChange(hello.changes, CARD_LIVE_READS),
-        // An older view reads who answers as a closed set, or draws a plain field beside a masked one.
-        answeredByCrewmate: listsChange(hello.changes, CARD_ANSWERED_BY_CREWMATE),
-        // An older desktop reads a thread line strictly; a phone gets the pictures once it lists them.
-        sent: listsChange(hello.changes, SENT_PICTURES),
-        sentFiles: listsChange(hello.changes, SENT_FILES),
-        // A view that words no thread line's fact, the phone included, reads it in this home's language.
-        lineSaid: listsChange(hello.changes, THREAD_LINE_SAID),
-        // An older desktop reads a change link strictly, so it reads its English label alone.
-        revisionSaid: listsChange(hello.changes, REVISION_LINK_SAID),
-        planSteps: listsChange(hello.changes, PLAN_STEPS_IN_BODY),
-        fseventsd: listsChange(hello.changes, FSEVENTSD_RESOURCE_READING),
-        fseventsdAutomatic: listsChange(hello.changes, FSEVENTSD_AUTO_RESTART),
-        modelEffort:
-          isPhoneSystem(hello.system) || listsChange(hello.changes, FIRSTMATE_CARD_EFFORT),
-        askedReplied: isPhoneSystem(hello.system) || listsChange(hello.changes, CARD_ASKED_REPLIED),
-        // An older desktop reads a card strictly; a phone ignores the mark.
-        appNote: isPhoneSystem(hello.system) || listsChange(hello.changes, CARD_APP_NOTE),
-      };
+      client.cardReads = cardReadsFor(hello);
       client.sharedCards =
         isPhoneSystem(hello.system) || readsSharedCards(hello.protocolVersion, hello.changes);
       client.actionReads = actionReadsFor(hello);
@@ -834,6 +831,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       // From the welcome on, a long frame goes as parts to a device that reads them.
       client.out.parts = readsFrameParts(hello.protocolVersion, hello.changes);
       client.out.callsBetween = readsCallBetweenParts(hello.protocolVersion, hello.changes);
+      client.out.clicksBetween = readsAnswersBetweenParts(hello.protocolVersion, hello.changes);
       if (phone) client.out.longestPart = PHONE_PART_BYTES;
       // A view changes things across majors its floor allows; work only on this home's own.
       // A computer viewing from before the floor (its hello says none) reads closed lists
@@ -914,30 +912,20 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         }),
       );
       const { spelling } = client;
-      for (const { entry, replaced } of missed ?? [])
+      for (const { entry, replaced, by } of missed ?? []) {
         sendCatchUp(
           client,
           replaced
-            ? replacedFrame(entry.seq, channelIn(REPLACED_PUSH_CHANNEL, client.spelling))
-            : phoneNamedPush(
-                client,
-                entry.channel,
-                terminalStepFrames(entry)(
-                  cardPushFor(
-                    entry,
-                    client.spelling,
-                    client.cardReads,
-                    client.sharedCards,
-                    client.actionReads,
-                    client.unreadLook,
-                  ),
-                  client.spelling,
-                  terminalReadsOf(client),
-                ),
-                name,
-              ),
+            ? replacedFrame(
+                entry.seq,
+                channelIn(REPLACED_PUSH_CHANNEL, client.spelling),
+                client.out.clicksBetween ? by : undefined,
+              )
+            : pushFor(client, entry, terminalStepFrames(entry), name),
           { seq: entry.seq, channel: replaced ? REPLACED_PUSH_CHANNEL : entry.channel, spelling },
         );
+        if (!replaced && entry.channel === "inf:cards") client.sentCards = { seq: entry.seq, name };
+      }
       client.welcomed = true;
       if (client.catchUp && !client.catchUp.waiting) settleCatchUp(client);
       if (client.local) return; // The local door is not a paired device.
@@ -1161,6 +1149,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           if (frame.ok) waiting.resolve(frame.value);
           // A computer's person has not said yes, or said Not now (`local-yes`).
           else if (frame.refusal) waiting.reject(new LocalYesRefusal(frame.refusal));
+          else if (frame.notOpen) waiting.reject(new ConversationNotOpenError());
           else waiting.reject(new Error(frame.error));
         } else void answer(client, frame);
       });
@@ -1548,7 +1537,21 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       // refused, and its sender keeps what it carried. A secret's order is framed only as it goes.
       const bytes = text === undefined ? 0 : Buffer.byteLength(text, "utf8");
       if (bytes > CONNECTION_MAX_FRAME_BYTES) return Promise.reject(new OrderTooLongError(bytes));
-      return new Promise((resolve, reject) => {
+      return new Promise((answered, failed) => {
+        const limitMs = orderLimitMs(channel);
+        const limit = setTimeout(() => {
+          client.asked.delete(id);
+          failed(new OrderUnansweredError(options.deviceName?.(deviceId) ?? deviceId, limitMs));
+        }, limitMs);
+        limit.unref?.();
+        const resolve = (value: unknown) => {
+          clearTimeout(limit);
+          answered(value);
+        };
+        const reject = (error: Error) => {
+          clearTimeout(limit);
+          failed(error);
+        };
         client.asked.set(id, { resolve, reject });
         // An order waits its turn for room rather than piling up behind the
         // others (docs/connection.md, "Pacing and liveness"): many tasks

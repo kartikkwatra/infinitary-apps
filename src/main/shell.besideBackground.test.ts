@@ -250,10 +250,10 @@ describe("the window whose background start did not last", () => {
       "can never be read": { reads: unknown, forMs: null },
     } as const;
     const cases = answers.flatMap((answer) =>
-      (Object.keys(next) as (keyof typeof next)[]).map((then) => ({ answer, then })),
+      (Object.keys(next) as (keyof typeof next)[]).map((job) => ({ answer, job })),
     );
     const opened = await Promise.all(
-      cases.map(async ({ answer, then }) => {
+      cases.map(async ({ answer, job }) => {
         const { at } = started({ stopWaitMs: 1_000 });
         await at.start();
         await expect
@@ -264,7 +264,7 @@ describe("the window whose background start did not last", () => {
           heldAtOpen.push(at.command.records.running !== false);
         });
         at.starter.stop.mockImplementation(async () => {
-          const { reads, forMs } = next[then];
+          const { reads, forMs } = next[job];
           at.command.records = reads;
           if (forMs)
             setTimeout(() => {
@@ -276,13 +276,13 @@ describe("the window whose background start did not last", () => {
         expect(at.shell.startHere()).toBe(true);
         // Past both waits for the run to end, 1 s each.
         await new Promise((resolve) => setTimeout(resolve, 3_500));
-        return { answer, then, heldAtOpen };
+        return { answer, job, heldAtOpen };
       }),
     );
     expect(opened).toEqual(
       cases.map((of) => ({
         ...of,
-        heldAtOpen: next[of.then].forMs === null ? [] : [false],
+        heldAtOpen: next[of.job].forMs === null ? [] : [false],
       })),
     );
   }, 20_000);

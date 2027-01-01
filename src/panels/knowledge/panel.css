@@ -46,7 +46,7 @@
   max-width: 88px;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--text-xs);
   color: var(--fg-3);
   white-space: nowrap;

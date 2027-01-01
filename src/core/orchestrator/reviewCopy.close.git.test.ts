@@ -21,7 +21,7 @@ import {
   tick,
   typedReview,
 } from "../../../tests/helpers/crewHarness";
-import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
+import { closedCopiesParked, gitRepo } from "../../../tests/helpers/crewHarnessGit";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -102,6 +102,7 @@ describe("the first mate's close and discard of a passed review read only the re
       });
       expect(closed.ok, closed.text).toBe(true);
       expect(h.tasks.get(h.reviewId)).toMatchObject({ status: "done", closedReason: "finished" });
+      await closedCopiesParked(h);
       await h.supervisor.disposeAll();
     } finally {
       repo.dispose();
@@ -129,6 +130,7 @@ describe("the first mate's close and discard of a passed review read only the re
       });
       expect(carried.ok, carried.text).toBe(true);
       expect(h.tasks.get(h.reviewId)?.status).toBe("done");
+      await closedCopiesParked(h);
       await h.supervisor.disposeAll();
     } finally {
       repo.dispose();

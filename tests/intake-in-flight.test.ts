@@ -247,3 +247,43 @@ describe("in-flight.mjs, the items live intake tasks already hold", () => {
     ).toThrow("tasks-items-1 holds a refused read (Unknown flag: --json): read it again");
   });
 });
+
+// The approved plan's part for whose turn it is: the day's first round names each accepted item no
+// open task holds (docs/outside-intake.md, "The list").
+describe("in-flight.mjs, the accepted items no open task holds", () => {
+  const UNHELD = [
+    "columns[1]: item",
+    "row_count: 2",
+    "elapsed_ms: 198.91",
+    "engine_cut: false",
+    "rows[2]{item}:",
+    "  371",
+    "  1540",
+  ].join("\n");
+  const NONE_UNHELD =
+    "columns[1]: item\nrow_count: 0\nelapsed_ms: 65.99\nengine_cut: false\nrows: 0 rows";
+
+  it("asks the record about the accepted items alone, and only once given them", () => {
+    const [read, ...others] = inFlightFrom(answers(LISTS), { accepted: [371, 1540] }).reads;
+    expect(others).toEqual([]);
+    expect(read!.file).toBe("tasks-unheld-1");
+    expect(read!.command).toContain("json_each('[371,1540]')");
+    for (const accepted of [null, []])
+      expect(inFlightFrom(answers(LISTS), { accepted }).reads).toEqual([]);
+  });
+
+  it("names those the record found in no live task, less one a live task is marked with", () => {
+    const from = (unheld: string) =>
+      inFlightFrom(answers({ "tasks-items-1": MARKED_ROWS, "tasks-unheld-1": unheld }), {
+        accepted: [371, 412, 1540],
+      }).unheld;
+    expect(from(UNHELD)).toEqual([371]);
+    expect(from(NONE_UNHELD)).toEqual([]);
+  });
+
+  it("refuses an answer that holds no rows, so an unread record never reads as every item held", () => {
+    expect(() =>
+      inFlightFrom(answers({ ...LISTS, "tasks-unheld-1": "elapsed_ms: 3" }), { accepted: [371] }),
+    ).toThrow("tasks-unheld-1 holds no rows");
+  });
+});

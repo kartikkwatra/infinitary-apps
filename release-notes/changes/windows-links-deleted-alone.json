@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "id": "windows-reset-keeps-own-project-folders",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Reset on Windows leaves your own project folders alone",
+      "body": "On a Windows PC, Reset Infinitary now keeps every file of a project you added from your own folder, as it says it does. Before, finishing the reset could empty that folder, work you had not saved elsewhere included.",
+      "noPicture": "The reset looks the same; what changed is that the files in your own project folders are still there afterward.",
+      "noDocsSite": "The docs site already says a reset keeps projects in your own folders; this makes it true on Windows.",
+      "provenance": { "origin": "change" }
+    },
+    {
+      "id": "windows-personal-set-follows-changes",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A Windows PC that runs work keeps up with your instructions, skills and hooks",
+      "body": "When you change your own instructions, skills or hooks, a Windows PC that runs work for your first mate now takes the change. Before, it kept the first version it received, and once a turned-on hook changed, every call that hook covers was stopped there. A PC already in that state puts itself right the next time it connects.",
+      "noPicture": "Nothing on screen changes; the crew's work on that PC reads the newest version.",
+      "noDocsSite": "The docs site already says each computer keeps the newest version; this makes it true on Windows.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

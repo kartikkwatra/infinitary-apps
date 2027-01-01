@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "offer-new-version",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Share a new version right from the card",
+      "body": "When a crewmate finishes a change to a panel or runbook you shared, the card that shows the change now has Share new version too. It starts the same share as in Community, so a card still asks you before anything is public, and Got it works as before.",
+      "picture": {
+        "dark": "offer-new-version-dark.webp",
+        "light": "offer-new-version-light.webp",
+        "alt": "The foot of a card about a finished change: a line for a clock panel and one for a reading runbook, each saying it has changed since version 1.0.0 was shared, each with a Share new version button, above Got it."
+      },
+      "docsSite": [
+        "settings"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

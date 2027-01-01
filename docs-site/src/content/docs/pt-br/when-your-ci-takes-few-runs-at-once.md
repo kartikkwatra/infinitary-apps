@@ -25,6 +25,7 @@ Adicione um bloco `concurrency` ao workflow que executa suas verificações.
 O primeiro grupo para uma versão substituída do mesmo branch: quando um tripulante faz push de novo, a execução da versão mais antiga é cancelada.
 O segundo grupo, no job, deixa passar uma execução pesada por vez e mantém as outras esperando em ordem.
 Os lotes usam branches cujos nomes começam com `infinitary-batch/`, então um lote ganha um lugar próprio e nunca espera atrás da execução de uma tarefa.
+Se você [dá nome aos branches dos seus lotes](#name-your-batches-branches), escreva esse nome aqui no lugar.
 
 ```yaml
 concurrency:
@@ -102,6 +103,21 @@ pipelines:
 Um pipeline cujos steps não começaram aparece como aguardando na fila do seu CI.
 Os arquivos do Bitbucket não têm nenhuma chave que pare uma versão substituída de um branch, então o pipeline de uma versão mais antiga mantém o lugar até terminar ou até alguém pará-lo.
 Estas linhas seguem a documentação do Bitbucket e não foram executadas em um repositório de teste.
+
+## Dê nome aos branches dos seus lotes {#name-your-batches-branches}
+
+Para dar aos branches de lote um nome seu, abra o projeto em **Ajustes → Projetos** e escreva-o em **Nome do branch dos lotes**, por exemplo `acme/batch-`.
+O próximo lote recebe então um branch como `acme/batch-1a2b3c4d`; um lote já aberto mantém o branch dele.
+
+Ao salvar, o app procura o nome antigo nos arquivos do seu projeto. Se os arquivos de verificações o citarem, nada é salvo ainda, e você escolhe:
+
+- **Adicionar `acme/batch-` primeiro**: um tripulante adiciona o novo nome ao lado do antigo, e os lotes mantêm o nome antigo até essa mudança ser mesclada.
+- **Usar agora**: o próximo lote recebe o novo nome, e as verificações que só começam com o antigo não rodam nele.
+
+O tripulante também lê as regras fora dos seus arquivos que consegue acessar, como um conjunto de regras de branches, e pergunta antes de mudar uma; um padrão no Jenkins ou em outro serviço de verificação é você quem muda.
+Depois que um lote com o novo nome for mesclado com as verificações aprovadas e nada mais usar o nome antigo, uma segunda mudança tira o nome antigo, com a sua aprovação.
+No GitHub, no GitLab e no Bitbucket Cloud, uma verificação que rodou no último lote e não começa no primeiro lote com um nome novo, ou é pulada ali, segura esse lote, e o lote diz qual é.
+Isso não inclui o Bitbucket Data Center nem os resultados que outro serviço de CI envia ao GitLab ou ao Bitbucket.
 
 ## Peça ao imediato {#ask-the-first-mate}
 

@@ -66,6 +66,8 @@ export function moveRepositories(
     },
   );
   if (!joined) throw new Error("The move did not finish.");
+  // Listeners read the projects as they stand, so they hear of the move only once it has committed.
+  services.repos.namesMoved();
   return {
     project: { id: joined.id, key: joined.key, name: joined.name },
     repos: move.repos.map(({ id, name }) => ({ id, name })),

@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
+import { sentenceCase } from "@shared/sentenceCase";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { INTEGRATION_NOTICES, INTEGRATIONS_MCP_WORDS } from "../../src/shared/integrations";
 import {
@@ -66,7 +67,9 @@ test("an MCP allowlist blocks a saved server it leaves out, refuses one as it is
 
     await test.step("without the keys, a server connects as before", async () => {
       await addByKeys(tab, "Team notes", notes.url);
-      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+        timeout: 30_000,
+      });
     });
 
     await test.step("an allowlist that leaves the server out blocks it, listed, with the reason", async () => {
@@ -105,7 +108,9 @@ test("an MCP allowlist blocks a saved server it leaves out, refuses one as it is
           deniedMcpTools: [{ serverUrl: local, tools: [NOTES_ADD_TOOL] }],
         }),
       );
-      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+        timeout: 30_000,
+      });
       const actions = tab.locator('[data-integration-actions="mcp-team-notes"]');
       if ((await actions.count()) === 0)
         await pressKey(tab.locator('[data-integration-toggle="mcp-team-notes"]'), "Enter");

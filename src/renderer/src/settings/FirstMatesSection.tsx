@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import type { FirstMateRow, FirstMatesView, ShowFirstMateRefusal } from "@shared/firstMates";
 import * as m from "@shared/i18n/messages.generated";
 import { useEffect, useState } from "react";
@@ -13,6 +14,7 @@ import {
 import { JoinAnotherMac } from "../devices/JoinAnotherMac";
 import { isView, type ViewMac } from "../devices/viewWords";
 import "./devices.css";
+import { pendingWhile } from "./PressedButton";
 import { SECTION_GAP, SectionLabel } from "./settingRows";
 import { TakeOverCopyLines, TakeOverRowView, useTakeOver } from "./TakeOverSection";
 
@@ -46,7 +48,7 @@ export function FirstMatesSection({ addOnly = false }: { addOnly?: boolean }) {
       mac={isView(thisMac) ? thisMac : null}
       addOnly={addOnly}
       refused={refused}
-      onShow={(id) => void showFirstMate(id, { menu: false })}
+      onShow={(id) => showFirstMate(id, { menu: false })}
       onLeave={(id) => window.infinitary.devices.leave(id)}
     />
   );
@@ -59,7 +61,8 @@ export type FirstMatesSectionViewProps = {
   addOnly?: boolean;
   /** The first mate a switch was just refused for, with why, which its row says. */
   refused?: { id: string; refused: ShowFirstMateRefusal } | null;
-  onShow: (id: string) => void;
+  /** Resolves once the switch is answered; a switch that is made starts the window over. */
+  onShow: (id: string) => void | Promise<void>;
   /** Leaves one kept first mate by its id, shown or not. */
   onLeave: (id: string) => Promise<unknown>;
 };
@@ -120,11 +123,12 @@ function FirstMateRowView({
   shown: boolean;
   mac: ViewMac | null;
   refused: ShowFirstMateRefusal | null;
-  onShow: () => void;
+  onShow: () => void | Promise<void>;
   onLeave: () => Promise<unknown>;
 }) {
   const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [switching, setSwitching] = useState(false);
   // Picked in the switcher, the row opens with its Take over question asked.
   const [pickedInSwitcher] = useState(() => useShellStore.getState().firstMateTakeOver === row.id);
   useEffect(() => {
@@ -147,7 +151,7 @@ function FirstMateRowView({
     row.listedAsWork ? m.settingsFirstMatesListedAsWork({ name: row.name }) : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(FACT_GAP);
   if (asking)
     return (
       <div
@@ -239,7 +243,11 @@ function FirstMateRowView({
           variant="secondary"
           size="sm"
           aria-label={m.settingsFirstMatesSwitchNamed({ name: row.name })}
-          onClick={onShow}
+          {...pendingWhile(switching)}
+          onClick={() => {
+            setSwitching(true);
+            void Promise.resolve(onShow()).finally(() => setSwitching(false));
+          }}
         >
           {m.settingsFirstMatesSwitch()}
         </Button>

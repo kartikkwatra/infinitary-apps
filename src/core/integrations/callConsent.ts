@@ -1,17 +1,24 @@
 import type { ReviewVerdict } from "@shared/actionGate";
+import { type AllowWhy, dayStart } from "@shared/allowMenu";
 import type { ApprovalMode } from "@shared/approvalMode";
-import type { IntegrationYeses } from "../yeses/integrationYeses";
+import { type IntegrationYeses, lastingYes, scopeOf } from "../yeses/integrationYeses";
 import {
   type ActionCover,
   type ActionWrite,
+  type AnswersField,
   cover,
+  type ModeKeep,
   type OutsideCaller,
+  onlyAnswers,
+  shapeFacts,
 } from "../yeses/outsideYeses";
 import type { IntegrationActionSpec, IntegrationAnswer, IntegrationCaller } from "./binding";
 import { INTEGRATIONS_COMMAND } from "./commandWords";
 import type { IntegrationRow as Row } from "./connectionNames";
+import type { AskedCall } from "./keptAsks";
 import { placeAsks } from "./placeAsks";
 import type { IntegrationsServiceOptions } from "./serviceTypes";
+import { whyActionAsks } from "./whyAsks";
 
 /**
  * The facts the one consent check (`cover`, src/core/yeses/outsideYeses.ts)
@@ -23,12 +30,62 @@ import type { IntegrationsServiceOptions } from "./serviceTypes";
 export class CallConsent {
   constructor(
     private readonly yeses: IntegrationYeses,
-    private readonly options: Pick<IntegrationsServiceOptions, "store" | "crew" | "readers">,
+    private readonly options: Pick<
+      IntegrationsServiceOptions,
+      "store" | "crew" | "readers" | "asks" | "shapeOf" | "now"
+    >,
   ) {}
 
   /** The caller is an unsafe data reader's task (docs/agents-reach.md, "An unsafe data reader"). */
   isReader(caller: IntegrationCaller): boolean {
     return caller.kind === "task" && this.options.readers?.is(caller.taskId) === true;
+  }
+
+  /** The caller is a task told to change nothing, whose changes and sends no lasting yes covers. */
+  onlyAnswers(caller: IntegrationCaller): boolean {
+    return onlyAnswers(this.outside(caller));
+  }
+
+  /**
+   * What an ask's card offers past Only this time: the scope, always for a
+   * crewmate and for the first mate or a panel where Always allow keeps a
+   * place or none, and what Always allow saves (INF-7339 piece 2). A task
+   * told to change nothing is offered no lasting yes, which would not cover it.
+   */
+  offered(caller: IntegrationCaller, spec: IntegrationActionSpec, input: unknown, words?: string) {
+    const own = scopeOf(spec, input);
+    const scope = words === undefined ? own : { ...own, words };
+    const always =
+      spec.effect !== "reads" && this.onlyAnswers(caller)
+        ? ("none" as const)
+        : lastingYes(spec, scope);
+    return {
+      ...(caller.kind === "task" || always ? { scope } : {}),
+      ...(always ? { always } : {}),
+    };
+  }
+
+  /** A crewmate's asked call with why it asks; a reader's own card says why it always does. */
+  withWhy<Call extends Pick<AskedCall, "caller" | "connection" | "spec" | "input">>(
+    asked: Call,
+    decided: { mode?: ModeKeep; onlyAnswers?: boolean },
+  ): Call & { why?: AllowWhy } {
+    const { caller, connection, spec, input } = asked;
+    if (caller.kind !== "task" || this.isReader(caller)) return asked;
+    const now = (this.options.now ?? Date.now)();
+    const { place } = scopeOf(spec, input);
+    return {
+      ...asked,
+      why: whyActionAsks({
+        connection,
+        action: spec.name,
+        ...(place ? { place } : {}),
+        ...decided,
+        allowances: this.yeses.taskYesesNow(caller.taskId, connection, spec),
+        past: this.options.asks?.past?.(caller.taskId, dayStart(now)),
+        now,
+      }),
+    };
   }
 
   /** The crew's mode on the computer a task runs on; the first mate and a panel work under none. */
@@ -49,6 +106,7 @@ export class CallConsent {
           taskId: caller.taskId,
           reader: this.isReader(caller),
           mode: this.mode(caller.taskId),
+          ...shapeFacts(this.options.shapeOf?.(caller.taskId)),
         }
       : { kind: caller.kind };
   }
@@ -93,19 +151,41 @@ export class CallConsent {
    * A crewmate's call answered with the call its own tool makes at once
    * (`IntegrationBinding.insteadOfAsking`), unless a yes runs this one with
    * no reviewer. Read before the crew's mode is: the tool makes the call in
-   * every mode, so no reviewer may read or stop it here.
+   * every mode, so no reviewer may read or stop it here. `onlyAnswers`
+   * says that tool would have made it at once for a task meant to change
+   * things, so this one asks only because it was told to change nothing.
    */
   async insteadOfAsking(
     caller: IntegrationCaller,
     row: Row,
     spec: IntegrationActionSpec,
     input: unknown,
-  ): Promise<IntegrationAnswer | undefined> {
-    if (caller.kind !== "task" || this.isReader(caller)) return undefined;
-    if ("goes" in this.cover(this.outside(caller), row, spec, input)) return undefined;
+  ): Promise<{ answer?: IntegrationAnswer } & AnswersField> {
+    if (caller.kind !== "task" || this.isReader(caller)) return {};
+    if ("goes" in this.cover(this.outside(caller), row, spec, input)) return {};
     const { binding, connection } = row;
-    const text = await binding.insteadOfAsking?.(connection.id, spec.name, input, caller.taskId);
-    return text === undefined ? undefined : { text, refused: "refused" };
+    const own = await binding.insteadOfAsking?.(connection.id, spec.name, input, caller.taskId);
+    if (typeof own !== "string") return own ?? {};
+    return { answer: { text: own, refused: "refused" } };
+  }
+
+  /**
+   * The words a kept ask's yes is named by (`IntegrationBinding.scopeWords`),
+   * or why the call is answered with no card. A reader's card offers no yes to name.
+   */
+  async scopeWords(
+    caller: IntegrationCaller,
+    { binding, connection }: Row,
+    spec: IntegrationActionSpec,
+    input: unknown,
+  ): Promise<{ words?: string } | { refused: IntegrationAnswer }> {
+    if (this.isReader(caller)) return {};
+    try {
+      return (await binding.scopeWords?.(connection.id, spec.name, input)) ?? {};
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      return { refused: { text, refused: "refused" } };
+    }
   }
 
   /**

@@ -10,7 +10,7 @@ import { isPlanCritique } from "@shared/planCritique";
 import { opensPullRequest } from "@shared/repos";
 import { isReviewAdvice } from "@shared/reviewAdvice";
 import type { TaskDeliveryMode } from "@shared/tasks";
-import { retireClosedCopy } from "../computers/copyClose";
+import { retireClosedCopy, type StayingCopy } from "../computers/copyClose";
 import { recordsCopy } from "../computers/recordsCopy";
 import { currentReceipt, mergingClose } from "../storage/changeProjection";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
@@ -22,13 +22,15 @@ import { clickedMergeCards, writeCancelledLines } from "./cancelledOnCard";
 import type { AnswerTaskClosedPayload } from "./captainWakes";
 import { escapeCardText } from "./cardText";
 import type { PrOutcome } from "./changeMerge";
+import { tellCopyStays } from "./copyStays";
+import { standsForClose } from "./endedWithTask";
 import { liveAdviceUnder } from "./intakeAdvice";
 import { PULL_REPAIR_TITLE } from "./intentBrief";
 import type { KeptApproval } from "./keptApproval";
 import { keepLostQuestions, openQuestionsOf } from "./lostQuestions";
 import { endedAuthorization, standingAuthorization } from "./mergeAuthorization";
 import { refreshPlanCard } from "./planCritiques";
-import { adviceAfterClose } from "./reviewAdvices";
+import { adviceAfterClose, adviceCardUp } from "./reviewAdvices";
 import type { SettleServiceHost } from "./settleHost";
 import type { SettleLocks } from "./settleLocks";
 import {
@@ -44,6 +46,10 @@ import {
   withCloseLine,
   withMergeLine,
 } from "./settleWords";
+
+function warnNotRemoved(taskId: string, caught: unknown): void {
+  console.warn(`[workspace] could not remove the working copy of task ${taskId}:`, caught);
+}
 
 export function workspaceOf(record: TaskRecord): TaskWorkspace {
   return {
@@ -90,10 +96,30 @@ export type TaskClose = {
   /** Extra facts the close records on its timeline event. */
   data?: Record<string, unknown>;
   /**
-   * A drop of a task already closed whose copy was kept, because its work
-   * could not be saved: the one close that removes that copy (`TaskDrop`).
+   * A drop of a task already closed whose copy stayed: the one close that
+   * removes a copy whose work could not be saved (`TaskDrop`), and the one
+   * that waits for the removal, since the removal is what it answers.
    */
   removeKept?: boolean;
+};
+
+/**
+ * What became of a closed task's working copy: kept when its work could not
+ * be saved, in-use when a program is using it, stuck when the copy itself
+ * could not be removed or something is mounted in it, none when its record
+ * names none.
+ */
+type CopyRetired = "removed" | "kept" | "in-use" | "stuck" | "none";
+
+type RetireOptions = {
+  /** Saves the work even when all of it landed. */
+  keepAlways?: boolean;
+  /**
+   * A start's retry, whose one feed line names every closed task whose work
+   * could not be saved (`CrewWatch.reconcileFleetHygiene`), so the task's own
+   * line stays off the feed.
+   */
+  atStart?: boolean;
 };
 
 type ClosingReason = TaskClose["reason"] | "failed";
@@ -129,8 +155,9 @@ function toldOutcome(card: Card): boolean {
  * How a task closes (the primitives review's P6, docs/task-record.md): its
  * record, its lane and queued wakes in one transaction (`closeAndPurge`),
  * its cards off the stack, the first mate's closing sentence and where the
- * outcome goes, its worktree retired with unlanded work saved first, and its
- * delivery children after it.
+ * outcome goes, and its delivery children after it. Its worktree goes behind
+ * the close, with unlanded work saved first: whoever asked for the close has
+ * its answer by then (docs/task-record.md, "After the close answers").
  */
 export class TaskClosing {
   constructor(
@@ -139,7 +166,7 @@ export class TaskClosing {
     private readonly approvals: KeptApproval,
   ) {}
 
-  private readonly retirements = new Map<string, Promise<"removed" | "kept" | "none">>();
+  private readonly retirements = new Map<string, Promise<CopyRetired>>();
 
   /**
    * The first mate's closing sentence for a task it is closing now
@@ -207,6 +234,9 @@ export class TaskClosing {
    *   card of the task is up, and a finish stays quiet;
    * - otherwise the first mate's sentence goes up as the app's one closing
    *   note, marked as the answer.
+   * A question this close took down in front of the captain stands in for
+   * that closing note, marked ended with the same sentence, and answers the
+   * message when the note would have (`standsForClose`).
    * Work no message of the captain's covers - work the fleet started on
    * its own - puts a note up only when code merged or was released, only
    * when nothing of the task is still on their stack, and only when they
@@ -283,11 +313,17 @@ export class TaskClosing {
     // Its repository's merge notes are off (docs/card-authoring.md, "Merge
     // notes turned off"): the sentence stays on the task's record.
     if (outcome === "merged" && this.host.askEnding.leavesNoNote(record.id)) return;
+    if (standsForClose(this.host.cards.ended, this.host.tasks, record.id, !beside)) return;
     const closed = this.host.tasks.get(record.id) ?? record;
     const prUrl = closed.delivery?.prUrl;
     const prNumber = closed.delivery?.prNumber;
+    // A local merge closed the pull request it kept from before its delivery
+    // moved to local-only, and merged none.
     const pullRequest =
-      outcome === "merged" && prUrl && prNumber !== undefined
+      outcome === "merged" &&
+      prUrl &&
+      prNumber !== undefined &&
+      (closed.delivery?.landedMode ?? "pr") === "pr"
         ? `<p>Merged <a class="inf-mono" href="${escapeCardText(prUrl)}">PR #${prNumber}</a>.</p>`
         : "";
     this.host.cards.addFirstmateCard({
@@ -355,7 +391,13 @@ export class TaskClosing {
     taskId: string,
     options: { line?: boolean } = {},
   ): Promise<PrOutcome & { repair?: string }> {
-    if (!opensPullRequest(this.host.taskDelivery(taskId)) || !this.host.closePullRequest) {
+    // A pull request opened before the task's delivery moved to local-only
+    // is still the task's own, so it closes too.
+    const kept = this.host.tasks.get(taskId)?.delivery?.prNumber !== undefined;
+    if (
+      (!opensPullRequest(this.host.taskDelivery(taskId)) && !kept) ||
+      !this.host.closePullRequest
+    ) {
       return { ok: true, text: "" };
     }
     const result = await this.host.closePullRequest(taskId).catch((caught): PrOutcome => {
@@ -409,7 +451,9 @@ export class TaskClosing {
    * "the sessions are very valuable ... we shouldn't remove the entire
    * session JSONL altogether"). The worktree vanishing is the externally
    * observable "settled" signal (the phase3 e2e polls for it), so the
-   * record closes before it goes.
+   * record closes before it goes. Saving and removing it can take minutes on
+   * a busy computer, so this resolves without waiting for it, except for the
+   * drop that asked for exactly that removal (`removeKept`).
    *
    * Each synchronous part runs as a named step (`host.step`), so the freeze
    * recorder tags a stall with the part running and times each part
@@ -534,6 +578,11 @@ export class TaskClosing {
         stopping,
       );
     });
+    // Begun before anything here can yield, so a start that builds on this
+    // work finds the retire to wait for (`workspaceRetired`) from the moment
+    // the record reads closed.
+    if (record && recordsCopy(record) && record.workspaceState !== "removed" && !close.removeKept)
+      void this.putAway(taskId, { after: stopping });
     // External observation closes at the synchronous idle boundary, before
     // stopping can yield: new guidance must see a closed record, not be purged
     // later after it was accepted on a task that still appeared open.
@@ -571,27 +620,14 @@ export class TaskClosing {
     });
     const closed = record;
     // Delivery machinery follows its parent out, whatever the direction
-    // the parent closed in - a review must never outlive its builder. It
-    // goes as the parent's record closes, beside the parent's folder
-    // cleanup below, which reads every program and saves the working copy
-    // and so can take many seconds on a busy computer.
+    // the parent closed in - a review must never outlive its builder. Their
+    // records close before this one's close answers; their folders go behind
+    // it, as the parent's does.
     const { children } = step("close-children", () => ({
       children: this.retireDeliveryChildren(taskId, closed?.title),
     }));
     try {
-      // Its stops run and the programs holding its folders end before they go.
-      await this.host.leftovers?.settled(taskId);
-      if (closed && recordsCopy(closed) && closed.workspaceState !== "removed") {
-        // Every close keeps a copy whose work cannot be saved (INF-3169's one
-        // drop); only dropping the closed task again removes it.
-        const { retiring } = step("close-worktree", () => ({
-          retiring: this.underWay(
-            taskId,
-            this.retireClosedCopyOf(closed, { force: close.removeKept === true }),
-          ),
-        }));
-        await retiring;
-      }
+      if (close.removeKept) await this.removeKeptCopy(taskId);
     } finally {
       await children;
     }
@@ -677,10 +713,10 @@ export class TaskClosing {
    */
   async retireDeliveryChildren(parentId: string, parentTitle?: string): Promise<void> {
     const { graph } = this.host.tasks;
-    // Advice on a reviewer's findings outlives its review's passing close, as
+    // Advice on a reviewer's findings outlives its review's passing close while
     // the card it reads does, and goes when the builder that card asks about does.
-    const passed = this.host.tasks.get(parentId);
-    const keepsAdvice = passed?.shape?.kind === "review" && passed.status === "done";
+    const closed = this.host.tasks.get(parentId);
+    const passed = closed?.shape?.kind === "review" && closed.status === "done";
     const live = graph
       .children(parentId)
       .flatMap((child) =>
@@ -689,7 +725,12 @@ export class TaskClosing {
           : [child],
       )
       .filter((child) => !TaskService.isClosed(child) && TaskService.isDeliveryChild(child))
-      .filter((child) => !keepsAdvice || !isReviewAdvice(child.shape));
+      .filter(
+        (child) =>
+          !passed ||
+          !isReviewAdvice(child.shape) ||
+          !adviceCardUp(this.host.tasks, this.host.cards, closed, child.id),
+      );
     for (const child of live) {
       await this.closeTask(child.id, {
         status: "dropped",
@@ -815,32 +856,57 @@ export class TaskClosing {
    * task closes, its worktree gets cleaned up period. no exceptions"): a
    * done or dropped row never keeps `present`. What it holds that never
    * landed is saved on the task's hidden kept ref first
-   * (`WorkspaceService.retireTaskWorktree`), so nothing is destroyed; the
-   * one exception is a save that fails, which keeps the tree and says so.
+   * (`WorkspaceService.retireTaskWorktree`), so nothing is destroyed; a
+   * save that fails, or something mounted in the tree, keeps it and says so.
+   * `keepAlways` makes the save even when all of the work landed.
    */
   retireWorkspace(
     taskId: string,
-    options: { keepAlways?: boolean; noteKept?: boolean } = {},
-  ): Promise<"removed" | "kept" | "none"> {
-    return this.underWay(taskId, this.retireClosedWorkspace(taskId, options));
+    options: RetireOptions & { after?: Promise<unknown> } = {},
+  ): Promise<CopyRetired> {
+    const record = this.host.tasks.get(taskId);
+    if (!record || !recordsCopy(record) || record.workspaceState !== "present")
+      return Promise.resolve("none");
+    if (!TaskService.isClosed(record)) return Promise.resolve("none");
+    if (this.host.runtimeState(taskId) !== undefined) return Promise.resolve("none");
+    return this.putAway(taskId, options);
   }
 
   /**
-   * Keeps a retire findable by its task until it has settled. One that fails
-   * is found as `kept`, since a start waiting on it goes on either way; only
-   * the close that began it hears the error.
+   * A start's retry of each closed task's copy the last run left here, one
+   * after another (`CrewWatch.reconcileFleetHygiene`). Each is found by its
+   * task from the start, so a task that builds on one still in line waits
+   * for it too. Answers the tasks whose copy stays as it was: its work could
+   * not be saved (`kept`), or a program is using it (`inUse`).
    */
-  private underWay(
-    taskId: string,
-    retiring: Promise<"removed" | "kept" | "none">,
-  ): Promise<"removed" | "kept" | "none"> {
-    const settled = retiring
-      .catch(() => "kept" as const)
-      .finally(() => {
-        if (this.retirements.get(taskId) === settled) this.retirements.delete(taskId);
+  async retireLeftCopies(): Promise<{ kept: TaskRecord[]; inUse: TaskRecord[] }> {
+    let before: Promise<unknown> = Promise.resolve();
+    const left = this.host.tasks
+      .withPresentWorkspace()
+      .filter(
+        (record) => record.kind === "work" && record.worktreeDir && TaskService.isClosed(record),
+      )
+      .map((record) => {
+        const retiring = this.retireWorkspace(record.id, { atStart: true, after: before });
+        before = retiring;
+        return { record, retiring };
       });
-    this.retirements.set(taskId, settled);
-    return retiring;
+    const stay = { kept: [] as TaskRecord[], inUse: [] as TaskRecord[] };
+    for (const { record, retiring } of left) {
+      const outcome = await retiring;
+      if (outcome === "kept") stay.kept.push(record);
+      if (outcome === "in-use") stay.inUse.push(record);
+    }
+    return stay;
+  }
+
+  /**
+   * Whether a closed task's copy is still being saved and removed. Until it
+   * has settled nobody can say the copy stays, so nobody can choose to throw
+   * away what it holds (`TaskDrop`).
+   */
+  puttingAway(taskId: string): boolean {
+    return this.retirements.has(taskId);
   }
 
   /**
@@ -852,41 +918,112 @@ export class TaskClosing {
     await this.retirements.get(taskId);
   }
 
+  /**
+   * Resolves once every retire under way has settled: a first mate's move
+   * waits for them at its stop, so the record that crosses says where each
+   * closed task's work was saved, and a reset before it puts projects back.
+   */
+  async workspacesRetired(): Promise<void> {
+    await Promise.all(this.retirements.values());
+  }
+
   /** A replacement waits for the close's save before reading its predecessor's work. */
-  finishWorkspaceRetirement(taskId: string): Promise<"removed" | "kept" | "none"> {
+  finishWorkspaceRetirement(taskId: string): Promise<CopyRetired> {
     return this.retirements.get(taskId) ?? this.retireWorkspace(taskId);
   }
 
-  private async retireClosedWorkspace(
+  /** Tells, once for each reason, that a closed task's copy stays (`tellCopyStays`). */
+  tellCopyStays(taskId: string, copy: StayingCopy, options: { feed?: boolean } = {}): void {
+    if (tellCopyStays(this.host, taskId, copy, options)) this.host.pokeInbox();
+  }
+
+  /**
+   * Saves and removes a closed task's copy with nobody waiting for it, once
+   * `after` and the sweep of what the task left running have settled
+   * (docs/leftover-programs.md). A task has one at a time: asked again
+   * meanwhile, it answers the one under way. It never rejects, since no
+   * command is left to hear it: a copy that stays is told instead. A quit
+   * before it ends leaves the record naming the copy, which the next start
+   * puts away (`retireLeftCopies`).
+   */
+  private putAway(
     taskId: string,
-    options: { keepAlways?: boolean; noteKept?: boolean },
-  ): Promise<"removed" | "kept" | "none"> {
-    const record = this.host.tasks.get(taskId);
-    if (!record || !recordsCopy(record) || record.workspaceState !== "present") return "none";
-    if (record.status !== "done" && record.status !== "dropped") return "none";
-    if (this.host.runtimeState(taskId) !== undefined) return "none";
-    // A close's sweep of what the task left running goes first (docs/leftover-programs.md).
+    options: RetireOptions & { after?: Promise<unknown> },
+  ): Promise<CopyRetired> {
+    return (
+      this.retirements.get(taskId) ??
+      this.underWay(
+        taskId,
+        this.retireBehind(taskId, options).catch((caught: unknown) => {
+          // The record itself could not be read or written, as when the app
+          // quits while the copy goes.
+          console.warn(`[workspace] lost the retire of task ${taskId}'s working copy:`, caught);
+          return "stuck" as const;
+        }),
+      )
+    );
+  }
+
+  private async retireBehind(
+    taskId: string,
+    { after, ...options }: RetireOptions & { after?: Promise<unknown> },
+  ): Promise<CopyRetired> {
+    await after?.catch(() => {});
     await this.host.leftovers?.settled(taskId);
-    try {
-      return await this.retireClosedCopyOf(record, options);
-    } catch (caught) {
-      // The save succeeded or was not needed, but removing the tree failed:
-      // the next boot's hygiene pass tries again.
-      console.warn(`[workspace] could not remove the working copy of task ${taskId}:`, caught);
-      return "kept";
-    }
+    const record = this.host.tasks.get(taskId);
+    if (!record || record.workspaceState === "removed") return "none";
+    return this.retireClosedCopyOf(record, options);
+  }
+
+  /**
+   * The person dropped a closed task whose copy stayed: it goes with what it
+   * holds, saved first when it now can be. The drop that asked hears what
+   * stops it.
+   */
+  private async removeKeptCopy(taskId: string): Promise<void> {
+    await this.workspaceRetired(taskId);
+    await this.host.leftovers?.settled(taskId);
+    const record = this.host.tasks.get(taskId);
+    if (!record || !recordsCopy(record) || record.workspaceState === "removed") return;
+    await this.underWay(taskId, this.retireClosedCopyOf(record, { force: true }));
+  }
+
+  /**
+   * Keeps a retire findable by its task until it has settled. One that fails
+   * is found as `stuck`, since a start waiting on it goes on either way; only
+   * the drop that began it hears the error.
+   */
+  private underWay(taskId: string, retiring: Promise<CopyRetired>): Promise<CopyRetired> {
+    const settled = retiring
+      .catch(() => "stuck" as const)
+      .finally(() => {
+        if (this.retirements.get(taskId) === settled) this.retirements.delete(taskId);
+      });
+    this.retirements.set(taskId, settled);
+    return retiring;
   }
 
   /**
    * A closed record's working copy at the home goes by the rule every
    * computer's does (`retireClosedCopy`): what never merged is saved first,
-   * an answer task's work included, and a copy whose save fails stays and
-   * the feed says so, unless `force`, the person's own discard, removes it.
+   * an answer task's work included, and a copy whose save fails, or that
+   * something is mounted in, stays and is told; `force`, the person's own
+   * discard, removes the first and is refused by the second. Its synchronous
+   * start is a named step, as a close's other parts are.
    */
-  private async retireClosedCopyOf(
+  private retireClosedCopyOf(
     record: TaskRecord,
-    options: { keepAlways?: boolean; force?: boolean; noteKept?: boolean } = {},
-  ): Promise<"removed" | "kept" | "none"> {
+    options: RetireOptions & { force?: boolean } = {},
+  ): Promise<CopyRetired> {
+    const step = this.host.step ?? (<T>(_name: string, run: () => T): T => run());
+    return step("close-worktree", () => ({ retiring: this.retireCopyOf(record, options) }))
+      .retiring;
+  }
+
+  private async retireCopyOf(
+    record: TaskRecord,
+    options: RetireOptions & { force?: boolean },
+  ): Promise<CopyRetired> {
     // PlacedSessions observes the closed record and PlacedCopies saves and
     // retires its copy there, at reconnect if necessary. A remote path must
     // never be inspected here or marked removed before that owner confirms it.
@@ -895,25 +1032,55 @@ export class TaskClosing {
       if (record.workspaceState !== "present") return "none";
       if (!this.host.placed?.retireClosedCopy || !(options.keepAlways || options.force))
         return "kept";
-      return this.host.placed.retireClosedCopy(record.id, options.force ? { discard: true } : {});
+      const retiring = this.host.placed.retireClosedCopy(
+        record.id,
+        options.force ? { discard: true } : {},
+      );
+      if (options.force) return retiring;
+      return retiring.catch((caught: unknown) => {
+        // As often a link that went as a removal that failed, and the next
+        // contact with that computer tries again: nothing is told.
+        warnNotRemoved(record.id, caught);
+        return "stuck" as const;
+      });
     }
     const workspace = workspaceOf(record);
-    const closed = await retireClosedCopy(
-      this.host.tasks,
-      record.id,
-      () =>
-        this.host.workspace.retireTaskWorktree(
-          workspace,
-          options.keepAlways ? { keepAlways: true } : {},
-        ),
-      {
-        ...(options.force
-          ? { discard: () => this.host.workspace.removeTaskWorktree(workspace) }
-          : {}),
-        ...(options.noteKept === false ? { noteKept: false } : {}),
-      },
-    );
-    return closed.outcome;
+    const stays = (copy: StayingCopy) =>
+      this.tellCopyStays(
+        record.id,
+        { ...copy, folder: workspace.cwd },
+        // A start names these copies in a feed line of its own.
+        { feed: !(options.atStart && (copy.why === "unsaved" || copy.why === "in-use")) },
+      );
+    try {
+      const closed = await retireClosedCopy(
+        this.host.tasks,
+        record.id,
+        () =>
+          this.host.workspace.retireTaskWorktree(
+            workspace,
+            options.keepAlways ? { keepAlways: true } : {},
+          ),
+        {
+          ...(options.force
+            ? { discard: () => this.host.workspace.removeTaskWorktree(workspace) }
+            : {}),
+          stays,
+        },
+      );
+      if (closed.outcome !== "kept") return closed.outcome;
+      // `kept` is a save that failed, which a start names in one line of its own.
+      if (closed.mounts) return "stuck";
+      return closed.inUse ? "in-use" : "kept";
+    } catch (caught) {
+      if (options.force) throw caught;
+      warnNotRemoved(record.id, caught);
+      stays({
+        why: "not-removed",
+        reason: caught instanceof Error ? caught.message : String(caught),
+      });
+      return "stuck";
+    }
   }
 
   /**

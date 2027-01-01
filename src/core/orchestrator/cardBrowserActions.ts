@@ -1,9 +1,5 @@
-import {
-  type Card,
-  LIVE_ATTACHMENT_LABEL_MAX,
-  type LiveAttachment,
-  settleEffectOf,
-} from "@shared/cards";
+import { settleEffectOf } from "@shared/cardActionEffects";
+import { type Card, LIVE_ATTACHMENT_LABEL_MAX, type LiveAttachment } from "@shared/cards";
 import { HERE } from "@shared/deviceNames";
 import { projectPagePathRefusal } from "@shared/projectPage";
 import {

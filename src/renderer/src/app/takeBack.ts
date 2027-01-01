@@ -47,6 +47,11 @@ export function markedTakenBack(turn: LastTurn | null, askId: string): LastTurn 
   return turn;
 }
 
+/** Whether a round the window holds waits for Try again after an interrupt. */
+export function waitsForTryAgain(turn: LastTurn | null): boolean {
+  return turn?.reply?.interrupted === true || turn?.previous?.reply?.interrupted === true;
+}
+
 /** A reply line's words: the window's own for a message no turn read or one whose turn the captain interrupted, which the core marks typed. */
 export function replyText(reply: LastTurnReply, words = reply.text): string {
   if (reply.interrupted) return m.shellLastTurnInterrupted();

@@ -17,7 +17,8 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Card, mergeEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import type { Card } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { REVIEW_EARLIER_WORDS } from "@shared/vocabulary";
 import { describe, expect, it, vi } from "vitest";

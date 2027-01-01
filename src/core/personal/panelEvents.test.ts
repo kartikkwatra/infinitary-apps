@@ -1,8 +1,5 @@
-import {
-  type PanelEventEntry,
-  PERSONAL_STORE_VALUE_MAX_BYTES,
-  panelEventKey,
-} from "@shared/personal/manifest";
+import { type PanelEventEntry, panelEventKey } from "@shared/personal/manifest";
+import { PERSONAL_STORE_VALUE_MAX_BYTES } from "@shared/personal/storeRequest";
 import { describe, expect, it } from "vitest";
 import type { PanelIntegrationsReach } from "../integrations";
 import { PanelEvents } from "./panelEvents";

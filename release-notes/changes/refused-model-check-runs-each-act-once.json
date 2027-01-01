@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "refused-model-check-runs-each-act-once",
+      "reason": "Changes only the project's own tests: the check that a refused first mate model is asked again only for the person runs each different order of events once instead of repeating it under another name. Nothing in the app changes."
+    }
+  ]
+}

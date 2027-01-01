@@ -5,6 +5,7 @@ import type {
   MoveProgress,
   MoveRefusal,
 } from "@core/folderMove/move";
+import { FACT_GAP } from "@shared/factGap";
 import { formatDateTime, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 
@@ -176,7 +177,7 @@ export function workingLive(progress: MoveProgress, clock?: MoveClock): string {
   return `<ol class="steps">${steps}</ol>
         <p class="doing">${doing}</p>
         <div class="bar" aria-hidden="true"><div style="width: ${(fillOf(progress) * 100).toFixed(1)}%"></div></div>
-        <p class="counts">${escapeHtml(counts.join(" · "))}</p>
+        <p class="counts">${escapeHtml(counts.join(FACT_GAP))}</p>
         ${why ? `<p class="why">${escapeHtml(why)}</p>` : ""}`;
 }
 

@@ -43,7 +43,7 @@ struct PhoneIntelligenceView: View {
                     .accessibilityIdentifier("intelligence-summary")
                 Spacer(minLength: PhoneTheme.space3)
                 if let asOf = page.asOf {
-                    Text(asOf).font(PhoneFont.data).foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("intelligence-as-of")
+                    Text(asOf).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("intelligence-as-of")
                 }
             }
             if let name = page.computers {
@@ -54,14 +54,14 @@ struct PhoneIntelligenceView: View {
                 VStack(alignment: .leading, spacing: PhoneTheme.space2) {
                     // The pick names the computer shown, so its group says only why it is away.
                     if page.computers != nil, let note = group.note {
-                        Text(note).font(PhoneFont.micro).foregroundStyle(PhoneTheme.warning)
+                        Text(note).font(PhoneFont.caption).foregroundStyle(PhoneTheme.warning)
                             .accessibilityIdentifier("intelligence-away-\(group.id)")
                     } else if page.computers == nil, let label = group.label {
                         HStack(alignment: .firstTextBaseline) {
                             PhoneSectionLabel(label)
                             Spacer(minLength: PhoneTheme.space3)
                             if let note = group.note {
-                                Text(note).font(PhoneFont.micro).foregroundStyle(PhoneTheme.warning)
+                                Text(note).font(PhoneFont.caption).foregroundStyle(PhoneTheme.warning)
                                     .accessibilityIdentifier("intelligence-away-\(group.id)")
                             }
                         }
@@ -137,7 +137,7 @@ private struct PhoneAccountMark: View {
         if mark.count == 1 {
             Text(mark).font(PhoneFont.callout).foregroundStyle(PhoneTheme.accent)
         } else {
-            Text(mark).font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary)
+            Text(mark).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .overlay { Capsule().strokeBorder(PhoneTheme.line) }
         }
@@ -168,17 +168,17 @@ private struct PhoneAccountRow: View {
                 ForEach(row.marks, id: \.self) { mark in PhoneAccountMark(mark: mark) }
                 Spacer(minLength: PhoneTheme.space2)
                 if let verdict = row.verdict {
-                    Text(verdict.text).font(PhoneFont.data).foregroundStyle(Self.tone(verdict.tone))
+                    Text(verdict.text).font(PhoneFont.caption).foregroundStyle(Self.tone(verdict.tone))
                         .multilineTextAlignment(.trailing).accessibilityIdentifier("intelligence-verdict-\(row.id)")
                 }
             }
             if let caption = row.group?.caption {
-                Text(caption).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
+                Text(caption).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                     .accessibilityIdentifier("intelligence-caption-\(row.id)")
             }
             Group {
                 Text(PhoneWords.row([row.name, row.sub].filter { !$0.isEmpty }).joined())
-                    .font(PhoneFont.data).foregroundStyle(PhoneTheme.secondary).lineLimit(2)
+                    .font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).lineLimit(2)
                 ForEach(row.meters) { meter in PhoneAllowanceMeter(meter: meter) }
             }
             .opacity(row.group?.dimmed == true ? 0.62 : 1)
@@ -236,7 +236,7 @@ private struct PhoneAllowanceMeter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: PhoneTheme.space2) {
-                Text(meter.label).font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary)
+                Text(meter.label).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                     .frame(width: 64, alignment: .leading).lineLimit(1).minimumScaleFactor(0.8)
                 GeometryReader { box in
                     ZStack(alignment: .leading) {
@@ -254,7 +254,7 @@ private struct PhoneAllowanceMeter: View {
                     .frame(width: 40, alignment: .trailing)
             }
             if let reset = meter.reset {
-                Text(reset).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).padding(.leading, 64 + PhoneTheme.space2)
+                Text(reset).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).padding(.leading, 64 + PhoneTheme.space2)
             }
         }
         .accessibilityElement(children: .ignore)

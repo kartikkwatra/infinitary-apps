@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "files-reach-another-user",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Crewmates that run as another user copy files only from your first mate's computer",
+      "body": "A crewmate that runs as another user on the computer where your first mate lives copies files there that user can read, outside your private folders. For a file on any of your other computers, it asks your first mate.",
+      "noPicture": "No screen changes: the rule shows in what a crewmate's files command answers.",
+      "docsSite": ["your-other-computers"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

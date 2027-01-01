@@ -85,8 +85,11 @@ class KeysJourney : CardLayoutJourney() {
 
         // Settings: Down takes the first row, Your computer, and moves on; Up comes back; Enter opens the row, and Ctrl+[
         // comes back to the list. Each key waits for the sheet's window to hold the focus, since a key sent before then
-        // reaches the workspace's.
+        // reaches the workspace's. The keys wait for Projects too: it and the four rows after it join under Your computer
+        // together, once the computer's settings are read, and Integrations can show before them. Joining above a focused
+        // Integrations, they leave Up on the last of them, not on Your computer.
         chord(KeyEvent.KEYCODE_COMMA, CTRL)
+        requireVisible(By.res("settings-projects"), "the row under Your computer, once the computer's settings are read", REACH_MS)
         requireVisible(By.res("settings-computer"), "the first Settings row").whenStill()
         until("the Settings sheet holds the focus") { device.findObject(By.focused(true).hasDescendant(By.res("settings-computer"))) }
         chord(KeyEvent.KEYCODE_DPAD_DOWN)

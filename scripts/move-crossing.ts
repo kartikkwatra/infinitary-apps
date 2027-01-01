@@ -169,6 +169,7 @@ const HEADINGS: Record<MovePath, string> = {
   computer: "Off a computer that runs work",
   home: "Off the first mate's computer",
   away: "Off a computer out of reach",
+  cloud: "Off a cloud sandbox",
 };
 
 const KIND_WORDS = {

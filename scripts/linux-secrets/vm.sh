@@ -119,6 +119,11 @@ for phase in no-chip migrate locked recover recovered; do
   fi
   if [[ $phase == migrate ]]; then
     remote "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/missing-bus ./node guest.mjs alone $mode"
+    remote 'XDG_DATA_HOME=$(mktemp -d) dbus-run-session -- bash -s --' "$mode" <<'EOF'
+set -euo pipefail
+gnome-keyring-daemon --daemonize --components=secrets >/dev/null
+./node guest.mjs no-keyring "$1"
+EOF
   fi
   remote dbus-run-session -- bash -s -- "$phase" "$mode" <<'EOF'
 set -euo pipefail

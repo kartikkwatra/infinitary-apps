@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS } from "../../src/shared/secrets";
+import { SECRET_APPROVAL_CARD_WORDS } from "../../src/shared/secrets";
 import { scratchDir } from "../helpers/scratchDirs";
+import { allowButton, askTitle } from "./allowMenu";
 import { cardBody } from "./frames";
 import { resizeWindow } from "./layout";
 import { heroShot, regionShot } from "./pictures";
@@ -47,7 +48,6 @@ import {
 
 test.afterEach(stopHomesAndComputers);
 
-const SH = basename(realpathSync("/bin/sh"));
 const ENTRY = { ref: "website-deploy", label: "Website deployment", environment: "Staging" };
 const TOKEN = "invented-website-deploy-token";
 const MONDAY = "Deploy Monday's fixes";
@@ -110,7 +110,7 @@ test("Always allow on a computer that runs work lets a later task of the project
 
   // e2e-typed-words: the captain asks for Monday's deploy, a task of the project on the Mac mini
   await spawn(MONDAY, MONDAY_GOAL, "Deploy Monday's fixes from website.");
-  const title = SECRET_APPROVAL_CARD_WORDS.titleProgram([ENTRY.label], SH);
+  const title = askTitle.secret(MONDAY, ENTRY.label);
   const card = shownCard(page, title);
   // The computer's own setup card may be shown first; the approval waits beside it.
   await expect.poll(() => secretsView(app).then((v) => v.uses.length), { timeout: 90_000 }).toBe(1);
@@ -119,8 +119,7 @@ test("Always allow on a computer that runs work lets a later task of the project
   await expect(cardBody(card, title).locator("body")).toContainText(
     SECRET_APPROVAL_CARD_WORDS.always,
   );
-  const always = card.getByRole("button", { name: SECRETS_WORDS.always, exact: true });
-  await expect(always).toBeVisible();
+  const always = await allowButton(card, "always");
   if (evidence) {
     await regionShot(card, join(evidence, "card-after.png"));
     await heroShot(app, page, { region: card, name: "secret-always-follows-elsewhere" });
@@ -136,7 +135,7 @@ test("Always allow on a computer that runs work lets a later task of the project
   await expect.poll(() => outcome(userDataDir, TUESDAY), { timeout: 90_000 }).toBe(DEPLOYED);
   // Its own copy's unchanged script ran under the setting: no second card or confirmation.
   expect(lines()).toEqual(["--staging", "--staging"]);
-  await expect(shownCard(page, title)).toHaveCount(0);
+  await expect(shownCard(page, askTitle.secret(TUESDAY, ENTRY.label))).toHaveCount(0);
   expect(
     await app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.confirmations),
   ).toBe(1);

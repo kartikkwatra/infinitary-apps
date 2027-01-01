@@ -1,7 +1,5 @@
-import {
-  PERSONAL_STORE_MAX_BYTES,
-  PERSONAL_STORE_VALUE_MAX_BYTES,
-} from "@shared/personal/manifest";
+import { PERSONAL_STORE_MAX_BYTES } from "@shared/personal/manifest";
+import { PERSONAL_STORE_VALUE_MAX_BYTES } from "@shared/personal/storeRequest";
 import { describe, expect, it } from "vitest";
 import { openInMemoryDatabase } from "../storage/db";
 import { PersonalStore, PersonalStoreError } from "./personalStore";

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "spent-account-stops-crew",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A used-up or paused account stops its crew work, so it no longer spends paid credits",
+      "body": "With Keep going on credits off, a crewmate whose account runs out of allowance now stops at its next safe point and waits for the reset. Pausing an account does the same until you end the pause. A card and a line in Activity say so as it happens. Before, work already running there could go on spending your paid extra usage. Your first mate still finishes the answer it is giving.",
+      "noPicture": "The card and the line in Activity look as they did; this changes when they come up and when work stops.",
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

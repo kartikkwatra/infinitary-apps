@@ -8,7 +8,7 @@ import { blankSwift, UI_TESTS } from "./affected-phone.ts";
 export const TAP_OWNER = { path: `${UI_TESTS}PhoneKeys.swift`, function: "tapOnPhone" } as const;
 const androidTests = "android/app/src/androidTest/kotlin/com/getinfinitary/app/";
 export const JOURNEYS = `${androidTests}journeys/`;
-const listing = `${androidTests}store/PlayListingCapture.kt`;
+const listing = `${androidTests}store/`;
 
 type Kind = "tap" | "doubleTap" | "touch" | "sleep" | "idle";
 export type PlainTap = { path: string; line: number; kind?: Kind };

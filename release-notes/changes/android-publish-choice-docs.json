@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-publish-choice-docs",
+      "reason": "One docs page about releasing the Android app now says which publish needs the captain's choice, as the release steps page does; nothing in the apps changes."
+    }
+  ]
+}

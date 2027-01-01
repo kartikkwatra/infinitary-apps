@@ -14,10 +14,12 @@ Version 0.1.31 is still available."
 - **Downloading:** "Downloading 42%" at `--text-sm --fg-2`, the percent in mono, over a full-width bar in `--accent`.
 - **Saving work:** a `--text-sm --fg-2` status line saying the update saves work first and running work finishes, so nothing is lost; then one `--fg-3` line per task whose running work it waits for: Waiting for “Release notes” to finish what it is running.
   The primary button shows its pending state with "Saving work…", and Update later stands left of it as a small secondary button, reached by Tab from the update button and in command search as Update later.
+- **Waiting for words not yet sent:** a dictation, a message or a reply under way here holds the update (`docs/alpha.md`, "Words not yet sent"), and the status line says it waits until that is sent or cleared.
+  The primary button's pending label is "Waiting…", with Update later beside it as while work saves, and no task is named, since the crew works on meanwhile.
 - **Updating:** once the work is saved, the status line says Infinitary checks the new copy and restarts, and the primary button's pending label is "Updating…"; Update later is gone, because the copy is being replaced.
 - **Asked from afar:** when a paired phone or Mac started the update, the panel opens by itself and a `--text-sm --fg-2` line under the status says who asked: "iPhone asked for this update."
   (`viewHomeUpdateAskedFrom`).
-  Update later stands beside it only while the update saves work, as in the state above.
+  Update later stands beside it only while the update saves work or waits for words, as in the states above.
 - **After Update later:** a `--text-sm --fg-3` line says the update waits and the work carries on, and Install is offered again.
 
 The words come from `UPDATE_WORK_WORDS` and `UPDATE_LATER` (`src/shared/updateWords.ts`).
@@ -26,7 +28,7 @@ Never a countdown, a progress bar or a deadline for the saved work: the panel na
 ## On a window that controls another computer
 
 Every computer runs the first mate's computer's version, so that computer's update leads, and this computer only follows it (`HomeUpdateIndicator`, `src/renderer/src/app/HomeUpdateNotice.tsx`).
-The panel's micro label is that computer's name and channel, "Mac mini · Alpha"; its line and buttons are the ones its row in Settings → General shows (`homeUpdateView`): Check for updates as a ghost button beside the primary Update Mac mini, which opens that row and asks there first, or Update later while work saves there.
+The panel's micro label is that computer's name and channel, "Mac mini Alpha"; its line and buttons are the ones its row in Settings → General shows (`homeUpdateView`): Check for updates as a ghost button beside the primary Update Mac mini, which opens that row and asks there first, or Update later while work saves there.
 Under them, only when this computer needs the person, a `--line-1` rule and this computer's own step: Restart once it has the version, or Try again after it could not get it.
 
 ## The first mate's computer's row in Settings → General

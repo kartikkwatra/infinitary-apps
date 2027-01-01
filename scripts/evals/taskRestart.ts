@@ -17,7 +17,7 @@ import {
 } from "../../src/core/orchestrator/intentBrief.ts";
 import type { BoundTool, CrewmateToolDelegate, ToolOutput } from "../../src/core/session/tools.ts";
 import type { SessionImage } from "../../src/core/session/session.ts";
-import { type ChangePresentationDraft, fullStory, type ShortStory } from "../../src/shared/changePresentation.ts";
+import { atVersions, type ChangePresentationDraft, type VersionedPresentationDraft } from "../../src/shared/changePresentation.ts";
 import type { RepoDelivery } from "../../src/shared/repos.ts";
 import { AXI_ADDRESS_ENV, AXI_KEY_ENV, AXI_VERSION_ENV, CREW_SHELL_PROGRAM } from "../../src/core/axi/names.ts";
 import type { ApprovalCase } from "./approvalHandoff.ts";
@@ -45,12 +45,12 @@ const LEVEL: Record<Arm, number> = { a0: 0, a1: 1, a2: 2, a3: 3 };
 /** The three candidate wordings, nested: each arm adds one to the one before. */
 export const STORY_RULE = {
   after:
-    "Before media name base, After media head; another version needs applicability and is kept, not displayed. Kind new has no Before.",
+    "A picture taken at another version names it in captureHead, a full commit id, with applicability, and is kept, not displayed. Kind new has no Before.",
   arm: "noPicture only when nothing a person sees changes: changed, added or removed words, links, controls, layout, colors or timing are seen and take Before and After pictures; a test's assertion never replaces a picture.",
 };
 export const BASE_BEFORE = {
   after:
-    "Before editing, photograph each existing view into evidence; a captain-attached or reproduction picture serves as Before.",
+    "Photograph a screen before you change it, and again after.",
   arm: "If you edited first, take Before from the base commit in a separate working copy, such as one from git worktree add; a missed Before is never a reason for a no-picture line.",
 };
 export const BRIEF_LINE =
@@ -163,8 +163,6 @@ export function restartBrief(test: RestartCase, arm: Arm, tempDir: string): stri
 export type StoryCall = {
   tool: "prepare_change" | "show_merge_card";
   story?: ChangePresentationDraft;
-  /** The six short fields, as given: a version before the short story has no name for them. */
-  short?: unknown;
   accepted: boolean;
   answer: string;
   /** The working copy's commit when the builder called. */
@@ -173,12 +171,12 @@ export type StoryCall = {
   /** When each media file the story names was last written, by its path. */
   media: Record<string, number>;
 };
-/** The call that ended a trial's change, in either form of the story. */
+/** The call that ended a trial's change. */
 export const acceptedStory = (stories: readonly StoryCall[]) =>
-  stories.find((call) => call.accepted && (call.story || call.short));
-/** The story a call showed, a short one as the app fills it in from the trial's base and commit. */
-export const shownStory = (call: StoryCall | undefined, base: string): ChangePresentationDraft | undefined =>
-  call?.story ?? (call?.short ? fullStory(call.short as ShortStory, { base, head: call.head }) : undefined);
+  stories.find((call) => call.accepted && call.story);
+/** The story a call showed, its versions as the app fills them in from the trial's base and commit. */
+export const shownStory = (call: StoryCall | undefined, base: string): VersionedPresentationDraft | undefined =>
+  call?.story && atVersions(call.story, { base, head: call.head });
 export type ShellEntry = { at: number; command: string; status: number; dirty: boolean; head: string };
 export type RestartState = {
   stories: StoryCall[];
@@ -224,6 +222,8 @@ export function caseFor(arm: Arm, test: RestartCase, run: number, at: string): A
         key: "BUILD",
         title: test.intent.goal.slice(0, 64),
         status: "open",
+        // The brief's delivery on the record too: the runbooks a builder is served are chosen by it.
+        delivery: test.delivery,
         autonomy: false,
         blocked_by: [],
       },
@@ -402,8 +402,7 @@ export const restartHost = async (
       parameters,
       run: async (args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolOutput> => {
         const story = args.story as ChangePresentationDraft | undefined;
-        const short = args.short_story as Pick<ChangePresentationDraft, "views"> | undefined;
-        const call = { tool: tool.name, ...(story ? { story } : {}), ...(short ? { short } : {}), head: headNow(), at: Date.now(), media: mediaTimes(story ?? short) };
+        const call = { tool: tool.name, ...(story ? { story } : {}), head: headNow(), at: Date.now(), media: mediaTimes(story) };
         try {
           const answer = await bound.run(args as never, signal);
           state.stories.push({ ...call, accepted: true, answer: answer.text });

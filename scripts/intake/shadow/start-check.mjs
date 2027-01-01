@@ -8,7 +8,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { claudeEnv, noResultReason, prepareRun, ROLES, runClaude } from "./agent.mjs";
+import { askRole, claudeEnv, noResultReason, prepareRun, ROLES } from "./agent.mjs";
 
 /** Null when Claude Code started and stopped only for want of a sign-in, else a fixed reason. */
 export function startProblem({ stdout, stderr }) {
@@ -34,7 +34,7 @@ async function main() {
     roles.map(async (role) => {
       const home = resolve(values.home, role);
       const { CLAUDE_CODE_OAUTH_TOKEN: _none, ...env } = claudeEnv({ token: "none", home });
-      return startProblem(await runClaude({ claude: values.claude, args: prepareRun(role, { cwd, home }), env, cwd, input: "Start check." }));
+      return startProblem(await askRole(role, { claude: values.claude, args: prepareRun(role, { cwd, home }), env, cwd, input: "Start check." }));
     }),
   );
   roles.forEach((role, i) => console.log(`${role}: ${problems[i] ?? "Claude Code starts"}.`));

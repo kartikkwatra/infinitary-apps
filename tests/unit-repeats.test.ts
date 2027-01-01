@@ -1,6 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, posix, resolve } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { PROBE_FILES } from "../scripts/affected-probes.ts";
 import {
   cgroupMemoryLimitBytes,
@@ -35,13 +35,14 @@ import {
   runEditedRounds,
   runLinuxReach,
   runLocalUnits,
+  runReach,
   runRepetitions,
   selectLinuxReach,
   selectLocalUnits,
   selectRepeats,
   summaryLines,
 } from "../scripts/unit-repeats.ts";
-import { crewCeiling } from "../src/core/crewGroups";
+import { type CrewCeiling, crewCeiling } from "../src/core/crewGroups";
 import { emptyCapacity } from "../src/core/placed/resourceCapacity";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -282,38 +283,45 @@ describe("the local rounds' place in the load line", () => {
     // INF-15350's run of 323 direct readers, the widest round measured.
     const wide = { repeat: files(3, "edited"), once: files(323, "readers"), onMac: [] };
     // A task program's own group on Linux where the person's systemd holds task programs, laid out as
-    // src/core/crewGroups.ts makes it, with the crew slice's limit and "max" in every other group's memory.max.
+    // src/core/crewGroups.ts makes it, with the crew slice's limits and "max" in every other group's files. Once
+    // slowing the crew has failed, its slowing point is at the ceiling for a while, and the line's most is not.
     const crewSlice =
       "/user.slice/user-1000.slice/user@1000.service/infinitary.slice/infinitary-crew.slice";
     const linux =
-      (crewMaxBytes: number) =>
+      (crew: CrewCeiling, lifted = false) =>
       (path: string): string | undefined =>
         path === "/proc/self/cgroup"
-          ? `0::${crewSlice}/infinitary-crew-INF_16199.slice/infinitary-task-INF_16199-3.scope\n`
+          ? `0::${crewSlice}/infinitary-crew-INF_16199.slice/infinitary-crew-INF_16199-relief.slice/infinitary-task-INF_16199-3.scope\n`
           : path === `/sys/fs/cgroup${crewSlice}/memory.max`
-            ? `${crewMaxBytes}\n`
-            : path.endsWith("/memory.max") && path !== "/sys/fs/cgroup/memory.max"
-              ? "max\n"
-              : undefined;
+            ? `${crew.ceilingBytes}\n`
+            : path === `/sys/fs/cgroup${crewSlice}/memory.high`
+              ? `${lifted ? crew.ceilingBytes : crew.highBytes}\n`
+              : /\/memory\.(max|high)$/.test(path) && !path.startsWith("/sys/fs/cgroup/memory.")
+                ? "max\n"
+                : undefined;
     // A Mac has no control groups to read.
     const mac = () => undefined;
-    // The line's own most: installed memory less its margin, never past the crew's ceiling (docs/heavy-runs.md).
-    const lineMostBytes = (totalBytes: number, ceilingBytes?: number) =>
-      Math.min(emptyCapacity(8, totalBytes).memoryBytes, ceilingBytes ?? Number.POSITIVE_INFINITY);
+    // An undefined limit would have `oneRunMostMib` read this computer's own, which a Linux work computer has.
+    const limitFrom = (read: (path: string) => string | undefined) =>
+      cgroupMemoryLimitBytes(read) ?? Number.POSITIVE_INFINITY;
+    // The line's own most: installed memory less its margin, never past where the kernel starts slowing the crew
+    // (docs/heavy-runs.md). A run sized to the crew's ceiling instead once stalled every task on an 8 GiB computer.
+    const lineMostBytes = (totalBytes: number, crew?: CrewCeiling) =>
+      Math.min(
+        emptyCapacity(8, totalBytes).memoryBytes,
+        crew?.highBytes ?? Number.POSITIVE_INFINITY,
+      );
 
     it("asks no more than an 8 GiB Mac or Linux computer's line gives one run, as much of it as fits", () => {
       const total = 8 * GIB;
       // An app that peaked at 3 GiB raises the crew's reserve past a fifth of memory.
-      const ceiling = crewCeiling(total, 3 * GIB).ceilingBytes;
+      const crew = crewCeiling(total, 3 * GIB);
       for (const [read, most] of [
         [mac, lineMostBytes(total)],
-        [linux(ceiling), lineMostBytes(total, ceiling)],
+        [linux(crew), lineMostBytes(total, crew)],
+        [linux(crew, true), lineMostBytes(total, crew)],
       ] as const) {
-        const sized = localRunNeeds(
-          wide,
-          undefined,
-          oneRunMostMib(total, cgroupMemoryLimitBytes(read)),
-        );
+        const sized = localRunNeeds(wide, undefined, oneRunMostMib(total, limitFrom(read)));
         expect(sized.needs.memoryMib * MIB).toBeLessThanOrEqual(most);
         expect(sized.needs.memoryMib * MIB).toBeGreaterThan(most - 256 * MIB);
         expect(sized.measuredMib).toBe(localRunNeeds(wide).needs.memoryMib);
@@ -321,23 +329,16 @@ describe("the local rounds' place in the load line", () => {
     });
 
     // Formal verification, bounded check: every file count up to 2000 on one and two workers, none, one or two of the
-    // files starting the whole core, on computers of 8 to 64 GiB, each with no crew ceiling, the crew's ceiling for a
+    // files starting the whole core, on computers of 8 to 64 GiB, each with no crew limits, the crew's limits for a
     // small app and for an app at its largest share.
     it("never asks past what the line gives one run, and asks a round's whole measure wherever it fits", () => {
       const widest = HEAVY_RUN_NEEDS["unit-repeats"].memoryMib;
       const wrong: string[] = [];
       for (const gib of [8, 12, 16, 18, 20, 24, 32, 64]) {
         const total = gib * GIB;
-        for (const ceiling of [
-          undefined,
-          crewCeiling(total).ceilingBytes,
-          crewCeiling(total, total).ceilingBytes,
-        ]) {
-          const mostMib = oneRunMostMib(
-            total,
-            cgroupMemoryLimitBytes(ceiling === undefined ? mac : linux(ceiling)),
-          );
-          const most = lineMostBytes(total, ceiling);
+        for (const crew of [undefined, crewCeiling(total), crewCeiling(total, total)]) {
+          const mostMib = oneRunMostMib(total, limitFrom(crew === undefined ? mac : linux(crew)));
+          const most = lineMostBytes(total, crew);
           // The line's words name whole 256 MiB steps.
           const stepsBelow = Math.floor(most / MIB / 256) * 256;
           for (const cores of [0, 1, 2]) {
@@ -355,7 +356,7 @@ describe("the local rounds' place in the load line", () => {
                   asks !== (whole * MIB <= most ? whole : stepsBelow)
                 )
                   wrong.push(
-                    `${count} files on ${workers} workers holding ${cores} whole cores, ${gib} GiB, ceiling ${ceiling}: asks ${asks} MiB of ${whole}`,
+                    `${count} files on ${workers} workers holding ${cores} whole cores, ${gib} GiB, crew ${crew?.highBytes}: asks ${asks} MiB of ${whole}`,
                   );
               }
             }
@@ -474,6 +475,34 @@ describe("the pull request's direct-reader round", () => {
   it("runs an integration reader of a changed workflow", () => {
     const { run } = selectLinuxReach([".github/workflows/ci.yml"]);
     expect(run).toContain("tests/release-workflows-pr-checks.test.ts");
+  });
+
+  // docs/testing.md, "The split tasks": the size warning's split of release-workflows-change-base.test.ts
+  // loses no test a change to what the one file ran selected. The read ledger is left out, since a
+  // day's new read could stand in for a lost link.
+  it("runs each file of the change base's tests for the files it runs", () => {
+    const [base, deleted, reused] = ["change-base", "deleted-practice", "reused-check"].map(
+      (part) => `tests/release-workflows-${part}.test.ts`,
+    ) as [string, string, string];
+    const readers = [base, deleted, reused];
+    const selections: [folder: string, name: string, selected: string[]][] = [
+      [".github/actions/change-base", "action.yml", readers],
+      [".github/actions/change-base", "earlier-versions.py", readers],
+      [".github/actions/change-base", "other-branches.py", readers],
+      [".github/actions/change-base", "passed-request.py", readers],
+      [".github/workflows", "ci.yml", readers],
+      [".github/workflows", "phone.yml", [base, deleted]],
+      ["scripts", "affected-phone.ts", [base, deleted]],
+      ["scripts", "phone-test-plan.ts", [base, deleted]],
+      ["tests/helpers", "pushedBranch.ts", readers],
+      ["tests/helpers", "releaseWorkflows.ts", readers],
+      ["src/shared", "voice.ts", []],
+    ];
+    const noReads = { testFiles: [], tests: {}, loads: {}, listed: {} };
+    for (const [folder, name, selected] of selections)
+      expect(directUnitReach([`${folder}/${name}`], readers, root, "", noReads), name).toEqual(
+        selected,
+      );
   });
 
   // INF-17739: every change adds a release note, which this probe reads, so a
@@ -855,6 +884,68 @@ describe("the pull request's direct-reader round", () => {
       expect(lines).toContain(`- \`${listed}\` (${LINUX_SKIPS[listed]})`);
       expect(lines.filter((line) => line.includes(portable))).toEqual([]);
     });
+  });
+
+  /**
+   * The first mate's follow-up to INF-16989. Bounded check of its rule, over every way both tries of the readers and
+   * of the edited files can end, with the generators changing a file and changing none: the step passes only when each
+   * passed as pushed or, once a stale file was written again, on one more try that its first Vitest run's failure
+   * gave it.
+   */
+  it("passes only what passed as pushed or on its one try after a stale file was written again", () => {
+    // Its notices would otherwise stand on the run's page as this branch's own.
+    const said = vi.spyOn(console, "log").mockImplementation(() => {});
+    onTestFinished(() => said.mockRestore());
+    const reader = "src/shared/cards.test.ts";
+    const edited = "src/shared/actions.test.ts";
+    // Each round's end: 0 passed, 1 failed, null interrupted.
+    const reads = [[0], [1], [null]];
+    const rounds = [[0, 0, 0], [1], [null], [0, 1], [0, null], [0, 0, 1]];
+    const stale = { version: "c5ec5246dfa", files: ["src/core/prompts/wording.generated.json"] };
+    let cases = 0;
+    for (const rewritten of [stale, undefined])
+      for (const firstRead of reads)
+        for (const secondRead of reads)
+          for (const firstRounds of rounds)
+            for (const secondRounds of rounds) {
+              cases += 1;
+              const ends = {
+                [reader]: [firstRead, secondRead],
+                [edited]: [firstRounds, secondRounds],
+              };
+              const ran: Record<string, (number | null)[]> = { [reader]: [], [edited]: [] };
+              const left: Record<string, (number | null)[]> = {
+                [reader]: ends[reader].flat(),
+                [edited]: ends[edited].flat(),
+              };
+              const status = runReach(
+                { run: [reader], repeat: [edited] },
+                (args, file) => {
+                  const path = args.at(-1) as string;
+                  const end = left[path]?.shift() ?? null;
+                  ran[path]?.push(end);
+                  const testResults = [
+                    { name: join(root, path), assertionResults: [{ status: "passed" }] },
+                  ];
+                  writeFileSync(file, JSON.stringify({ testResults }));
+                  return end;
+                },
+                () => {},
+                root,
+                () => rewritten,
+              );
+              const passed = (tries: (number | null)[][]) => {
+                const [first = [], second = []] = tries;
+                if (first.every((end) => end === 0)) return { ok: true, runs: first };
+                if (!rewritten || first[0] !== 1) return { ok: false, runs: first };
+                return { ok: second.every((end) => end === 0), runs: [...first, ...second] };
+              };
+              const [read, round] = [passed(ends[reader]), passed(ends[edited])];
+              const at = JSON.stringify({ rewritten: Boolean(rewritten), ends });
+              expect(status === 0, at).toBe(read.ok && round.ok);
+              expect(ran, at).toEqual({ [reader]: read.runs, [edited]: round.runs });
+            }
+    expect(cases).toBe(648);
   });
 
   // INF-19681, the captain: "slow tests get fixed early", his pick "Build it at 85%": an edited test passes only with

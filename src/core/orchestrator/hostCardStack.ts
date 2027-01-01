@@ -1,5 +1,4 @@
 import type { Card } from "@shared/cards";
-import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import type { CardServiceHost } from "./cardStackTypes";
 import { isWaitingSignInCard } from "./forgeSignInWaits";
 import {
@@ -109,21 +108,24 @@ export class HostCardStack {
     this.takeDown(id, reason);
   }
 
-  /** An app-raised auth decision card (`authDecisionCard`). */
+  /**
+   * An app-raised auth decision card (`authDecisionCard`). One already up
+   * stays as it is, unless `reviseOnly` puts new words and actions on it in
+   * place, which never raises a card the captain has answered.
+   */
   addAuthDecisionCard(
     id: string,
     meta: string,
     body: string,
-    options?: {
-      restoreAccountId?: string;
-      account?: string;
-      taskId?: string;
-      move?: { arg: string; modelName: string };
-      access?: ClaudeAccessSource;
-    },
+    options?: Parameters<typeof authDecisionCard>[3],
+    { reviseOnly = false }: { reviseOnly?: boolean } = {},
   ): void {
-    if (this.cards.has(id)) return;
-    this.put({ ...authDecisionCard(id, meta, body, options), createdAt: this.host.now() });
+    const previous = this.cards.get(id);
+    if (Boolean(previous) !== reviseOnly) return;
+    this.put({
+      ...authDecisionCard(id, meta, body, options),
+      createdAt: previous?.createdAt ?? this.host.now(),
+    });
   }
 
   /**
@@ -200,12 +202,12 @@ export class HostCardStack {
   }
 
   /**
-   * The Firstmate's own quiet card (P4 extension): informational only,
-   * since it holds no control that interrupts the turn. A later
-   * escalation may re-raise over a dismissed one.
+   * The Firstmate's own quiet card (P4 extension): Interrupt on it
+   * ends the turn `turnId` names. A later escalation may re-raise over a
+   * dismissed one.
    */
-  addFirstmateQuietCard(body: string): void {
-    this.put({ ...firstmateQuietCard(body), createdAt: this.host.now() });
+  addFirstmateQuietCard(body: string, turnId?: string): void {
+    this.put({ ...firstmateQuietCard(body, turnId), createdAt: this.host.now() });
   }
 
   /** Activity resumed or the turn ended: the quiet question answered itself. */

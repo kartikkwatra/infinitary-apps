@@ -5,10 +5,11 @@ import {
   type LocalOrchestratorView,
   localSeatDescription,
 } from "@shared/localOrchestrator";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Input, Switch } from "../design";
 import { ROW_GAP, SECTION_GAP, SectionLabel, SettingRow } from "./settingRows";
+import { useSettingSave } from "./useSettingSave";
 
 /** Sample values the fields show: a URL and a model id, never words. */
 const LOCAL_ENDPOINT_SAMPLE = "http://localhost:11434/v1";
@@ -28,12 +29,15 @@ const LOCAL_MODEL_SAMPLE = "qwen3:8b";
 export function LocalSeatSectionView({
   view,
   draft,
+  error = null,
   onToggle,
   onDraft,
   onCommit,
 }: {
   view: LocalOrchestratorView | null;
   draft: LocalOrchestratorSetting;
+  /** Why the last change was not saved. */
+  error?: string | null;
   onToggle: (enabled: boolean) => void;
   onDraft: (draft: LocalOrchestratorSetting) => void;
   /** The fields save on blur or Enter, the switch at once. */
@@ -52,6 +56,7 @@ export function LocalSeatSectionView({
           id="local-seat"
           title={m.settingsLocalSeatRun()}
           description={localSeatDescription(view)}
+          error={error}
           control={<Switch checked={draft.enabled} onChange={onToggle} />}
         />
         <SettingRow
@@ -94,52 +99,44 @@ export function LocalSeatSectionView({
 }
 
 export function LocalSeatSection() {
-  const [view, setView] = useState<LocalOrchestratorView | null>(null);
-  const [draft, setDraft] = useState<LocalOrchestratorSetting>(DEFAULT_LOCAL_ORCHESTRATOR_SETTING);
+  const {
+    value: view,
+    error,
+    refresh,
+    save,
+  } = useSettingSave(() => window.infinitary.settings.getLocalOrchestrator());
+  /** What is typed in the two fields and not saved yet. */
+  const [typed, setTyped] = useState<Partial<LocalOrchestratorSetting>>({});
   const loadFirstRun = useShellStore((s) => s.loadFirstRun);
-  const saveSequence = useRef(0);
+  useEffect(() => void refresh(), [refresh]);
+  const draft = { ...(view?.setting ?? DEFAULT_LOCAL_ORCHESTRATOR_SETTING), ...typed };
 
-  useEffect(() => {
-    void window.infinitary.settings.getLocalOrchestrator().then((next) => {
-      setView(next);
-      setDraft(next.setting);
+  const write = (setting: LocalOrchestratorSetting) => {
+    setTyped({});
+    void save(
+      () => window.infinitary.settings.setLocalOrchestrator(setting),
+      (now) => ({ ...now, setting }),
+    ).then((made) => {
+      // One not saved stays in the fields to try again, under what was typed since.
+      if (!made) setTyped((now) => ({ ...typed, ...now }));
+      // The seat is a model that can answer: the stage's gate follows it.
+      else void loadFirstRun();
     });
-  }, []);
-
-  const save = (next: LocalOrchestratorSetting) => {
-    const sequence = ++saveSequence.current;
-    setDraft(next);
-    void window.infinitary.settings
-      .setLocalOrchestrator(next)
-      .then((result) => {
-        if (sequence !== saveSequence.current) return;
-        setView(result);
-        // A blur/Enter save can finish while the person is typing in the
-        // other field. Never replace edits made after this request began.
-        setDraft((current) => (current === next ? result.setting : current));
-        // The seat is a model that can answer: the stage's gate follows it.
-        void loadFirstRun();
-      })
-      .catch(() => {
-        if (sequence !== saveSequence.current) return;
-        setView((current) =>
-          current ? { ...current, problem: m.settingsLocalSeatSaveFailed() } : current,
-        );
-      });
   };
 
   const commit = () => {
     if (!view) return;
     if (draft.baseUrl === view.setting.baseUrl && draft.model === view.setting.model) return;
-    save(draft);
+    write(draft);
   };
 
   return (
     <LocalSeatSectionView
       view={view}
       draft={draft}
-      onToggle={(enabled) => save({ ...draft, enabled })}
-      onDraft={setDraft}
+      error={error}
+      onToggle={(enabled) => write({ ...draft, enabled })}
+      onDraft={({ baseUrl, model }) => setTyped({ baseUrl, model })}
       onCommit={commit}
     />
   );

@@ -1,6 +1,9 @@
+import { tmpdir } from "node:os";
 import { hostPlatform } from "@core/platform";
+import { keepTemporaryFolderUsable, pathFaultRefusal } from "@core/storage/temporaryFolder";
 import { app } from "electron";
 import { commandStarter } from "../commandStarter";
+import { lockHeldByAnother } from "../runCommand";
 import type { UserDataChoice } from "../userDataDir";
 import { workContext } from "../workContext";
 import { finishResetAtStart } from "./atStart";
@@ -54,9 +57,18 @@ export async function runResetCommand(input: {
       await app.whenReady();
       return canConfirm(authentication);
     },
-    holdFolder: () => {
+    holdFolder: async () => {
       app.setPath("userData", dataDir);
-      return app.requestSingleInstanceLock();
+      const { failure } = await keepTemporaryFolderUsable({
+        platform,
+        dataDir,
+        env: process.env,
+        tempDir: tmpdir(),
+      });
+      if (app.requestSingleInstanceLock()) return "held";
+      if (!failure || lockHeldByAnother(dataDir)) return "running";
+      const { message, next } = pathFaultRefusal(failure);
+      return { cannot: `${message}\n${next}` };
     },
     releaseFolder: () => app.releaseSingleInstanceLock(),
     reset,

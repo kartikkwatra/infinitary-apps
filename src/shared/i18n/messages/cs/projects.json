@@ -8,6 +8,8 @@
     "many": "{count} úkolu v projektu {project} se teď zpracuje lokálně, bez pull requestu.",
     "other": "{count} úkolů v projektu {project} se teď zpracuje lokálně, bez pull requestu."
   },
+  "projectsFirstCommitNotSigned": "Projekt {name} je přidán, ale váš git podepisuje commity a první commit projektu nedokázal podepsat, takže ho aplikace zapsala nepodepsaný pod jménem Infinitary. Před dalším commitem odemkněte nebo opravte svůj podpisový klíč.",
+  "projectsFirstCommitSigningUnanswered": "Projekt {name} je přidán, ale váš git podepisuje commity a váš podepisovací program neodpověděl do {seconds} sekund, takže aplikace zapsala první commit projektu nepodepsaný pod jménem Infinitary. Před dalším commitem ho odemkněte.",
   "projectsFolderCopyStranded": "Pracovní kopie {copy} patří ke složce projektu, která už není na místě {folder}, takže zůstala beze změny. Pokud se složka přesunula, zadejte její nové umístění v Nastavení → Projekty.",
   "projectsFolderFollowed": {
     "plural": "count",
@@ -23,6 +25,7 @@
   "projectsFolderNotBundled": "{path} se nepodařilo zabalit: {reason}.",
   "projectsForgeAccountUpdate": "Počítač {name} je třeba aktualizovat, než bude moct pracovat na projektu, který u svého hostitele používá jeden z několika účtů.",
   "projectsHost": "hostitel projektu",
+  "projectsLeftCopyStays": "Pracovní kopie, kterou tento úkol nechal na místě {copy}, patří k jinému repozitáři a nepodařilo se ji nejdřív uložit a odstranit, takže úkol nezačal: {error}",
   "projectsMoveAfterNew": "Samostatný projekt ({key})",
   "projectsMoveAfterRevive": "Znovu samostatný projekt ({key})",
   "projectsMoveApply": "Provést přesun",
@@ -153,7 +156,7 @@
   "projectsSetupWorkLead": "„Spustit“ přidá {name} mezi vaše projekty a člen posádky začne pracovat. Nic se nezmění, dokud nekliknete na „Spustit“.",
   "projectsSetupWorkLeadInto": "„Spustit“ přidá repozitář {name} do projektu {project} (zkratka {key}) a člen posádky začne pracovat. Nic se nezmění, dokud nekliknete na „Spustit“.",
   "projectsSetupWorkStart": "Spustit",
-  "projectsSetupWorkSuggested": "Navržené nastavení · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Navržené nastavení\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{work} v klonu repozitáře {name}?",
   "projectsSetupWorkTitleFolder": "{work} ve složce {name}?",
   "projectsSetupWorkTitleNew": "{work} v novém projektu?",

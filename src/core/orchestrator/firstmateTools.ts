@@ -9,7 +9,7 @@ import { cardWordsMark, saidMark } from "@shared/i18n/said";
 import { isSettingPress } from "@shared/settingPress";
 import { shortTaskTitle } from "@shared/taskTitle";
 import { loadImages } from "../attachments";
-import { seatTool, seatWords } from "../axi/appToolWords";
+import { inSeatCommands, seatTool } from "../axi/appToolWords";
 import type { CoreDispatch } from "../dispatcher";
 import { protectedPlaces } from "../files/fileReach";
 import { hostEnv } from "../hostEnv";
@@ -52,7 +52,6 @@ import { createTaskTools } from "../pi/taskTools";
 import { QUIET_MERGE_WORDS } from "../prompts/quietMergeWords";
 import { START_DIRECTION_NOT_SPAWNED } from "../prompts/startDirection";
 import { secretAskCardId } from "../secrets/askCard";
-import { pageToolAnswers } from "../session/answerPages";
 import { LOCAL_MACHINE_ID, type WritingModel } from "../session/session";
 import { type BoundTool, bindTool } from "../session/tools";
 import type { TaskRecord } from "../storage/taskRecordTypes";
@@ -126,15 +125,9 @@ export type FirstmateToolHost = FirstmateTaskToolsHost & {
 
 // Inferred, never annotated `BoundTool[]`: the e2e stand-ins type their
 // scripted calls from this list (`tests/helpers/scriptedCalls.ts`).
-/**
- * `commands`: the seat serves its tools as commands, and only then holds
- * the reads of a project's folder (`projectReadTools.ts`).
- */
 export function buildFirstmateTools(
   host: FirstmateToolHost,
-  answerWhole: number | undefined,
   writingModel: () => WritingModel | undefined,
-  commands = false,
 ) {
   const supervisor = host.options.supervisor;
   // Knowledge (docs/knowledge.md) runs in every build.
@@ -270,7 +263,11 @@ export function buildFirstmateTools(
     host.replyEmote("nod");
   };
   const delegate: CrewDelegate = {
-    checkInto: intoChecker({ repos: host.options.repos, tasks: host.options.tasks }),
+    checkInto: intoChecker({
+      repos: host.options.repos,
+      tasks: host.options.tasks,
+      hostDefault: host.options.hostDefaultBranch,
+    }),
     namedWords: () => host.asks.namedWords(host.heldSources().messages),
     escalationEligible: (taskId) => supervisor.escalationEligible(taskId),
     premiumCanServe: () => premiumCanServe(host.options),
@@ -1077,6 +1074,7 @@ export function buildFirstmateTools(
       ...(host.options.platform ? { platform: host.options.platform } : {}),
       ...(host.options.installedKeys ? { installedKeys: host.options.installedKeys } : {}),
       ...(host.options.runbooks ? { runbooks: host.options.runbooks } : {}),
+      ...(host.options.lowDiskTasks ? { lowDiskTasks: host.options.lowDiskTasks } : {}),
       dispatch: (channel, args, actor) => {
         const appDispatch = host.appDispatch();
         if (!appDispatch) throw new Error("App actions are not connected.");
@@ -1227,9 +1225,8 @@ export function buildFirstmateTools(
           },
         )
       : []),
-    ...(commands ? createProjectReadTools(projectFolders(host.options.repos)) : []),
-    // Served only as a command (`infinitary-task-axi sql`), so a seat on tools never holds it.
-    ...(commands && host.options.agentSql ? [createFirstmateSqlTool(host.options.agentSql)] : []),
+    ...createProjectReadTools(projectFolders(host.options.repos)),
+    ...(host.options.agentSql ? [createFirstmateSqlTool(host.options.agentSql)] : []),
   ];
   // The one retry only shows an answer, and nothing more is done for a
   // message the captain took back: every work-changing tool answers with a
@@ -1249,7 +1246,7 @@ export function buildFirstmateTools(
       run: (params: Parameters<typeof tool.run>[0], signal?: AbortSignal) => {
         if (!ANSWER_ONLY_REFUSED_TOOLS.has(tool.name)) return attributed.run(params, signal);
         if (host.delivery.outputOnly)
-          return Promise.resolve({ text: seatWords(ANSWER_ONLY_REFUSAL) });
+          return Promise.resolve({ text: inSeatCommands(ANSWER_ONLY_REFUSAL) });
         const takenBack = takenBackOf(
           host.options.tasks,
           host.asks.credited(host.turn.read, callSource(params)),
@@ -1260,11 +1257,7 @@ export function buildFirstmateTools(
       },
     };
   });
-  // Outermost, so a refusal pages like any other answer.
-  return pageToolAnswers(
-    served.map((tool) => host.bounded(tool)),
-    answerWhole,
-  );
+  return served.map((tool) => host.bounded(tool));
 }
 
 /**

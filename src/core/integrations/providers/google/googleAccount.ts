@@ -20,6 +20,7 @@ import {
   type IntegrationLook,
   PlaceError,
 } from "../../binding";
+import type { EndingKeys } from "../../endingKeys";
 import { serverBlockedWords, toolDeniedWords } from "../../heldWords";
 import { REDACTED } from "../../secrets";
 import {
@@ -63,6 +64,7 @@ import {
   type GoogleAccountFolder,
   type GoogleClientRecord,
   GoogleClientStore,
+  type GoogleEnding,
   type GoogleSignInRecord,
   GoogleSignInStore,
 } from "./store";
@@ -131,6 +133,8 @@ export type RenewingClient = { own?: GoogleClientRecord };
 export type GoogleOtherSignIn = {
   account: string;
   key: string;
+  /** Ends `key` when the sign-in is let go, or the app closes before the answer. */
+  trying: GoogleEnding;
   issued: GoogleIssued;
   own?: GoogleClientRecord;
 };
@@ -142,17 +146,16 @@ export type GoogleShared = {
   runClient?: { client_id: string; client_secret?: string };
   /** Registers the one renewal broker with Secrets, once. */
   register: () => void;
-  /** Keys of sign-ins just removed, renewed once more only to revoke them, with the client they were made with. */
-  forgetting: Map<string, RenewingClient>;
+  /** Every key of theirs that is to leave Secrets, until it did. */
+  endings: EndingKeys<GoogleEnding>;
   /** The code exchange for an account's own client, run inside Secrets so its secret is added there. */
   exchangeAs: (own: GoogleClientRecord) => GoogleTokenExchange;
-  /** Tell Google to forget a grant, as far as it can be reached. */
-  revoke: (token: string | undefined) => Promise<void>;
   /**
    * Whether an account other than `except` keeps a sign-in Google issued
    * to `account` with `client`: Google's revoke ends that whole grant, so
    * a sign-in it stands on is never revoked for another account's sake.
-   * With `account` unknown, any account's sign-in with `client` counts.
+   * With `account` unknown, any account's sign-in with `client` counts, and
+   * so does one whose file cannot be read, since it might be that one.
    */
   grantKept: (
     account: string | undefined,
@@ -432,6 +435,11 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
         refuse();
         return inner.lists(name);
       };
+      tool.fresh = async (name, args) => {
+        refuse(name);
+        return inner.fresh(name, args);
+      };
+      if (inner.lost) tool.lost = inner.lost;
       return tool;
     },
     close: server.close,
@@ -686,10 +694,9 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
 
   /**
    * Forget this account's sign-in: here at once, then at Google and in
-   * Secrets. With no access key in memory, a renewal makes one to revoke
-   * with, under the same sign-in consent as every renewal. Google is told
-   * only when no other account keeps a sign-in on the same grant, which its
-   * revoke would end too.
+   * Secrets, which the next start finishes when it could not be done now
+   * (`EndingKeys`). Google is told only when no other account keeps a sign-in
+   * on the same grant, which its revoke would end too.
    */
   const forgetSignIn = (
     record: { key?: string; client?: string; account?: string } | undefined,
@@ -698,8 +705,13 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     /** Removing the connection: this account's own client goes too, after the revoke. */
     withClient = false,
   ) => {
-    const renewingAs = record ? renewingClient(record) : undefined;
     const own = withClient ? clients.read() : undefined;
+    const ending = shared.endings.begin({
+      ...(record?.key ? { key: record.key } : {}),
+      ...(renewToRevoke && record?.account ? { account: record.account } : {}),
+      ...(record?.client ? { client: record.client } : {}),
+      ...(own ? { own: { id: own.id, secret: own.secret } } : {}),
+    });
     store.remove();
     if (withClient) clients.remove();
     access = undefined;
@@ -708,31 +720,11 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     const earlier = moved?.present() ? moved.lastingKey() : undefined;
     const shares =
       record?.account !== undefined && shared.grantKept(record.account, record.client, self);
+    // Either may still put this sign-in's key in Secrets, which would outlive the forget.
+    const keeping = Promise.allSettled([renewing, moving]);
     return (async () => {
-      if (!shares) {
-        let bearer = token ?? earlier;
-        if (!bearer && record?.key && renewToRevoke && renewingAs) {
-          shared.register();
-          shared.forgetting.set(record.key, renewingAs);
-          const used = await options.keys
-            .use({
-              id: randomUUID(),
-              reason: "Infinitary tells Google to forget the Google sign-in you removed.",
-              broker: GOOGLE_BROKER,
-              input: { ref: record.key },
-            })
-            .catch(() => undefined);
-          const response = used?.result instanceof Response ? used.result : undefined;
-          const body = response?.ok
-            ? ((await response.json().catch(() => ({}))) as Record<string, unknown>)
-            : {};
-          bearer = issuedFrom(body, options.now())?.accessToken;
-          shared.forgetting.delete(record.key);
-        }
-        await shared.revoke(bearer);
-      }
-      if (record?.key) await options.keys.forgetHidden(record.key);
-      if (own && !shared.secretKept(own.secret, self)) await options.keys.forgetHidden(own.secret);
+      await keeping;
+      await shared.endings.end(ending, shares ? undefined : (token ?? earlier));
       try {
         moved?.remove();
       } catch {
@@ -765,9 +757,15 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
           value: secret,
         });
     if (!ref) throw new Error(SECRETS_LOCKED);
-    clients.write({ id, secret: ref });
-    if (earlier && earlier.secret !== ref && !shared.secretKept(earlier.secret, self))
-      await options.keys.forgetHidden(earlier.secret);
+    const begun = [...new Set([ref, earlier?.secret])].flatMap((kept) =>
+      kept ? [shared.endings.begin({ own: { id, secret: kept } })] : [],
+    );
+    try {
+      clients.write({ id, secret: ref });
+    } finally {
+      // Whichever of the two no account's client names now.
+      for (const one of begun) await shared.endings.end(one);
+    }
     // A sign-in made with the client just replaced can no longer renew: say so
     // now, as its next renewal would, so the row offers Sign in again.
     const signedIn = store.read();
@@ -775,12 +773,24 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     options.changed();
   };
 
+  const forgetClient = async () => {
+    const own = clients.read();
+    // The file goes last: it alone names the secret.
+    if (
+      own &&
+      !shared.secretKept(own.secret, self) &&
+      !(await options.keys.forgetHidden(own.secret))
+    )
+      throw new Error(SECRETS_LOCKED);
+    clients.remove();
+  };
+
   /**
    * Write `other`, a sign-in Google issued as another account, as this
    * account's own, with the client it was made with: the person's Add on
    * the offer that held it, into a new account's folder.
    */
-  const adopt = (other: GoogleOtherSignIn) => {
+  const adopt = async (other: GoogleOtherSignIn) => {
     if (other.own) clients.write({ id: other.own.id, secret: other.own.secret });
     access = { token: other.issued.accessToken, expiresAt: other.issued.expiresAt };
     store.write({
@@ -793,6 +803,7 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       ...(other.own ? { client: other.own.id } : {}),
       ...endOf(other.own, other.issued.endsAt),
     });
+    await shared.endings.end(other.trying);
   };
 
   /**
@@ -829,6 +840,8 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       label: KEY_LABEL,
       value: Buffer.from(issued.refreshToken, "utf8"),
     });
+    // Until the sign-in is this account's own, its key goes again however the app ends.
+    const trying = shared.endings.begin(key ? { key } : {});
     /**
      * Whether a revoke of this grant would end a sign-in an account keeps;
      * before Gmail says whose it is, any account's on the same client.
@@ -839,8 +852,10 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     // to forget the grant only when no earlier sign-in stands on it, since
     // forgetting it can end the earlier one's key too.
     const ended = async (account?: string): Promise<never> => {
-      if (!earlier && !grantStands(account)) await shared.revoke(issued.accessToken);
-      if (key) await options.keys.forgetHidden(key);
+      await shared.endings.end(
+        trying,
+        !earlier && !grantStands(account) ? issued.accessToken : undefined,
+      );
       throw new Error(m.integrationsSignInCancelled());
     };
     // A failure is final only once it takes the wait: then nothing ends the
@@ -850,8 +865,10 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     // on the same client, so Google is told to forget it only when none is.
     const forget = async (words: string): Promise<never> => {
       if (!settle()) return ended();
-      if (!shared.grantKept(undefined, own?.id, self)) await shared.revoke(issued.accessToken);
-      if (key) await options.keys.forgetHidden(key);
+      await shared.endings.end(
+        trying,
+        shared.grantKept(undefined, own?.id, self) ? undefined : issued.accessToken,
+      );
       // A failed sign-in leaves none, as a replaced key always did; nothing is renewed to revoke it.
       await forgetSignIn(earlier, undefined, false);
       options.changed();
@@ -893,19 +910,20 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     if ("refuse" in decision) {
       // Another account keeps this account's sign-in: it stays, and so does the grant it stands on.
       if (!settle()) return ended(account);
-      if (!grantStands(account)) await shared.revoke(issued.accessToken);
-      await options.keys.forgetHidden(key);
+      await shared.endings.end(trying, grantStands(account) ? undefined : issued.accessToken);
       throw new Error(decision.refuse);
     }
     if ("other" in decision) {
       // Held for the person's answer; this account's own sign-in stays as it was.
       if (!settle()) return ended(account);
-      return { other: { account, key, issued, ...(own ? { own } : {}) } };
+      return { other: { account, key, trying, issued, ...(own ? { own } : {}) } };
     }
     waits.clear();
     await letGo();
     if (!settle()) return ended();
     access = { token: issued.accessToken, expiresAt: issued.expiresAt };
+    const replaced = shared.endings.begin(earlier?.key ? { key: earlier.key } : {});
+    const running = Promise.allSettled([renewing, moving]);
     store.write({
       account,
       scopes: issued.scopes,
@@ -923,7 +941,9 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       clients.write(keptClient);
     }
     // The sign-in this one replaces: its key goes, and an earlier version's file with it.
-    if (earlier?.key && earlier.key !== key) await options.keys.forgetHidden(earlier.key);
+    await shared.endings.end(trying);
+    await running;
+    await shared.endings.end(replaced);
     try {
       moved?.remove();
     } catch {
@@ -991,6 +1011,7 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       return record?.key === ref ? renewingClient(record) : undefined;
     },
     keepClient,
+    forgetClient,
     signIn,
     adopt,
     /** Everything the policy refuses, before a sign-in opens the browser. */

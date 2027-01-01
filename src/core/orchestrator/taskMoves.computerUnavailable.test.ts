@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HERE } from "@shared/deviceNames";
 import type { AwayCopy } from "@shared/placement";
@@ -14,6 +14,9 @@ import {
 } from "../../../tests/helpers/computerMoveHome";
 import { fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
 import { deferred } from "../../../tests/helpers/deferred";
+import { OutsideReads } from "../integrations/outsideReads";
+import { prepareReturnedHandover } from "../integrations/savedOutsideData";
+import { crewmateTempDir } from "../paths";
 import type { TaskRecord } from "../storage/taskRecords";
 import { git } from "../workspace/git";
 
@@ -69,6 +72,35 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     return { ...h, held, broughtAt };
   }
 
+  /** INF-20701: a fallback pack puts old hand-over files back into use on a different worker. */
+  it("does not pack a deleted attachment when moving from an unreachable worker to another worker", async () => {
+    let cleanup: NonNullable<Parameters<typeof startedHere>[0]>["prepareReturnedFiles"];
+    const h = await onMiniWithWorkThere({
+      prepareReturnedFiles: (taskId, restore) => cleanup?.(taskId, restore) ?? restore(),
+    });
+    const handover = join(crewmateTempDir(h.paths, h.taskId), "handover");
+    mkdirSync(handover, { recursive: true });
+    const invoice = "734fcba385914d4c-invoice-2214.pdf";
+    const brief = "002dacfb054d9a10-brief.pdf";
+    writeFileSync(join(handover, invoice), "invoice from Gmail");
+    writeFileSync(join(handover, brief), "brief from the captain");
+    const reads = new OutsideReads(h.paths.integrationsDir);
+    await reads.rememberFilesDueOnReturn(h.taskId, handover, [invoice]);
+    cleanup = (taskId, restore) =>
+      prepareReturnedHandover(reads, taskId, handover, restore, () => []);
+    h.reach.mini = false;
+
+    expect(
+      (await h.supervisor.moves.requestComputerMove(h.taskId, AIR, "captain", [], true)).ok,
+    ).toBe(true);
+    await h.supervisor.watch.sweepGates(Date.now());
+    await vi.waitFor(() => {
+      expect(h.tasks.get(h.taskId)?.deviceId).toBe(AIR);
+      expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined();
+    }, REAL_GIT_WAIT);
+    expect(readdirSync(join(h.thereOf(AIR), "handover"))).toEqual([brief]);
+  });
+
   /** What the record says stays on the Mac mini, 3 hours after `onMiniWithWorkThere` brought `held` home. */
   const staysOnMini = (held: string) => ({
     text: `It continues from commit ${held.slice(0, 7)}, which ${HERE.this} brought here 3 hours ago. What only Kun's Mac mini holds stays there: commits after that one, edits not committed, files git does not track, and the files in its task folders there.`,
@@ -93,7 +125,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     // The record offers the move, and the crew line says how it would go.
     expect(h.supervisor.moves.computerMoveFacts(record())).toEqual({ movable: true });
     expect(h.supervisor.moves.awayFact(record())).toContain(
-      `On the captain's yes, move_task with leave_behind continues it`,
+      `On the captain's yes, infinitary-task-axi move with leave_behind continues it`,
     );
     const options = await h.supervisor.moves.moveOptions(h.taskId);
     expect(options).toMatchObject({

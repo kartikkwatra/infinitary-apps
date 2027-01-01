@@ -1,3 +1,5 @@
+import type { AccountBudget } from "./budget";
+import type { GatewayRefusal } from "./claudeAccess";
 import { BEDROCK_SIGN_IN, OPENCODE_GO_PROVIDER_ID } from "./providers";
 
 /**
@@ -135,7 +137,12 @@ const PI_PREFLIGHT_PATTERNS: readonly RegExp[] = [
   /^Authentication failed for "/m,
 ];
 
+/** OpenRouter's documented name for the limit behind a refusal, in a body kept as prose. */
+const OPENROUTER_SOURCE_NAMED = /"limit_source"\s*:\s*"openrouter_/;
+
 export function isAuthFailureMessage(message: string): boolean {
+  // A computer on an older version sends OpenRouter's 403 as prose; one that names its limit is no sign-in.
+  if (OPENROUTER_SOURCE_NAMED.test(message)) return false;
   return (
     STATUS_PATTERNS.some((pattern) => pattern.test(message)) ||
     REASON_PHRASE_PATTERN.test(message) ||
@@ -189,9 +196,18 @@ export type CutOffClass = (typeof CUT_OFF_CLASSES)[number];
  * usage credits.
  * `credits` rides a `refused` the provider gave because this sign-in has too
  * few usage credits for what it sent, not because it declines the sign-in.
+ * `gateway` rides a `signed_out` whose 401 came back from an address Claude
+ * Code's settings name, which may have refused it itself
+ * (docs/claude-client.md, "An address that refuses").
  * `creditsState` rides a `no_headroom` whose refusal also said what the
  * credits past the allowance are (OpenCode Go's), for a provider whose
  * allowance reading never does.
+ * `budget` rides a `no_headroom` the person's own spending budget set, never
+ * their provider: only a raised or removed budget or its period's end ends it.
+ * `spendingLimit` rides a `no_headroom` whose spent limit is one set at the
+ * provider on the key itself (OpenRouter's), not the plan's allowance. With
+ * no `resetsAt` it stands until a read of the key shows money left, and no
+ * allowance percentage ends it (docs/quota.md, "A limit set at OpenRouter").
  */
 export type CutOff = {
   class: CutOffClass;
@@ -200,7 +216,191 @@ export type CutOff = {
   limit?: string;
   credits?: true;
   creditsState?: CreditsRefusedState;
+  gateway?: GatewayRefusal;
+  budget?: AccountBudget;
+  spendingLimit?: true;
 };
+
+/** What the key says of its limits, from OpenRouter's `GET /api/v1/key`. */
+export type OpenRouterKeyReading = {
+  /** A limit or an enforced budget bounds the key. */
+  limited: boolean;
+  spent: boolean;
+  /** When every spent limit has reset, epoch ms; absent when one never resets or does not say. */
+  resetsAt?: number;
+};
+
+/**
+ * What asking the key came to. `rejected` is its 401, the one answer that
+ * says the key itself is refused; `unread` is every other failure, a 429 or
+ * an unknown shape included, which says nothing of the limit.
+ */
+export type OpenRouterKeyAnswer = OpenRouterKeyReading | "rejected" | "unread";
+
+function amount(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function moment(value: unknown): number | undefined {
+  const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(at) ? undefined : at;
+}
+
+/**
+ * Reads the key's own answer, or undefined when it is not the documented
+ * shape. A limit of $0 is left out: OpenRouter's free models still answer on
+ * such a key, so it never holds the account.
+ */
+export function openRouterKeyReading(body: unknown): OpenRouterKeyReading | undefined {
+  const data = objectOf(objectOf(body)?.data);
+  if (!data || !("limit_remaining" in data)) return undefined;
+  const left = amount(data.limit_remaining);
+  if (left === undefined && data.limit_remaining !== null) return undefined;
+  const budgets = (Array.isArray(data.budgets) ? data.budgets : []).flatMap((row) => {
+    const budget = objectOf(row);
+    const remaining = amount(budget?.remaining_usd);
+    return budget && remaining !== undefined
+      ? [
+          {
+            scope: budget.scope,
+            free: budget.limit_usd === 0,
+            spent: remaining <= 0,
+            resetsAt: moment(budget.resets_at),
+          },
+        ]
+      : [];
+  });
+  const spent = budgets.filter((budget) => budget.spent && !budget.free);
+  // The key's own limit is listed among the budgets too, the only place that says when it resets.
+  if (left !== undefined && left <= 0 && data.limit !== 0) {
+    const listed = budgets.find((budget) => budget.scope === "key_limit");
+    if (!listed || !spent.includes(listed))
+      spent.push({ scope: "key_limit", free: false, spent: true, resetsAt: listed?.resetsAt });
+  }
+  const resets = spent.flatMap(({ resetsAt }) => (resetsAt === undefined ? [] : [resetsAt]));
+  return {
+    limited: left !== undefined || budgets.length > 0,
+    spent: spent.length > 0,
+    ...(spent.length > 0 && resets.length === spent.length
+      ? { resetsAt: Math.max(...resets) }
+      : {}),
+  };
+}
+
+/**
+ * What an OpenRouter refusal means for the person. Only `spending_limit`
+ * holds the account, and only `sign_in` asks for a sign-in. `refused` is a
+ * refusal nothing explains for certain: the key still shows money, which a
+ * request too large for what is left and a figure that trails the spending
+ * look the same in.
+ */
+export const OPENROUTER_REFUSALS = [
+  "sign_in",
+  "spending_limit",
+  "refused",
+  "busy",
+  "credits",
+  "moderation",
+  "region",
+  "permission",
+] as const;
+export type OpenRouterRefusalKind = (typeof OPENROUTER_REFUSALS)[number];
+export type OpenRouterRefusal = {
+  kind: OpenRouterRefusalKind;
+  /** Rides `spending_limit` when the limit's reset is known. */
+  resetsAt?: number;
+};
+
+const OPENROUTER_SPENT_SOURCES: ReadonlySet<unknown> = new Set([
+  "openrouter_key_limit",
+  "openrouter_guardrail_budget",
+  "openrouter_workspace_budget",
+]);
+
+function openRouterBody(body: unknown): Record<string, unknown> | undefined {
+  if (typeof body !== "string") return objectOf(body);
+  try {
+    return objectOf(JSON.parse(body));
+  } catch {
+    return undefined;
+  }
+}
+
+/** The server's own words in an OpenRouter error body, for the record beside the app's. */
+export function openRouterErrorWords(body: unknown): string | undefined {
+  const message = objectOf(openRouterBody(body)?.error)?.message;
+  return typeof message === "string" && message.trim() ? message : undefined;
+}
+
+const spendingLimit = (resetsAt: number | undefined): OpenRouterRefusal => ({
+  kind: "spending_limit",
+  ...(resetsAt !== undefined ? { resetsAt } : {}),
+});
+
+/**
+ * The one classifier of an OpenRouter refusal, over its documented fields:
+ * the status, `error.metadata`, and what the key says of itself where the
+ * refusal leaves open what ran out. `read_key` asks the caller for that
+ * answer, once, and to call again with it. Undefined is an ordinary provider
+ * failure.
+ *
+ * OpenRouter documents a spent key limit as a 403 and as a 402, and gives
+ * the 402 to one request that costs more than is left too, so a 402 that
+ * names the key's limit holds only when the key says it is spent.
+ */
+export function classifyOpenRouterRefusal(
+  status: number,
+  body: unknown,
+  key?: OpenRouterKeyAnswer,
+): OpenRouterRefusal | "read_key" | undefined {
+  if (status === 401 || key === "rejected") return { kind: "sign_in" };
+  const root = openRouterBody(body);
+  const error = objectOf(root?.error);
+  const metadata = objectOf(error?.metadata);
+  const source = metadata?.limit_source;
+  const read = key === "unread" ? undefined : key;
+  if (OPENROUTER_SPENT_SOURCES.has(source)) {
+    if (metadata?.limit_usd === 0) return { kind: "refused" };
+    const resetsAt = moment(metadata?.resets_at);
+    const open = status === 402 && source === "openrouter_key_limit";
+    const unsaid = metadata?.limit_usd === undefined || metadata.resets_at === undefined;
+    if (key === undefined && (open || unsaid)) return "read_key";
+    if (open && !read?.spent) return { kind: "refused" };
+    return spendingLimit(resetsAt ?? (read?.spent ? read.resetsAt : undefined));
+  }
+  if (source === "openrouter_in_flight_budget") return { kind: "busy" };
+  if (source === "openrouter_credits") return { kind: "credits" };
+  if (status !== 402 && status !== 403) return undefined;
+  if (status === 403) {
+    if (
+      Array.isArray(metadata?.reasons) ||
+      Array.isArray(metadata?.patterns) ||
+      metadata?.flagged_input !== undefined ||
+      error?.error_type === "content_policy_violation" ||
+      error?.error_type === "refusal"
+    )
+      return { kind: "moderation" };
+    // OpenRouter gives a region refusal no field of its own, only this documented sentence.
+    if (/\bnot available in your region\b/i.test(openRouterErrorWords(root) ?? ""))
+      return { kind: "region" };
+  }
+  if (key === undefined) return "read_key";
+  if (read?.spent) return spendingLimit(read.resetsAt);
+  // The Messages format names no source even for a limit, so only a key with
+  // no limit at all rules one out there; Chat Completions names its limits.
+  const namesLimits = root?.type !== "error";
+  const unlimited = read !== undefined && !read.limited;
+  if (status === 403) return { kind: namesLimits || unlimited ? "permission" : "refused" };
+  return { kind: unlimited ? "credits" : "refused" };
+}
+
+/** Whether a standing `no_headroom` is over at `now`: one rule for the vault and every reader of its row. */
+export function spentHoldOver(
+  cutOff: { resetsAt?: number; spendingLimit?: true },
+  now: number,
+): boolean {
+  return cutOff.resetsAt === undefined ? cutOff.spendingLimit !== true : cutOff.resetsAt <= now;
+}
 
 /** Bedrock's named refusal, never its HTTP status or message. */
 export function classifyBedrockCode(code: string | undefined): { error: string; cutOff?: CutOff } {

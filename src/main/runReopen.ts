@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { dirname } from "node:path";
-import { hostEnv } from "@core/hostEnv";
+import { personEnv } from "@core/hostEnv";
 
 /**
  * Clicking Infinitary while only its command runs (docs/run.md, "Opened
@@ -32,11 +32,16 @@ export function bundleOf(execPath: string): string | null {
   return bundle;
 }
 
-export function openNewCopy(bundle: string, args: readonly string[]): void {
-  execFile(
+/** macOS's `open` hands its own environment to the app it starts, so it gets the person's. */
+export function openNewCopy(
+  bundle: string,
+  args: readonly string[],
+  run: typeof execFile = execFile,
+): void {
+  run(
     "/usr/bin/open",
     ["-n", bundle, ...(args.length ? ["--args", ...args] : [])],
-    { env: hostEnv() },
+    { env: personEnv() },
     (error) => {
       if (error) console.warn(`[run] could not open the window: ${error.message}`);
     },

@@ -8,6 +8,7 @@ import {
   saidMark,
   saidSentence,
 } from "@shared/i18n/said";
+import type { ItemReach } from "@shared/listingShare";
 import { isPanelChange, type PanelChangeName, panelChangeLabel } from "@shared/panelChanges";
 import {
   type ConsentSummary,
@@ -65,6 +66,8 @@ export function runbookConsentBody(input: {
   panels: readonly ConsentPanel[];
   /** A newer version of a listed runbook: what it changes in the copy added. */
   update?: RunbookUpdate;
+  /** Adding it is counted, which the card says. */
+  counted?: true;
 }): string {
   const panels = input.panels.map((panel) => ({
     ...panel,
@@ -123,6 +126,7 @@ export function runbookConsentBody(input: {
     (input.source.listing
       ? saidMark(said("cardConsentListedGuidance"), "p", 'class="inf-grants-note"')
       : "") +
+    countedNote(input.counted) +
     saidMark(note, "p", 'class="inf-grants-note"') +
     (count > 0
       ? fullDetails(
@@ -265,6 +269,7 @@ export function panelConsentBody(input: {
   source: ConsentSource;
   capabilities: PluginCapabilities;
   update?: PanelUpdate;
+  counted?: true;
 }): string {
   const summary = consentSummary(input.capabilities);
   const reads = readList(summary);
@@ -303,10 +308,15 @@ export function panelConsentBody(input: {
   return (
     (input.update ? updateWords(input.update, input.source) : "") +
     `<dl class="inf-grants">${rows.join("")}</dl>` +
+    countedNote(input.counted) +
     saidMark(note, "p", 'class="inf-grants-note"') +
     fullDetails(detailRows(summary))
   );
 }
+
+/** That adding it tells the add counter so (docs/sharing.md, "The add count"). */
+const countedNote = (counted: true | undefined): string =>
+  counted ? saidMark(said("cardConsentCounted"), "p", 'class="inf-grants-note"') : "";
 
 /** The From row: the author, then the whole source, a folder's own name lit; with no maker, what that means. */
 function fromRow(source: ConsentSource): string {
@@ -342,8 +352,12 @@ function row(label: Parameters<typeof saidMark>[0], value: string): string {
   return `${saidMark(label, "dt")}${value}`;
 }
 
+/** What a changed copy asks for beyond before, a line each (docs/listing-share.md, "Bringing changes in"). */
+export const askedLines = (more: ItemReach): string[] =>
+  permissionLines(more).slice(more.reads.length + more.views.length > 0 ? 0 : 1);
+
 /** One line per permission under a panel's name on a runbook's card: what it reads, uses, moves and changes. */
-function permissionLines(summary: ConsentSummary): string[] {
+function permissionLines(summary: ItemReach): string[] {
   const reads = readList(summary);
   return [
     saidMark(
@@ -360,7 +374,7 @@ function permissionLines(summary: ConsentSummary): string[] {
 }
 
 /** What a panel reads, in the captain's words, as one list. */
-function readList(summary: ConsentSummary): SaidPart | undefined {
+function readList(summary: Pick<ConsentSummary, "reads" | "views">): SaidPart | undefined {
   return readsSaid(summary.reads, summary.views);
 }
 
@@ -459,6 +473,6 @@ function escapeHtml(text: string): string {
 }
 
 /** The settings a panel may change, in the order it names them, each one the host allows. */
-function changesOf(summary: ConsentSummary): PanelChangeName[] {
+function changesOf(summary: Pick<ConsentSummary, "actions">): PanelChangeName[] {
   return summary.actions.filter(isPanelChange);
 }

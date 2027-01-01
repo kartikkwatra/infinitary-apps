@@ -566,7 +566,7 @@ describe("bringing a key a website shows", () => {
     const card = f.cards.at(-1);
     expect(card?.title).toBe("Bring 1 secret from console.example?");
     expect(card?.body).toContain("Keys · Production app");
-    expect(card?.body).toContain("Production app · API key secret · ••••••••");
+    expect(card?.body).toContain("Production app\u2003API key secret\u2003••••••••");
     expect(card?.body).toContain("The deploy reads this key");
     expect(card?.body).not.toContain("in the crewmate");
     expect(await f.press()).toEqual({ brought: true });
@@ -683,7 +683,7 @@ describe("bringing a key a website shows", () => {
     const refs = [...(await f.look()).matchAll(/\[key hidden\]"? \[(g\d+:e\d+)\]/g)];
     expect(refs).toHaveLength(4);
     expect((await f.ask(refs[3]?.[1] as string)).state).toBe("waiting");
-    expect(f.cards.at(-1)?.body).toContain("Your recovery codes · ");
+    expect(f.cards.at(-1)?.body).toContain("Your recovery codes\u2003");
     await f.press();
     expect(kept.sealed).toEqual([codes[3]]);
     for (const code of codes) expect(f.said()).not.toContain(code);

@@ -1,8 +1,11 @@
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import type { UnremovedMounts } from "@shared/folderMounts";
 import type { KeptFilesKeep } from "@shared/keptFiles";
 import { removeStaging } from "../session/stagingFolders";
 import type { KeptWorkingFiles } from "./keptWorkingFiles";
 import { keptLeftoversNote } from "./keptWorkingFiles";
+import { noteMounts } from "./mountNotes";
 import { APP_KEPT_PARTS, leftoverNames, removedSaid, removeTaskLeftovers } from "./taskLeftovers";
 
 export { APP_KEPT_PARTS } from "./taskLeftovers";
@@ -31,6 +34,7 @@ type TasksReader = Pick<
   | "retentionHolds"
   | "listClosedRetentionFields"
   | "retentionFields"
+  | "hasNoteWith"
   | "note"
   | "onChange"
   | "timeline"
@@ -66,6 +70,7 @@ export type ClosedTaskFilesOptions = {
       bytes: number;
       keptFiles?: string[];
       keptBytes?: number;
+      mounts?: UnremovedMounts;
     }>;
   };
   /**
@@ -77,7 +82,7 @@ export type ClosedTaskFilesOptions = {
    */
   keep?: Pick<
     KeptWorkingFiles,
-    "keptUntil" | "holdsElsewhere" | "keepApart" | "keepThere" | "keptThere"
+    "keptUntil" | "holdsElsewhere" | "keepApart" | "keepThere" | "keptThere" | "homeTempWent"
   >;
 };
 
@@ -313,6 +318,7 @@ export class ClosedTaskFiles {
       }
       this.retry.add(record.id);
       try {
+        let mounts: UnremovedMounts | undefined;
         if (record.deviceId) {
           if (!placed) continue;
           const keep =
@@ -322,7 +328,7 @@ export class ClosedTaskFiles {
           const result = await placed.remove(record, keep);
           const there = { deviceId: record.deviceId, closedAt: record.closedAt };
           if (keep) {
-            this.options.keep?.keptThere(record.id, keep, result.keptFiles ?? []);
+            await this.options.keep?.keptThere(record.id, keep, result.keptFiles ?? []);
             this.noteKeptThere(
               record.id,
               keep,
@@ -332,8 +338,14 @@ export class ClosedTaskFiles {
             );
           }
           this.noteRemoved(record.id, result.removedFiles, result.bytes, there);
+          mounts = result.mounts;
         }
-        await this.remove(record);
+        mounts = (await this.remove(record)) ?? mounts;
+        if (mounts) {
+          noteMounts(this.options.tasks, record.id, "leftoverMounts", mounts);
+          continue;
+        }
+        await this.options.keep?.homeTempWent(record.id);
         this.cleared.add(key);
         this.retry.delete(record.id);
       } catch (caught) {
@@ -355,14 +367,15 @@ export class ClosedTaskFiles {
    * delete a quit cut short. A link is moved or removed as a link, never
    * followed, and a task folder that is itself a link is left alone. While
    * the person keeps working files longer and the time has not ended, the
-   * parts move apart into the Kept working files folder instead.
+   * parts move apart into the Kept working files folder instead. The answer
+   * is why some of them stay, when any do.
    */
-  private async remove(record: TaskRetentionFields): Promise<void> {
+  private async remove(record: TaskRetentionFields): Promise<UnremovedMounts | undefined> {
     const folder = join(this.options.paths.crewmatesDir, record.id);
     const until =
       record.closedAt === null ? null : (this.options.keep?.keptUntil(record.closedAt) ?? null);
     if (until === null || record.closedAt === null || !this.options.keep) {
-      const { removedFiles, bytes } = await removeTaskLeftovers(
+      const { removedFiles, bytes, mounts } = await removeTaskLeftovers(
         folder,
         this.options.paths.worktreeTrashDir,
         record.id,
@@ -370,10 +383,10 @@ export class ClosedTaskFiles {
         this.options.deleteInBackground,
       );
       this.noteRemoved(record.id, removedFiles, bytes);
-      return;
+      return mounts;
     }
-    const names = await leftoverNames(folder, APP_KEPT_PARTS);
-    if (names.length === 0) return;
+    const { names, mounts } = await leftoverNames(folder, APP_KEPT_PARTS);
+    if (names.length === 0) return mounts;
     const kept = await this.options.keep.keepApart(record.id, record.closedAt, folder, names);
     if (kept.keptFiles.length > 0) {
       const line = keptLeftoversNote(until, kept.keptFiles, kept.bytes);
@@ -388,6 +401,7 @@ export class ClosedTaskFiles {
       });
     }
     this.noteRemoved(record.id, kept.removedFiles, kept.removedBytes);
+    return mounts;
   }
 
   /** Leftovers a computer that runs work kept apart there, noted once per close. */
@@ -399,15 +413,16 @@ export class ClosedTaskFiles {
     there: { deviceId: string; closedAt: number | null },
   ): void {
     if (names.length === 0) return;
-    // The computer replays its acknowledged answer after a home restart.
+    // The computer replays its acknowledged answer after a home restart; what a
+    // mount held back goes under another list of names later.
     if (
       this.options.tasks
         .timeline(taskId)
         .some(
           (event) =>
-            event.data?.keptFiles !== undefined &&
-            event.data.deviceId === there.deviceId &&
-            event.data.closedAt === there.closedAt,
+            isDeepStrictEqual(event.data?.keptFiles, names) &&
+            event.data?.deviceId === there.deviceId &&
+            event.data?.closedAt === there.closedAt,
         )
     )
       return;
@@ -426,16 +441,17 @@ export class ClosedTaskFiles {
     placed?: { deviceId: string; closedAt: number | null },
   ): void {
     if (names.length === 0) return;
-    // The computer replays its acknowledged answer after a home restart.
+    // The computer replays its acknowledged answer after a home restart; what a
+    // mount held back goes under another list of names later.
     if (
       placed &&
       this.options.tasks
         .timeline(taskId)
         .some(
           (event) =>
-            event.data?.removedFiles !== undefined &&
-            event.data.deviceId === placed.deviceId &&
-            event.data.closedAt === placed.closedAt,
+            isDeepStrictEqual(event.data?.removedFiles, names) &&
+            event.data?.deviceId === placed.deviceId &&
+            event.data?.closedAt === placed.closedAt,
         )
     )
       return;

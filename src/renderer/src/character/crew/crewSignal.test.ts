@@ -1,6 +1,6 @@
 import { DEPENDENCY_VISUAL } from "@shared/dependencyVisual";
 import type { FmEvent, FmUsage } from "@shared/events";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import type { TaskView } from "@shared/tasks";
 import { afterEach, describe, expect, it } from "vitest";
 import { FLICKER_TUNING, takeFirstmateFlicker, tokenIntensity } from "../flicker";

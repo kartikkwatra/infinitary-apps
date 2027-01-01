@@ -1,4 +1,5 @@
 import { TURN_IMAGES_MAX } from "@shared/cards";
+import { keptCopy, keptTextsGone } from "../keptFile";
 import type { MessageFile } from "../overflow";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import type { CrewCore } from "./crewCore";
@@ -79,7 +80,10 @@ export async function crewmateFiles(
     const refused = filesRefusal(core, taskId);
     if (refused) throw refused;
     for (const file of textFiles) {
-      const copy = await core.sessions.deliverHandover(taskId, file.path, file.name, file.sha256);
+      const path = await keptCopy(file);
+      if (!path) throw keptTextsGone([file]);
+      const copy = await core.sessions.deliverHandover(taskId, path, file.name, file.sha256);
+      // The words name the copy by the path it was written at, which a home that moved no longer has.
       there = there.split(file.path).join(copy.path);
     }
   }

@@ -206,12 +206,12 @@ describe("saved resets on their own", () => {
       latest: () => snapshot(codexRow(100)),
       canUse: () => true,
       use: async () => {
-        throw new Error("Codex is not signed in to Codex · Work yet.");
+        throw new Error("Codex is not signed in to Codex\u2003Work yet.");
       },
       note: (text) => h.notes.push(text),
       now: () => NOW,
     });
     await auto.spentHere(ACCOUNT);
-    expect(h.notes).toEqual(["Codex is not signed in to Codex · Work yet."]);
+    expect(h.notes).toEqual(["Codex is not signed in to Codex\u2003Work yet."]);
   });
 });

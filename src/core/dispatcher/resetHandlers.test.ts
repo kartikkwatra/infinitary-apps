@@ -1,6 +1,7 @@
 import type { DeviceView } from "@shared/devices";
 import { PROGRAM_ONLY_CHANNELS } from "@shared/ipc";
 import { describe, expect, it } from "vitest";
+import { settleWorld, TASK } from "../../../tests/helpers/settleHarness";
 import { asAView } from "../askedFromAView";
 import type { CoreServices } from "../coreServices";
 import { resetHandlers } from "./resetHandlers";
@@ -134,4 +135,56 @@ describe("a reset's computers out of reach", () => {
     await handlers["inf:app:reset-prepare"]();
     expect(kept).toEqual([]);
   });
+});
+
+/**
+ * Intent (docs/task-record.md, "After the close answers"): a close answers
+ * before its working copy is saved, and a reset waits for every copy still
+ * going, so it neither puts projects back nor deletes the folder under one.
+ */
+describe("a reset's closed tasks", () => {
+  it.each(["the reset itself closes", "closed moments before the reset"])(
+    "puts projects back only once the working copy of a task %s is saved and removed",
+    async (when) => {
+      const world = settleWorld();
+      // The save takes a later turn of the event loop, which a reset that does not wait never gives it.
+      world.retireCopy = () =>
+        new Promise((resolve) => setTimeout(() => resolve({ outcome: "removed", kept: null }), 0));
+      const steps: string[] = [];
+      const copy = () => `the copy is ${world.tasks.get(TASK)?.workspaceState}`;
+      const services = {
+        devices: { list: () => [] },
+        workDevices: {},
+        computers: { list: () => [] },
+        vault: { list: () => [] },
+        integrations: { view: () => ({ integrations: [] }) },
+        tailscale: { status: () => ({ enabled: false }) },
+        tasks: world.tasks,
+        supervisor: { settling: { closing: world.closing } },
+        leftovers: { settled: async () => {} },
+        workspace: { poolSettled: async () => steps.push(`pool settled: ${copy()}`) },
+        keptRunning: { list: () => ({ jobs: [] }) },
+        repos: {
+          list: () => {
+            steps.push(`projects put back: ${copy()}`);
+            return [];
+          },
+        },
+        paths: { userData: "/nowhere" },
+      } as unknown as CoreServices;
+      if (when === "closed moments before the reset")
+        await world.closing.closeTask(TASK, {
+          status: "done",
+          reason: "finished",
+          actor: "firstmate",
+        });
+
+      await resetHandlers(services, {})["inf:app:reset-prepare"]();
+
+      expect(steps).toEqual([
+        "pool settled: the copy is removed",
+        "projects put back: the copy is removed",
+      ]);
+    },
+  );
 });

@@ -1,0 +1,11 @@
+reviewed ar/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2
+reviewed de/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2
+reviewed es/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2
+reviewed fr/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2
+reviewed ja/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2
+reviewed ko/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2
+reviewed pt-br/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2
+reviewed ru/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2
+reviewed vi/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2
+reviewed zh-hans/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2
+reviewed zh-hant/when-your-ci-takes-few-runs-at-once.md #name-your-batches-branches read=38db375a9f718052 lines=e7f07739,624045e5,531edf78,1a753095,ae9e26a0,f77f9bb5,d64ee5b5,0ab7aaa4,c2302ba2

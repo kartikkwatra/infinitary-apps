@@ -1,5 +1,4 @@
 import * as m from "./i18n/messages.generated.ts";
-
 import {
   type CommandRisk,
   type CommandScope,
@@ -12,6 +11,7 @@ import {
   searchWords,
   type WindowCommandRunner,
 } from "./keyboardCommandShape.ts";
+import { FOCUS_COMMANDS } from "./keyboardFocusCommands.ts";
 import { MESSAGE_FIELD_COMMANDS } from "./keyboardMessageCommands.ts";
 
 export {
@@ -152,8 +152,10 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandCardsChoice4Words());
     },
   },
-  // The shown card's review button's model menu (docs/delivery-rigor.md,
-  // "Choosing the model that reviews"): opens it, which starts nothing.
+  // The menu on the shown card's button, a review's models (docs/delivery-rigor.md,
+  // "Choosing the model that reviews") or an Allow's yeses
+  // (primitives/cards-and-consent.md, "One Allow button with a menu"): opens
+  // it, which starts nothing.
   "cards.review-model": {
     get label() {
       return m.commandCardsReviewModel();
@@ -165,6 +167,36 @@ export const KEYBOARD_COMMANDS = {
     keys: [{ key: "2", meta: true, alt: true }],
     get searchWords() {
       return searchWords(m.commandCardsReviewModelWords());
+    },
+  },
+  // The shown card's Clear beside the picks brought over from an ended card
+  // (docs/card-authoring.md, "A question asked again").
+  "cards.clear-brought-over": {
+    get label() {
+      return m.commandCardsClearBroughtOver();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "edit",
+    keys: [{ key: "z", meta: true, alt: true }],
+    get searchWords() {
+      return searchWords(m.commandCardsClearBroughtOverWords());
+    },
+  },
+  // The settings menu on a ready plan card's approval (docs/task-graph.md,
+  // "Settings picked at approval"): opens it, which starts nothing.
+  "cards.build-settings": {
+    get label() {
+      return m.commandCardsBuildSettings();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "navigate",
+    keys: [{ key: "1", meta: true, alt: true }],
+    get searchWords() {
+      return searchWords(m.commandCardsBuildSettingsWords());
     },
   },
   // The window's parts in turn (docs/keyboard.md, "Parts of the window"):
@@ -397,48 +429,7 @@ export const KEYBOARD_COMMANDS = {
     risk: "navigate",
     keys: [],
   },
-  // The top bar's project pill (docs/project-focus.md): its row opens with
-  // focus on the pills, and focus leaves by name.
-  "project-focus.open": {
-    get label() {
-      return m.commandProjectFocusOpen();
-    },
-    scope: "window",
-    runs: "shell",
-    repeat: false,
-    risk: "view",
-    keys: [{ key: "p", meta: true, shift: true }],
-    get searchWords() {
-      return searchWords(m.commandProjectFocusOpenWords());
-    },
-  },
-  "project-focus.clear": {
-    get label() {
-      return m.commandProjectFocusClear();
-    },
-    scope: "window",
-    runs: "shell",
-    repeat: false,
-    risk: "view",
-    keys: [],
-    get searchWords() {
-      return searchWords(m.commandProjectFocusClearWords());
-    },
-  },
-  // Focus mode (docs/project-focus.md, "Focus mode").
-  "focus-mode.toggle": {
-    get label() {
-      return m.commandFocusModeToggle();
-    },
-    scope: "window",
-    runs: "shell",
-    repeat: false,
-    risk: "view",
-    keys: [{ key: "d", meta: true, shift: true }],
-    get searchWords() {
-      return searchWords(m.commandFocusModeToggleWords());
-    },
-  },
+  ...FOCUS_COMMANDS,
   // The top line's switcher between kept first mates (docs/view.md, "Several first mates").
   "first-mates.open": {
     get label() {
@@ -580,6 +571,19 @@ export const KEYBOARD_COMMANDS = {
     runs: "shell",
     repeat: false,
     risk: "close",
+    keys: [],
+  },
+  "cards.share-version": {
+    get label() {
+      return m.commandCardsShareVersion();
+    },
+    get searchWords() {
+      return searchWords(m.commandCardsShareVersionWords());
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "view",
     keys: [],
   },
   // INF-3108: the shown decision's way to say no, the app's Decline or the
@@ -1310,6 +1314,21 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandCallMuteWords());
     },
     section: "calls",
+  },
+  // Ending the first mate's turn (docs/composer.md, "Interrupting your first
+  // mate"): chosen by name anywhere; ⌃C is the message box's own fixed key.
+  "firstmate.interrupt": {
+    get label() {
+      return m.commandFirstmateInterrupt();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "close",
+    keys: [],
+    get searchWords() {
+      return searchWords(m.commandFirstmateInterruptWords());
+    },
   },
   // Taking back the newest message within a minute of sending it
   // (docs/composer.md "The last turn"): chosen by name, with no default key.

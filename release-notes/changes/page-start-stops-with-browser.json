@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "page-start-stops-with-browser",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Stopping a task's browser on a Windows PC stops the local server it started",
+      "body": "On a Windows PC, stopping a task's browser now stops the local server Infinitary started for its page, even when the shell that started it has already exited. While the crewmate is still working, the server stops at the end of that turn instead.",
+      "noPicture": "No screen changes: the browser, its buttons and its page look the same while the local server underneath stops and starts correctly.",
+      "noDocsSite": "The app's task-browser guide is updated; no docs-site page describes saved page starts.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

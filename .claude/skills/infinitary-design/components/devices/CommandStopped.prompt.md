@@ -17,6 +17,7 @@ Under it one line at `--text-sm` / `--fg-2` saying what happened and what the wi
 While whatever started the command at boot is expected to start it again, the line ends "This window waits for it." and there is no way to start it here.
 Once nothing will start it again, or nothing did in time, the line ends "Start it here to carry on in this window." beside a command, and says Start it here starts it again beside the program the window started.
 The line names how the command ended only as far as its own record says: stopped, ended for its update, could not start, or "stopped without saying why" when it left no record.
+Where it recorded why it could not start, the line gives that reason, while its entry tries again and once nothing does.
 A command that runs and does not answer says so, "running but not answering", and offers to wait for it or start it here, which stops that command first.
 Beside the program the window started, it also offers Restart it, which ends that program by force and starts it again, and the line says so; the notice then waits for it as for any start again.
 Where that program's background start did not last, the line says the first mate could not keep running in the background and that Start it here runs it in this window.

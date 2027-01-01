@@ -59,6 +59,7 @@ describe("the merge card of a story pull request merged outside the app", () => 
       whatChanged: ["Words written after the merge."],
     });
     expect(walk).toEqual({
+      branch: phone,
       did: [
         `#1413 was merged outside the app at ${original}, so its merge card shows story revision 1, the story it merged with; the story words you passed were not saved, since a merged pull request takes no new story.`,
       ],
@@ -224,7 +225,7 @@ describe("a selected pull request on the way to its merge card", () => {
     at.bringBranchHome.mockResolvedValue(repoDir);
     checkedOut.branch = own.head.branch;
     const ownBranch = await at.service.mergeCard.walk("ab12cd34");
-    expect(ownBranch.stop?.missing).toContain(`check_change({ change: "${own.id}" })`);
+    expect(ownBranch.stop?.missing).toContain(`infinitary-change-axi check --change ${own.id}`);
     await at.service.checkTool.checkForCrew("ab12cd34", { change: own.id });
     expect(at.tasks.get("ab12cd34")?.delivery?.checkTarget).toBeUndefined();
     expect(opens(at)).toBe(0);

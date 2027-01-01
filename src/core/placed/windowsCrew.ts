@@ -12,7 +12,7 @@ import {
   RESERVE_REFRESH_MS,
 } from "./crewMemory";
 import {
-  type CrewTask,
+  type CrewRefusal,
   crewJobName,
   readWindowsCommits,
   readWindowsProcesses,
@@ -157,9 +157,9 @@ export class WindowsCrew {
       this.refresh(ceiling);
     }
     const measured = this.measure();
-    const byTask = new Map<string, { task: CrewTask; pid: number }>();
+    const byTask = new Map<string, CrewRefusal>();
     for (const refusal of refused) byTask.set(refusal.task.owner, refusal);
-    for (const [owner, { task }] of byTask) {
+    for (const [owner, { task, peakBytes }] of byTask) {
       const quietSince = this.refusedAt.get(owner);
       this.refusedAt.set(owner, now);
       if (quietSince !== undefined && now - quietSince <= HELD_QUIET_MS) continue;
@@ -170,6 +170,7 @@ export class WindowsCrew {
         refused: true,
         ...(task.label === undefined ? {} : { program: task.label.slice(0, 200) }),
         memoryBytes,
+        ...(peakBytes === undefined ? {} : { committedPeakBytes: peakBytes }),
         ceilingBytes: this.ceiling?.ceilingBytes ?? ceiling.ceilingBytes,
       });
     }

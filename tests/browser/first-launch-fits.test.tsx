@@ -9,7 +9,9 @@ import { openSize, openWindow } from "./window";
  * First launch fits the window (INF-17677): the message box, which nobody can
  * type in yet, waits until a subscription is connected, so at the window's
  * opening size every line of the welcome shows with nothing to scroll, and the
- * box comes back once a subscription can answer.
+ * box comes back once a subscription can answer. The welcome stands clear of
+ * the collapsed side panels at the window's foot, which still open by a press
+ * (docs/first-launch.md).
  */
 
 const messageBox = () => document.querySelector<HTMLElement>("[data-prompt-dock] textarea");
@@ -30,6 +32,24 @@ test("the welcome fits the opening window without the message box, which returns
     gate.getBoundingClientRect().bottom,
   );
   expect(seen(messageBox())).toBe(false);
+
+  // Section: every collapsed panel's header drawn at the foot takes its own press.
+  const chevrons = () =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        "[data-side-panel][data-side-panel-collapsed] [data-side-panel-chevron]",
+      ),
+    ].filter(seen);
+  await expect.poll(() => chevrons().length).toBeGreaterThan(0);
+  const covered = () =>
+    chevrons()
+      .filter((chevron) => {
+        const box = chevron.getBoundingClientRect();
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return !chevron.contains(top);
+      })
+      .map((chevron) => chevron.getAttribute("aria-label"));
+  await expect.poll(covered).toEqual([]);
 
   // Section: One already running and This computer show whole too, and This computer says what to do.
   await chooseAtWelcome("running");

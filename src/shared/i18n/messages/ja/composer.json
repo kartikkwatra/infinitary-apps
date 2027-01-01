@@ -5,7 +5,7 @@
   "composerFolderNotProject": "そのフォルダをプロジェクトとして追加できませんでした。",
   "composerFolderProject": "そのフォルダはすでにプロジェクトに入っています。",
   "composerHintFeedback": "{command}：Infinitary の開発者に問題やアイデアを伝えます",
-  "composerHintReplaces": "置き換え ·",
+  "composerHintReplaces": "置き換え",
   "composerHintSendsAsNew": "新しく送信",
   "composerLines": {
     "plural": "count",

@@ -1,5 +1,5 @@
 import { MOVED_PROJECT_REMOTES, type MovedProject } from "@shared/homeMove";
-import { configValues, git, taskRemoteName } from "../workspace/git";
+import { configValues, git, savedRemoteAddress, taskRemoteName } from "../workspace/git";
 
 /**
  * A repository's objects as git counts them, packed and loose, which is
@@ -50,20 +50,9 @@ export async function readRemotes(path: string): Promise<MovedProject["remotes"]
     .filter(Boolean);
   const remotes: MovedProject["remotes"] = [];
   for (const name of carriedRemoteNames(names)) {
-    // The address as saved, never as a url.<base>.insteadOf rule rewrites it,
-    // which `git remote get-url` applies: the new home compares the folder's
-    // saved address with the project's and asks when they differ. A remote
-    // kept outside the config (.git/remotes) has only get-url's reading.
-    const saved = (
-      await git(path, ["config", "--get-all", `remote.${name}.url`], { timeoutMs: 10_000 }).catch(
-        () => "",
-      )
-    )
-      .split("\n")[0]
-      ?.trim();
-    const url =
-      saved ||
-      (await git(path, ["remote", "get-url", name], { timeoutMs: 10_000 }).catch(() => "")).trim();
+    // As saved: the new home compares the folder's address with the project's
+    // and asks when they differ.
+    const url = await savedRemoteAddress(path, name, { timeoutMs: 10_000 }).catch(() => "");
     // The branch the remote's HEAD names, which a bundle can only carry as a commit.
     const head = (
       await git(path, ["symbolic-ref", "--quiet", "--short", `refs/remotes/${name}/HEAD`], {

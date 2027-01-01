@@ -38,6 +38,35 @@ description: 在不動到原資料夾的前提下，將 kunchenguid/firstmate �
 
 等進行中的工作全部完成後，關閉 `kunchenguid/firstmate` 或刪除其資料夾始終由你自己決定。
 
+## 你以前的指令現在用什麼取代 {#what-replaces-your-old-commands}
+
+Infinitary 不會執行 `kunchenguid/firstmate` 的指令。
+其中大多數在這裡已經不需要了，其餘的直接用平常的話告訴大副。
+如果你習慣性地傳送了一則，大副會告訴你現在該怎麼做。
+
+| 以前的指令 | 在 Infinitary 中 |
+| --- | --- |
+| `/bearings` | 開啟**任務**，查看什麼正在進行、什麼在等你、接下來是什麼，或者直接問大副進展如何。 |
+| `/ahoy` | 不需要：你的卡片堆本來就一次只給你看一個決定。 |
+| `/afk` | 不需要：你離開時工作照常進行，卡片會送到[手機 App](/zh-hant/iphone-and-ipad/)。 |
+| `/quiet` | 不需要：只有需要你的卡片才會送到你面前。 |
+| `/stow` | 不需要：你的對話和任務都會保留。想留下某個偏好，用平常的話告訴大副即可。 |
+| `/lavish-url` | 不需要：每張[卡片](/zh-hant/cards-and-decisions/)本來就相當於一個 Lavish artifact。 |
+| `/updatefirstmate` | 不需要：Infinitary 會自己檢查更新，並在設定 → **一般** 中[顯示](/zh-hant/update-and-remove/)。 |
+
+## 限制應用程式的組織中的專案 {#projects-in-an-organization-that-limits-apps}
+
+GitHub 組織可以限制哪些應用程式能開啟它的私人專案；在組織核准之前，GitHub 會對 Infinitary 隱藏這些專案。
+移轉卡片會按組織歸類這些專案，因此無論一個組織有多少專案，都只會問你一次。
+有兩種方法可以繼續：
+
+- 組織的擁有者在 GitHub 的 Infinitary 頁面上核准它。
+  成員可以在同一頁面請求核准。
+- 你在執行這些專案的電腦的設定 → **整合** 中選擇 **使用 GitHub CLI**。
+
+在 GitHub 允許開啟某個專案之前，它的工作會留在 `kunchenguid/firstmate` 中，那邊照常運作。
+關於單一登入和無法開始的任務，請看 [封鎖 Infinitary 的組織](/zh-hant/projects/#an-organization-that-blocks-infinitary)。
+
 ## 關閉該手冊 {#turning-the-runbook-off}
 
 **從 kunchenguid/firstmate 移轉** 手冊在設定 → **手冊** 中預設開啟。

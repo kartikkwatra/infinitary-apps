@@ -1,4 +1,6 @@
+import type { ReplyRefused } from "@shared/customReplyRules";
 import { englishOf, said } from "@shared/i18n/said";
+import { seatTool } from "../axi/appToolWords";
 import { capWithOverflow } from "../overflow";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -12,8 +14,18 @@ import { ModelWaitError, NotAcceptedError, OpenedNothingError } from "./taskMove
 
 export { CONTEXT_CONTINUE_TEXT };
 
-/** The task's timeline line when a new conversation replaces one over the model's context limit. */
-const CONTEXT_RENEWED_NOTE = said("recordNoteCrewContextRenewed");
+/**
+ * What a refused `unstick restart` names instead, so the first mate is left
+ * a way that works for a task that is not stuck (outside issue #529).
+ */
+function unstickElse(): string {
+  // i18n-exempt: a tool answer served to the agent, not shown to a person
+  return `unstick restart takes only a task stuck at its provider or whose conversation is full; ${seatTool("steer_crewmate")} reaches this one, and starts its next turn if it is stopped; on the captain's words, override_model_id moves it to the model they name.`;
+}
+
+/** The task's timeline line when a new conversation replaces a full one, or one its provider refused to summarize. */
+const renewedNote = (summaryRefused: boolean) =>
+  said(summaryRefused ? "recordNoteCrewConversationUnsummarized" : "recordNoteCrewContextRenewed");
 
 /**
  * A crewmate's conversation let go for a fresh one (docs/inbox.md, "Stuck at
@@ -37,18 +49,20 @@ export class CrewRenewals {
     error: string,
     since: number,
     refusals: number,
-    serverReason?: string,
+    typed: { serverReason?: string | undefined; replyRefused?: ReplyRefused | undefined } = {},
   ): Promise<void> {
     const move = await this.plannedMove(task.id);
     const record = this.core.options.tasks.get(task.id);
-    if (!record || TaskService.isClosed(record) || !this.core.options.inbox.stuck(task.id)) return;
+    if (!record || TaskService.isClosed(record) || !this.core.options.inbox.holds.stuck(task.id))
+      return;
     this.core.routeCrewEvent(
       task.id,
       stuckWake(
         { id: task.id, title: task.title, key: record.key || task.id, crewmate: task.crewmate },
         {
           error,
-          ...(serverReason ? { serverReason } : {}),
+          ...(typed.serverReason ? { serverReason: typed.serverReason } : {}),
+          ...(typed.replyRefused ? { replyRefused: typed.replyRefused } : {}),
           since,
           refusals,
           ...move,
@@ -68,7 +82,7 @@ export class CrewRenewals {
   async tellCrashHeld(taskId: string): Promise<void> {
     const move = await this.plannedMove(taskId);
     const record = this.core.options.tasks.get(taskId);
-    const held = this.core.options.inbox.stuck(taskId);
+    const held = this.core.options.inbox.holds.stuck(taskId);
     if (!record || TaskService.isClosed(record) || held?.crashes === undefined) return;
     // The record's Now line says it is held, in place of the carry-on the
     // launch before wrote; written once per hold, since every boot asks again.
@@ -114,17 +128,19 @@ export class CrewRenewals {
    * held after a crash or by its provider's refusals or not, carries on at
    * its own level where it runs; a lane its provider kept refusing moves off
    * that provider, or to another model of it when no other can take the
-   * task; and a lane a crash holds, or a policy that stops every model of
-   * its client alike, only off its provider. Undefined while nothing
-   * `unstick` answers holds the lane.
+   * task; and a lane a crash holds, a policy that stops every model of its
+   * client alike, or a conversation its connection's rules refuse on every
+   * model alike, only off its provider. Undefined while nothing `unstick`
+   * answers holds the lane.
    */
   private unstickMove(taskId: string): "off-provider" | "off-refused" | "carry-on" | undefined {
     // The spent hold first: moving off the provider keeps no level.
     if (this.core.facts.spentHold(taskId)) return "carry-on";
     const { inbox, tasks } = this.core.options;
-    const stuck = inbox.stuck(taskId);
+    const stuck = inbox.holds.stuck(taskId);
     if (!stuck) return undefined;
-    return stuck.crashes !== undefined || tasks.turns.lastFailure(taskId)?.typed?.bypassWithheld
+    const met = tasks.turns.lastFailure(taskId)?.typed;
+    return stuck.crashes !== undefined || met?.bypassWithheld || met?.replyRefused?.conversation
       ? "off-provider"
       : "off-refused";
   }
@@ -184,8 +200,24 @@ export class CrewRenewals {
 
   /** Every crash hold the boot found, told once each (`tellCrashHeld`). */
   tellCrashHolds(): void {
-    for (const { recipient } of this.core.options.inbox.crashHolds())
+    for (const { recipient } of this.core.options.inbox.holds.crashHolds())
       void this.tellCrashHeld(recipient);
+  }
+
+  /**
+   * The task's conversation is full (`TaskRuntime.contextSpent`): its open
+   * conversation's own mark, or the record's while none is open, as after
+   * a relaunch before anything woke it (outside issue #529).
+   */
+  private conversationFull(taskId: string): boolean {
+    const open = this.core.tasks.get(taskId);
+    if (open?.session) return open.contextSpent === true;
+    return this.core.options.tasks.turns.conversationFull(taskId);
+  }
+
+  /** The full conversation ended because its provider refused to summarize it, as its failed turn recorded. */
+  private summaryRefused(taskId: string): boolean {
+    return this.core.options.tasks.turns.lastFailure(taskId)?.typed?.summaryRefused === true;
   }
 
   /**
@@ -217,7 +249,7 @@ export class CrewRenewals {
         text: `A provider's refusal goes with unstick move, which moves ${handle} off that provider; nothing changed.`,
       };
     if (words) return this.moveOffRefused(record, words);
-    const full = how === "restart" && this.core.tasks.get(taskId)?.contextSpent === true;
+    const full = how === "restart" && this.conversationFull(taskId);
     if (how === "move") {
       const move = this.unstickMove(taskId);
       if (!move)
@@ -232,13 +264,14 @@ export class CrewRenewals {
         ...(move === "off-refused" ? { offRefused: true as const } : {}),
       });
     }
-    if (!full && !this.core.options.inbox.stuck(taskId))
+    const spent = this.core.facts.spentHold(taskId);
+    if (!full && !this.core.options.inbox.holds.stuck(taskId))
       return {
         ok: false,
         // i18n-exempt: a tool answer served to the agent, not shown to a person
-        text: this.core.facts.spentHold(taskId)
-          ? `${handle} is held by a spent allowance, which a new conversation would meet too, so nothing changed. unstick move carries it on at its level.`
-          : `${handle} is not stuck at its provider, so nothing changed.`,
+        text: spent
+          ? `${handle} is held by a spent ${spent.budget ? "spending budget" : "allowance"}, which a new conversation would meet too, so nothing changed. unstick move carries it on at its level.`
+          : `${handle} is not stuck at its provider, so nothing changed. ${unstickElse()}`,
       };
     const task = this.core.tasks.get(taskId);
     if (task?.turn.busy)
@@ -249,12 +282,13 @@ export class CrewRenewals {
         ok: false,
         text: `${handle} has no earlier conversation on its record to restart from.`,
       };
-    const crashed = !full && this.core.options.inbox.stuck(taskId)?.crashes !== undefined;
-    this.core.options.inbox.unstick(taskId);
+    const crashed = !full && this.core.options.inbox.holds.stuck(taskId)?.crashes !== undefined;
+    const summaryRefused = full && this.summaryRefused(taskId);
+    this.core.options.inbox.holds.unstick(taskId);
     this.core.options.tasks.note(
       taskId,
       full
-        ? CONTEXT_RENEWED_NOTE
+        ? renewedNote(summaryRefused)
         : crashed
           ? said("recordNoteCrewRestartedAfterCrashes")
           : said("recordNoteCrewRestartedAfterRefusals"),
@@ -267,7 +301,9 @@ export class CrewRenewals {
     try {
       const resumed = await this.core.sessions.resumeTask(taskId, "renewal", undefined, {
         from,
-        changed: full ? "context" : crashed ? "crashed" : "refused",
+        ...(full
+          ? { changed: "context", ...(summaryRefused ? { summaryRefused } : {}) }
+          : { changed: crashed ? "crashed" : "refused" }),
       });
       // The full conversation's last words were acknowledged as it failed,
       // so with nothing waiting the new one still takes its turn, on the
@@ -409,7 +445,8 @@ export class CrewRenewals {
   async recoverContext(task: TaskRuntime): Promise<void> {
     if (this.core.tasks.get(task.id) !== task) return;
     const from = this.core.options.tasks.get(task.id)?.sessionFile;
-    this.core.options.tasks.note(task.id, CONTEXT_RENEWED_NOTE, { news: false });
+    const summaryRefused = this.summaryRefused(task.id);
+    this.core.options.tasks.note(task.id, renewedNote(summaryRefused), { news: false });
     this.core.sessions.releaseSession(task);
     this.core.tasks.delete(task.id);
     try {
@@ -417,6 +454,7 @@ export class CrewRenewals {
       const resumed = await this.core.sessions.resumeTask(task.id, "renewal", undefined, {
         from,
         changed: "context",
+        ...(summaryRefused ? { summaryRefused } : {}),
       });
       resumed.contextRecovered = true;
       // The failed turn held only the brief, which the restart serves: the
@@ -446,8 +484,9 @@ export class CrewRenewals {
             kind: "turn-failed",
             task: { id: task.id, title: task.title },
             crewmate: task.crewmate,
+            // i18n-exempt: a wake served to the first mate, not shown to a person
             error: capWithOverflow(
-              `its conversation reached the model's context limit, and a new one could not open: ${message}`,
+              `${summaryRefused ? "the provider refused to summarize its conversation" : "its conversation reached the model's context limit"}, and a new one could not open: ${message}`,
               "turn-error",
             ),
           },

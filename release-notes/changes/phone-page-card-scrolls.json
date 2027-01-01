@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "phone-page-card-scrolls",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Cards scroll again in an iPhone's browser",
+      "body": "With Infinitary open in Safari on an iPhone, dragging a finger over a card's words often did nothing while another card was waiting. The unseen next card, kept ready behind the scenes, caught the drag. The words now scroll wherever you drag them.",
+      "noPicture": "The card looks as it did; only the drag that did nothing is gone.",
+      "noDocsSite": "No docs site page describes scrolling a card in a phone's browser.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

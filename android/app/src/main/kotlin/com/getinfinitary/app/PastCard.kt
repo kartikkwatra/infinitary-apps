@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneCard
 import com.getinfinitary.kit.PhoneFormats
 import com.getinfinitary.kit.PhoneMessages
@@ -38,7 +39,7 @@ internal fun PastEnding(card: PhoneCard) {
     val words = card.endingWords ?: return
     val at = card.value["ending"]["at"].numeric
     Text(
-        if (at == null) words else "$words · ${PhoneFormats.dateTime(at)}", style = PhoneFonts.caption, color = LocalPalette.current.secondary,
+        if (at == null) words else "$words${FACT_GAP}${PhoneFormats.dateTime(at)}", style = PhoneFonts.caption, color = LocalPalette.current.secondary,
         modifier = Modifier.padding(horizontal = PhoneTheme.space4).padding(top = PhoneTheme.space2).testTag("past-ending"),
     )
 }

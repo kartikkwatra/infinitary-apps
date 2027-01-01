@@ -6,7 +6,9 @@
   "uiCallEnd": "Colgar",
   "uiCallMute": "Silenciar",
   "uiCallMuted": "Silenciado",
-  "uiCallMutedKey": "Silenciado · {key} derecha abre el micrófono",
+  "uiCallMutedKey": "Silenciado, {key} derecha abre el micrófono",
+  "uiCallOtherDevice": "Hay una llamada en curso en {device}",
+  "uiCallOtherDeviceUnnamed": "Hay una llamada en curso en otro dispositivo",
   "uiCallSpoken": "Dicho en una llamada",
   "uiCallStart": "Llamar a tu primer oficial",
   "uiCallUnmute": "Dejar de silenciar",
@@ -43,7 +45,7 @@
   "uiCardNextQuestion": "Pregunta siguiente",
   "uiCardPreviousQuestion": "Pregunta anterior",
   "uiCardPutEveryCardAside": "Apartar todas las tarjetas",
-  "uiCardPutEveryCardAsideRest": "Apartar todas las tarjetas · cada una espera en Tareas y vuelve cuando cambie",
+  "uiCardPutEveryCardAsideRest": "Apartar todas las tarjetas\u2003cada una espera en Tareas y vuelve cuando cambie",
   "uiCardRestore": "Restaurar la tarjeta",
   "uiCardStackMarkShownRead": "Marcar esta tarjeta como leída",
   "uiCardStackNew": {
@@ -75,6 +77,43 @@
   "uiCardStackShowNew": "Mostrar la siguiente tarjeta nueva",
   "uiCardTaskRecord": "Registro de la tarea",
   "uiCardViews": "Vistas",
+  "uiChecksCancelledHeading": "Canceladas antes de terminar",
+  "uiChecksCountCancelled": "{count} canceladas",
+  "uiChecksCountFailed": "{count} fallidas",
+  "uiChecksCountNotPassed": "{count} no superadas",
+  "uiChecksCountPassed": "{count} superadas",
+  "uiChecksCountRunning": "{count} en curso",
+  "uiChecksFailed": "{check} falló",
+  "uiChecksFailedCount": {
+    "plural": "count",
+    "one": "Falló {count} comprobación",
+    "many": "Fallaron {count} comprobaciones",
+    "other": "Fallaron {count} comprobaciones"
+  },
+  "uiChecksFailedFirst": "{check} falló primero",
+  "uiChecksFailedFirstMore": {
+    "plural": "count",
+    "one": "{check} falló primero, y {count} más después",
+    "many": "{check} falló primero, y {count} más después",
+    "other": "{check} falló primero, y {count} más después"
+  },
+  "uiChecksFailedList": "Comprobaciones fallidas",
+  "uiChecksFailedRunning": "{check} falló. Las demás comprobaciones siguen en curso.",
+  "uiChecksFold": "Comprobaciones",
+  "uiChecksNoneFailed": {
+    "plural": "count",
+    "one": "No falló ninguna comprobación. {count} se canceló antes de terminar.",
+    "many": "No falló ninguna comprobación. {count} se cancelaron antes de terminar.",
+    "other": "No falló ninguna comprobación. {count} se cancelaron antes de terminar."
+  },
+  "uiChecksNotPassed": {
+    "plural": "count",
+    "one": "{count} comprobación no se superó",
+    "many": "{count} comprobaciones no se superaron",
+    "other": "{count} comprobaciones no se superaron"
+  },
+  "uiChecksNotPassedList": "Comprobaciones no superadas",
+  "uiChecksPassedOnRerun": "Superadas al repetir",
   "uiConsentNotNow": "Ahora no",
   "uiFileViewerNextPage": "Página siguiente",
   "uiFileViewerNotViewable": "Este archivo no es un PDF, una grabación, una imagen ni un sonido que el visor pueda mostrar. Guárdalo para abrirlo.",
@@ -84,6 +123,13 @@
   "uiFileViewerUnreadable": "No se pudo mostrar este archivo. Guárdalo para abrirlo.",
   "uiFileViewerZoomIn": "Acercar",
   "uiFileViewerZoomOut": "Alejar",
+  "uiListShowFewer": "Mostrar menos",
+  "uiListShowMore": {
+    "plural": "count",
+    "one": "Mostrar {count} más",
+    "many": "Mostrar {count} más",
+    "other": "Mostrar {count} más"
+  },
   "uiLogReaderClose": "Cerrar el log",
   "uiLogReaderDone": "Hecho",
   "uiLogReaderFrom": "Log de {title}",
@@ -92,6 +138,18 @@
   "uiLogReaderUnreachable": "No se pudo leer este log. Inténtalo de nuevo cuando tu computadora esté al alcance.",
   "uiLogReaderUnreadable": "No se pudo leer este log. Es posible que tu computadora ya no lo conserve.",
   "uiLogReaderUntitled": "Log de la tarjeta",
+  "uiNamesMore": {
+    "plural": "count",
+    "one": "{count} más",
+    "many": "{count} más",
+    "other": "{count} más"
+  },
+  "uiNamesShowAll": {
+    "plural": "count",
+    "one": "Mostrar todo ({count})",
+    "many": "Mostrar todo ({count})",
+    "other": "Mostrar todo ({count})"
+  },
   "uiPercentLeft": "{percent} % restante",
   "uiPictureViewerActualSize": "Tamaño real",
   "uiPictureViewerClose": "Cerrar el visor",
@@ -100,9 +158,9 @@
   "uiPictureViewerCopyPicture": "Copiar imagen",
   "uiPictureViewerDemoFrom": "Demo de {title}",
   "uiPictureViewerFitToWindow": "Ajustar a la ventana",
-  "uiPictureViewerHintFitted": "{size} · ajustada · haz clic o pulsa Z para 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · arrastra o desplázate para moverla",
-  "uiPictureViewerHintOwn": "{size} · se muestra a su propio tamaño",
+  "uiPictureViewerHintFitted": "{size}\u2003ajustada\u2003haz clic o pulsa Z para 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003arrastra o desplázate para moverla",
+  "uiPictureViewerHintOwn": "{size}\u2003se muestra a su propio tamaño",
   "uiPictureViewerMenu": "Acciones de la imagen",
   "uiPictureViewerNext": "Imagen siguiente",
   "uiPictureViewerPartFrom": "{title}, pantalla completa",
@@ -163,9 +221,9 @@
   "uiTaskFactsPlanDotsName": "Progreso: {done} de {total} hechos",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "one": "· {count} omitido",
-    "many": "· {count} omitidos",
-    "other": "· {count} omitidos"
+    "one": "{count} omitido",
+    "many": "{count} omitidos",
+    "other": "{count} omitidos"
   },
   "uiTaskFactsPriority": "Prioridad",
   "uiTaskFactsProgress": "Progreso",
@@ -185,7 +243,7 @@
   "uiTaskFactsReasoning": "Razonamiento",
   "uiTaskFactsResets": "se renueva: {when}",
   "uiTaskFactsReview": "Revisión",
-  "uiTaskFactsShowEarlier": "Mostrar anteriores · {count}",
+  "uiTaskFactsShowEarlier": "Mostrar anteriores\u2003{count}",
   "uiTaskFactsSkipped": "omitido",
   "uiTaskFactsTask": "Tarea",
   "uiTaskPriorityHigh": "Alta",
@@ -199,31 +257,31 @@
   "uiTaskResourceRunAhead": "{ahead} por delante",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "one": "{processors} procesador · {memory} GB declarados",
-    "many": "{processors} procesadores · {memory} GB declarados",
-    "other": "{processors} procesadores · {memory} GB declarados"
+    "one": "{processors} procesador\u2003{memory} GB declarados",
+    "many": "{processors} procesadores\u2003{memory} GB declarados",
+    "other": "{processors} procesadores\u2003{memory} GB declarados"
   },
-  "uiTaskResourceRunDisk": "esperando espacio en disco · {space} GB libres",
+  "uiTaskResourceRunDisk": "esperando espacio en disco\u2003{space} GB libres",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "one": "primero en la fila · {processors} procesador y {memory} GB libres",
-    "many": "primero en la fila · {processors} procesadores y {memory} GB libres",
-    "other": "primero en la fila · {processors} procesadores y {memory} GB libres"
+    "one": "primero en la fila\u2003{processors} procesador y {memory} GB libres",
+    "many": "primero en la fila\u2003{processors} procesadores y {memory} GB libres",
+    "other": "primero en la fila\u2003{processors} procesadores y {memory} GB libres"
   },
   "uiTaskResourceRunHigh": "prioridad alta",
   "uiTaskResourceRunLow": "prioridad baja",
   "uiTaskResourceRunPressure": "presión de memoria",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "one": "Programa terminado en {computer} · queda {processes} proceso",
-    "many": "Programa terminado en {computer} · quedan {processes} procesos",
-    "other": "Programa terminado en {computer} · quedan {processes} procesos"
+    "one": "Programa terminado en {computer}\u2003queda {processes} proceso",
+    "many": "Programa terminado en {computer}\u2003quedan {processes} procesos",
+    "other": "Programa terminado en {computer}\u2003quedan {processes} procesos"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "one": "Programa terminado en esta computadora · queda {processes} proceso",
-    "many": "Programa terminado en esta computadora · quedan {processes} procesos",
-    "other": "Programa terminado en esta computadora · quedan {processes} procesos"
+    "one": "Programa terminado en esta computadora\u2003queda {processes} proceso",
+    "many": "Programa terminado en esta computadora\u2003quedan {processes} procesos",
+    "other": "Programa terminado en esta computadora\u2003quedan {processes} procesos"
   },
   "uiTaskResourceRunReadingsUnavailable": "sin lecturas",
   "uiTaskResourceRunRebuild": "pasa delante: rehace un cambio aprobado",

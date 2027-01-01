@@ -1,7 +1,7 @@
 import type { TemplateDrop } from "../../src/core/axi/appToolCommands";
-import { appCommandLines, splitAppCommands } from "../../src/core/axi/appToolSwitch";
 import { seatCommandsNote } from "../../src/core/axi/seatCommands";
-import { crewmateToolsFor } from "../../src/core/pi/crewmateTaskTools";
+import { appCommandLines, splitAppCommands } from "../../src/core/axi/servedAppCommands";
+import { CREWMATE_TOOLS } from "../../src/core/pi/crewmateTaskTools";
 import { bindTools } from "../../src/core/session/tools";
 import { crewmateToolDelegate } from "./crewmateToolDelegate";
 import { firstmateTools } from "./firstmateTools";
@@ -18,8 +18,8 @@ export const SEAT_TEMPLATES_FILE = "src/core/axi/seatTemplates.generated.txt";
  */
 export async function seatTemplates(): Promise<{ text: string; drops: TemplateDrop[] }> {
   const drops: TemplateDrop[] = [];
-  const crew = splitAppCommands(crewmateToolsFor("commands")).commands;
-  const readers = bindTools(crewmateToolsFor("commands"), {
+  const crew = splitAppCommands(CREWMATE_TOOLS).commands;
+  const readers = bindTools(CREWMATE_TOOLS, {
     ...crewmateToolDelegate(),
     fenced: true,
   });

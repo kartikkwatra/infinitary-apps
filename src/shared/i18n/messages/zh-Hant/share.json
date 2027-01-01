@@ -50,7 +50,7 @@
   "shareNotesShow": "顯示筆記，{notes}",
   "shareNotesTab": {
     "plural": "count",
-    "other": "筆記 · {count}"
+    "other": "筆記\u2003{count}"
   },
   "shareOpenLink": "開啟",
   "sharePausedHeading": "這個頁面已暫停",

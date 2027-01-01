@@ -11,6 +11,7 @@ import {
   offersLasting,
   type SecretAsk,
   secretStillWaiting,
+  secretStoreClosed,
 } from "./approvalCard";
 import type { Authority } from "./authority";
 import { allowingKeys } from "./keptDecisions";
@@ -23,7 +24,7 @@ type Turn = <T>(work: () => Promise<T>) => Promise<T>;
 
 /**
  * A use card's answers (docs/secrets.md, "Saved decisions"): Only this time,
- * Allow for this task and Allow for 10 minutes confirm the person for this
+ * Allow for this task, For this project and Allow for 10 minutes confirm the person for this
  * use; Always allow confirms the use and sets every secret it names to
  * Always allowed together; Not now
  * refuses this use and saves nothing. Each allow takes its turn
@@ -38,6 +39,8 @@ export function answersForUse(context: {
   request: string;
   pending: { digest: string; expires: number };
   refs: readonly string[];
+  /** The computer whose store keeps the secrets. */
+  home: string;
   ask: SecretAsk & { operation: string; operations?: readonly string[] };
   now: () => number;
   /** Says a line in the status line; null clears it. */
@@ -52,6 +55,8 @@ export function answersForUse(context: {
     where: CardAllowsWhere;
     short: boolean;
     forTask: boolean;
+    /** The task's project may be given its yes now (`ProtectedSecrets.offersProject`). */
+    forProject: boolean;
     always: boolean;
     /** The use hands its secret to a connection (`BrokerFacts.give`). */
     give: boolean;
@@ -87,7 +92,7 @@ export function answersForUse(context: {
       return false;
     }
     if ((await owner.protected.status()) !== "available") {
-      const message = words.locked;
+      const message = secretStoreClosed(owner.protected, context.home);
       say(message);
       await reoffer(message);
       return false;
@@ -105,7 +110,7 @@ export function answersForUse(context: {
       await reoffer(message);
     }
   };
-  const confirm = async (kind: "once" | "short" | "task" | "give", turn: Turn) => {
+  const confirm = async (kind: "once" | "short" | "task" | "project" | "give", turn: Turn) => {
     const approved = await turn(async () => {
       if (!(await waiting())) return undefined;
       const secrets = owner.protected;
@@ -114,12 +119,19 @@ export function answersForUse(context: {
           ? await secrets.confirmShortRead(request, digest, expires(), asking(words.confirmRead))
           : kind === "task"
             ? await secrets.confirmTaskUse(request, digest, expires(), asking(words.confirmTask))
-            : await secrets.confirmUse(
-                request,
-                digest,
-                expires(),
-                asking(kind === "give" ? SECRET_GIVE_WORDS.confirm : words.confirmOnce),
-              );
+            : kind === "project"
+              ? await secrets.confirmProjectUse(
+                  request,
+                  digest,
+                  expires(),
+                  asking(words.confirmProject(secrets.offersProject(request)?.name ?? "")),
+                )
+              : await secrets.confirmUse(
+                  request,
+                  digest,
+                  expires(),
+                  asking(kind === "give" ? SECRET_GIVE_WORDS.confirm : words.confirmOnce),
+                );
       if (!proof) {
         await stillWaiting();
         return undefined;
@@ -177,7 +189,7 @@ export function answersForUse(context: {
   const deny = async () => {
     await owner.requests.deny(request);
   };
-  const { where, short, forTask, always: offersAlways } = context.offers;
+  const { where, short, forTask, forProject, always: offersAlways } = context.offers;
   // Only an allow this computer confirms shows a prompt here.
   const prompts = where === "here";
   /**
@@ -224,7 +236,8 @@ export function answersForUse(context: {
     ];
   const lasting = offersLasting(where);
   // The footer draws the default last, so this reads Not now, the lasting
-  // allow, Allow for this task, then Only this time (INF-7339's plan).
+  // allow, For this project, Allow for this task, then Only this time
+  // (INF-7339's plan).
   return [
     ...(where === "nowhere"
       ? []
@@ -237,6 +250,10 @@ export function answersForUse(context: {
         : offersAlways
           ? allow(SECRETS_WORDS.always, always, "allow-always")
           : []),
+    // A yes past one task is given on a computer, never on a phone.
+    ...(lasting && forProject
+      ? allow(SECRETS_WORDS.project, (turn) => confirm("project", turn), "allow-project")
+      : []),
     // Phones can sign a task yes even when no computer can sign a lasting decision.
     ...(where !== "nowhere" && forTask
       ? allow(SECRETS_WORDS.task, (turn) => confirm("task", turn), "allow-task")

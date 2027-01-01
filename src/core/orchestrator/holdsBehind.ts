@@ -10,13 +10,16 @@ const keyed = (task: TaskRecord) => ({ id: task.id, key: task.key || task.id, ti
  * behind another task"): a task stopped on the captain's word that waits on
  * other tasks. When the last of them closes, the stop ends
  * (`TaskStarts.endCaptainHold`) and the first mate hears it once, to ask the
- * captain about the task. It reads only typed facts - the stop line, the
+ * captain about the task. A saved plan's stop stays, since only the captain
+ * brings the plan back. It reads only typed facts - the stop line, the
  * task's waits and their closes - and starts nothing.
  */
 export class HoldsBehind {
   constructor(
     private readonly options: {
       tasks: Pick<TaskService, "get" | "graph" | "starts" | "listOpen" | "listActive">;
+      /** The tasks holding a plan the captain saved, which nothing reminds them of (`PutOffs.savedTasks`). */
+      savedPlans: () => ReadonlySet<string>;
       notify: (wake: TypedWake) => void;
     },
   ) {}
@@ -45,7 +48,8 @@ export class HoldsBehind {
           ...tasks.listOpen().filter((record) => record.startPolicy === "on-request"),
           ...tasks.listActive().filter((record) => record.backlogSince != null),
         ];
-    const seen = new Set<string>();
+    if (waiting.length === 0) return;
+    const seen = new Set<string>(this.options.savedPlans());
     for (const record of waiting) {
       if (seen.has(record.id)) continue;
       seen.add(record.id);

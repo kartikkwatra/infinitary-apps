@@ -1,5 +1,6 @@
 import { type AssistantMessage, isContextOverflow } from "@earendil-works/pi-ai";
 import { classifyBedrockCode, spentRefusalOf } from "@shared/authFailure";
+import type { ReplyRefused } from "@shared/customReplyRules";
 import {
   type FmEvent,
   type FmUsage,
@@ -12,7 +13,8 @@ import { isMessageTooBig } from "@shared/plainProblem";
 import { BEDROCK_PROVIDER_ID } from "@shared/providers";
 import type { SessionEvent } from "../session/session";
 import { bedrockCode } from "./bedrock";
-import { customRefusalReason } from "./customApiStream";
+import { customRefusalReason, customReplyRefusal } from "./customApiStream";
+import { openRouterFacts } from "./openRouterRefusal";
 import { reportedCountsOf } from "./usagePresence";
 
 const [COMPACTION_TOOL, RETRY_TOOL] = PROGRESS_TOOL_NAMES;
@@ -92,7 +94,8 @@ export function fmEventsFromPiEvent(event: unknown, taskId: string, provider?: s
           ...(provider === BEDROCK_PROVIDER_ID
             ? classifyBedrockCode(bedrockCode(typed.message as AssistantMessage))
             : { error }),
-          ...serverReasonOf(typed.message),
+          ...customFactsOf(typed.message),
+          ...openRouterFacts(typed.message as AssistantMessage),
           ...(spent ? { cutOff: spent } : {}),
           // Pi's overflow reading misses a request too big for the Codex
           // client's connection (`isMessageTooBig`), which is the same limit.
@@ -224,10 +227,12 @@ function closingText(message: unknown): string | undefined {
   return text || undefined;
 }
 
-function serverReasonOf(message: unknown): { serverReason?: string } {
+/** What a custom connection's failed turn carries beside its words. */
+function customFactsOf(message: unknown): { serverReason?: string; replyRefused?: ReplyRefused } {
   if (!message || typeof message !== "object") return {};
-  const reason = customRefusalReason(message as AssistantMessage);
-  return reason ? { serverReason: reason } : {};
+  const serverReason = customRefusalReason(message as AssistantMessage);
+  const replyRefused = customReplyRefusal(message as AssistantMessage);
+  return { ...(serverReason ? { serverReason } : {}), ...(replyRefused ? { replyRefused } : {}) };
 }
 
 function errorFromMessage(message: unknown): string | undefined {
@@ -416,6 +421,8 @@ export type ObservedRequest = {
   timedOut?: true;
   /** Set when it failed as too large for the model's context window. */
   overflowed?: true;
+  /** Set when a refusal, not its size or an outage, is why it failed, read as a summary's (`readRefusal`). */
+  refused?: true;
   /** When it ended (epoch ms), once it did. */
   endedAt?: number;
   /** Its final message, once it ended; what its provider reported is `reportedCountsOf` it. */

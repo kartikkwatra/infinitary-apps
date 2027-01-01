@@ -13,9 +13,10 @@ import type {
   FirstmateAfterMergeStep,
   RaisedRequiredAction,
 } from "@shared/afterMerge";
+import { formatDurationShort } from "@shared/durationWords";
 import { INTEGRATION_APPROVAL_WORDS } from "@shared/integrations";
-import { formatDurationShort } from "@shared/quotaSignals";
-import { appTool, seatTool, seatWords } from "../axi/appToolWords";
+import { appTool, inSeatCommands, seatTool } from "../axi/appToolWords";
+import type { FixStopped, FixWaitStage, FixWaitState } from "../batches/fixWait";
 import { behindNotePlain, type LineBehind } from "../batches/lineBehind";
 import { INTEGRATIONS_COMMAND } from "../integrations/commandWords";
 import type { SecretAskEnded } from "../secrets/asks";
@@ -26,6 +27,7 @@ import type { SecretAnswerFacts } from "../secrets/requesters";
 import type { EndedUseReceipt } from "../secrets/requests";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
 import type { SettleRefusal } from "../tasks/taskGraph";
+import { bringAnsweredWords } from "./bringWakes";
 import {
   approvalOwner,
   type MergeIssuer,
@@ -429,6 +431,37 @@ export type DeliveryFacts =
     }
   | {
       /**
+       * A held batch's approved fix stopped on its way in (docs/forge.md, "An
+       * approved fix that stops moving"): a pass failed, or nothing moved for five
+       * minutes. The first mate and the batch's repair each hear it once for each
+       * wait and cause, and an undelivered one is taken back when the wait ends.
+       */
+      kind: "batch-fix-stopped";
+      lane: "crewmate" | "firstmate";
+      project: { id: string; name: string };
+      /** Which wait stopped (`FixStopped.wait`): what takes an undelivered notice back. */
+      wait: string;
+      /** The fix's task, by key, and its approved version. */
+      fix: { task: string; head: string; own?: true };
+      /** The batch's version that held, its pull request and that one's page. */
+      held: string;
+      change?: string;
+      url?: string;
+      stage: FixWaitStage;
+      waitedMs: number;
+      passes: number;
+      /** Git's or the host's own words for why the last pass failed. */
+      reason?: string;
+      /** What the look found while nothing moved; absent when a pass failed. */
+      quiet?: {
+        ms: number;
+        state: FixWaitState;
+        doing?: Extract<FixStopped, { cause: "quiet" }>["doing"];
+        asked?: true;
+      };
+    }
+  | {
+      /**
        * A held batch's declared fix or member could not be carried by a combine
        * or early run (INF-5323): nothing was pushed, the batch stays held, and
        * the change's crewmate and the batch's repair hear it once.
@@ -716,6 +749,89 @@ function renderBatchTrialNotStarted(
     return `${whose} at ${facts.head} has no early run yet in its held batch${batch}: ${facts.reason}. The app tries again each time it looks at the batch, so confirm nothing again for this version. If the batch still has no run with the fix when you next read it, report that reason. An approval of ${facts.head} combines the fix with the held changes, as without an early run.`;
   // i18n-exempt: served to a crewmate, never shown to a person (docs/i18n.md, "What stays English")
   return `${whose} at ${facts.head} started no early run in its held batch${batch}: ${facts.reason}. Nothing was pushed, and the batch stays held at ${facts.held}, so no checks run with the fix before approval. An approval of ${facts.head} combines the fix with the held changes, as without an early run.`;
+}
+
+// i18n-exempt: served to the crew inside a wake, never shown to a person (docs/i18n.md, "What stays English")
+const FIX_STAGE: Record<FixWaitStage, { reached: string; failed: string }> = {
+  waiting: { reached: "no pass has started since", failed: "before it read the batch" },
+  reading: {
+    reached: "a pass read the batch and got no further",
+    failed: "while it read the batch",
+  },
+  combining: {
+    reached: "a pass began to combine the held changes with it",
+    failed: "while it combined the held changes with the fix",
+  },
+  pushing: {
+    reached: "a pass began to push the combined version",
+    failed: "while it pushed the combined version",
+  },
+};
+
+/** What runs now, as the look at a stopped fix saw it. */
+function fixDoing(doing: NonNullable<Extract<FixStopped, { cause: "quiet" }>["doing"]>): string {
+  // i18n-exempt: served to the crew inside a wake, never shown to a person
+  const what =
+    doing.reads === "git"
+      ? "a read of the project's git"
+      : doing.reads === "host"
+        ? "a read of the project's host"
+        : doing.kind === "pass"
+          ? "a pass"
+          : "other work on the batch's record";
+  // i18n-exempt: served to the crew inside a wake, never shown to a person
+  return `${what} has run for ${formatDurationShort(doing.ms)} and has not ended`;
+}
+
+function fixFound(quiet: Extract<WakeFacts, { kind: "batch-fix-stopped" }>["quiet"]): string {
+  if (!quiet)
+    // i18n-exempt: served to the crew inside a wake, never shown to a person
+    return "The app looks at the batch again each minute, which ends a failure that passes; one that stays needs its cause repaired, not another try.";
+  const doing = quiet.doing ? fixDoing(quiet.doing) : "";
+  if (quiet.state === "running")
+    // i18n-exempt: served to the crew inside a wake, never shown to a person
+    return `Now ${doing}. The app starts no second pass beside it, so the batch waits until it ends or the app restarts.`;
+  if (quiet.state === "unknown")
+    // i18n-exempt: served to the crew inside a wake, never shown to a person
+    return `The app sent a push or merge whose answer it does not know, or could not read the batch's branch${doing ? `, and ${doing}` : ""}. Treat what the branch holds as unknown until it is read where the project lives.`;
+  if (quiet.state === "elsewhere")
+    // i18n-exempt: served to the crew inside a wake, never shown to a person
+    return "Nothing runs, and the batch's branch holds a version the app's record does not name, so the app asked for nothing more.";
+  // i18n-exempt: served to the crew inside a wake, never shown to a person
+  return `Nothing runs, and the batch's branch holds a version the app recorded${quiet.asked ? ", so the app asked for one ordinary pass" : ""}.`;
+}
+
+/**
+ * An approved fix that stopped on its way into its held batch: what failed or how long nothing
+ * moved, what the app found, and what must not be done meanwhile.
+ */
+function renderBatchFixStopped(facts: Extract<WakeFacts, { kind: "batch-fix-stopped" }>): string {
+  const { quiet, fix, reason } = facts;
+  const batch = facts.change ? ` ${facts.change}${facts.url ? ` (${facts.url})` : ""}` : "";
+  // i18n-exempt: served to the crew inside a wake, never shown to a person
+  const passes = facts.passes
+    ? `${facts.passes} ${facts.passes === 1 ? "pass" : "passes"} ended without taking it`
+    : "no pass has ended since";
+  // i18n-exempt: served to the crew inside a wake, never shown to a person
+  const why = quiet
+    ? `has not moved for ${formatDurationShort(quiet.ms)}: ${FIX_STAGE[facts.stage].reached}, and ${passes}${reason ? `, the last failing with "${reason}"` : ""}`
+    : `did not join it: a pass failed ${FIX_STAGE[facts.stage].failed}, with "${reason}"`;
+  // i18n-exempt: served to the crew inside a wake, never shown to a person
+  const stands = `The fix's approval, its place in line and the batch's hold at ${facts.held} stand.`;
+  // i18n-exempt: served to the crew inside a wake, never shown to a person
+  const not =
+    "Do not press Try again, push or merge the batch's branch by hand, or ask for the fix's approval again: none of these ends what stopped it.";
+  // i18n-exempt: served to the first mate, never shown to a person
+  const again = quiet
+    ? "You hear this once for this wait, and a failed pass once if you have not already."
+    : "You hear a failed pass once for this wait, however many follow, and once more only if five minutes then go by with no pass ending.";
+  if (facts.lane === "firstmate")
+    // i18n-exempt: served to the first mate, never shown to a person
+    return `[fm-op] an approved fix stopped on its way into a held batch in project "${facts.project.name}" (repo_id ${facts.project.id}): ${fix.task}'s fix at ${fix.head}, for the held batch${batch}, ${why}. ${fixFound(quiet)} ${stands} ${not} The batch's repair, or the fix's own task where none is recorded, heard this too: have the cause found and repaired, by it or by a task of its own, and tell the captain only when the way out needs them. ${again}`;
+  // i18n-exempt: served to a crewmate, never shown to a person
+  const whose = fix.own ? "Your approved fix" : `${fix.task}'s approved fix`;
+  // i18n-exempt: served to a crewmate, never shown to a person
+  return `${whose} at ${fix.head}, for the held batch${batch}, ${why}. ${fixFound(quiet)} ${stands} ${not} The first mate heard this too. Confirm nothing again for this version: a new one only starts the wait over. If the cause lies in the fix or its branch, repair it there; otherwise report what you can read of the cause.`;
 }
 
 /**
@@ -1369,6 +1485,8 @@ export type WriteAnswered = {
   confirming?: string;
   /** A share's (docs/listing-share.md): the command that goes on with one that stopped partway. */
   finish?: string;
+  /** A click that only brings GitHub's changes into the captain's own copy: the command that starts it again. */
+  again?: string;
   /** The host's answer as github_write renders it, within the gateway's caps. */
   answer?: string;
   /**
@@ -1378,6 +1496,8 @@ export type WriteAnswered = {
   allowed?: string;
   /** An unsafe data reader's web page (`WebReadAsk`), opened with web_read rather than sent. */
   web?: true;
+  /** `refused`: the app took the ask off the captain's card before anyone chose, since its connection was removed or replaced. */
+  withdrawn?: true;
   /**
    * The same click's outcomes on the other asks its card listed, and on
    * the waiting asks its allowance ran (INF-2993 piece 2): one click
@@ -1430,7 +1550,7 @@ export function afterMergeWords(
             (step) =>
               `${step.key ? `${step.key} ` : ""}"${step.title}": ${step.goal}${step.why ? ` (why: ${step.why})` : ""}`,
           )
-          .join("; ")}. For each: ${seatWords(FIRSTMATE_TASK_CLOSE_WORDS)}`
+          .join("; ")}. For each: ${inSeatCommands(FIRSTMATE_TASK_CLOSE_WORDS)}`
       : "",
     // i18n-exempt: served to the first mate's model, stays English
     raised.length
@@ -1482,6 +1602,7 @@ const SHARE_ASK_AGAIN = "To ask again, draft the share again and show its new ca
 
 function writeAnsweredWords(facts: Omit<WriteAnswered, "kind" | "also">): string {
   if (facts.web) return webAnsweredWords(facts);
+  if (facts.again) return bringAnsweredWords(facts, facts.again, because(facts.why));
   const allowed = facts.allowed
     ? ` The captain chose ${INTEGRATION_APPROVAL_WORDS.task}: your later calls of ${facts.call} on ${facts.place} for ${facts.allowed} run at once without a card for this task and any task that takes over its work.`
     : "";
@@ -1502,7 +1623,10 @@ function writeAnsweredWords(facts: Omit<WriteAnswered, "kind" | "also">): string
           ? `[fm-op] ${WRITE_ANSWERED_LEAD} ${facts.ask} (${facts.call}) to ${facts.place}, once, and what came of it is unknown${because(facts.why)} It is never sent again; read ${facts.place} to see what happened before you do anything that depends on it.`
           : facts.confirming
             ? `[fm-op] the captain's click on ask ${facts.ask}${facts.call ? ` (${facts.call})` : ""} sent nothing yet${because(facts.why)} Do not call it again.`
-            : `[fm-op] the captain's click on ask ${facts.ask}${facts.call ? ` (${facts.call})` : ""} sent nothing${because(facts.why)}${facts.build ? pickWords(facts) : ""} ${facts.build ? (facts.choice ? BUILD_ROW_PICKED : buildRowAskAgain()) : facts.to === "firstmate" ? "To ask again, call the integration again with a reason." : facts.finish ? SHARE_ASK_AGAIN : `To ask again, make a new write with ${appTool("github_write")} or call the integration again.`}`
+            : facts.withdrawn
+              ? // i18n-exempt: a wake served to the asker's model
+                `[fm-op] the app took ask ${facts.ask}${facts.call ? ` (${facts.call})` : ""} off the captain's card before anyone chose, and sent nothing${because(facts.why)} ${facts.to === "firstmate" ? "To ask again, call the integration again with a reason." : "To ask again, call the integration again."}`
+              : `[fm-op] the captain's click on ask ${facts.ask}${facts.call ? ` (${facts.call})` : ""} sent nothing${because(facts.why)}${facts.build ? pickWords(facts) : ""} ${facts.build ? (facts.choice ? BUILD_ROW_PICKED : buildRowAskAgain()) : facts.to === "firstmate" ? "To ask again, call the integration again with a reason." : facts.finish ? SHARE_ASK_AGAIN : `To ask again, make a new write with ${appTool("github_write")} or call the integration again.`}`
   }${allowed}`;
 }
 
@@ -1561,6 +1685,7 @@ export const DELIVERY_WORDS: KindWords<DeliveryFacts> = {
   "batch-trial-failed": (facts) => renderBatchTrialFailed(facts),
   "batch-trial-not-started": (facts) => renderBatchTrialNotStarted(facts),
   "batch-repair-refused": (facts) => renderBatchRepairRefused(facts),
+  "batch-fix-stopped": (facts) => renderBatchFixStopped(facts),
   "approval-left-line": (facts) => renderApprovalLeftLine(facts),
   "batch-clash-merged": (facts) => renderBatchClashMerged(facts),
   "merge-card-behind": (facts) => renderMergeCardBehind(facts),

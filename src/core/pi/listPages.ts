@@ -56,7 +56,7 @@ function cutAfter(
  * 9.8 KB of it, so rows in the cut middle would be missed (INF-9156), and each
  * found row's snippet takes a page of 30 past that.
  */
-const SEARCH_PAGE_BYTES = 8_000;
+export const SEARCH_PAGE_BYTES = 8_000;
 
 /**
  * A text search's page: as many whole rows as fit, and a More line naming the

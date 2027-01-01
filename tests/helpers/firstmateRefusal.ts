@@ -1,3 +1,4 @@
+import type { ReplyRefused } from "@shared/customReplyRules";
 import { vi } from "vitest";
 import { FIRSTMATE_FAILURE_CARD_ID } from "../../src/core/orchestrator/hostCards";
 import {
@@ -71,6 +72,28 @@ export function refusedInstall(options: { available?: Model[]; db?: HarnessDatab
     last().resolveNextPrompt();
     await tick();
   };
+  /** The provider refusing to summarize the conversation, as the session ends its turn (`PiRollingSession`). */
+  const refuseSummary = async (error: string) => {
+    last().emit({
+      type: "turn_failed",
+      taskId: "firstmate",
+      error,
+      contextOverflow: true,
+      summaryRefused: true,
+    });
+    last().emit({ type: "turn_end", taskId: "firstmate" });
+    last().emit({ type: "turn_closed" });
+    last().resolveNextPrompt();
+    await tick();
+  };
+  /** The app's own refusal of a custom connection's reply, in the reader's words (`CustomReplyRefusedError`). */
+  const refuseReply = async (error: string, replyRefused: ReplyRefused) => {
+    last().emit({ type: "turn_failed", taskId: "firstmate", error, replyRefused });
+    last().emit({ type: "turn_end", taskId: "firstmate" });
+    last().emit({ type: "turn_closed" });
+    last().resolveNextPrompt();
+    await tick();
+  };
   /** Time passes the longest retry wait, and the host's tick pokes the lane. */
   const later = async () => {
     vi.setSystemTime(Date.now() + 20 * 60_000);
@@ -92,6 +115,8 @@ export function refusedInstall(options: { available?: Model[]; db?: HarnessDatab
     fail,
     refuse,
     refuseConversation,
+    refuseSummary,
+    refuseReply,
     later,
     refuseUntilStuck,
     /** Every prompt sent to a model, over every session. */

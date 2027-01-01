@@ -33,8 +33,9 @@ struct PhoneRecordRulesTests {
     /// card that names it.
     private struct Files: Decodable { let files: [Item]; let pictures: [Item]; let recordings: [Item]; let sounds: [Item]; let count: Int }
     private struct Item: Decodable, Equatable { var id: String? = nil; var src: String? = nil; let card: String }
-    private struct Attention: Decodable { let title: String; let guidance: String; let urgent: Bool; let danger: Bool }
-    private struct Drop: Decodable { let refusal: String?; let question: String? }
+    private struct Attention: Decodable { let title: String; let guidance: String; let urgent: Bool; let danger: Bool; let rows: [String] }
+    private struct Drop: Decodable { let refusal: String?; let question: [Line]? }
+    private struct Line: Decodable, Equatable { let text: String; let rows: [String] }
 
     private func fixture() throws -> Fixture {
         let url = try #require(Bundle.module.url(forResource: "PhoneTaskRecord.generated", withExtension: "json", subdirectory: "Fixtures"))
@@ -78,6 +79,7 @@ struct PhoneRecordRulesTests {
             let attention = PhoneRecord.attention(task, now: recorded.now)
             #expect(attention?.title == reading.attention?.title, "\(name): what needs attention")
             #expect(attention?.guidance == reading.attention?.guidance, "\(name): its guidance")
+            #expect(attention?.rows == reading.attention?.rows, "\(name): everything it waits on, where the sentence leaves some out")
             #expect(attention?.urgent == reading.attention?.urgent && attention?.danger == reading.attention?.danger,
                     "\(name): where it sits and its tone")
             #expect(PhoneRecord.closedLine(task)?.words(now: recorded.now) == reading.closed, "\(name): how it closed")
@@ -86,7 +88,7 @@ struct PhoneRecordRulesTests {
             if let end = bar?.end, end != .dismissQuestion {
                 let refusal = PhoneRecord.dropRefusal(task, end: end)
                 #expect(refusal == reading.drop?.refusal, "\(name): why it cannot be dropped")
-                #expect((refusal == nil ? PhoneRecord.dropQuestion(task, end: end) : nil) == reading.drop?.question,
+                #expect((refusal == nil ? PhoneRecord.dropQuestion(task, end: end).map { Line(text: $0.text, rows: $0.rows) } : nil) == reading.drop?.question,
                         "\(name): Drop task's question")
             } else {
                 #expect(reading.drop == nil, "\(name): no Drop task")
@@ -235,6 +237,33 @@ struct PhoneRecordRulesTests {
         let sent = try JSONSerialization.data(withJSONObject: row.merging(["startNotice": ["reason": missing("this computer")]]) { $1 })
         let task = try PhoneWords.decoder(home: "MacBook Pro").decode(PhoneTask.self, from: sent)
         #expect(PhoneRecord.startNotice(task) == "Could not start. \(missing("MacBook Pro"))")
+    }
+
+    /// INF-17786: where a task runs reads in the phone's language from the facts the computer sends beside its words,
+    /// and the computer's own this computer names that computer, never the phone that reads it. The words beside the
+    /// facts are German to see which of the two it read; an older computer's words with no facts stay as sent.
+    @Test func whereATaskRunsReadsFromItsFactsAndNamesTheComputer() throws {
+        let url = try #require(Bundle.module.url(forResource: "PhoneTaskRecord.generated", withExtension: "json", subdirectory: "Fixtures"))
+        let recorded = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let cases = try #require(recorded["cases"] as? [[String: Any]])
+        let row = try #require(cases.first { $0["name"] as? String == "could not start" }?["row"] as? [String: Any])
+        let runsOn = { (runsOn: [String: Any], home: String?) throws -> PhoneTask.RunsOn? in
+            let sent = try JSONSerialization.data(withJSONObject: row.merging(["runsOn": runsOn]) { $1 })
+            return try PhoneWords.decoder(home: home).decode(PhoneTask.self, from: sent).runsOn
+        }
+        let automatic = try runsOn([
+            "label": "Automatisch", "labelSaid": ["m": "recordRunsOnAutomatic"], "source": "project",
+            "reason": "Dein erster Offizier wählt einen Computer, wenn diese Aufgabe startet. Sie bleibt dort.",
+            "reasonSaid": ["m": "recordRunsOnAutomaticReason"],
+        ], "MacBook Pro")
+        #expect(automatic?.label == "Automatic")
+        #expect(automatic?.reason == "Your first mate chooses a computer when this task starts. It stays there.")
+        let here = ["label": "This computer", "labelSaid": ["m": "recordRunsOnThisComputer"], "source": "task"] as [String: Any]
+        #expect(try runsOn(here, "MacBook Pro")?.label == "MacBook Pro")
+        #expect(try runsOn(here, nil)?.label == "This computer")
+        let older = try runsOn(["label": "Automatisch", "source": "project", "reason": "Wartet."], "MacBook Pro")
+        #expect(older?.label == "Automatisch")
+        #expect(older?.reason == "Wartet.")
     }
 
     /// INF-14793: a failed or interrupted task's newest problem is the computer's own words, so where it says this

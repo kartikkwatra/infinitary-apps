@@ -98,6 +98,11 @@ export class StartsBehind {
     return this.behind.get(taskId);
   }
 
+  /** Starts running behind an answer now: the quit waits for them. */
+  running(): Iterable<Promise<void>> {
+    return this.behind.values();
+  }
+
   private runBehind(taskId: string, start: () => Promise<void>): Promise<void> {
     const running = start();
     this.behind.set(taskId, running);

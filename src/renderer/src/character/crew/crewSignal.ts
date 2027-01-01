@@ -1,9 +1,10 @@
 import { type CenterNode, centerCues, crewedWaits } from "@shared/dependencyVisual";
 import type { FmEvent } from "@shared/events";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import type { Slot } from "@shared/modelSlots";
 import { nowGroupOf } from "@shared/nowPanel";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
 import type { TaskBoard, TaskView } from "@shared/tasks";
+import { waitsForTime } from "@shared/workPostureWords";
 import { requestFirstmateFlicker, tokenIntensity, usageTotal } from "../flicker";
 import { prefersReducedMotion } from "../reducedMotion";
 import { stageNow } from "../stageClock";
@@ -18,7 +19,7 @@ import type { CrewOrbit, CrewStatus, CrewWait, LeaveMode } from "./orbit";
 //
 // Everything the ring needs reaches the renderer on the task stream: a
 // crewmate is a `work` task while it is `active`, working while its host-derived posture
-// is active and idle otherwise (the split `crewCounts()` makes in
+// is active and not waiting for a time, and idle otherwise (the split `crewCounts()` makes in
 // the core); its close says whether it folds home (done) or drifts away
 // (dropped). Reports and what reaches it are packets on its line, a failed turn a
 // stutter, a completed request a flicker, and the slot it is served on
@@ -238,7 +239,7 @@ export function applyCrewEvent(model: CrewOrbit, event: FmEvent, now: number): v
       if (event.status === "active") {
         seenActive(model).set(event.taskId, event.seq);
         const status = event.workPosture
-          ? event.workPosture.state === "active"
+          ? event.workPosture.state === "active" && !waitsForTime(event.workPosture)
             ? "working"
             : "idle"
           : crewStatusOf(event.activity);
@@ -298,7 +299,7 @@ export function seedCrew(model: CrewOrbit, tasks: readonly TaskView[], now: numb
       model,
       task.id,
       task.workPosture
-        ? task.workPosture.state === "active"
+        ? task.workPosture.state === "active" && !waitsForTime(task.workPosture)
           ? "working"
           : "idle"
         : crewStatusOf(task.activity),

@@ -165,7 +165,9 @@ test("Administrator policy: Diagnostics and the person's reporting connection, l
       await pressKey(confirm, "Enter");
       await expect(connection).toContainText(m.settingsUsageConnectionLockedNone());
       await expect(connection.locator("button")).toHaveCount(0);
-      expect(await page.evaluate(() => window.infinitary.settings.getUsageConnection())).toBeNull();
+      await expect
+        .poll(() => page.evaluate(() => window.infinitary.settings.getUsageConnection()))
+        .toBeNull();
     });
 
     await test.step("a policy file that is not JSON locks both and is named", async () => {

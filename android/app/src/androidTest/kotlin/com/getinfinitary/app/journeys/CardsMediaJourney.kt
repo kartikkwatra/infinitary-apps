@@ -654,7 +654,7 @@ class CardsMediaJourney : Journey() {
 
         val ANY_WORDS: Pattern = Pattern.compile("(?s).+")
         val LISTEN: Pattern = Pattern.compile("Listen.*")
-        val DEMO: Pattern = Pattern.compile("Play the demo, .*|Play · .*")
+        val DEMO: Pattern = Pattern.compile("Play the demo, .*|Play\u2003.*")
         val LOG_FIRST_BLOCK: Pattern = Pattern.compile("00001\\s+Measured the sample ferry arrival.*", Pattern.DOTALL)
     }
 }

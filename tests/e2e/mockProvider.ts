@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -9,8 +10,6 @@ import { zstdDecompressSync } from "node:zlib";
 import type { ServedSegment } from "@shared/servedFrame";
 import { TASK_TITLE_MAX } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
-import { SEAT_COMMAND_TOOL_NAME } from "../../src/core/axi/seatCommands";
-import { seatCommandWords } from "../../src/core/axi/seatRegistry";
 import { CORRECTION_QUESTION } from "../../src/core/decisions/correctionQuestion";
 import { ATTRIBUTING_TOOLS } from "../../src/core/orchestrator/askAttribution";
 import {
@@ -46,6 +45,7 @@ import {
   crewScriptAnswer,
   MOCK_CLAUDE_HELD_PROGRESS,
 } from "./crewScripts";
+import { asDeclared, withFollowsLines } from "./mockCardFields";
 import { MOCK_MODEL_ID } from "./mockModels";
 import {
   contextRepos,
@@ -53,10 +53,11 @@ import {
   holdsSegment,
   latestServedTurn,
   providerMessages,
-  requestToolNames,
   type ServedTurn,
   scriptedResponseInput,
 } from "./providerRequest";
+import { asScripted, newestAnsweredCall, scriptedCallId, slowCommandStep } from "./scriptedView";
+import { asServed, commandCall, servedToolName, withDeclaredKind } from "./servedCalls";
 import { starterFor } from "./starters";
 
 /** The token use the stand-in provider reports for every request it answers. */
@@ -82,41 +83,6 @@ export const SCRIPT_CARD_TITLES = {
   runaway: "Runaway probe",
   figure: "Figure probe",
 } as const;
-
-/**
- * The risk every mock crewmate declares on its completion decision
- * (FI3-1128; docs/card-authoring.md "The risk chart"): the real emit_card
- * refuses a merge card without one, so a scripted crewmate call that
- * merges and names none is given this one on the wire, as a crewmate is
- * told to give its own. A saved-story card takes its risk from that story instead.
- */
-export const MOCK_RISK = {
-  blast: { level: "medium", why: "The meter and its settings row" },
-  behavior: { level: "low", why: "Corrects how the meter reads" },
-  undo: { level: "low", why: "A revert restores the old meter" },
-  evidence: { level: "medium", why: "The meter test" },
-  sensitivity: { level: "low", why: "No sign-in, data or release code" },
-  novelty: { level: "low", why: "Edits the existing reading" },
-  deps: { level: "low", why: "Nothing added" },
-} as const;
-
-function withDeclaredRisk(call: ScriptedCall): ScriptedCall {
-  if (call.name !== "emit_card") return call;
-  // Named, not narrowed: the live tool set is a union too wide for the
-  // compiler to narrow by name alone.
-  const args = call.args as ScriptedArgs<"emit_card">;
-  const merges = args.actions?.some((action) => action.effect?.kind === "merge");
-  return merges && (!("presentation" in args) || args.presentation === undefined)
-    ? ({
-        ...call,
-        args: {
-          ...args,
-          risk: ("risk" in args ? args.risk : undefined) ?? MOCK_RISK,
-          required_actions: args.required_actions ?? [],
-        },
-      } as ScriptedCall)
-    : call;
-}
 
 /**
  * Delivery rigor, phase 1 (the standard tier): a spawn whose title carries
@@ -344,44 +310,8 @@ function finishResponsesStream(
   res.end();
 }
 
-/** Claude's client serves its own shell to a coding session as `Bash`, where Pi serves `bash`. */
-const CLAUDE_SHELL = "Bash";
-
-/**
- * The name a scripted call goes out under: the way the request serves the
- * tool. Claude's client serves an in-process tool under a prefix: the app's
- * tool server is named `infinitary`, so `emit_card` reaches the model as
- * `mcp__infinitary__emit_card` (docs/claude-client.md). The scripts name
- * tools as the app does; the Anthropic dialect adds the prefix where the
- * request declared it, so one marker drives a Pi turn and a Claude turn.
- */
-function servedToolName(body: string, name: string): string {
-  const prefixed = `${CLAUDE_SEAT_TOOL_PREFIX}${name}`;
-  if (body.includes(`"name":"${prefixed}"`)) return prefixed;
-  if (name === "bash" && body.includes(`"name":"${CLAUDE_SHELL}"`)) return CLAUDE_SHELL;
-  return name;
-}
-
-/**
- * A scripted first mate call as the request serves it: while the request
- * offers the command tool (docs/axi-commands.md, "The first mate's
- * commands"), the app tool the script names goes out as that tool's command.
- */
-function asServedToSeat(
-  body: string,
-  call: ScriptedCall,
-): Pick<ScriptedCall, "args"> & { name: string } {
-  const served = requestToolNames(body);
-  const offers = (name: string) =>
-    served.includes(name) || served.includes(`${CLAUDE_SEAT_TOOL_PREFIX}${name}`);
-  const words = seatCommandWords(call.name);
-  if (!words || offers(call.name) || !offers(SEAT_COMMAND_TOOL_NAME)) return call;
-  const input = JSON.stringify(call.args).replaceAll("'", "'\\''");
-  return { name: SEAT_COMMAND_TOOL_NAME, args: { command: `${words} --input '${input}'` } };
-}
-
-/** Work whose title carries this is sorted as a chore by the mock classifier. */
-export const CLASSIFY_CHORE_MARKER = "tidy the rivet gauge";
+/** Work whose title carries this is spawned read-only, and the mock classifier sorts it as a retrieval. */
+export const LOOKUP_ASK_MARKER = "look up the rivet gauge";
 export const MOCK_ANSWER_TITLE = "Mock answer";
 export const MOCK_ANSWER_TEXT = "Codex has 62% of the weekly window left and is on pace.";
 export const MOCK_FM_CHAT_TEXT = "All quiet on deck.";
@@ -581,6 +511,8 @@ export type MockProviderServer = {
     input: ServedSegment,
     calls: ScriptedCall[],
   ) => { outcome: () => ScriptedTurnOutcome };
+  /** Whether the app tells a running turn within seconds that a job of its ended (`SHORT_TICK`); its launch says so. */
+  tellsJobsInTurn: (soon: boolean) => void;
   close: () => Promise<void>;
 };
 
@@ -606,7 +538,9 @@ export async function startMockProvider(
     return start.answersFirst && answer ? [answer] : [];
   });
   let requestCount = 0;
+  const standIn = randomUUID().slice(0, 8);
   let failFirstmate = false;
+  let jobsToldInTurn = false;
   let cardFetchProbeHits = 0;
   const received: { body: string; headers: IncomingHttpHeaders; replyCheck: boolean }[] = [];
   const recorders = new Set<(body: string) => void>();
@@ -614,6 +548,11 @@ export async function startMockProvider(
   const held = new Map<ServerResponse, { body: string; request: number }>();
   /** The thread crewmate's work after its acknowledgement, waiting on the spec. */
   const heldThreadAnswers: (() => void)[] = [];
+  /** A batch's calls still to send (`streamToolCalls`), by the one they follow. */
+  const unsent = new Map<
+    string,
+    { calls: ScriptedCall[]; place: { request: number; index: number } }
+  >();
   let refusingClaude = true;
   let seatCut: ClaudeSeatCut | null = null;
   const heldFirstmate = new Map<ServerResponse, { body: string; request: number }>();
@@ -674,7 +613,8 @@ export async function startMockProvider(
         // crewmate).
         const isFirstmate = rawBody.includes(FIRSTMATE_PERSONA);
         const claudeClient = req.headers["user-agent"]?.startsWith("claude-cli/") === true;
-        const scriptedInput = scriptedResponseInput(rawBody, !isFirstmate);
+        const asked = asScripted(rawBody);
+        const scriptedInput = scriptedResponseInput(asked, !isFirstmate);
         const body = scriptedInput.body;
         const wantsStream = body.includes('"stream":true') || body.includes('"stream": true');
         // The body carries the whole conversation history, so every check
@@ -702,25 +642,46 @@ export async function startMockProvider(
         // under the same label, with its card's choice after the label, and
         // names no message.
         const captainAsk = typedCaptainTurn(latestUserTail) ? newestOpenAsk(body) : undefined;
-        const streamToolCalls = (scripted: ScriptedCall[], asWritten = false) => {
-          // A crewmate's completion decision carries its risk, as the real
-          // tool asks; the Firstmate's cards carry none. The mock first
-          // mate's own answers name the captain's message they answer, as
-          // the prompt asks beside any wake (INF-11307); a spec's scripted
-          // calls go as written.
-          const calls = isFirstmate
+        const streamToolCalls = (
+          scripted: ScriptedCall[],
+          asWritten = false,
+          /** Where these calls stand in the answer a script gave: this request's own, or an earlier one's. */
+          place = { request: requestNumber, index: 0 },
+        ) => {
+          // Every choice carries its line, and a crewmate's completion
+          // decision its risk, as the real tool asks; the Firstmate's cards
+          // carry no risk. The mock first mate's own answers name the
+          // captain's message they answer, as the prompt asks beside any
+          // wake (INF-11307); a spec's scripted calls name only what the
+          // spec named.
+          const spoken = isFirstmate
             ? (asWritten || !captainAsk
                 ? scripted
                 : scripted.map((call) => namingAsk(call, captainAsk))
-              ).map((call) => asServedToSeat(rawBody, call))
-            : scripted.map(withDeclaredRisk);
+              ).map((call) => withFollowsLines(withDeclaredKind(call)))
+            : scripted.map(asDeclared);
+          const served = spoken.map((call) => asServed(rawBody, call, isFirstmate));
+          // Pi runs the shell calls of one answer at once, so two commands of a
+          // batch race: its calls go one by one, in the order the script wrote.
+          const inOrder =
+            place.index > 0 ||
+            served.filter((call, index) => call.name === "bash" && call !== spoken[index]).length >
+              1;
+          const calls = inOrder ? served.slice(0, 1) : served;
+          const callId = (kind: "call" | "toolu", index: number) =>
+            scriptedCallId(kind, standIn, place.request, place.index + index);
+          if (inOrder && spoken.length > 1)
+            unsent.set(callId(anthropicMessages ? "toolu" : "call", 0), {
+              calls: spoken.slice(1),
+              place: { ...place, index: place.index + 1 },
+            });
           if (responsesDialect) {
             beginResponsesStream(res, requestNumber);
             calls.forEach((call, index) => {
               const item = {
                 type: "function_call",
-                id: `fc_${requestNumber}_${index + 1}`,
-                call_id: `call_${requestNumber}_${index + 1}`,
+                id: `fc_${place.request}_${place.index + index + 1}`,
+                call_id: callId("call", index),
                 name: call.name,
               };
               const args = JSON.stringify(call.args);
@@ -747,7 +708,7 @@ export async function startMockProvider(
             beginAnthropicStream(res, usage.prompt_tokens, requestNumber);
             calls.forEach((call, index) => {
               writeAnthropicToolUse(res, index, {
-                id: `toolu_${requestNumber}_${index + 1}`,
+                id: callId("toolu", index),
                 name: servedToolName(body, call.name),
                 args: call.args,
               });
@@ -781,7 +742,7 @@ export async function startMockProvider(
                     tool_calls: [
                       {
                         index,
-                        id: `call_${requestNumber}_${index + 1}`,
+                        id: callId("call", index),
                         type: "function",
                         function: { name: call.name, arguments: "" },
                       },
@@ -816,7 +777,10 @@ export async function startMockProvider(
         // `lead` streams at once and the rest of `text` after `restMs`, as a
         // model's answer streams its first words and takes its time over the
         // rest; the client reads the lead as the request runs.
-        const streamText = (text: string, lead = "", restMs = 0) => {
+        const streamText = (said: string, lead = "", restMs = 0) => {
+          // A turn that only a slow command's end started leaves the script's own words newest: not said twice.
+          const newest = providerMessages(body).at(-1);
+          const text = newest?.role === "assistant" && newest.text === said ? "" : said;
           const rest = lead && text.startsWith(lead) ? text.slice(lead.length) : text;
           const first = rest === text ? "" : lead;
           const later = (write: () => void) => {
@@ -1126,9 +1090,9 @@ export async function startMockProvider(
         if (body.includes(KIND_CLASSIFIER_OPENING)) {
           // A sequences reproduce step is sorted as what it is, so it is an
           // answer task the way a real classifier makes it one.
-          if (body.includes(RETRIEVAL_TASK_GOAL)) streamText("retrieval");
+          if (body.includes(RETRIEVAL_TASK_GOAL) || body.includes(LOOKUP_ASK_MARKER))
+            streamText("retrieval");
           else if (body.includes(SEQ_REPRODUCE_GOAL)) streamText("reproduce");
-          else if (body.includes(CLASSIFY_CHORE_MARKER)) streamText("chore");
           // A crewmate's filed follow-up is sorted as research, so started
           // it runs as an answer the way a real classifier can make it one.
           else if (body.includes(MOCK_FOLLOWUP_TITLE)) streamText("research");
@@ -1136,17 +1100,33 @@ export async function startMockProvider(
           return;
         }
 
+        const slow = slowCommandStep(rawBody, jobsToldInTurn);
+        const followUp = slow && commandCall(rawBody, slow);
+        if (followUp) {
+          streamToolCalls([followUp], true);
+          return;
+        }
+        if (slow === "") {
+          streamText("");
+          return;
+        }
+        const rest = unsent.get(newestAnsweredCall(rawBody) ?? "");
+        if (rest) {
+          streamToolCalls(rest.calls, true, rest.place);
+          return;
+        }
+
         // A scenario that answers the first mate's own wakes is asked first,
         // with the request as served: the saved-answer notices left in.
         if (isFirstmate && firstScenarios.length > 0) {
           const rawUser = Math.max(
-            rawBody.lastIndexOf('"role":"user"'),
-            rawBody.lastIndexOf('"role": "user"'),
+            asked.lastIndexOf('"role":"user"'),
+            asked.lastIndexOf('"role": "user"'),
           );
           const served = {
             ...scenarioRequest,
-            body: rawBody,
-            latestUserTail: rawUser >= 0 ? rawBody.slice(rawUser) : rawBody,
+            body: asked,
+            latestUserTail: rawUser >= 0 ? asked.slice(rawUser) : asked,
           };
           for (const scenario of firstScenarios) {
             const answer = scenario(served);
@@ -1386,7 +1366,8 @@ export async function startMockProvider(
                     ? {}
                     : { leave_merging_to_project: true }),
                   // A task that only answers, in its project (FI3-1571 piece 4).
-                  ...(title.includes(WRITE_ASK_ANSWER_MARKER) ||
+                  ...(title.includes(LOOKUP_ASK_MARKER) ||
+                  title.includes(WRITE_ASK_ANSWER_MARKER) ||
                   title.includes(UNSAFE_DATA_READER_MARKER) ||
                   title.includes(UNSAFE_DATA_READER_ALONE_MARKER)
                     ? { constraints: [{ kind: "read-only" as const }] }
@@ -1536,6 +1517,9 @@ export async function startMockProvider(
     failFirstmate: (fail) => {
       failFirstmate = fail;
     },
+    tellsJobsInTurn: (soon) => {
+      jobsToldInTurn = soon;
+    },
     requestBodies: () => received.filter((entry) => !entry.replyCheck).map(({ body }) => body),
     allRequestBodies: () => received.map(({ body }) => body),
     requestHeaders: () =>
@@ -1549,10 +1533,15 @@ export async function startMockProvider(
     releaseHeldCrew: () => {
       for (const [res, opened] of held) {
         held.delete(res);
+        const call = asServed(
+          opened.body,
+          { name: "note_progress", args: { text: MOCK_CLAUDE_HELD_PROGRESS } },
+          false,
+        );
         writeAnthropicToolUse(res, 0, {
           id: `toolu_${opened.request}_held`,
-          name: servedToolName(opened.body, "note_progress"),
-          args: { text: MOCK_CLAUDE_HELD_PROGRESS },
+          name: servedToolName(opened.body, call.name),
+          args: call.args,
         });
         finishAnthropicStream(res, "tool_use", 17);
       }
@@ -1572,10 +1561,11 @@ export async function startMockProvider(
     releaseHeldFirstmate: () => {
       for (const [res, opened] of heldFirstmate) {
         heldFirstmate.delete(res);
+        const call = asServed(opened.body, { name: "crew_status", args: {} }, true);
         writeAnthropicToolUse(res, 0, {
           id: `toolu_${opened.request}_held`,
-          name: servedToolName(opened.body, "crew_status"),
-          args: {},
+          name: servedToolName(opened.body, call.name),
+          args: call.args,
         });
         finishAnthropicStream(res, "tool_use", 17);
       }

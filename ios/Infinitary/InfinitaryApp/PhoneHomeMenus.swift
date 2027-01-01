@@ -47,11 +47,16 @@ struct PhoneHomeMenus: Equatable {
     /// when the card offers no Share or the share service takes no links, as the Mac's shortcut opens the menu that says why.
     @MainActor var shareActions: PhoneShareActions? {
         guard let shared else { return nil }
-        let share = session.offersCardShare, input = session.cardLinkCounts[shared.id] != nil
-        return share || input ? PhoneShareActions(share: share, linkInput: input, home: self) : nil
+        let share = session.offersCardShare, input = session.cardLinkCounts[shared.id] != nil, version = offersNewVersion(shared)
+        return share || input || version ? PhoneShareActions(share: share, linkInput: input, newVersion: version, home: self) : nil
     }
     @MainActor private var shared: PhoneCard? { card.flatMap { $0.panelEntryID == nil ? $0 : nil } }
     @MainActor func share() { if session.offersCardShare, let shared { context.share = PhoneShareOpening(shared) } }
+    @MainActor private func offersNewVersion(_ card: PhoneCard) -> Bool {
+        !card.isPast && session.canChange && PhoneNewVersion.list(card.value).contains { !$0.preparing }
+    }
+    /// Share new version from the keyboard, which the shown card's pane presses as its button does.
+    @MainActor func newVersion() { if let shared, offersNewVersion(shared) { context.newVersionAsk = shared.id } }
     @MainActor func linkInput() {
         if let shared, session.cardLinkCounts[shared.id] != nil { context.linkInput = PhoneShareOpening(shared) }
     }

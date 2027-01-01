@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "call-on-another-device",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "See and end a call from any of your devices",
+      "body": "A call left on at one computer or phone could not be seen or ended from another, while its microphone stayed open. Now every computer, iPhone, iPad, Android phone and browser that uses the same first mate says which device a call is on, and End call there ends it and closes that microphone. You can also ask your first mate to end it. If you press Call while another device is on one, the line under the message box names that device.",
+      "picture": {
+        "dark": "call-on-another-device-dark.webp",
+        "light": "call-on-another-device-light.webp",
+        "alt": "The message box on one computer with End call and the line Studio is on a call under the text line"
+      },
+      "docsSite": ["the-first-mate"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

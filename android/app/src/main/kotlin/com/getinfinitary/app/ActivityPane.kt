@@ -57,10 +57,10 @@ import kotlinx.serialization.json.JsonArray
  * Activity as the Mac's panel draws it, with the Mac's own words: the newest line at the bottom, each line its dot, its
  * key, its words on two lines at most and its age. The list opens at its newest line and follows each new one while the reader
  * is at the bottom; once they scroll up it stays where they read. A press on a line shows its summary; a press on its
- * key opens the task's record.
+ * key opens the task's record. The summary closes when `homeCleared` changes, as a call's voice moves the card under it.
  */
 @Composable
-fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, openTask: (String) -> Unit, modifier: Modifier) {
+fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, openTask: (String) -> Unit, modifier: Modifier, homeCleared: Int) {
     val palette = LocalPalette.current
     val feed by session.feed.collectAsState()
     val mac by session.mac.collectAsState()
@@ -69,7 +69,7 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
         (feed as? JsonArray).orEmpty().mapNotNull { runCatching { ActivityLine.read(it, mac.name) }.getOrNull() }
     }
     val lines = remember(all, focus.key) { PhoneProjectFocus.lines(all, focus.key) }
-    var summary by remember { mutableStateOf<ActivityLine?>(null) }
+    var summary by remember(homeCleared) { mutableStateOf<ActivityLine?>(null) }
     // Ages move on once a minute, as the Mac's do.
     var now by remember { mutableDoubleStateOf(System.currentTimeMillis().toDouble()) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = System.currentTimeMillis().toDouble() } }
@@ -113,7 +113,7 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
                     horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
                 ) {
                     // The dot has no baseline of its own: its middle sits 4 dp above the first line's, on its small letters.
-                    Box(Modifier.alignBy { dotLine }.size(6.dp).background(tone(line.kind), CircleShape))
+                    Box(Modifier.alignBy { dotLine }.size(6.dp).background(feedTone(line.kind), CircleShape))
                     line.taskKey?.let { key ->
                         val opens = taskOf(key) != null || board?.closedLeftOut != null
                         Text(
@@ -142,7 +142,7 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
                     line.taskKey?.let { Text(it, style = PhoneFonts.micro, color = palette.small) }
-                    Box(Modifier.size(6.dp).background(tone(line.kind), CircleShape))
+                    Box(Modifier.size(6.dp).background(feedTone(line.kind), CircleShape))
                     Text(PhoneFormats.dateTime(line.at), style = PhoneFonts.micro, color = palette.small)
                 }
                 SelectionContainer {
@@ -161,14 +161,14 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
 private fun Fact(label: String, value: String) {
     val palette = LocalPalette.current
     Row {
-        Text(label.uppercase(), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.width(64.dp))
+        Text(label, style = PhoneFonts.caption, color = palette.small, modifier = Modifier.width(64.dp))
         Spacer(Modifier.width(PhoneTheme.space3))
         Text(value, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary)
     }
 }
 
 @Composable
-private fun tone(kind: String): Color {
+internal fun feedTone(kind: String): Color {
     val palette = LocalPalette.current
     return when (kind) {
         "ok" -> palette.accent

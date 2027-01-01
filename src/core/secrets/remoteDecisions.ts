@@ -13,6 +13,7 @@ import {
   type RemoteDecision,
   ROWS_DECISION_ALWAYS,
   ROWS_DECISION_FORMAT,
+  ROWS_DECISION_PROJECT,
   ROWS_DECISION_SHORT,
   ROWS_DECISION_TASK,
   type RowsDecisionKind,
@@ -154,7 +155,9 @@ export class SecretRemoteDecisions {
             formats: [
               ROWS_DECISION_FORMAT,
               ROWS_DECISION_TASK,
-              ...(this.signingComputer() ? [ROWS_DECISION_ALWAYS, ROWS_DECISION_SHORT] : []),
+              ...(this.signingComputer()
+                ? [ROWS_DECISION_ALWAYS, ROWS_DECISION_SHORT, ROWS_DECISION_PROJECT]
+                : []),
             ],
           }
         : {}),
@@ -193,7 +196,9 @@ export class SecretRemoteDecisions {
    * still one the card offers, so no row joined after the person saw it.
    * Signed as Allow for this task, the pass must be that answer's, so the
    * card offered it for every row, and each row's task then holds the
-   * allowance this computer's own Allow for this task grants.
+   * allowance this computer's own Allow for this task grants; signed as For
+   * this project, by a computer alone, each row's project holds its yes once
+   * that row's run began.
    * The rows it signs and the rows it read unticked must name every row the
    * card shows now, each once, or nothing is allowed or refused. Every signed
    * row is checked again first; one whose facts changed ends `invalidated`
@@ -210,8 +215,10 @@ export class SecretRemoteDecisions {
     // offers down, so no row can join in between.
     const kind = input.allows ?? "once";
     const computer = this.signingComputer();
-    if ((kind === "always" || kind === "short") && !computer) return { state: "waiting" };
-    if (kind === "always" && this.host.options.alwaysOff?.()) return { state: "waiting" };
+    const lasting = kind === "always" || kind === "short" || kind === "project";
+    if (lasting && !computer) return { state: "waiting" };
+    if ((kind === "always" || kind === "project") && this.host.options.alwaysOff?.())
+      return { state: "waiting" };
     if (!this.host.offers(cardGroupOf(input.card), input.pass, kind)) return { state: "waiting" };
     const listed = this.host.useCards.on(input.card).filter((one) => owner.requests.pending(one));
     const signed = input.uses.map((use) => use.request);
@@ -252,7 +259,7 @@ export class SecretRemoteDecisions {
         if (owner.requests.status(request)?.state === "waiting") await owner.requests.deny(request);
       if (
         computer &&
-        (kind === "always" || kind === "short") &&
+        lasting &&
         signed.every((request) => {
           const state = owner.requests.status(request)?.state;
           return state === "executing" || state === "completed";
@@ -273,7 +280,12 @@ export class SecretRemoteDecisions {
           secret: await this.host.namesOf(owner, checked.refs),
           kind: "decision",
           window: computer,
-          decision: kind === "always" ? SECRETS_WORDS.always : SECRETS_WORDS.short,
+          decision:
+            kind === "always"
+              ? SECRETS_WORDS.always
+              : kind === "project"
+                ? SECRETS_WORDS.project
+                : SECRETS_WORDS.short,
         });
       }
     });

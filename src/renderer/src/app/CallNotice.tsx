@@ -1,6 +1,7 @@
 import * as m from "@shared/i18n/messages.generated";
 import { useEffect, useRef } from "react";
 import { type CallProblem, dismissCallProblem, useCallStore } from "../call/callController";
+import { callElsewhere, useCallElsewhere } from "../call/callElsewhere";
 import { Button } from "../design";
 import { type LeavesFocusTo, useLeavesFocusTo } from "../design/focus";
 import { isCardOverlayPage } from "../overlay/overlayPage";
@@ -18,6 +19,12 @@ type Line = {
 
 const OPEN_SETTINGS = { button: m.shellCallOpenSettings, press: () => openLiveVoiceModels() };
 
+/** Names the device a call is on; the general words where the first mate's computer names none. */
+function busyWords(): string {
+  const device = callElsewhere()?.device;
+  return device ? m.shellCallBusyOn({ device }) : m.shellCallBusy();
+}
+
 /** What the line says of each end, and the one thing to do about it. */
 const LINES: Record<CallProblem, Line> = {
   dropped: { words: m.shellCallDropped, button: m.shellCallAgain, press: callFirstMate },
@@ -27,7 +34,8 @@ const LINES: Record<CallProblem, Line> = {
     press: callFirstMate,
   },
   unavailable: { words: m.shellCallUnavailable, ...OPEN_SETTINGS },
-  busy: { words: m.shellCallBusy, button: m.shellCallTryAgain, press: callFirstMate },
+  limited: { words: m.shellCallLimited, ...OPEN_SETTINGS },
+  busy: { words: busyWords, button: m.shellCallTryAgain, press: callFirstMate },
   "no-model": { words: m.cardOverlayCallNoModel, ...OPEN_SETTINGS },
   "mic-first": { words: m.cardOverlayCallMicFirst, button: null, press: () => {} },
 };
@@ -69,6 +77,8 @@ function CallNoticeLine({
   leavesFocusTo?: LeavesFocusTo;
 }) {
   const refused = useShellStore(callRefusal);
+  // The device's name can arrive after the refusal.
+  useCallElsewhere();
   const ref = useRef<HTMLDivElement>(null);
   useLeavesFocusTo(ref, leavesFocusTo);
   const line = LINES[problem];

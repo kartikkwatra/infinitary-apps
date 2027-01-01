@@ -1,6 +1,6 @@
 import { allowedApprovalModes, autoReviewOverLimit } from "@shared/approvalMode";
 import { headerClashes, headerRuleOf } from "@shared/browserRules";
-import { formatDateTime } from "@shared/i18n/format";
+import { formatDateTime, formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type { EffectivePolicy } from "@shared/managedPolicy";
 import {
@@ -18,6 +18,7 @@ import {
   setBy,
 } from "@shared/managedPolicy";
 import { allowedWords, entryWords } from "@shared/mcpPolicy";
+import { fewNames, fewSentences, type NamedLine, namedLine, namesLeftOut } from "@shared/namedList";
 import { allowedRemoteKinds, type RemotePolicy } from "@shared/remoteAccess";
 import { remoteAllowsWords } from "@shared/remoteAccessWords";
 import type { RunbookView } from "@shared/runbooks";
@@ -27,6 +28,7 @@ import type { UsageReporting } from "@shared/usage";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useLocalYes } from "../app/useLocalYes";
 import { Button } from "../design/core/Button";
+import { NamedLines } from "../design/panel/NamedLines";
 import { useHereAs } from "../devices/useFirstMatePlace";
 import { appReadExecutor } from "../plugins/reads/appExecutor";
 import { approvalModeWords } from "./crewActionsWords";
@@ -60,6 +62,9 @@ function Detail({ children, mono = false }: { children: ReactNode; mono?: boolea
   );
 }
 
+/** A sentence, or the ones around a list whose view opens the names they leave out. */
+type Said = string | readonly NamedLine[];
+
 /**
  * A key's words in its rows: a switch also says what it turns off, given the
  * whole effective policy so it can name a key that overrides it, and
@@ -73,23 +78,26 @@ function Detail({ children, mono = false }: { children: ReactNode; mono?: boolea
 export type PolicyKeyWords<R extends PolicyKeyRule> = R extends { kind: "switch" }
   ? { title: () => string; off: (effective: Record<string, unknown>) => string; limits?: boolean }
   : R extends { kind: "lists" }
-    ? { title: () => string; describe: (effective: Record<string, unknown>) => string }
+    ? { title: () => string; describe: (effective: Record<string, unknown>) => Said }
     : R extends { kind: "choice" }
       ? { title: () => string; name: (choice: string) => string; means: (choice: string) => string }
       : R extends { kind: "locks" }
-        ? { title: () => string; locks: (locks: PolicyLocks) => string }
+        ? { title: () => string; locks: (locks: PolicyLocks) => Said }
         : R extends { kind: "records" }
-          ? { title: () => string; describe: (effective: Record<string, unknown>) => string }
+          ? { title: () => string; describe: (effective: Record<string, unknown>) => Said }
           : {
               title: () => string;
-              describe?: (effective: Record<string, unknown>, policy: ManagedPolicy) => string;
+              describe?: (effective: Record<string, unknown>, policy: ManagedPolicy) => Said;
             };
 
 /**
  * What the runbooks key keeps on and off, by each runbook's name, and the
  * ones it names that are not installed here, by their ids.
  */
-function runbookLockWords(locks: PolicyLocks, installed: readonly RunbookView[] | null): string {
+function runbookLockWords(
+  locks: PolicyLocks,
+  installed: readonly RunbookView[] | null,
+): readonly NamedLine[] {
   const named = new Map((installed ?? []).map((book) => [book.id, runbookName(book)]));
   // A personal runbook the policy also keeps out with the person's own
   // resources is off whatever its lock says, as its own row reads.
@@ -104,12 +112,12 @@ function runbookLockWords(locks: PolicyLocks, installed: readonly RunbookView[] 
   const kept = names(true);
   const off = names(false);
   return [
-    kept.length ? m.settingsPolicyRunbooksOn({ items: kept.join(", ") }) : null,
-    off.length ? m.settingsPolicyRunbooksOff({ items: off.join(", ") }) : null,
-    missing.length ? m.settingsPolicyRunbooksMissing({ items: missing.join(", ") }) : null,
-  ]
-    .filter((line): line is string => line !== null)
-    .join(" ");
+    kept.length ? namedLine(kept, (items) => m.settingsPolicyRunbooksOn({ items })) : null,
+    off.length ? namedLine(off, (items) => m.settingsPolicyRunbooksOff({ items })) : null,
+    missing.length
+      ? namedLine(missing, (items) => m.settingsPolicyRunbooksMissing({ items }))
+      : null,
+  ].filter((line) => line !== null);
 }
 
 export const keyWords = (
@@ -179,12 +187,12 @@ export const keyWords = (
   allowedApprovalModes: {
     title: m.settingsCrewActions,
     // What the crew may run under, an unreadable source and review rules past their caps counted.
-    describe: (effective) =>
-      m.settingsPolicyListAllowedOnly({
-        items: allowedApprovalModes(effective as EffectivePolicy)
-          .map(approvalModeWords)
-          .join(", "),
-      }),
+    describe: (effective) => [
+      namedLine(
+        allowedApprovalModes(effective as EffectivePolicy).map(approvalModeWords),
+        (items) => m.settingsPolicyListAllowedOnly({ items }),
+      ),
+    ],
   },
   autoReview: {
     title: m.settingsPolicyAutoReview,
@@ -219,7 +227,7 @@ export const keyWords = (
       ];
       return sources.some((source) => source.state === "unreadable") || entries.length === 0
         ? m.settingsPolicyInstallSourcesNone()
-        : m.settingsPolicyInstallSourcesOnly({ items: entries.join(", ") });
+        : [namedLine(entries, (items) => m.settingsPolicyInstallSourcesOnly({ items }))];
     },
   },
   runbooks: {
@@ -248,13 +256,16 @@ export const keyWords = (
  * names it, so one empty list allows none, and several lists are named
  * together with that rule rather than as what all of them allow.
  */
-function mcpServersWords(lists: readonly (readonly string[])[]): string {
+function mcpServersWords(lists: readonly (readonly string[])[]): Said {
   if (lists.length === 0 || lists.some((list) => list.length === 0))
     return m.settingsPolicyListAllowedNone();
-  const items = allowedWords(lists).join(", ");
-  return lists.length === 1
-    ? m.settingsPolicyListAllowedOnly({ items })
-    : m.settingsPolicyMcpServersEvery({ items });
+  return [
+    namedLine(allowedWords(lists), (items) =>
+      lists.length === 1
+        ? m.settingsPolicyListAllowedOnly({ items })
+        : m.settingsPolicyMcpServersEvery({ items }),
+    ),
+  ];
 }
 
 /**
@@ -262,27 +273,40 @@ function mcpServersWords(lists: readonly (readonly string[])[]): string {
  * to, then each header two rules give different values on one site, whose
  * sites the browser refuses to open.
  */
-function headerWords(items: readonly string[]): string {
+function headerWords(items: readonly string[]): Said {
   const rules = items.flatMap((text) => headerRuleOf(text) ?? []);
   if (rules.length === 0) return m.settingsPolicyBrowserHeadersNone();
-  const added = rules.map((rule) =>
-    m.settingsPolicyBrowserHeadersAdded({ name: rule.name, sites: rule.urls.join(", ") }),
-  );
-  const clashes = headerClashes(rules).map((clash) =>
-    m.settingsPolicyBrowserHeadersClash({ name: clash.name, sites: clash.urls.join(", ") }),
-  );
-  return [...added, ...clashes].join(" ");
+  return [
+    ...headerLines(rules, m.settingsPolicyBrowserHeadersAdded),
+    ...headerLines(headerClashes(rules), m.settingsPolicyBrowserHeadersClash),
+  ];
+}
+
+/** A sentence per header while a few stand, each with its own sites to open; past that, a row per header. */
+function headerLines(
+  headers: readonly { name: string; urls: readonly string[] }[],
+  say: (words: { name: string; sites: string }) => string,
+): readonly NamedLine[] {
+  if (namesLeftOut(headers.map(({ name }) => name)) === 0)
+    return headers.map(({ name, urls }) => namedLine(urls, (sites) => say({ name, sites })));
+  return [
+    fewSentences(
+      headers.map(({ name, urls }) => say({ name, sites: fewNames(urls) })),
+      " ",
+      headers.map(({ name, urls }) => say({ name, sites: formatList(urls) })),
+    ),
+  ];
 }
 
 /** What a list comes to, in words: what it allows only, that it allows nothing, or what it blocks. */
-function listWords(kind: "allow" | "block", items: readonly string[]): string {
+function listWords(kind: "allow" | "block", items: readonly string[]): Said {
   if (kind === "block")
     return items.length === 0
       ? m.settingsPolicyListBlockedNone()
-      : m.settingsPolicyListBlocked({ items: items.join(", ") });
+      : [namedLine(items, (named) => m.settingsPolicyListBlocked({ items: named }))];
   return items.length === 0
     ? m.settingsPolicyListAllowedNone()
-    : m.settingsPolicyListAllowedOnly({ items: items.join(", ") });
+    : [namedLine(items, (named) => m.settingsPolicyListAllowedOnly({ items: named }))];
 }
 
 /**
@@ -322,10 +346,10 @@ export function PolicyKeyRows<T extends PolicyRules>({
       title: () => string;
       off?: (effective: Record<string, unknown>) => string;
       limits?: boolean;
-      describe?: (effective: Record<string, unknown>, policy: ManagedPolicyOf<T>) => string;
+      describe?: (effective: Record<string, unknown>, policy: ManagedPolicyOf<T>) => Said;
       name?: (choice: string) => string;
       means?: (choice: string) => string;
-      locks?: (locks: PolicyLocks) => string;
+      locks?: (locks: PolicyLocks) => Said;
     };
     const on = rule.kind === "switch" && value === true;
     const behind =
@@ -356,10 +380,21 @@ export function PolicyKeyRows<T extends PolicyRules>({
         key={key}
         id={`policy-${key}`}
         title={here(keyWords.title())}
-        description={typeof description === "string" ? here(description) : description}
+        description={
+          typeof description === "string"
+            ? here(description)
+            : description && <NamedLines lines={description} draw={here} />
+        }
         detail={
           <Detail>
-            {here(m.settingsPolicyFrom({ sources: behind.map(policySourceWords).join(", ") }))}
+            <NamedLines
+              lines={[
+                namedLine(behind.map(policySourceWords), (sources) =>
+                  m.settingsPolicyFrom({ sources }),
+                ),
+              ]}
+              draw={here}
+            />
           </Detail>
         }
         control={
@@ -425,7 +460,7 @@ export function PolicySourceRows<T extends PolicyRules>({
   const listed = (values: readonly { key: string; value: string }[], choices: boolean) =>
     values.filter(({ key }) => isChoice(key) === choices);
   const said = (values: readonly { key: string; value: string }[]) =>
-    values.map(({ key, value }) => `${key}: ${value}`).join(", ");
+    values.map(({ key, value }) => `${key}: ${value}`);
   return (
     <>
       {policy.sources
@@ -461,9 +496,15 @@ export function PolicySourceRows<T extends PolicyRules>({
             key={`unknown-${source.location}`}
             id="policy-unknown"
             title={m.settingsPolicyUnknown()}
-            description={m.settingsPolicyUnknownDescription({
-              keys: source.unknownKeys.join(", "),
-            })}
+            description={
+              <NamedLines
+                lines={[
+                  namedLine(source.unknownKeys, (keys) =>
+                    m.settingsPolicyUnknownDescription({ keys }),
+                  ),
+                ]}
+              />
+            }
             detail={<Detail mono>{source.location}</Detail>}
             control={null}
           />
@@ -475,9 +516,15 @@ export function PolicySourceRows<T extends PolicyRules>({
             key={`unknown-values-${source.location}`}
             id="policy-unknown-values"
             title={m.settingsPolicyUnknownValues()}
-            description={m.settingsPolicyUnknownValuesDescription({
-              values: said(listed(source.unknownValues, false)),
-            })}
+            description={
+              <NamedLines
+                lines={[
+                  namedLine(said(listed(source.unknownValues, false)), (values) =>
+                    m.settingsPolicyUnknownValuesDescription({ values }),
+                  ),
+                ]}
+              />
+            }
             detail={<Detail mono>{source.location}</Detail>}
             control={null}
           />
@@ -489,9 +536,15 @@ export function PolicySourceRows<T extends PolicyRules>({
             key={`unknown-choices-${source.location}`}
             id="policy-unknown-choices"
             title={m.settingsPolicyUnknownChoices()}
-            description={m.settingsPolicyUnknownChoicesDescription({
-              values: said(listed(source.unknownValues, true)),
-            })}
+            description={
+              <NamedLines
+                lines={[
+                  namedLine(said(listed(source.unknownValues, true)), (values) =>
+                    m.settingsPolicyUnknownChoicesDescription({ values }),
+                  ),
+                ]}
+              />
+            }
             detail={<Detail mono>{source.location}</Detail>}
             control={null}
           />

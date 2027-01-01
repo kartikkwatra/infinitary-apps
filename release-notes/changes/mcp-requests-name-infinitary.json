@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "mcp-requests-name-infinitary",
+      "kind": "fix",
+      "area": "settings",
+      "title": "An MCP server behind a firewall can now answer with its sign-in ask",
+      "body": "Infinitary now names itself on every request to an MCP server and to its sign-in. A server whose firewall turned away requests that name no app used to end in \"The server asks for a sign-in, which an MCP server added here cannot give yet\" before it could ask you to sign in. It can now answer with its sign-in ask.",
+      "noPicture": "The change is in what the app sends to the server, which nothing on screen shows; the error message it removes is already in the app.",
+      "noDocsSite": "No docs site page describes what headers the app sends to an MCP server.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

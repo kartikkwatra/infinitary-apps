@@ -14,6 +14,7 @@ import {
   sinceDiff,
   UI_TESTS,
 } from "../scripts/affected-phone";
+import { phoneFile } from "./helpers/phoneFiles";
 
 // Five times the fastest of five runs on a Mac, 1.3 s, for sixty cases each diffed three times by git
 // (docs/test-cohorts.md, "Budgets").
@@ -487,7 +488,7 @@ describe("the edits a change made since its pass, wherever they stand", () => {
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/Resources/en.lproj/Localizable.strings",
     GENERATED_CONTRACT,
   ])("reads the line an edit was undone at beside one that stays, in %s", (path) => {
-    const main = readFileSync(path, "utf8").split("\n");
+    const main = phoneFile(path).split("\n");
     // Lines of the real file, far enough apart that git draws each edit alone.
     const [undone, stays, newer, mains, taken] = [10, 20, 30, 40, 50] as const;
     const edited = (at: number[]) =>

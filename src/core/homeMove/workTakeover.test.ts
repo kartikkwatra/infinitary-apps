@@ -34,11 +34,12 @@ import {
   MOVE,
   reading,
   recordOf,
-  row,
+  serviceFolder,
   world,
   writeJson,
 } from "../../../tests/helpers/workTakeoverWorld";
 import { FileReach, protectedPlaces } from "../files/fileReach";
+import { CARRIED_PROXY_FILE } from "../helper/carriedProxy";
 import { HandOverEnd } from "../helper/handOverEnd";
 import { AccountVault } from "../pi/accountVault";
 import { STANDBY_DIR } from "../standby/keeper";
@@ -306,6 +307,11 @@ describe("a first mate arriving over a computer's work service", () => {
         text: "",
       });
       writeJson(join(at.workDir, STANDBY_DIR, "home.json"), {});
+      // The proxy a restart of the running service takes up (infinitary-labs/infinitary-apps#2149).
+      writeJson(join(at.workDir, CARRIED_PROXY_FILE), {
+        version: 1,
+        proxy: { HTTPS_PROXY: "http://proxy.example.com:8080" },
+      });
       await handOver(at);
       const aside = join(at.homeData, "moved-away", MOVE, "work");
       for (const name of ["accounts", "forges", "route.json", "tasks", "repos"])
@@ -315,6 +321,7 @@ describe("a first mate arriving over a computer's work service", () => {
         "installed.json",
         "worktrees",
         "home.json",
+        CARRIED_PROXY_FILE,
         TAKE_OVER_ASK,
         TAKE_OVER_ANSWER,
         STANDBY_DIR,
@@ -464,18 +471,6 @@ describe("the kept jobs and stops a hand-over finds", () => {
   );
 });
 
-/** A work service's sign-ins and grant in the destination's work folder, as `world` lays them, with no git. */
-function serviceFolder(workDir: string): void {
-  writeJson(join(workDir, "accounts", "registry.json"), {
-    version: 1,
-    accounts: [row("svc-codex", CODEX, "b@x")],
-    pins: {},
-  });
-  writeJson(join(workDir, "accounts", CODEX, "svc-codex", "auth.json"), {});
-  writeJson(join(workDir, "forges", "gitlab.com", "sign-in.json"), { from: "service" });
-  writeJson(join(workDir, "home.json"), { grant: "kept until the first mate starts" });
-}
-
 /** The work service as the arrive asks it, noting each ask and what its folder held then. */
 function serviceHost(calls: string[]) {
   return (homeData: string): HandOverHost => {
@@ -583,8 +578,12 @@ describe("the hand-over inside the arrive", () => {
       const before = filesUnder(workDir);
       const { outgoing, progress } = move(oldHome(), to);
       await outgoing.start("mini");
+      // The line names what the system holds (outside issue #2774).
       await vi.waitFor(
-        () => expect(progress.at(-1)?.text).toBe(HOME_MOVE_WORDS.waitingFor("Mac mini")),
+        () =>
+          expect(progress.at(-1)?.text).toBe(
+            HOME_MOVE_WORDS.undoHeld("Mac mini", join(forges, "gitlab.com")),
+          ),
         { timeout: TIMEOUT_MS },
       );
       expect(calls).toEqual(["stop, its sign-ins there", "first step"]);
@@ -859,7 +858,13 @@ describe("the hand-over inside the arrive", () => {
       ).toMatchObject({
         accounts: [{ id: "svc-claude" }, { id: "svc-codex" }],
       });
-      expect(JSON.parse(readFileSync(arrivingFile, "utf8"))).toEqual(state);
+      // Its undo has begun, so no first mate opens the record left there. An earlier version's mark
+      // says of none that it did not open it (outside issue #2774).
+      expect(JSON.parse(readFileSync(arrivingFile, "utf8"))).toEqual({
+        ...state,
+        undoing: true,
+        written: true,
+      });
       expect(existsSync(stepLog)).toBe(false);
       expect(incoming().holdsHandOver()).toBe(false);
     },

@@ -309,7 +309,7 @@ struct CardSoundStrip: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             HStack(spacing: PhoneTheme.space3) {
-                Text(PhoneMessages.cardSoundWord()).textCase(.uppercase).font(PhoneFont.micro).tracking(PhoneFont.labelTracking)
+                Text(PhoneMessages.cardSoundWord()).font(PhoneFont.caption)
                     .foregroundStyle(PhoneTheme.secondary).fixedSize()
                 Text(sound.clip?.caption ?? "").font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).lineLimit(1)
                     .accessibilityIdentifier("card-sound-caption")

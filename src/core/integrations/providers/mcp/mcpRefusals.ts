@@ -1,4 +1,10 @@
-import { SdkHttpError, UnauthorizedError } from "@modelcontextprotocol/client";
+import {
+  ProtocolError,
+  SdkError,
+  SdkErrorCode,
+  SdkHttpError,
+  UnauthorizedError,
+} from "@modelcontextprotocol/client";
 import * as m from "@shared/i18n/messages.generated";
 import { INTEGRATION_KIND_NAMES } from "@shared/integrations";
 import type { KeyUnavailable } from "../../../secrets/requests";
@@ -11,8 +17,16 @@ import { McpSignInError } from "./signIn";
 /** Lines of a failed program's own words shown when it stops before answering. */
 const STDERR_LINES = 4;
 
-/** A server could not be reached or started; the message says why in the person's words. */
-export class McpConnectError extends PlaceError {}
+/** A server could not be reached or started; the message says why in the person's words, and `cause` is what failed. */
+export class McpConnectError extends PlaceError {
+  constructor(
+    message: string,
+    said?: string,
+    override readonly cause?: unknown,
+  ) {
+    super(message, said);
+  }
+}
 
 /** A server's sign-in ended: the person signs in again in Settings. */
 export class McpSignedOutError extends McpConnectError {}
@@ -41,7 +55,20 @@ export function unavailableWords(
   }
 }
 
-export function wordsOf(error: unknown, link?: { slack?: true; stderr: string }): string {
+/**
+ * What failed beneath a version probe. Over HTTP the probe is a connection's
+ * first request, and the MCP client replaces whatever ended it - this
+ * binding's own refusal or Node's error with its code - with an error of its
+ * own that keeps the original only as `cause`.
+ */
+function beneathProbe(error: unknown): unknown {
+  return SdkError.isInstance(error) && error.code === SdkErrorCode.EraNegotiationFailed
+    ? (error.cause ?? error)
+    : error;
+}
+
+export function wordsOf(thrown: unknown, link?: { slack?: true; stderr: string }): string {
+  const error = beneathProbe(thrown);
   if (
     error instanceof McpAddressError ||
     error instanceof McpRunsError ||
@@ -75,7 +102,43 @@ export function wordsOf(error: unknown, link?: { slack?: true; stderr: string })
     .filter(Boolean)
     .slice(-STDERR_LINES)
     .join(" ");
-  if (said) return `The program stopped before it answered. It said: ${clipStart(said, 400)}`;
+  if (said && isClosed(error))
+    return `The program stopped before it answered. It said: ${clipStart(said, 400)}`;
+  if (error instanceof ProtocolError)
+    return m.integrationsMcpAnsweredError({ why: clip(error.message, 200) });
+  const why = clip(thrown instanceof Error ? thrown.message : String(thrown), 200);
+  if (said) return m.integrationsMcpProgramAnswered({ why, said: clipStart(said, 400) });
+  return `The server did not answer as an MCP server: ${why}`;
+}
+
+/** The connection ended with a request still waiting: for a program, it stopped. */
+function isClosed(error: unknown): boolean {
+  return (
+    SdkError.isInstance(error) &&
+    (error.code === SdkErrorCode.ConnectionClosed || error.code === SdkErrorCode.NotConnected)
+  );
+}
+
+/** The refusal a failed connect or listing shows the person, holding what failed for the log. */
+export function connectError(
+  error: unknown,
+  link?: { slack?: true; stderr: string },
+): McpConnectError {
+  return new McpConnectError(wordsOf(error, link), undefined, error);
+}
+
+/**
+ * Why a server did not connect, for the app's log: the app's and the
+ * library's own words, and of a server's error only its code, since what a
+ * server answers and a program writes to stderr can hold a key.
+ */
+export function loggedWhy(thrown: unknown): string {
+  const error = beneathProbe(thrown);
+  if (error instanceof McpConnectError && error.cause !== undefined) return loggedWhy(error.cause);
+  // i18n-exempt: the app's log, which stays English
+  if (error instanceof ProtocolError) return `the server answered with error ${error.code}`;
+  // i18n-exempt: the app's log, which stays English
+  if (SdkHttpError.isInstance(error)) return `the server answered with status ${error.status}`;
   const message = error instanceof Error ? error.message : String(error);
-  return `The server did not answer as an MCP server: ${clip(message, 200)}`;
+  return clip(message.replace(/\s+/g, " "), 1000);
 }

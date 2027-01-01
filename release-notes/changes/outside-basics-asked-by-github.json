@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-basics-asked-by-github",
+      "reason": "Internal: a workflow in this repository asks authors of accepted outside pull requests for missing basics, and its timer closes silent drafts; nothing in the app changes."
+    }
+  ]
+}

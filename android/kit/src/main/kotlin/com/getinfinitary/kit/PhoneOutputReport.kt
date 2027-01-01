@@ -71,8 +71,9 @@ object PhoneOutputReport {
     /** A card a model wrote can be reported; a card the app itself wrote cannot. */
     fun reportable(card: PhoneCard): Boolean = card.author == "firstmate" || card.author == "crewmate"
 
-    /** The first mate's reply on the strip can be reported once it holds words a model wrote: no problem line, none withdrawn. */
-    fun reportable(reply: PhoneConversationRound.Reply?): Boolean = reply != null && reply.problem != true && reply.withdrawn != true
+    /** The first mate's reply on the strip can be reported once it holds words a model wrote: no problem line, none withdrawn or interrupted. */
+    fun reportable(reply: PhoneConversationRound.Reply?): Boolean =
+        reply != null && reply.problem != true && reply.withdrawn != true && reply.interrupted != true
 
     /** The lines under What is sent, in the sheet's order: the reason, the place, the writer, the model and the phone. */
     fun facts(target: Target, preview: Preview?, computer: String): List<String> = listOf(

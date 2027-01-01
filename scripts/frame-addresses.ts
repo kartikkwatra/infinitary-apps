@@ -49,6 +49,16 @@ export const NOT_FRAME_ADDRESSES: ReadonlyArray<{ file: string; loads: string; w
     why: "a data: drawing of the marks the window makes itself",
   },
   {
+    file: `${WINDOW}/settings/PanelPicture.tsx`,
+    loads: "src",
+    why: "a data: copy of a shared panel's picture the core read",
+  },
+  {
+    file: `${WINDOW}/panelPreview/main.tsx`,
+    loads: "url",
+    why: "the hidden preview page draws in the desktop app's own window, which no paired browser opens",
+  },
+  {
     file: `${WINDOW}/cards/SentRows.tsx`,
     loads: "one.src",
     why: "a data: copy of a sent picture the core read",
@@ -62,6 +72,11 @@ export const NOT_FRAME_ADDRESSES: ReadonlyArray<{ file: string; loads: string; w
     file: `${WINDOW}/cards/markedPictures.ts`,
     loads: "src",
     why: "decodes a data: copy the core read, since a drawing surface refuses the scheme's copy",
+  },
+  {
+    file: `${WINDOW}/cards/share/SharePosts.tsx`,
+    loads: "`data:image/jpeg;base64,${shown.picture}`",
+    why: "a data: copy of the preview the core drew for a shared link",
   },
 ];
 

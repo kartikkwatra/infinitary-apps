@@ -7,13 +7,11 @@ import { TaskStore } from "../../src/core/storage/taskRecords";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { cardReaderWritesTitle } from "../../src/shared/i18n/messages.generated";
-import {
-  INTEGRATION_APPROVAL_WORDS,
-  integrationApprovalTitle,
-} from "../../src/shared/integrations";
+import { INTEGRATION_APPROVAL_WORDS } from "../../src/shared/integrations";
 import { NOTES_ADD_TOOL, SAMPLE_NOTES } from "../helpers/mcpStandIn";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
+import { askTitle, pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
 import { type GitHubStub, STUB_OPEN_ISSUE, seedGitHubSignIn, startGitHubStub } from "./githubStub";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -281,7 +279,7 @@ test("a ticket in the captain's tracker hears how its fix ended through that int
     readSavedData(userDataDir, (db) => new TaskStore(db).get(id)?.shape?.unsafe_data_reader),
   ).toBeUndefined();
 
-  const title = integrationApprovalTitle(NOTES_ADD_TOOL, "Notes");
+  const title = askTitle.action(OUTSIDE_TICKET_TITLE, NOTES_ADD_TOOL, "Notes");
   await expect
     .poll(
       async () =>
@@ -304,10 +302,7 @@ test("a ticket in the captain's tracker hears how its fix ended through that int
     await resizeWindow(app, page, { width: 1100, height: 860 });
     await page.screenshot({ path: join(evidence, "outside-ticket-card.png") });
   }
-  await pressKey(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.once, exact: true }),
-    "Enter",
-  );
+  await pressAllow(card, "once");
   await expect
     .poll(() => JSON.parse(readFileSync(notes, "utf8")).notes, { timeout: 20_000 })
     .toContain(OUTSIDE_TICKET_NOTE);

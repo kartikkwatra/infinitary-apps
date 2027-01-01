@@ -14,7 +14,8 @@ import type { Slot } from "./modelSlots";
  *   the wait (`LevelWaitCause`);
  * - `level`: Firstmate set it to start once a model at a level has allowance;
  * - `plan`: Firstmate set it to start once a provider's allowance is back;
- * - `time`: Firstmate set it to start at a moment (epoch ms).
+ * - `time`: it is set to start at a moment (epoch ms), by Firstmate or by the
+ *   captain's approval of its plan, so its words name neither.
  */
 export type TaskHold =
   | { kind: "premium"; cause?: LevelWaitCause }
@@ -89,7 +90,7 @@ export function taskHoldWords(hold: TaskHold): TaskHoldWords {
       const time = formatTime(at, { hour: "numeric", minute: "2-digit" });
       return {
         title: "Waiting for its start time",
-        text: `Your first mate set it to start on ${day} at ${time}. It starts by itself then.`,
+        text: `It is set to start on ${day} at ${time}. It starts by itself then.`,
       };
     }
   }

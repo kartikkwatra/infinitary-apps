@@ -1,3 +1,4 @@
+import type { TurnFailed } from "@shared/events";
 import {
   isWorkOrderChannel,
   type PlacedEvent,
@@ -10,6 +11,7 @@ import {
 import { WORK_RELEASE_ORDER, WORK_SAVE_ORDER } from "@shared/workUpdate";
 import { ANTIGRAVITY_ON_COMPUTERS, checkAntigravitySave } from "../antigravity/placedContract";
 import { contractChange, listsChange } from "../connection/contractChanges";
+import { ConversationNotOpenError } from "../connection/conversationNotOpen";
 import { revisionFor } from "../connection/projectFileCompatibility";
 import { HomeLinkStoppedError, HomeRefusalError } from "../devices/homeLink";
 import { type JobExit, jobRun } from "../jobs/jobManager";
@@ -22,6 +24,7 @@ import {
   keepsClient,
   type Told,
 } from "../session/conversationRules";
+import { missingFolder } from "../session/missingFolder";
 import { type ModelSession, type SessionEvent, StoppedBeforeStartError } from "../session/session";
 import { jobEndForHome } from "./jobEndForHome";
 import { heldAccountLeavesOut, LEFT_OUT_HERE } from "./ownAccounts";
@@ -180,7 +183,7 @@ export class SessionHost {
       stateOf: (held) => this.stateOf(held),
       record: (held, event) => this.record(held, event),
       recordJobs: (held, snapshot) => this.recordJobs(held, snapshot),
-      releaseConversation: (held) => this.releaseConversation(held),
+      releaseConversation: (held, moved) => this.releaseConversation(held, moved),
       tellWorking: () => this.tellWorking(),
     });
     this.outside = new SessionHostOutside(options, {
@@ -440,10 +443,15 @@ export class SessionHost {
   private async act(held: Held, channel: WorkOrderChannel, request: unknown): Promise<unknown> {
     const [fields] = request as [{ orderId: string }];
     // Applied before: answered as it was, and nothing is done again.
-    // A pending temporary-folder removal is not final, so it is tried again.
+    // A removal that left something in place is not final, so it is tried again.
     if (channel !== "inf:session:open" && held.orders.has(fields.orderId)) {
-      const remembered = held.orders.get(fields.orderId) as { status?: string } | undefined;
-      if (!(channel === "inf:session:clean-temp" && remembered?.status === "pending")) {
+      const remembered = held.orders.get(fields.orderId) as
+        | { status?: string; mounts?: string }
+        | undefined;
+      if (
+        !(channel === "inf:session:clean-temp" && remembered?.status === "pending") &&
+        !(channel === "inf:session:clean-files" && remembered?.mounts)
+      ) {
         return remembered;
       }
       held.orders.delete(fields.orderId);
@@ -516,7 +524,7 @@ export class SessionHost {
           answer = { ok: true, letGo: false };
           break;
         }
-        await held.session.detach();
+        await (detach.moved ? this.endForMove(held, held.session) : held.session.detach());
         answer = { ok: true, letGo: true };
         break;
       }
@@ -644,7 +652,20 @@ export class SessionHost {
     };
   }
 
-  private async releaseConversation(held: Held): Promise<void> {
+  /**
+   * The task moves to another account or model here: its client ends while
+   * this still follows it, so each background task the move stops is told
+   * as the move's, with where its output is.
+   */
+  private async endForMove(held: Held, session: ModelSession): Promise<void> {
+    this.options.accountMoved?.(held.task);
+    this.jobEnds.clientMoving(held.task);
+    await session.detach().catch(() => undefined);
+    this.jobEnds.clientEnded(held.task);
+  }
+
+  private async releaseConversation(held: Held, moved = false): Promise<void> {
+    if (moved && held.session) await this.endForMove(held, held.session);
     await held.following?.();
     held.following = null;
     // A carried-on turn the home was told of ends with the session, after
@@ -723,9 +744,14 @@ export class SessionHost {
    * anything else of the task: an order, an event or a flush for the home
    * writes it at once, and a stop here after the follower's last pass, so
    * nothing overtakes it.
+   *
+   * Once this computer is stopping, a turn that settles was cut by its save
+   * (`saveForHandOver`): Pi reads that cut as a failure and Claude as a plain
+   * end, so it is left to `close`, which ends it as interrupted and its home
+   * runs it again.
    */
   private endAfterCompletions(held: Held, end: () => void): Promise<void> {
-    if (held.interrupting) return Promise.resolve();
+    if (held.interrupting || this.stopped) return Promise.resolve();
     const following = held.following;
     if (!following) {
       end();
@@ -760,6 +786,7 @@ export class SessionHost {
     // The home told the crewmate why with this turn's prompt, so a home
     // that opens it again later hears of no move.
     if (outcome === "done") held.renewal = undefined;
+    const failure = running.failure ?? this.endedWithNoFolder(held, outcome, unstarted, error);
     this.record(held, {
       type: "turn_ended",
       turn,
@@ -769,11 +796,24 @@ export class SessionHost {
       ...(unstarted === "leftOut" ? { leftOut: true as const } : {}),
       ...(promptUnread ? { promptUnread } : {}),
       orderId: running.orderId,
-      ...(running.failure ? { failure: running.failure } : {}),
+      ...(failure ? { failure } : {}),
       undelivered,
       state: this.stateOf(held),
     });
     this.outbox.writeOut(held);
+  }
+
+  /** The failure of a turn whose client could not start because the task's folder here is missing. */
+  private endedWithNoFolder(
+    held: Held,
+    outcome: "done" | "failed",
+    unstarted: true | "leftOut" | undefined,
+    error = "",
+  ): TurnFailed | undefined {
+    if (outcome !== "failed" || unstarted) return undefined;
+    const folderMissing = missingFolder(this.options.tasks.folders(held.task).work);
+    if (folderMissing === undefined) return undefined;
+    return { type: "turn_failed", taskId: held.task, error, folderMissing };
   }
 
   /** Its home asked something (`UpdateSaves.homeAsked`). */
@@ -870,7 +910,7 @@ export class SessionHost {
   }
 
   private conversation(held: Held): ModelSession {
-    if (!held.session) throw new Error("No conversation is open for this task here.");
+    if (!held.session) throw new ConversationNotOpenError();
     return held.session;
   }
 
@@ -895,6 +935,7 @@ export class SessionHost {
       ...(held.account ? { accountId: held.account } : {}),
       ...(held.personal ? { personal: held.personal } : {}),
       ...(held.skippedProjectFiles ? { skippedProjectFiles: [...held.skippedProjectFiles] } : {}),
+      ...(held.runbookSkillsUnstaged ? { runbookSkillsUnstaged: held.runbookSkillsUnstaged } : {}),
     };
   }
 

@@ -1,0 +1,25 @@
+/* A link in the reply's own line and size, in the strip and the conversation. */
+.try-again {
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.try-again:hover {
+  text-decoration: underline;
+}
+[data-last-turn] .try-again {
+  font-size: var(--text-sm);
+  line-height: 18px;
+}
+.conversation-mate .try-again {
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+}

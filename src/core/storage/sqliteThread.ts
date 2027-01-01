@@ -8,8 +8,9 @@ import type { SessionFileLook, SessionFileRead } from "./sessionReader";
  * own, for disk work the main thread must never wait on: the completion
  * journal (`SessionCompletionStore`), which reads a crewmate's transcript as
  * it grows and commits what it found, the start's read of the live tasks
- * (`readLiveTasksAhead`), and the folding of the record's write-ahead log
- * (`foldLogOffThread`). Each waits for the disk, and on a busy disk those
+ * (`readLiveTasksAhead`), the folding of the record's write-ahead log
+ * (`foldLogOffThread`), and writing its file anew
+ * (`cleanSavedAddressesOffThread`). Each waits for the disk, and on a busy disk those
  * waits held the whole app (the alpha.205 freeze record).
  *
  * - One thread runs every database's work and every read, one ask at a
@@ -17,8 +18,8 @@ import type { SessionFileLook, SessionFileRead } from "./sessionReader";
  *   before it, and a follower's read and write run in its scan's order.
  * - A write is one transaction: all its statements are kept, or none.
  * - The thread holds nothing a lost thread would need: a database it had
- *   open is gone with it, and its owner opens it again; a read and a fold
- *   open and close their file within the ask.
+ *   open is gone with it, and its owner opens it again; a read, a fold and
+ *   writing a file anew open and close their file within the ask.
  * - A database the main thread also has open is safe here only because both
  *   threads load the one SQLite library file: two copies of SQLite in one
  *   process would drop each other's file locks
@@ -66,6 +67,18 @@ export type LogFolding = {
   foldLog(path: string, from: number): Promise<FoldedLog>;
 };
 
+/** The one ask of the thread that replaces a database's whole file (`cleanSavedAddressesOffThread`). */
+export type FileRewriting = {
+  /**
+   * Writes a database's file anew from its rows alone: SQLite otherwise leaves
+   * the bytes of a row rewritten or removed in it until something needs their
+   * room. No other connection may write meanwhile. It needs room on the disk
+   * for the file twice over, which its caller looks at first: a write that
+   * runs out leaves the file as it was, and a log that long beside it.
+   */
+  writeAnew(path: string): Promise<void>;
+};
+
 /** A write-ahead log's length in frames, and how many of them, from its first, are in the database's file. */
 export type FoldedLog = { frames: number; folded: number };
 
@@ -75,6 +88,7 @@ type Ask =
   | { kind: "through"; handle: number; sql: string; params: readonly SqliteValue[] }
   | { kind: "write"; handle: number; statements: readonly SqliteStatement[] }
   | { kind: "close"; handle: number }
+  | { kind: "writeAnew"; path: string }
   | { kind: "read"; path: string; from: number; max: number }
   | { kind: "foldLog"; path: string; from: number };
 
@@ -144,6 +158,19 @@ function answer(ask) {
       if (database) database.db.close();
       return null;
     }
+    case "writeAnew": {
+      const db = new Database(ask.path, { fileMustExist: true });
+      try {
+        db.pragma(${JSON.stringify(FOLDS_REACH_THE_DRIVE)});
+        db.exec("VACUUM");
+        // The new file is in the log until it is folded, behind the older writes the log holds.
+        const [{ busy }] = db.pragma("wal_checkpoint(TRUNCATE)");
+        if (busy) throw new Error("the database is in use");
+      } finally {
+        db.close();
+      }
+      return null;
+    }
     case "read": {
       let fd;
       try {
@@ -206,7 +233,7 @@ export function sqliteEntry(): string {
   return unpackedAsarPath(resolved) ?? resolved;
 }
 
-class SqliteWorker implements SqliteThread, LogFolding {
+class SqliteWorker implements SqliteThread, LogFolding, FileRewriting {
   private worker: Worker | undefined;
   private id = 0;
   private readonly waiting = new Map<
@@ -232,6 +259,10 @@ class SqliteWorker implements SqliteThread, LogFolding {
 
   async close(handle: number): Promise<void> {
     await this.ask({ kind: "close", handle });
+  }
+
+  async writeAnew(path: string): Promise<void> {
+    await this.ask({ kind: "writeAnew", path });
   }
 
   async read(path: string, from: number, max: number): Promise<SessionFileRead | undefined> {
@@ -286,7 +317,7 @@ class SqliteWorker implements SqliteThread, LogFolding {
 let shared: SqliteWorker | undefined;
 
 /** The process's one database thread, started at its first ask. */
-export function sqliteThread(): SqliteThread & LogFolding {
+export function sqliteThread(): SqliteThread & LogFolding & FileRewriting {
   shared ??= new SqliteWorker();
   return shared;
 }

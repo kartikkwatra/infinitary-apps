@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "new-version-keeps-github",
+      "kind": "feature",
+      "area": "settings",
+      "title": "A new version keeps what others added on GitHub",
+      "body": "Share new version now starts from GitHub's copy as it is, and adds only what you changed in your own panel or runbook since the last share. The card says in plain sentences what changed, what it keeps from GitHub and what stays with you, and suggests the next version number. Your note about the version shows on its page in Community and beside Update for everyone who added it.",
+      "picture": {
+        "dark": "new-version-keeps-github-dark.webp",
+        "light": "new-version-keeps-github-light.webp",
+        "alt": "Part of a share's card for a new version of a clock panel: what changed in a sentence, a README kept from GitHub, one place both sides changed, and one change left out because it is kept private."
+      },
+      "docsSite": [
+        "settings"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

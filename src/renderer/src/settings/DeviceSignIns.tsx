@@ -1,5 +1,5 @@
 import type { AccountView } from "@shared/accounts";
-import { isCustomApiProvider } from "@shared/customApi";
+import { type CustomApiView, isCustomApiProvider } from "@shared/customApi";
 import * as m from "@shared/i18n/messages.generated";
 import { learnsCredits } from "@shared/quota";
 import {
@@ -34,10 +34,12 @@ import {
 } from "./AccountGroup";
 import { useReaderSheet } from "./AllowanceReaderSheet";
 import { type AccountArrival, type ArrivalReach, HOME_GROUP } from "./accountArrival";
+import { ACCOUNT_DRAWS, CUSTOM_DRAWS } from "./accountPresses";
 import { awayNote, computerTabWhy, DEVICE_SIGN_INS_WORDS, groupRowView } from "./accountRows";
 import { DeviceSignInWait, deviceSignInWaitLine } from "./DeviceSignInWait";
 import { checkLineKey, checkModels, computerModelCheck, useModelChecks } from "./modelChecks";
-import { useDeviceSignIns } from "./useDeviceSignIns";
+import { rowAt, type SettingDraw } from "./settingSave";
+import { onDevice, useDeviceSignInsSave } from "./useDeviceSignIns";
 
 /**
  * Settings -> Intelligence, grouped by computer (design skill
@@ -54,9 +56,9 @@ import { useDeviceSignIns } from "./useDeviceSignIns";
  */
 
 const LINE_STYLE = { fontSize: "var(--text-sm)", color: "var(--fg-2)" } as const;
-const MONO_NOTE_STYLE = {
-  fontFamily: "var(--font-mono)",
-  fontSize: "var(--text-xs)",
+const WAY_NOTE_STYLE = {
+  fontFamily: "var(--font-ui)",
+  fontSize: "var(--text-sm)",
   color: "var(--fg-3)",
 } as const;
 
@@ -66,7 +68,7 @@ export function OutOfReachNote({ device }: { device: DeviceSignIns }) {
   if (note === null) return null;
   return (
     <div
-      style={MONO_NOTE_STYLE}
+      style={WAY_NOTE_STYLE}
       data-device-out-of-reach={device.reach === "connecting" ? "connecting" : ""}
     >
       {note}
@@ -81,16 +83,104 @@ function reachOf(device: DeviceSignIns): ArrivalReach {
   return device.reach === "connecting" ? "connecting" : "away";
 }
 
+type DevicesSave = ReturnType<typeof useDeviceSignInsSave>;
+
+/** One computer's edits of its own accounts, each drawn at its press over what that computer said. */
+function computerEdits(deviceId: string, save: DevicesSave) {
+  const { accounts } = window.infinitary;
+  const edit = (
+    write: () => Promise<unknown>,
+    draw: SettingDraw<AccountView[]>,
+    at: string,
+    drawCustom: SettingDraw<CustomApiView[]> = (views) => views,
+  ) =>
+    save.send(
+      write,
+      onDevice(deviceId, (said) => ({
+        ...said,
+        accounts: draw(said.accounts),
+        ...(said.custom ? { custom: drawCustom(said.custom) } : {}),
+      })),
+      at,
+    );
+  return {
+    rename: (id: string, label: string) =>
+      edit(
+        () => accounts.rename(id, label, deviceId),
+        ACCOUNT_DRAWS.rename(id, label),
+        rowAt(id, "name"),
+      ),
+    setEnabled: (id: string, enabled: boolean) =>
+      edit(
+        () => accounts.setEnabled(id, enabled, deviceId),
+        ACCOUNT_DRAWS.setEnabled(id, enabled),
+        rowAt(id, "on"),
+        CUSTOM_DRAWS.setEnabled(id, enabled),
+      ),
+    pin: (providerId: string, id: string, pinned: string | null) =>
+      edit(
+        () => accounts.pin(providerId, pinned, deviceId),
+        ACCOUNT_DRAWS.pin(providerId, pinned),
+        rowAt(id, "pin"),
+      ),
+    tryAgain: (id: string) =>
+      edit(
+        () => accounts.tryAgain(id, deviceId),
+        ACCOUNT_DRAWS.tryAgain(id),
+        rowAt(id, "try-again"),
+      ),
+    keepGoing: (id: string, on: boolean) =>
+      edit(
+        () => accounts.keepGoing(id, on, deviceId),
+        ACCOUNT_DRAWS.keepGoing(id, on),
+        rowAt(id, "keep-going"),
+      ),
+    savedResetsOff: (id: string) =>
+      edit(
+        () => accounts.setUseSavedResets(id, false, { deviceId }),
+        ACCOUNT_DRAWS.setUseSavedResets(id, false),
+        rowAt(id, "saved-resets"),
+      ),
+    remove: (id: string) =>
+      edit(
+        () => accounts.remove(id, deviceId),
+        ACCOUNT_DRAWS.remove(id),
+        rowAt(id, "remove"),
+        CUSTOM_DRAWS.remove(id),
+      ),
+    // The two forms stay open until the computer saved, and say themselves why it did not.
+    setUseOn: (id: string, projects: string[] | null) =>
+      save.orSay(
+        edit(
+          () => accounts.setUseOn(id, projects, deviceId),
+          ACCOUNT_DRAWS.setUseOn(id, projects),
+          `use-on:${id}`,
+        ),
+        `use-on:${id}`,
+      ),
+    setReader: (id: string, command: string | null) =>
+      save.orSay(
+        edit(
+          () => accounts.setAllowanceReader(id, command, deviceId),
+          ACCOUNT_DRAWS.setReader(id, command),
+          `reader:${id}`,
+        ),
+        `reader:${id}`,
+      ),
+  };
+}
+
 /** One computer's own accounts, carried to it through the home (`AccountActions`). */
 function computerActions(
   device: DeviceSignIns,
+  edits: ReturnType<typeof computerEdits>,
   flowOf: (flow: SignInView) => DeviceSignInFlow | undefined,
   useOnProjects: readonly (UseOnProject & { archived: boolean })[],
 ): AccountActions {
   const { deviceId } = device;
   const stop = (flow: SignInView) => {
     const own = flowOf(flow);
-    if (own) void window.infinitary.auth.cancel(own.signInId).catch(() => {});
+    return own && window.infinitary.auth.cancel(own.signInId).catch(() => {});
   };
   return {
     signIn: (account, options) =>
@@ -98,8 +188,8 @@ function computerActions(
     add: (provider, type) => window.infinitary.accounts.add(provider.id, type, { deviceId }),
     answer: (flow, value) => {
       const own = flowOf(flow);
-      if (!own?.prompt) return;
-      void window.infinitary.auth
+      if (!own?.prompt) return undefined;
+      return window.infinitary.auth
         .replyPrompt(own.prompt.promptId, value, own.signInId)
         .catch(() => {});
     },
@@ -109,29 +199,24 @@ function computerActions(
       flow.accountId
         ? window.infinitary.accounts.signIn(flow.accountId, { deviceId })
         : window.infinitary.accounts.add(flow.providerId, "oauth", { deviceId }),
-    rename: (account, label) => window.infinitary.accounts.rename(account.id, label, deviceId),
-    setEnabled: (account, enabled) =>
-      window.infinitary.accounts.setEnabled(account.id, enabled, deviceId),
-    pin: (account: AccountView) =>
-      window.infinitary.accounts.pin(
-        account.providerId,
-        account.pinned ? null : account.id,
-        deviceId,
-      ),
-    keepGoing: (account) =>
-      window.infinitary.accounts.keepGoing(account.id, !account.keepGoingOnCredits, deviceId),
-    remove: (account) => window.infinitary.accounts.remove(account.id, deviceId),
+    rename: (account, label) => edits.rename(account.id, label),
+    setEnabled: (account, enabled) => edits.setEnabled(account.id, enabled),
+    pin: (account) => edits.pin(account.providerId, account.id, account.pinned ? null : account.id),
+    tryAgain: (account) => edits.tryAgain(account.id),
+    keepGoing: (account) => edits.keepGoing(account.id, !account.keepGoingOnCredits),
+    remove: (account) => edits.remove(account.id),
     savedReset: (account) => applySavedReset(deviceId, account.id),
     savedResets: (account) =>
-      applyAutoResets(deviceId, account.id, account.useSavedResets !== true),
+      account.useSavedResets
+        ? void edits.savedResetsOff(account.id)
+        : turnOnAutoResets(deviceId, account.id),
     offerUseOn: (account) => ({
       projects: choicesForUseOn(useOnProjects, account.useOn),
-      onSave: (projects) => window.infinitary.accounts.setUseOn(account.id, projects, deviceId),
+      onSave: (projects) => edits.setUseOn(account.id, projects),
       ...(device.useOn ? {} : { off: m.settingsDevicesSignInsKeepGoingUpdate() }),
     }),
     checkReader: (command) => window.infinitary.accounts.checkAllowanceReader(command, deviceId),
-    saveReader: (account, command) =>
-      window.infinitary.accounts.setAllowanceReader(account.id, command, deviceId),
+    saveReader: (account, command) => edits.setReader(account.id, command),
   };
 }
 
@@ -159,7 +244,8 @@ export type HomeComputerTab = {
  * scrolls to it and puts focus there.
  */
 export function ComputerAccountGroups({ home }: { home?: HomeComputerTab }) {
-  const groups = useDeviceSignIns();
+  const save = useDeviceSignInsSave();
+  const groups = save.devices;
   const useOnProjects = useUseOnProjects();
   // The home's own connections, read only while a computer has a connection approved from one of them.
   const homeDefinitions = useHomeCustomDefinitions(
@@ -191,7 +277,7 @@ export function ComputerAccountGroups({ home }: { home?: HomeComputerTab }) {
     if (!device) return;
     useShellStore.getState().clearPendingUseSavedResets();
     if (device.reach === "in-reach" && device.autoSavedResets && device.flows)
-      applyAutoResets(deviceId, pendingAuto.slice(0, at), true);
+      turnOnAutoResets(deviceId, pendingAuto.slice(0, at));
   }, [pendingAuto, groups]);
 
   // A card's sign-in for a computer that has not reported yet waits above its group, which takes it once it does.
@@ -279,6 +365,7 @@ export function ComputerAccountGroups({ home }: { home?: HomeComputerTab }) {
         <div key={device.deviceId} {...panel(device.deviceId)}>
           <ComputerGroup
             device={device}
+            save={save}
             now={now}
             arrival={arrival}
             useOnProjects={useOnProjects}
@@ -354,6 +441,7 @@ function groupOfAccount(
 /** One computer that runs work: its own line, its away or waiting note, and its group. */
 function ComputerGroup({
   device,
+  save,
   now,
   arrival,
   useOnProjects,
@@ -362,6 +450,7 @@ function ComputerGroup({
   onCustom,
 }: {
   device: DeviceSignIns;
+  save: DevicesSave;
   now: number;
   arrival: AccountArrival | null;
   useOnProjects: readonly (UseOnProject & { archived: boolean })[];
@@ -383,6 +472,7 @@ function ComputerGroup({
   const providers = device.signIns?.providers ?? [];
   const placeWords = { who: place.who, on: place.where };
   const customClient = deviceCustomClient(device.deviceId);
+  const edits = computerEdits(device.deviceId, save);
   const quotaRow = (account: AccountView) =>
     device.signIns?.quota?.providers.find((row) => row.accountId === account.id);
   const customAccount = (accountId: string | undefined) => {
@@ -432,7 +522,8 @@ function ComputerGroup({
           quotaRow={quotaRow}
           flows={drawn.map((entry) => entry.step)}
           busyProviderId={busy ? busy.providerId : null}
-          actions={computerActions(device, flowOf, useOnProjects)}
+          actions={computerActions(device, edits, flowOf, useOnProjects)}
+          errors={save.errors}
           extras={extras}
           place={{ ...place, onThisMac: device.onThisMac }}
           reach={reachOf(device)}
@@ -474,12 +565,9 @@ function ComputerGroup({
                 : {})}
               client={customClient}
               place={placeWords}
-              onDisconnect={(accountId) =>
-                window.infinitary.accounts.remove(accountId, device.deviceId)
-              }
-              onSetEnabled={(accountId, enabled) =>
-                window.infinitary.accounts.setEnabled(accountId, enabled, device.deviceId)
-              }
+              error={save.errors?.[view.accountId ?? ""]}
+              onDisconnect={(accountId) => void edits.remove(accountId)}
+              onSetEnabled={(accountId, enabled) => void edits.setEnabled(accountId, enabled)}
               useOn={{
                 current: customAccount(view.accountId).account?.useOn,
                 offer: {
@@ -487,12 +575,7 @@ function ComputerGroup({
                     useOnProjects,
                     customAccount(view.accountId).account?.useOn,
                   ),
-                  onSave: (projects) =>
-                    window.infinitary.accounts.setUseOn(
-                      view.accountId ?? "",
-                      projects,
-                      device.deviceId,
-                    ),
+                  onSave: (projects) => edits.setUseOn(view.accountId ?? "", projects),
                   ...(device.useOn ? {} : { off: update }),
                 },
               }}
@@ -548,12 +631,12 @@ function applySavedReset(deviceId: string, accountId: string): void {
 }
 
 /**
- * Turns that computer's own account's Use saved resets on their own on or
- * off there (docs/quota.md). Turning it on lets Codex there sign in on the
- * row first when it must; a refusal stays under the row as the flow's end.
+ * Turns that computer's own account's Use saved resets on their own on there
+ * (docs/quota.md). Codex there may sign in on the row first, so its flow's
+ * steps show it working; a refusal stays under the row as the flow's end.
  */
-function applyAutoResets(deviceId: string, accountId: string, on: boolean): void {
+function turnOnAutoResets(deviceId: string, accountId: string): void {
   void window.infinitary.accounts
-    .setUseSavedResets(accountId, on, { deviceId, ...(on ? { signIn: true } : {}) })
+    .setUseSavedResets(accountId, true, { deviceId, signIn: true })
     .catch(() => {});
 }

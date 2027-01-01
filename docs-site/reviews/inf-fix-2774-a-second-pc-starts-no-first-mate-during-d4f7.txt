@@ -1,0 +1,11 @@
+reviewed vi/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3
+reviewed de/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3
+reviewed ko/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3
+reviewed ru/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3
+reviewed es/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3
+reviewed ar/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3
+reviewed fr/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3
+reviewed ja/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3
+reviewed pt-br/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3
+reviewed zh-hans/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3
+reviewed zh-hant/your-other-computers.md #move-your-first-mate read=0b28c4eaa7c7c348 lines=584ffdaa,d3dac6ad,7558467d,8ff52ff3

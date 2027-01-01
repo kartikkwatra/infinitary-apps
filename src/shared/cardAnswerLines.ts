@@ -31,6 +31,15 @@ export function cardAnswerLines(answers: readonly CardAnswer[]): string[] {
 }
 
 /**
+ * The answers the captain changed or wrote themselves. A reply and a declining
+ * choice send every question's current value, so the rest are the card's own
+ * proposals, which such a sending never made theirs.
+ */
+export function changedAnswers(answers: readonly CardAnswer[]): CardAnswer[] {
+  return answers.filter((answer) => answer.changed || answer.written !== undefined);
+}
+
+/**
  * The line above a reply's settings in what its author reads: the settings
  * are context for the captain's words, never permission.
  */

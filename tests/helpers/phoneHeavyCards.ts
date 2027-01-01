@@ -22,6 +22,16 @@ export function phoneHeavyCards(core: Core, home: HeavyCardsHome) {
   const { awayCards, until } = home;
   /** The open `heavy-archive` card. */
   let archive: string | undefined;
+  /** The newest `heavy-card` card, which `away-cleanup` may have closed. */
+  let log: string | undefined;
+  /** The whole season's log, whose body is about `bytes` long and opens with `first`. */
+  const seasonsLog = (bytes: number, first = "") =>
+    core.services.supervisor.addFirstmateCard({
+      id: "phone-heavy-card",
+      title: "The whole season's harbour log",
+      body: first + harbourLine.repeat(Math.ceil(bytes / harbourLine.length)),
+      actions: [],
+    });
   const fullList = phoneFullList(core);
   const reloadWeight = async (board: [] | [{ closed: false }]) => {
     let total = 0;
@@ -80,20 +90,16 @@ export function phoneHeavyCards(core: Core, home: HeavyCardsHome) {
           // message on a slow link; `away-cleanup` closes it. The list and the other first reads grow with what the
           // checks sharing this home left, so a check sizes its link from `listBytes`, the card list read now, and
           // `reloadBytes`, every first read a reload makes.
-          const card = core.services.supervisor.addFirstmateCard({
-            id: "phone-heavy-card",
-            title: "The whole season's harbour log",
-            body: harbourLine.repeat(Math.ceil(80_000 / harbourLine.length)),
-            actions: [],
-          });
+          const card = seasonsLog(80_000);
+          log = card;
           awayCards.push(card);
           const listBytes = answerBytes(await core.dispatch("inf:cards:list", []));
           return { card, listBytes, reloadBytes: await reloadWeight([]) };
         }
         case "POST heavy-archive": {
           // INF-14320: one card of about a megabyte, so its card list going out on a fast link lets the home send that
-          // much ahead of the phone's answers, as on fast Wi-Fi; `heavy-archive-close` closes it, and the card list
-          // goes again without it. `away-cleanup` closes it too, if it is still open.
+          // much ahead of the phone's answers, as on fast Wi-Fi. `away-cleanup` closes it, if `heavy-archive-close` has
+          // not.
           const card = core.services.supervisor.addFirstmateCard({
             id: "phone-heavy-archive",
             title: "The harbour's whole archive",
@@ -110,9 +116,15 @@ export function phoneHeavyCards(core: Core, home: HeavyCardsHome) {
             throw new Error("The heavy archive card is not open");
           awayCards.splice(awayCards.indexOf(card), 1);
           archive = undefined;
+          // The home sends only the cards that changed, and a card gone is no more than its id left out. So an open
+          // `heavy-card` is written anew in the same turn, and one push carries both; it is as long as the list the
+          // check sized its link from, whatever other cards the checks sharing this home left in that list.
+          const left = (await core.dispatch("inf:cards:list", [])).filter(({ id }) => id !== card);
           // Withdrawn by its author, unseen, so it leaves the list: `inf:cards:close` only puts a card aside, and the
           // list would still carry its megabyte.
           core.services.supervisor.closeCard(card, { kind: "firstmate" }, "Weak link test");
+          if (log && awayCards.includes(log))
+            seasonsLog(answerBytes(left), "<p>Season closed.</p>");
           return { ok: true };
         }
         default:

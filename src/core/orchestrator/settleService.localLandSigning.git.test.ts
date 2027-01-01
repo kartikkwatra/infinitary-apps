@@ -19,7 +19,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
-import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
+import { closedCopiesParked, gitRepo } from "../../../tests/helpers/crewHarnessGit";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ActivityStore } from "../storage/activityStore";
 import { recentFeed } from "../tasks/taskFeed";
@@ -150,6 +150,7 @@ it("leaves no line about signing once the signed merge is in", async () => {
   expect(await land(task, "the captain's click")).toMatchObject({ ok: true });
   expect(task.newest()?.text).toContain("Merged");
   expect(git(task.dir, "log", "-1", "--format=%P", "main").split(" ")).toHaveLength(2);
+  await closedCopiesParked(task.h);
 });
 
 it("leaves no line about signing once the signed merge is in and its task goes on", async () => {

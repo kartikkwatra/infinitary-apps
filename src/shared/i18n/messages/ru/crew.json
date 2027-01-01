@@ -1,6 +1,7 @@
 {
   "crewAPart": "Часть",
   "crewFirstmateLabel": "Старпом — {state}",
+  "crewGatewayCannotStart": "Сейчас ни один аккаунт Claude не может начать эту работу. {refusal} {way}",
   "crewLabelReview": "Ревью: {name}",
   "crewLabels": "Подписи экипажа",
   "crewNextComputers": "Следующие компьютеры",

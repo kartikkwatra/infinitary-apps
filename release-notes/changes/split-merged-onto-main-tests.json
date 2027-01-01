@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-merged-onto-main-tests",
+      "reason": "Internal: the tests of the steps that read a branch merged onto main, and of the hold for requested journeys, move unchanged out of tests/release-workflows-pr-checks.test.ts into their own files; nothing a person sees changes."
+    }
+  ]
+}

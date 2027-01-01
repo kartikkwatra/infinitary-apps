@@ -54,6 +54,16 @@ Dans [toute la conversation](#the-whole-conversation), un message annulé est ba
 Sur un iPhone ou un iPad, la même icône se trouve à côté du message.
 Maintenez le doigt sur le message pour **Annuler votre dernier message** ou **Modifier votre dernier message**, qui remet ses mots dans le champ pour les envoyer à sa place.
 
+### Interrompre votre second {#interrupt-your-first-mate}
+
+Si votre second semble bloqué, arrêtez-le vous-même.
+Pendant qu’il travaille sur votre message, un bouton carré se trouve au bout de la zone de message, juste avant le téléphone ou le bouton d’envoi.
+Appuyez dessus, appuyez sur ⌃C (Ctrl+C sous Linux et Windows) dans la zone de message, ou utilisez **Interrompre votre second** dans la recherche de commandes.
+Il s’arrête en quelques secondes et ne défait rien de ce qu’il a déjà fait, et ce que vous étiez en train d’écrire reste en place.
+Votre message affiche alors **Interrompu**, avec **Réessayer** à côté, qui le redonne à votre second.
+Quand votre second n’a rien dit depuis 3 minutes, une ligne sous la zone de message l’indique, avec un bouton **Interrompre**.
+Les apps iPhone, iPad et Android ont le même bouton, la même ligne et **Réessayer**.
+
 ### Ajouter des images et des fichiers {#add-pictures-and-files}
 
 Faites glisser des fichiers sur la zone de message, ou appuyez sur **Ajouter des fichiers**.
@@ -90,12 +100,12 @@ Un bouton qui attend ton clic, comme une fusion, demande ton oui : ton second l'
 Tout autre chose entre les deux, comme une autre carte qui passe au premier plan ou une carte qui change, éteint la lumière et n'appuie sur rien.
 Quelques boutons restent ton propre clic même alors : toujours autoriser ou rendre un oui permanent, une fusion qui contourne les règles de la branche, une étape que tu lances dans Terminal, garder ou apporter des secrets, et les boutons qui ouvrent les Réglages.
 Avec les modèles en direct de Gemini et Nova Sonic, qui ne marquent pas où commencent tes tours de parole, un bouton qui attend ton clic reste ton clic.
-Lors d’un appel depuis un téléphone, les boutons qui ouvrent les Réglages, vous passent le navigateur d’une tâche ou tranchent une demande de secrets attendent votre clic sur l’ordinateur.
+Lors d’un appel depuis un téléphone, les boutons qui ouvrent les Réglages ou tranchent une demande de secrets attendent votre clic sur l’ordinateur, et celui qui vous passe le navigateur d’une tâche attend que vous le touchiez sur le téléphone.
 Une carte demandée d’après son titre passe devant où qu’elle soit, même si vous l’avez mise de côté ou qu’elle est affichée dans la carte d’une automatisation.
 Inutile de dire son titre exactement : désignez la carte avec vos propres mots, par sa tâche, la clé de sa tâche ou l’endroit où elle se trouve.
 Si vos mots correspondent à plusieurs cartes, il vous demande laquelle vous voulez, et si aucune ne correspond, il vous le dit et nomme la plus proche.
 Lors d’un appel depuis votre ordinateur, demandez à voir vos cartes en liste ou en pile, ou à afficher la conversation. Si les vues sont côte à côte, le clavier passe à la colonne demandée.
-Lors d’un appel depuis votre ordinateur, demandez aussi à voir une partie de la carte devant vous, comme un titre, une section repliée, une question ou une figure : cette partie vient en haut de la carte et se déplie si elle était repliée.
+Lors d’un appel, demandez aussi à voir une partie de la carte devant vous, comme un titre, une section repliée, une question ou une figure : cette partie vient en haut de la carte et se déplie si elle était repliée.
 Citez aussi des mots de cette partie, et votre second les met en évidence. Il ne déplace la carte que lorsque vous demandez à voir quelque chose, et demande quelle partie vous voulez quand deux correspondent.
 Cela marche avec tous les modèles de voix en direct sauf GPT-Live, qui ne fait que parler.
 
@@ -104,12 +114,12 @@ On y trouve chaque fournisseur par lequel Infinitary peut tenir un appel, que vo
 
 - **Grok** : Grok Voice, avec un abonnement Grok. Une clé API Grok ne l’inclut pas.
 - **Google** : les modèles en direct de Gemini, avec une clé Gemini que vous y ajoutez. Elle reste distincte de la clé Gemini des Décisions.
-- **OpenAI** : GPT-Live et GPT-Realtime, avec une [API personnalisée](/fr/subscriptions-and-quota/#custom-api) qui utilise votre clé OpenAI à `https://api.openai.com/v1`. Un abonnement Codex ne les inclut pas.
+- **OpenAI** : GPT-Live et GPT-Realtime, avec une clé API OpenAI que vous y ajoutez, ou une [API personnalisée](/fr/subscriptions-and-quota/#custom-api) qui utilise votre clé OpenAI à `https://api.openai.com/v1`. Un abonnement Codex ne les inclut pas.
 - **Amazon Bedrock** : Nova 2.5 Sonic et Nova 2 Sonic, avec une connexion Amazon Bedrock qui utilise un profil AWS dans une région où Nova Sonic est proposé.
 - **OpenRouter** : Grok Voice via OpenRouter, avec une connexion OpenRouter.
 
 Chaque voix que vous pouvez choisir indique ce qu’elle sait faire pendant un appel et qui le paie.
-Un fournisseur que vous ne pouvez pas encore utiliser indique ce qu’il lui faut, pourquoi une connexion que vous avez déjà ne compte pas, et propose un bouton qui lance l’étape : une connexion dans Intelligence, la clé Gemini, ou le formulaire d’API personnalisée prérempli pour OpenAI.
+Un fournisseur que vous ne pouvez pas encore utiliser indique ce qu’il lui faut, pourquoi une connexion que vous avez déjà ne compte pas, et propose un bouton qui lance l’étape : une connexion dans Intelligence, ou la clé dont Google ou OpenAI a besoin.
 Ses voix apparaissent dès que cette étape est faite.
 Votre premier choix chez chaque fournisseur montre ce qui lui est envoyé et qui facture l’appel.
 Chaque choix passe ensuite un court appel de test, et le modèle n’est gardé que si cet appel fonctionne ; s’il n’est pas gardé, la ligne en dessous dit pourquoi.
@@ -142,6 +152,8 @@ Pour raccrocher, appuyez sur **Raccrocher** ou de nouveau sur ⌥⌘C ; Échap
 Si un appel est coupé ou ne peut pas démarrer, une ligne sous la zone de message dit pourquoi, avec un bouton pour la suite.
 Appuyez sur **Ignorer** pour retirer la ligne.
 Avec **Afficher les cartes par-dessus les autres apps** activé dans Réglages → Clavier, vous pouvez aussi appeler depuis le champ de message sous les cartes, même par-dessus un jeu en plein écran. Cet appel se termine quand les cartes disparaissent. Un appel lancé depuis la fenêtre d’Infinitary continue, et une petite pastille en haut de l’écran l’affiche tant qu’une autre app est au premier plan. Pendant un appel, ⌃⇧M (Ctrl+Maj+M sous Windows) coupe et rétablit le micro depuis n’importe quelle app.
+Pendant un appel, chaque autre ordinateur, téléphone et navigateur qui utilise ce second dit sur quel appareil il a lieu, par exemple « Un appel est en cours sur Studio », et **Raccrocher** y met fin de là et ferme le micro de cet appareil.
+Vous pouvez aussi demander à votre second de mettre fin à l’appel.
 Les apps iPhone, iPad et Android appellent votre second de la même façon, en passant par votre ordinateur ([iPhone et iPad](/fr/iphone-and-ipad/#talk-to-your-first-mate)).
 Ce qu’un appel envoie, et à qui, se trouve dans [Ce qui quitte votre ordinateur](/fr/what-leaves-your-computer/#calls-with-your-first-mate).
 

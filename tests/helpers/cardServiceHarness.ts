@@ -5,7 +5,7 @@
  * same record, so a second call is a restart.
  */
 import type { Card, CardThread } from "@shared/cards";
-import { onTestFinished } from "vitest";
+import { onTestFinished, TestRunner } from "vitest";
 import { taskResultResponse } from "../../src/core/orchestrator/answerTaskResponse";
 import { CardService } from "../../src/core/orchestrator/cardService";
 import type { CardServiceHost } from "../../src/core/orchestrator/cardStackTypes";
@@ -13,6 +13,30 @@ import { CardStore } from "../../src/core/storage/cardStore";
 import type { AppDatabase } from "../../src/core/storage/db";
 import { TaskService, type TaskServiceOptions } from "../../src/core/tasks/taskService";
 import { freshDatabase } from "./database";
+
+const madeIn = new WeakMap<object, WeakRef<CardService>[]>();
+
+/**
+ * A service's broadcast timer is real, and the files of one worker share a process: left running,
+ * it fires inside the next file's test (`startReads.test.ts` read it as a stray read). A long test
+ * makes a service per case, so its one hook holds them weakly, or it would keep every case's
+ * database until the test ends. One hook per service would too, whatever it held: Vitest keeps an
+ * Error with each, and V8 keeps the objects in an Error's stack until something reads it. A pending
+ * timer keeps its own service, so a collected one has none left to stop.
+ */
+function disposeAtTestEnd(service: CardService): void {
+  const test = TestRunner.getCurrentTest();
+  const made = test && madeIn.get(test);
+  if (made) {
+    made.push(new WeakRef(service));
+    return;
+  }
+  const first = [new WeakRef(service)];
+  onTestFinished(() => {
+    for (const held of first) held.deref()?.dispose();
+  });
+  if (test) madeIn.set(test, first);
+}
 
 export function setup(
   db: AppDatabase = freshDatabase(),
@@ -56,9 +80,7 @@ export function setup(
       broadcastThread: (thread) => threads.push(thread),
       ...extra,
     });
-    // Its broadcast timer is real, and the files of one worker share a process: left running, it
-    // fires inside the next file's test (`startReads.test.ts` read it as a stray read).
-    onTestFinished(() => service.dispose());
+    disposeAtTestEnd(service);
     return service;
   };
   return { db, tasks, cardStore, gates, pushes, threads, make };

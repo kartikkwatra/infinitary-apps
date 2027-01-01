@@ -67,6 +67,15 @@ function advisedBuilder(
   return review.parentId ?? undefined;
 }
 
+/** The builder a review reads; undefined for a task that is no review. */
+function builderOfReview(tasks: Tasks, reviewId: string): string | undefined {
+  const review = tasks.get(reviewId);
+  return review?.shape?.kind === "review" ? (review.parentId ?? undefined) : undefined;
+}
+
+/** Whether a declared card is a note, with nothing for its captain to choose. */
+const asksNothing = (declared: FindingCardInput): boolean => (declared.actions ?? []).length === 0;
+
 /** The advice kept for a card on the builder it asks about. */
 export function reviewAdviceOf(
   builder: Pick<TaskRecord, "delivery"> | undefined,
@@ -115,8 +124,9 @@ export const REVIEW_ADVICE: SecondRead<ReviewAdviceRun> = {
 };
 
 /**
- * A reviewer's card as it goes up, with Advise, its Advice line and what the
- * advice left on it, by the version the reviewer declared.
+ * A reviewer's card as it goes up, with Advise and its Advice block, by the
+ * version the reviewer declared. A card its reviewer revised into a note
+ * still says what finished advice concluded.
  */
 export function withReviewAdvice<
   C extends { title: string; body: string; actions: EmittedAction[] },
@@ -128,17 +138,21 @@ export function withReviewAdvice<
   card: C,
 ): C {
   const builder = advisedBuilder(tasks, reviewId, declared);
+  const about = builder ?? (asksNothing(declared) ? builderOfReview(tasks, reviewId) : undefined);
   // A reviewer's own choice named like Advise keeps its place, and the card offers none.
-  if (!builder || card.actions.some((action) => action.id === REVIEW_ADVICE_ACTION)) return card;
-  const kept = cardId ? reviewAdviceOf(tasks.get(builder), cardId) : undefined;
+  if (!about || card.actions.some((action) => action.id === REVIEW_ADVICE_ACTION)) return card;
+  const kept = cardId ? reviewAdviceOf(tasks.get(about), cardId) : undefined;
+  if (!builder && kept?.run?.state !== "done") return card;
   const version = planCardVersion(declared);
   return drawnWithAdvice(card, { cardId: cardId ?? "", version, run: kept?.run }, false);
 }
 
 /**
  * Keep the finding card up now and its version on the builder it asks about,
- * which the Advise press and line read. One that asks nothing any more takes
- * its advice with it, and so does each card no longer up.
+ * which the Advise press and block read. One revised into a note keeps
+ * finished advice, which it still shows, and waits off the stack for nothing;
+ * any other card that Advise does not fit takes its advice with it, and so
+ * does each card no longer up.
  */
 export function keepFindingShown(
   tasks: Tasks,
@@ -147,19 +161,22 @@ export function keepFindingShown(
   cardId: string,
   declared: FindingCardInput,
 ): void {
-  const review = tasks.get(reviewId);
   const builderId = advisedBuilder(tasks, reviewId, declared);
-  const about = builderId ?? (review?.shape?.kind === "review" ? review.parentId : undefined);
+  const about = builderId ?? builderOfReview(tasks, reviewId);
   const builder = about ? tasks.get(about) : undefined;
   if (!builder) return;
   const entries = builder.delivery?.reviewAdvice ?? [];
   const known = reviewAdviceOf(builder, cardId);
   if (!builderId && !known) return;
   const others = entries.filter((entry) => entry.cardId !== cardId && cards.get(entry.cardId));
-  writeAdvice(tasks, builder.id, [
-    ...others,
-    ...(builderId ? [{ ...known, cardId, version: planCardVersion(declared) }] : []),
-  ]);
+  const version = planCardVersion(declared);
+  const run = known?.run;
+  const shown = builderId
+    ? [{ ...known, cardId, version }]
+    : run?.state === "done" && asksNothing(declared)
+      ? [{ cardId, version, run: { ...run, awayAt: undefined } }]
+      : [];
+  writeAdvice(tasks, builder.id, [...others, ...shown]);
 }
 
 /** End the Advise press's send-away of this card (`endAway`). */
@@ -186,11 +203,27 @@ export function adviceAfterClose(tasks: Tasks, cards: Cards, closed: TaskRecord)
 }
 
 /**
+ * Whether the card this advice reads is still up once its review closed: a
+ * question about the change is, and a permission the reviewer asked for
+ * itself went with the review (`outlivesReview`), leaving nothing to advise on.
+ */
+export function adviceCardUp(
+  tasks: Pick<Tasks, "get">,
+  cards: Pick<Cards, "get">,
+  review: TaskRecord,
+  adviceId: string,
+): boolean {
+  const entries = review.parentId ? tasks.get(review.parentId)?.delivery?.reviewAdvice : undefined;
+  const read = entries?.find(({ run }) => run?.reviewId === adviceId);
+  return read !== undefined && cards.get(read.cardId) !== undefined;
+}
+
+/**
  * The captain's Advise press on a reviewer's own Review finding card and the
  * advice it starts (docs/delivery-rigor.md, "Advising on review findings"):
  * the press closes, approves and files nothing; the advice is a review child
- * of the reviewer whose one typed verdict goes to the reviewer once, or onto
- * the card unchanged when the review has closed.
+ * of the reviewer whose one typed verdict goes to the reviewer once, and which
+ * the card's Advice block shows whether or not the reviewer is there to answer.
  */
 export class ReviewAdvices {
   constructor(private readonly core: CrewCore) {}
@@ -211,11 +244,13 @@ export class ReviewAdvices {
     if (!builderId || !card.taskId || !kept || kept.run?.state === "running") return {};
     const trimmed = words?.trim() || undefined;
     const now = this.core.now();
+    const asked = askedQuestions(card);
     const run: ReviewAdviceRun = {
       reviewerId: card.taskId,
       version: kept.version,
       state: "running",
-      recommended: recommendedPicksOf(askedQuestions(card)),
+      recommended: recommendedPicksOf(asked),
+      asked,
       ...(trimmed ? { words: trimmed } : {}),
       awayAt: now,
       at: now,
@@ -250,9 +285,9 @@ export class ReviewAdvices {
 
   /**
    * The advice reported: its typed verdict is its only answer. The counts go
-   * on the builder's record and the card's line, the advice goes to the
+   * on the builder's record, the advice on the card's block and to the
    * reviewer once, and the advice closes. With the review closed, the card
-   * shows it unchanged and comes back at once. No verdict, or a blocked one,
+   * comes back at once. No verdict, or a blocked one,
    * did not run.
    */
   async settle(task: TaskRuntime, result: unknown): Promise<void> {
@@ -308,7 +343,7 @@ export class ReviewAdvices {
       counts,
       questions: verdict.questions,
       at: now,
-      ...(told ? { toldAt: now } : {}),
+      ...(told ? { toldAt: now, toldVersion: kept.version } : {}),
     });
     this.tasks.note(
       builder.id,

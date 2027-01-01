@@ -4,7 +4,7 @@ The knowledge browser shows your standing directions and your knowledge graph - 
 It is the captain's approved design (FI3-1110, with its camera and connection revision) and exists in every build, stable included.
 In the app it is the Knowledge panel's card (`components/cards/PanelCard.prompt.md`), `src/panels/knowledge/cards/browser.tsx`; the behavior is the app's `docs/knowledge.md`, "The browser".
 Browsing reads and never writes: rotating, selecting, filtering and opening evidence change no knowledge, record no use and approve nothing.
-The app's other surfaces open the same inspector: a reference in an answer (`../cards/ResponseCard`, Knowledge references in a body) and a task record's Knowledge used row (`../cards/TaskRecord`).
+The app's other surfaces open the same inspector: a reference in an answer (`../cards/ResponseCard`, Knowledge references in a body), a standing direction's id in a card (`../cards/ResponseCard`, Standing directions in a body) and a task record's Knowledge used row (`../cards/TaskRecord`).
 
 ## The Knowledge panel
 
@@ -15,9 +15,9 @@ It is there while a collection holds an entry or the collection cannot be read; 
 - Its body lists up to four directions in their own words, directly under the Knowledge title with no inner heading.
   Captain-origin instructions come before agent advice, each group newest first.
   Each line is `--text-sm` `--fg-2`, ellipsized; cut words appear whole in the app's rest label for pointer and keyboard alike.
-  A project direction ends with its project name as a quiet mono `--text-xs` `--fg-3` tag, cut at 88px; a First mate only direction ends with First mate only in the same tag, in the window's language and whole; an Everywhere direction carries no tag.
+  A project direction ends with its project name as a quiet `--text-xs` `--fg-3` tag, cut at 88px; a First mate only direction ends with First mate only in the same tag, in the window's language and whole; an Everywhere direction carries no tag.
   A click or Enter opens that direction in the browser's inspector.
-- Under a `--line-1` hairline, two quiet links say All N directions and Graph · N concepts, each only while it holds something.
+- Under a `--line-1` hairline, two quiet links say All N directions and Graph N concepts, each only while it holds something.
   They open the Directions list across all projects or the Graph tab respectively.
   Lines and links share one Tab stop; ↑ ↓ Home End move and Enter opens, and F6 lands here.
 - It starts collapsed and says one total at the header's right beside the Knowledge title, as the other panels' collapsed counts do, never in the title's place.
@@ -30,7 +30,7 @@ Its command, Open Knowledge, is found by name in command search and has no defau
 
 The browser is one wide card of `fill` height on the stack, as the task board is: up to 800px, giving way to the docks, as tall as a card may be, its own rows staying while its panes scroll.
 There is only ever one: the card's name, `browser`, is its id, so a second press brings the open one forward.
-The header's Open Knowledge and All N directions bring it forward on the Directions tab, and Graph · N concepts on the Graph tab, each starting that tab afresh.
+The header's Open Knowledge and All N directions bring it forward on the Directions tab, and Graph N concepts on the Graph tab, each starting that tab afresh.
 Its title row is the app's: Knowledge and Hide.
 While it is open it keeps its collection, Find, tab, selection, inspector section, camera, neighborhood and pages across paging; Hide or Esc lets all of it go, and the next browser starts fresh on your graph, the Graph tab and the neutral camera.
 A reference or a Knowledge used row puts it up with the inspector on that entry - at the revision the row names - in the entry's collection, over whatever tab it shows, with the keyboard on the inspector's section; the live line says what opened.
@@ -55,14 +55,14 @@ One accent per card: `--accent` marks the selected thing - a concept, a connecti
 
 Concepts only, never findings or sources: a finding's evidence stays beside it in the inspector, not as hundreds of extra points.
 
-- **Its head**: the count in mono `--text-xs` `--fg-3` ("9 concepts · 12 connections · 3D", or "75 of 140 concepts shown · 65 not shown" when the collection is larger than a view), then Focus nearby with its hops select (1 or 2 hops), small quiet buttons, at the right.
+- **Its head**: the count in `--text-xs` `--fg-3` ("9 concepts 12 connections 3D", or "75 of 140 concepts shown 65 not shown" when the collection is larger than a view), then Focus nearby with its hops select (1 or 2 hops), small quiet buttons, at the right.
   Focus nearby shows the selected concept and its neighborhood; pressed again it shows the collection.
 - **The drawing**: an SVG at the pane's width and 336px tall on `--bg-1`, so it shows whole with its controls on a 14-inch laptop, a `--line-1` border and `--radius-m`; it is one Tab stop (`role="listbox"`, each concept an option) and draws the focus ring while it has focus.
   Each concept is a dot at its real 3D place, drawn back to front under perspective: a nearer dot is larger and stronger (`--fg-3` at 80% near, down to 40% far), a farther one smaller and fainter.
   The selected concept is `--accent` with a ring; its label and its neighbors' labels are drawn, and every other label only where it fits.
   A label is a `--bg-2` tag at 93% with `--radius-s`, the name in `--text-sm` `--fg-2` (`--fg-1` when selected), placed above or below its dot where it overlaps no other label, with a `--fg-3` leader back to its dot; a label that cannot be placed is not drawn.
   The layout is computed once from the collection and stays put while exploring: no idle rotation, no drift, no simulation running, no stars or decoration.
-- **Under it**: the legend, "Solid arrow: recorded claim · Dashed line: read together · Depth is layout only", in `--text-xs` `--fg-3`.
+- **Under it**: the legend, "Solid arrow: recorded claim Dashed line: read together Depth is layout only", in `--text-xs` `--fg-3`.
 - **Its camera controls**, inside the drawing at its bottom end corner on `--bg-1`: Orbit left, Orbit right, Zoom out, the zoom in mono ("100%"), Zoom in - 24px icon buttons, each naming itself and its key on rest - and Reset view, a small quiet text button.
   No label is drawn under them.
   The pointer and key hints are read with the drawing's accessible description and not drawn.
@@ -80,7 +80,7 @@ Concepts only, never findings or sources: a finding's evidence stays beside it i
 
 ### Connections for a concept
 
-Under the graph, over a hairline: "Connections for [concept]", then one row per connection of the selected concept - the subject, the predicate in `--fg-1` weight 500 and an arrow, the object, or "[one] read with [other]" for a read-together link - and under it, in `--text-xs` `--fg-3`, "Recorded claim · [status]" or "Read together · not a claim".
+Under the graph, over a hairline: "Connections for [concept]", then one row per connection of the selected concept - the subject, the predicate in `--fg-1` weight 500 and an arrow, the object, or "[one] read with [other]" for a read-together link - and under it, in `--text-xs` `--fg-3`, "Recorded claim [status]" or "Read together not a claim".
 It is the readable fallback when labels crowd or a point is outside the zoomed view: the rows are one Tab stop, ↑ ↓ move, and Enter or a click opens the connection in the inspector, selecting it on the graph too.
 
 ### The camera
@@ -109,8 +109,8 @@ The rows are one Tab stop: ↑ ↓ Home End move and select, Enter opens the ins
 
 ## Findings
 
-A list of the collection's findings, twenty a page: on the left the finding and its context - the statement in `--text-base` `--fg-1`, and under it in `--text-sm` `--fg-3` the conditions where it holds; on the right its evidence and attention - a status chip and, under it in `--text-xs` `--fg-3`, its evidence ("2 sources · checked").
-The status chip is mono `--text-xs` on `--bg-2` with `--radius-s`: Checked (`--ok`), Not yet checked (`--fg-3`), Needs rechecking (`--warn`, a cited source changed or is gone since it was kept), Differing evidence (`--warn`, a check with evidence or another finding contradicts it), Superseded and Retired (`--fg-3`).
+A list of the collection's findings, twenty a page: on the left the finding and its context - the statement in `--text-base` `--fg-1`, and under it in `--text-sm` `--fg-3` the conditions where it holds; on the right its evidence and attention - a status chip and, under it in `--text-xs` `--fg-3`, its evidence ("2 sources checked").
+The status chip is `--text-xs` on `--bg-2` with `--radius-s`: Checked (`--ok`), Not yet checked (`--fg-3`), Needs rechecking (`--warn`, a cited source changed or is gone since it was kept), Differing evidence (`--warn`, a check with evidence or another finding contradicts it), Superseded and Retired (`--fg-3`).
 Show, a select at the head's right, filters the list: All findings, Needs rechecking, Differing evidence.
 Keys as Concepts.
 
@@ -130,7 +130,7 @@ A profile holding only those records can open Knowledge.
 
 One inspector for all tabs, showing the one selected thing; with nothing selected it says "Select a concept, a connection or a finding to read it here."
 
-- **Its head**: an uppercase micro label naming what it is (`CONCEPT`, `FINDING · REVISION 2`, `FINDING · REVISION 1 OF 2` for an earlier one, `RECORDED CLAIM`, `READ TOGETHER · NOT A CLAIM`), the name or statement in `--text-md` `--fg-1` weight 500 as the shown revision says it, and for a finding or a claim its status chip at once - an `Earlier revision` chip in its place while an earlier revision is shown, since a status is the current revision's.
+- **Its head**: a micro label naming what it is (`Concept`, `Finding revision 2`, `FINDING REVISION 1 OF 2` for an earlier one, `RECORDED CLAIM`, `READ TOGETHER NOT A CLAIM`), the name or statement in `--text-md` `--fg-1` weight 500 as the shown revision says it, and for a finding or a claim its status chip at once - an `Earlier revision` chip in its place while an earlier revision is shown, since a status is the current revision's.
 - **Its sections**: Overview, Evidence, History and Used in, small text tabs as the browser's own; Overview first each time something new is selected.
 - **Overview**:
   - A concept: its explanation, "Also found as" with its aliases, Connected ideas (each other concept, the predicate or "read together" and the reason), and Supporting findings (each finding about it with its status), each row opening that thing.
@@ -139,7 +139,7 @@ One inspector for all tabs, showing the one selected thing; with nothing selecte
   - A read-together link: "[one] read with [other]", Why these connect (its reason), "This is a reading suggestion, not proof of a relationship or a causal claim.", and its two concepts.
 - **Evidence**: each kept source - a file's path and lines with the commit it was captured at, a task's report by key, or a quotation's citation - with what it reads like now (unchanged, changed, missing, or not checked by the app), and its kept text in a `--line-1` panel in mono `--text-xs`; then each check with its verdict, method, conditions and the revision it checked.
   A concept's evidence is its own sources; a claim's is its finding's.
-- **An earlier revision**, opened from a Knowledge used row or from History, reads as it was in every section, and Overview leads with **Compared with the current revision**: one quiet line that this is revision N, the current one is M and reading either changes nothing; then one panel each for what it says, where it holds (a concept's explanation in its place) and its kept sources, headed in mono `· unchanged` or `· changed` - a changed one on `--bg-2` with a `--line-2` border, both revisions' words under small `Revision N` labels; then `Now:` with the current status chip; then Show the current revision.
+- **An earlier revision**, opened from a Knowledge used row or from History, reads as it was in every section, and Overview leads with **Compared with the current revision**: one quiet line that this is revision N, the current one is M and reading either changes nothing; then one panel each for what it says, where it holds (a concept's explanation in its place) and its kept sources, headed in mono `unchanged` or `changed` - a changed one on `--bg-2` with a `--line-2` border, both revisions' words under small `Revision N` labels; then `Now:` with the current status chip; then Show the current revision.
 - **History**: the revisions, newest first, each with what changed and who - the one shown says so, every other has Read revision N (Read the current revision for the newest), a small quiet button that opens it here - and the disagreements - contradicts, supersedes, duplicates - with the other finding and the reason.
 - **Used in**: the declared uses, each with the task, the revision it used and its purpose; "Declared use, not proof the reasoning was right."
   None reads "No work has declared it used this yet."

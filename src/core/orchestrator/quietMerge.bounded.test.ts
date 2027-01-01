@@ -15,7 +15,7 @@ import { type Card, onStage } from "@shared/cards";
 import type { ContributionRoute } from "@shared/contributions";
 import * as m from "@shared/i18n/messages.generated";
 import { pastCardEndingWords } from "@shared/pastCard";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   endTurn,
   fakeCrewmate,
@@ -27,6 +27,7 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { heldStoryNote, MERGE_ACTION, mergeLineOf } from "../../../tests/helpers/heldStoryNote";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { TaskService } from "../tasks/taskService";
 import type { AskThread } from "./askEnding";
@@ -35,6 +36,10 @@ import type { CrewSupervisor } from "./crewSupervisor";
 import { MERGES_NEXT_WORDS, mergedWords } from "./settleWords";
 
 fakeCrewTimersEachTest();
+// A spy left in place keeps the object it replaced a method on: here a whole case, with its database.
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const HEAD = "5ca2d466ee21f9733827383f23df81f3874e0d10";
 const SENTENCE = "I merged the upload fix under your rule for main fixes.";
@@ -205,6 +210,7 @@ async function land(c: Case, mergeNotes: Switch) {
   };
   end.restarted?.disposeAll();
   if (!end.restarted) supervisor.disposeAll();
+  await freeSpentMemory();
   return result;
 }
 
@@ -409,6 +415,7 @@ describe("the first mate's closing note under the switch (bounded check)", () =>
     const noNote = supervisor.askEnding.leavesNoNote(taskId);
     const seen = seenOf(supervisor, cards);
     supervisor.disposeAll();
+    await freeSpentMemory();
     return { seen, added: cards.filter((card) => !standing.has(card.id)).length, answers, noNote };
   }
 

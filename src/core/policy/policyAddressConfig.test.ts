@@ -82,7 +82,7 @@ describe("a policy address named on the computer", () => {
       disableRemoteAccess: false,
       ...change,
     };
-    if (policy.policyKeys === "five") policy.policyKeys = Array(5).fill(key);
+    if (policy.policyKeys === "five") policy.policyKeys = new Array(5).fill(key);
     const { sources, addresses } = await readFolder({ "managed-policy.json": policy });
     expect(sources.map((source) => source.state)).toEqual(["unreadable"]);
     expect(addresses).toEqual([]);

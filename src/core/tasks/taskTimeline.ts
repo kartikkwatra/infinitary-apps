@@ -1,6 +1,6 @@
 import { shownLineText } from "@shared/attachments";
 import { DECLINE_ACTION_ID } from "@shared/cardLeave";
-import type { CardMessage, CardObservation, CardObservationKind } from "@shared/cards";
+import type { Card, CardMessage, CardObservation, CardObservationKind } from "@shared/cards";
 import { cardWords } from "@shared/cardWords";
 import { inLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
@@ -412,6 +412,11 @@ export class TaskTimeline {
   replyUnder(typed: TypedUnder): ReplyUnder {
     const cards = this.options.cards;
     return cards ? replyUnder(cards, typed) : {};
+  }
+
+  /** The card of this id; undefined when this timeline holds no cards or the record no longer has it. */
+  card(id: string): Card | undefined {
+    return this.options.cards?.get(id);
   }
 
   /**

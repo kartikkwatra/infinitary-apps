@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "placed-work-one-pass",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Tasks given a model thousands of times no longer keep ready tasks from starting",
+      "body": "When a few tasks had been given a model thousands of times, choosing a computer for any task became so slow that what each computer had reported was too old to use. Ready tasks then waited, saying no computer could be checked. Choosing a computer is quick again.",
+      "noPicture": "Nothing on screen changes; ready tasks start sooner.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

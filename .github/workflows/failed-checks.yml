@@ -1,8 +1,8 @@
 name: failed-checks
 
 # The failed-check note (scripts/failed-checks.mjs; docs/public-ci.md,
-# "Outside contributors"): when ci, contributors or docs-site finishes a run
-# for an outside pull request, failed or cancelled after a job failed (as
+# "Outside contributors"): when ci, contributors, contributors-mac or docs-site
+# finishes a run for an outside pull request, failed or cancelled after a job failed (as
 # contributor-stop.yml cancels the rest of a failed contributors attempt; a
 # cancelled run with no failed job writes nothing), it comments once per
 # version naming each failed job with a link to its log, leaving out checks
@@ -12,9 +12,11 @@ name: failed-checks
 # goes back to its author before any review starts. A version whose every
 # failed check also fails on main gets a comment saying so and no label. A
 # passing rerun of the same version edits the comment and takes off the label
-# the note put on. Started by hand with a pull request number, it is a dry
-# run: it writes what it would say to the job summary and nothing on the pull
-# request.
+# the note put on. GitHub documents no event for a rerun that a workflow's own
+# token asked for, so outside-start.yml starts this with that run's id once it
+# ends, and it does what the event does. Started by hand with a pull request
+# number, it is a dry run: it writes what it would say to the job summary and
+# nothing on the pull request.
 #
 # It writes on an outside pull request, so it starts on workflow_run, which
 # runs from this project's default branch rather than from the pull
@@ -24,14 +26,22 @@ name: failed-checks
 
 on:
   workflow_run:
-    workflows: [ci, contributors, docs-site]
+    workflows: [ci, contributors, contributors-mac, docs-site]
     types: [completed]
   workflow_dispatch:
     inputs:
       pull:
         description: The pull request number to read, as a dry run that writes nothing
-        required: true
+        required: false
         type: number
+      run:
+        description: The ended run to read as its event would, which writes the note
+        required: false
+        type: number
+      version:
+        description: The commit that run checked, so its note waits for any other of that version
+        required: false
+        type: string
 
 # A read of the project; the job names the writes it needs.
 permissions:
@@ -41,18 +51,18 @@ permissions:
 # edits the first one's comment instead of writing a second. Each run reads
 # the whole version again, so a run that replaces a waiting one loses nothing.
 concurrency:
-  group: failed-checks-${{ github.event.workflow_run.head_sha || inputs.pull }}
+  group: failed-checks-${{ github.event.workflow_run.head_sha || inputs.version || inputs.run || inputs.pull }}
   cancel-in-progress: false
 
 jobs:
   note:
     # Only a run for a pull request from another copy of the project, or a
-    # dry run by hand; the project's own branches start nothing here.
+    # start by name; the project's own branches start nothing here.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'pull_request' &&
        github.event.workflow_run.head_repository.full_name != github.repository)
-    name: ${{ github.event_name == 'workflow_dispatch' && 'Manual request' || 'Pull request' }} · Failed-check note
+    name: ${{ inputs.pull && 'Manual request' || 'Pull request' }} · Failed-check note
     runs-on: ubuntu-24.04
     # Actions reads for the runs' jobs. GitHub refuses a comment or a label
     # on a pull request to a token without pull request writes, even with
@@ -63,8 +73,14 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &note-checkout
           persist-credentials: false
           sparse-checkout: |
             scripts/failed-checks.mjs
@@ -72,11 +88,55 @@ jobs:
             scripts/ci-job-names.mjs
             scripts/intake-labels.mjs
           sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *note-checkout
       - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
         env:
           PULL: ${{ inputs.pull }}
+          RUN: ${{ inputs.run }}
         with:
           script: |
             const {pathToFileURL} = require('node:url');
             const {noteFailedChecks} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/failed-checks.mjs`).href);
-            core.info(await noteFailedChecks({github, context, core, pullNumber: process.env.PULL}));
+            core.info(await noteFailedChecks({github, context, core, pullNumber: process.env.PULL, runId: process.env.RUN}));

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "heartbeat-outside-block-note",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Heartbeat tells you when something outside blocks work for a day",
+      "body": "With the Heartbeat runbook on, your first mate now tells you once when running work has been blocked for more than a day by something your crew cannot fix, such as a service refusing every request. It says what blocks the work, for how long, and the ways around it with what each costs. With the runbook off, nothing changes.",
+      "noPicture": "This changes what the first mate tells you on a Heartbeat; no screen changes.",
+      "docsSite": ["runbooks"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

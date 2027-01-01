@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PROJECT_MAC_GROUP } from "../scripts/check-lanes.mjs";
 import { BRANCH_CHECK, STARTED } from "./helpers/prCheckJobs";
@@ -16,12 +17,13 @@ describe("public CI admission", () => {
     ".github/workflows/docs-site.yml",
     ".github/workflows/batch-pull-request.yml",
     ".github/workflows/contributors.yml",
+    ".github/workflows/contributors-mac.yml",
   ];
   type Job = {
     if?: string;
     needs?: string | string[];
     "runs-on"?: string;
-    strategy?: { matrix?: Record<string, unknown> | string };
+    strategy?: { matrix?: Record<string, unknown> | string; "max-parallel"?: string };
     uses?: string;
     with?: Record<string, unknown>;
   };
@@ -46,7 +48,9 @@ describe("public CI admission", () => {
       const jobs = jobsOf(path);
       return Object.keys(jobs).filter((name) => {
         const job = jobs[name];
-        if (job?.needs) return false;
+        // On a pull request the list job is skipped, not queued: its
+        // browser dependants start without a list or any upstream runner.
+        if (job?.needs && name !== "browser-tests") return false;
         return !job?.if || workflowValue(job.if, { github, inputs: { sweep: false } });
       });
     });
@@ -75,6 +79,7 @@ describe("public CI admission", () => {
         STARTED,
         ["build-and-check"],
         [],
+        ["paths"],
         ["paths"],
       ]);
   });
@@ -163,11 +168,12 @@ describe("public CI admission", () => {
           runner([where, ...Object.values(matrix).map(String)].join(" "), job, inputs, matrix);
       }
     };
-    const [ci = {}, docs = {}, , contributors = {}] = paths.map(jobsOf);
+    const [ci = {}, docs = {}, , contributors = {}, macs = {}] = paths.map(jobsOf);
     for (const id of BRANCH_CHECK) runner(`ci.yml:${id}`, ci[id], { sweep: false });
     runner("docs-site.yml:build-and-check", docs["build-and-check"], {});
     runner("contributors.yml:paths", contributors.paths, {});
     runner("contributors.yml:android-paths", contributors["android-paths"], {});
+    runner("contributors-mac.yml:paths", macs.paths, {});
     const calls = Object.entries(contributors).filter(([, job]) => job.uses);
     expect(calls.map(([id, job]) => `${id} ${job.uses}`)).toEqual([
       "sweep ./.github/workflows/verify.yml",
@@ -177,9 +183,30 @@ describe("public CI admission", () => {
       "android ./.github/workflows/android.yml",
     ]);
     for (const [, call] of calls) follow(String(call.uses).replace("./", ""), { ...call.with });
+    // INF-24011's approved card: "Linux checks first; Macs only for versions that pass them".
+    // The one job counted here starts only for the Mac files the chooser places, and it places none for Linux alone.
+    const macJourneys = ".github/workflows/journeys.yml:affected-journeys macos-15";
+    expect(reached.filter((line) => line.includes("macos"))).toEqual([macJourneys]);
+    expect(contributors.journeys?.with).toHaveProperty("platforms", "linux");
+    expect(contributors.journeys?.with).not.toHaveProperty("mac_once");
+    expect(macs.journeys?.with).toMatchObject({ platforms: "mac", mac_once: true });
+    const before = reached.length;
+    const macCalls = Object.entries(macs).filter(([, job]) => job.uses);
+    expect(macCalls.map(([id, job]) => `${id} ${job.uses}`)).toEqual([
+      "sweep ./.github/workflows/verify.yml",
+      "journeys ./.github/workflows/journeys.yml",
+    ]);
+    for (const [, call] of macCalls) follow(String(call.uses).replace("./", ""), { ...call.with });
+    // verify.yml's Linux jobs, counted above for both calls, start for the first one alone.
+    const verify = jobsOf(".github/workflows/verify.yml");
+    const needs = { request: { outputs: { lanes: "[]", journeys: "[]", tests: "[]" } } };
+    const starts = (call: Job | undefined, id: string) =>
+      workflowValue(verify[id]?.if ?? "", { inputs: { lanes: "", ...call?.with }, needs });
+    for (const id of ["linux-e2e", "linux-tests"])
+      expect([starts(contributors.sweep, id), starts(macs.sweep, id)], id).toEqual([true, false]);
     // The batch's Mac lanes reached GitHub's Mac, its Linux test groups and
     // journeys hosted Ubuntu, and the Windows build GitHub's Windows; the
-    // PC's fresh Windows 11 check and the signed installer checks took none.
+    // fresh Windows check and the signed installer checks took none.
     // On GitHub's Macs the native work is two jobs and the parallel journeys several.
     for (const lane of [
       "mac",
@@ -206,13 +233,16 @@ describe("public CI admission", () => {
     // The edited journeys' rounds reached hosted Ubuntu and GitHub's Mac, and
     // the request-replacing job, which only a request needs, took none.
     expect(reached).toContain(".github/workflows/journeys.yml:choose-journeys ubuntu-24.04");
-    expect(reached).toContain(".github/workflows/journeys.yml:affected-journeys macos-15");
+    expect(reached).toContain(macJourneys);
     expect(reached.some((line) => line.includes("replace-older-request"))).toBe(false);
+    // The lane matrix's own limit counts on this: the edited journeys' Mac is the only one outside it.
+    expect(
+      reached
+        .slice(before)
+        .filter((line) => line.endsWith(" macos-15") && !line.includes("verify.yml:lane ")),
+    ).toEqual([macJourneys]);
     expect(reached).toContain(".github/workflows/linux-startup.yml:runtime-facts ubuntu-24.04");
     expect(reached).toContain(".github/workflows/windows.yml:build windows-2025");
-    expect(
-      reached.some((line) => line.startsWith(".github/workflows/windows.yml:wait-for-batch")),
-    ).toBe(false);
     expect(reached.some((line) => line.startsWith(".github/workflows/windows.yml:check"))).toBe(
       false,
     );
@@ -234,13 +264,14 @@ describe("public CI admission", () => {
   it("runs the swept batch's selection on an outside pull request", () => {
     const batch = jobsOf(".github/workflows/batch-checks.yml");
     const contributors = jobsOf(".github/workflows/contributors.yml");
+    const macs = jobsOf(".github/workflows/contributors-mac.yml");
     const called = (jobs: Record<string, Job>) =>
       new Set(Object.values(jobs).flatMap((job) => (job.uses ? [job.uses] : [])));
     for (const uses of called(batch))
       if (uses !== "./.github/workflows/source-journeys.yml")
         expect(called(contributors).has(uses), uses).toBe(true);
     const routing =
-      "trigger ref no_mac mac_runner native_runner project_mac_runner fleet_tests confirm confirm_in_group confirm_lanes_in_group".split(
+      "trigger ref part no_mac mac_runner native_runner project_mac_runner fleet_tests lanes_at_once confirm confirm_in_group confirm_lanes_in_group".split(
         " ",
       );
     const selection = (job: Job | undefined) =>
@@ -248,11 +279,14 @@ describe("public CI admission", () => {
         .filter(([name]) => !routing.includes(name))
         .sort();
     const skip = "skip_project_mac_group";
-    expect(selection(contributors.sweep).filter(([name]) => name !== skip)).toEqual(
-      selection(batch.sweep),
-    );
-    expect(contributors.sweep?.with?.mac_runner).toBe("macos-15");
-    expect(contributors.sweep?.with?.project_mac_runner).toBe("macos-15");
+    expect(selection(macs.sweep).filter(([name]) => name !== skip)).toEqual(selection(batch.sweep));
+    expect(selection(contributors.sweep)).toEqual([
+      ["hosted", true],
+      ["profile", "stable"],
+    ]);
+    expect([contributors.sweep?.with?.part, macs.sweep?.with?.part]).toEqual(["linux", "mac"]);
+    expect(macs.sweep?.with?.mac_runner).toBe("macos-15");
+    expect(macs.sweep?.with?.project_mac_runner).toBe("macos-15");
     // The one lane the batch runs and the outside run does not: the group
     // GitHub's Mac runs too close to a fixed line, which the batch runs on
     // the project's Mac after the merge click.
@@ -276,17 +310,55 @@ describe("public CI admission", () => {
     expect(batch.sweep?.with).not.toHaveProperty(skip);
     expect(batchLanes).toContain(PROJECT_MAC_GROUP);
     expect(batchLanes).toContain("desktop-9");
-    expect(lanesOf(contributors.sweep)).toEqual(
+    expect([...lanesOf(contributors.sweep), ...lanesOf(macs.sweep)]).toEqual(
       batchLanes.filter((lane) => lane !== PROJECT_MAC_GROUP),
     );
   });
 
+  // INF-24011's approved card: "Three, at 9 Macs each"; INF-22214's: "Your batches and releases keep theirs."
+  it("holds an outside pull request to 9 Macs at once, and no other run's lanes", () => {
+    const folder = new URL("../.github/workflows/", import.meta.url);
+    const lane = jobsOf(".github/workflows/verify.yml").lane;
+    const atOnce = (call: Job | undefined, needs = {}) => {
+      const limit = workflowValue(String(call?.with?.lanes_at_once ?? "0"), { needs });
+      return Number(
+        workflowValue(String(lane?.strategy?.["max-parallel"]), {
+          inputs: { lanes_at_once: Number(limit) },
+        }),
+      );
+    };
+    const calls = readdirSync(folder)
+      .filter((file) => file.endsWith(".yml"))
+      .flatMap((file) =>
+        Object.entries(jobsOf(`.github/workflows/${file}`) ?? {})
+          .filter(([, job]) => job.uses === "./.github/workflows/verify.yml")
+          .map(([id, job]) => ({ call: `${file}:${id}`, job })),
+      );
+    const outside = calls.find(({ call }) => call === "contributors-mac.yml:sweep")?.job;
+    const editing = (journeys: string) => ({ paths: { outputs: { journeys } } });
+    expect(atOnce(outside, editing(""))).toBe(9);
+    // The edited journeys run once on a Mac of their own beside the lanes.
+    expect(atOnce(outside, editing("tests/e2e/board.spec.ts")) + 1).toBe(9);
+    const others = calls.filter(({ job }) => job !== outside);
+    expect(others.map(({ call }) => call)).toContain("batch-checks.yml:sweep");
+    expect(others.some(({ call }) => call.startsWith("release.yml:"))).toBe(true);
+    // Every lane there is: the code checks and 23 Mac lanes.
+    for (const { call, job } of others) expect(atOnce(job), call).toBeGreaterThanOrEqual(24);
+  });
+
   it("keeps the ordinary and swept internal PR routes, and starts no contributor job", () => {
-    expect(admitted(repository, "inf/ordinary")).toEqual([STARTED, ["build-and-check"], [], []]);
+    expect(admitted(repository, "inf/ordinary")).toEqual([
+      STARTED,
+      ["build-and-check"],
+      [],
+      [],
+      [],
+    ]);
     expect(admitted(repository, "infinitary-batch/reviewed")).toEqual([
       [],
       ["build-and-check"],
       ["checks"],
+      [],
       [],
     ]);
   });

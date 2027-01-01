@@ -6,7 +6,8 @@ import type { OverlayBox } from "@shared/cardOverlay";
  * the panel's own clear area (`clear`) and sits directly in it - the card,
  * its peeks, the pager's controls, the message box, the hide button, a
  * menu the page opens over them. A box with no size, such as one laid out
- * with `display: contents`, gives its children's boxes instead.
+ * with `display: contents`, gives its children's boxes instead, and so does
+ * one that is hidden, such as the stack while a pressed card waits unseen.
  */
 export function drawnBoxes(clear: string, root: Element = document.body): OverlayBox[] {
   const boxes: OverlayBox[] = [];
@@ -17,7 +18,8 @@ export function drawnBoxes(clear: string, root: Element = document.body): Overla
         continue;
       }
       const { x, y, width, height } = child.getBoundingClientRect();
-      if (width > 0 && height > 0) boxes.push({ x, y, width, height });
+      const seen = child.checkVisibility({ visibilityProperty: true });
+      if (seen && width > 0 && height > 0) boxes.push({ x, y, width, height });
       else visit(child);
     }
   };

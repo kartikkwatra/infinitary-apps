@@ -1,9 +1,11 @@
 import { fileSizeWords } from "@shared/attachments";
 import type { CardFile, SavedCardFiles } from "@shared/cardFiles";
+import { FACT_GAP } from "@shared/factGap";
 import { languageLocale } from "@shared/i18n/current";
 import { viewableKindOf } from "@shared/viewableFiles";
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, MicroLabel } from "../design";
+import { useBodyWouldScroll } from "./bodyWouldScroll";
 import {
   CARD_FILE_WORDS,
   cardFileInFolderWords,
@@ -84,7 +86,7 @@ function CardFileList({
   const viewing = useFileViewing(cardId, saves);
   const list = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const short = useBodyWouldScroll(root, files.length > 1, open);
+  const short = useBodyWouldScroll(root, "[data-card-attachment-row]", files.length > 1 && !open);
   const folds = short || files.length > FOLD_AT;
   const shown = folds && !open ? files.slice(0, short ? 0 : SHOWN_FOLDED) : files;
   // The open list stops growing at its sixth row, measured from the rows
@@ -349,10 +351,12 @@ export function CardFilesCount({
       >
         {line ?? (
           <>
-            <span style={{ color: "var(--fg-1)" }}>{count}</span> · {fileSizeWords(bytes)}
+            <span style={{ color: "var(--fg-1)" }}>{count}</span>
+            {FACT_GAP}
+            {fileSizeWords(bytes)}
             {names && (
               <>
-                {" · "}
+                {FACT_GAP}
                 <span
                   data-card-files-names=""
                   style={{ fontFamily: "var(--font-mono)", color: "var(--fg-2)" }}
@@ -401,96 +405,6 @@ function fileNameList(files: readonly CardFile[]): string {
 }
 
 /**
- * Whether the card's body would scroll with its file rows whole (#627): what
- * the middle's title, asked line and body content need against the room the
- * middle would have with the rows whole, the card grown to its cap. Folded,
- * that room is the middle's own and the card's growth less what the whole
- * rows took beyond the folded one, so the fold never gives the body the room
- * that would unfold it again and the layout cannot loop. A list a person
- * opened stays open until they fold it.
- */
-function useBodyWouldScroll(
-  root: RefObject<HTMLElement | null>,
-  enabled: boolean,
-  open: boolean,
-): boolean {
-  const [short, setShort] = useState(false);
-  const shortNow = useRef(false);
-  const wholeHeight = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const files = root.current;
-    const row = files?.closest<HTMLElement>("[data-card-attachment-row]");
-    const card = files?.closest<HTMLElement>("[data-response-card]");
-    const middle = card?.querySelector<HTMLElement>(":scope > [data-card-middle]");
-    const body = middle?.querySelector<HTMLElement>(":scope > [data-card-body]");
-    if (!enabled || open || !card || !row || !middle || !body) return;
-    const decide = () => {
-      const rowHeight = row.offsetHeight;
-      if (!shortNow.current) wholeHeight.current = rowHeight;
-      const taken = shortNow.current ? (wholeHeight.current ?? rowHeight) - rowHeight : 0;
-      const room = middle.clientHeight + growthRoom(card) - taken;
-      const next = middleNeeds(middle, body) > room + 1;
-      shortNow.current = next;
-      setShort(next);
-    };
-    decide();
-    const observer = new ResizeObserver(decide);
-    const watch = () => {
-      observer.disconnect();
-      for (const element of [row, middle, ...middle.children, ...body.children])
-        observer.observe(element);
-    };
-    watch();
-    // A body's own lines come and go (its error, its frame), and each is watched.
-    const added = new MutationObserver(() => {
-      watch();
-      decide();
-    });
-    added.observe(body, { childList: true });
-    return () => {
-      observer.disconnect();
-      added.disconnect();
-    };
-  }, [root, enabled, open]);
-  return enabled && short;
-}
-
-/**
- * How much taller the card may still grow: its own cap, or the surface's
- * that holds it, less its height now. A cap given as a share of a parent
- * says nothing on its own, so only one in pixels counts.
- */
-function growthRoom(card: HTMLElement): number {
-  for (let at: HTMLElement | null = card; at && at !== document.body; at = at.parentElement) {
-    const cap = getComputedStyle(at).maxHeight;
-    if (cap.endsWith("px")) return Math.max(0, Number.parseFloat(cap) - at.offsetHeight);
-  }
-  return 0;
-}
-
-/** The height the middle's parts ask for: each line above the body, then the body's content and air. */
-function middleNeeds(middle: HTMLElement, body: HTMLElement): number {
-  let above = 0;
-  for (const child of middle.children)
-    if (child !== body) above += (child as HTMLElement).offsetHeight;
-  const style = getComputedStyle(body);
-  const air =
-    Number.parseFloat(style.marginTop) +
-    Number.parseFloat(style.paddingTop) +
-    Number.parseFloat(style.paddingBottom);
-  const first = body.firstElementChild as HTMLElement | null;
-  const last = body.lastElementChild as HTMLElement | null;
-  if (!first || !last) return above + air;
-  // Offsets, not boxes: a body's entrance moves its frame with a transform.
-  const content =
-    last.offsetTop +
-    last.offsetHeight +
-    Number.parseFloat(getComputedStyle(last).marginBottom) -
-    (first.offsetTop - Number.parseFloat(getComputedStyle(first).marginTop));
-  return above + air + content;
-}
-
-/**
  * One file's row: a card's own list, and the task record's Files tab
  * (`TaskFilesView`). The same host button stays focused when Save becomes Open.
  */
@@ -517,7 +431,9 @@ export function CardFileStrip({
     saved &&
     (saved.folder ? cardFileInFolderWords(saved.folder) : cardFileSavedWords(saved.savedAs));
   const origin = file.origin ? cardFileOriginWords(file.origin) : undefined;
-  const said = [file.name, fileSizeWords(file.bytes), origin, detail].filter(Boolean).join(" · ");
+  const said = [file.name, fileSizeWords(file.bytes), origin, detail]
+    .filter(Boolean)
+    .join(FACT_GAP);
   return (
     <div
       data-card-file={file.id}
@@ -547,14 +463,15 @@ export function CardFileStrip({
           <>
             <span style={{ fontFamily: "var(--font-mono)", color: "var(--fg-1)" }}>
               {file.name}
-            </span>{" "}
-            · {fileSizeWords(file.bytes)}
+            </span>
+            {FACT_GAP}
+            {fileSizeWords(file.bytes)}
             {origin ? (
               <span data-card-file-origin={file.origin} style={{ color: "var(--fg-2)" }}>
-                {` · ${origin}`}
+                {`${FACT_GAP}${origin}`}
               </span>
             ) : null}
-            {detail ? ` · ${detail}` : null}
+            {detail ? `${FACT_GAP}${detail}` : null}
           </>
         )}
       </span>

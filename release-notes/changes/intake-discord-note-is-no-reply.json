@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-discord-note-is-no-reply",
+      "reason": "Internal: this repository's own issue intake no longer counts the maintainer's note about a Discord post as the first reply owed to an issue's GitHub author; no app change."
+    }
+  ]
+}

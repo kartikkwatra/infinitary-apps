@@ -97,7 +97,7 @@ test("Administrator policy: Crew actions limited to what the organization allows
       });
       await expect(settingRow(page, "policy-allowedApprovalModes")).toContainText(
         m.settingsPolicyListAllowedOnly({
-          items: `${m.settingsCrewActionsAuto()}, ${m.settingsCrewActionsAsk()}`,
+          items: `${m.settingsCrewActionsAuto()} and ${m.settingsCrewActionsAsk()}`,
         }),
       );
       await expect(settingRow(page, "policy-autoReview")).toContainText(

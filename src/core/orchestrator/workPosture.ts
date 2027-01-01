@@ -18,7 +18,7 @@ export type PostureFacts = Witnesses & {
   clientJobs: number | undefined;
   observable: boolean;
   blocked: boolean;
-  /** The typed cut-off behind `accountHeld`, as the waiting line names it. */
+  /** What holds the account behind `accountHeld`, as the waiting line names it. */
   hold?: AccountHold;
   /** Its lane is failing at the provider: retried on its own, or stuck (docs/inbox.md). */
   atProvider?: "retrying" | "stuck";
@@ -96,8 +96,10 @@ export function deriveWorkPosture(record: TaskRecord, gather: () => PostureFacts
         ? { atProvider: "retrying" as const }
         : {}),
     };
-  // The clock and the captain's own turn outrank anyone outside: a check-back
-  // still counts as moving work (the captain: "waits on a clock should count").
+  // The clock and the captain's own turn outrank anyone outside. A hold and a
+  // check-back stay active though views count them idle (`waitsForTime`, issue
+  // #1174): an older view offers Continue on an idle, interrupted task, and that
+  // would end the wait early.
   if (facts.timedWait && Number.isFinite(record.gate?.until))
     return { state: "active", reason: "timed-wait" };
   if ((facts.decisionCardOpen && !facts.mergeHeldOnly) || facts.captainGateOwed)
@@ -190,7 +192,7 @@ export type WorkPostureHost = {
   runtime(taskId: string): TaskRuntime | undefined;
   /** What the task's put-off cards wait for (`PutOffs.postureOf`); absent = none is kept. */
   putOffWait?(taskId: string): PutOffWait | undefined;
-  /** The owner outside the fleet its crewmate's standing report declared (`IdleLadder.declaredOutside`). */
+  /** The owner outside the fleet its crewmate's standing report declared (`IdleRungs.declaredOutside`). */
   outsideOwner?(record: TaskRecord): string | undefined;
 };
 
@@ -240,10 +242,12 @@ export class WorkPostures {
     return this.options.tasks.projectedFact(record, this.postureInputs, () => {
       const runtime = this.host.runtime(record.id);
       const hold = this.holdOf(record);
-      const stuck = this.options.inbox.stuck(record.id);
+      const stuck = this.options.inbox.holds.stuck(record.id);
       const atProvider = stuck
         ? ("stuck" as const)
-        : this.options.inbox.outage(record.id).failures > 0
+        : this.options.inbox.holds.outage(record.id).failures > 0 &&
+            // Its guidance waits for its folder: no provider is asked.
+            !this.options.tasks.turns.lastFailure(record.id)?.typed?.folderMissing
           ? ("retrying" as const)
           : undefined;
       const putOffWait = this.host.putOffWait?.(record.id);
@@ -267,10 +271,11 @@ export class WorkPostures {
   }
 
   /**
-   * The typed cut-off on the account the hold witness reads
-   * (`IdleLadder.cutOffHolds`), as a card thread's waiting line names it:
-   * its class, the provider, a spent allowance's reset, and the model a
-   * hold for usage credits stands on.
+   * What holds the task's account, as the hold witness reads it
+   * (`IdleLadder.cutOffHolds`) and a card thread's waiting line names it: a
+   * typed cut-off, a pause or a used-up allowance, with its class, the
+   * provider, a spent allowance's reset, and the model a hold for usage
+   * credits stands on.
    */
   private holdOf(record: TaskRecord): AccountHold | undefined {
     const held = this.host.heldBy(record);
@@ -280,17 +285,23 @@ export class WorkPostures {
     // the line says where (docs/helper.md, "Its own sign-ins").
     const place = this.options.machines?.accountPlace(account);
     return {
-      class: cutOff.class,
+      // An older window or phone reads only the typed cut-offs: to one, a pause is a refusal.
+      ...(cutOff.class === "paused"
+        ? { class: "refused" as const, paused: true as const }
+        : { class: cutOff.class }),
       provider:
         place?.provider ?? this.options.serveability?.providerName(account) ?? "the provider",
       ...(cutOff.class === "no_headroom" && cutOff.resetsAt !== undefined
         ? { resetsAt: cutOff.resetsAt }
         : {}),
+      ...(cutOff.budget ? { budget: cutOff.budget } : {}),
+      ...(cutOff.spendingLimit ? { spendingLimit: true as const } : {}),
       // A model group's spent limit resets like the plan's allowance, so its
       // hold takes the plan-reset words, never the usage-credits ones a model
       // hold carries (threadWait.ts, heldWords).
       ...(cutOff.model && cutOff.limit === undefined ? { model: cutOff.model } : {}),
       ...(place ? { where: place.where } : {}),
+      ...(cutOff.gateway ? { gateway: cutOff.gateway } : {}),
     };
   }
 }

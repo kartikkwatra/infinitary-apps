@@ -153,7 +153,7 @@ describe("command search's list", () => {
       { id: "cards.choice-4", label: "Press the fourth choice", keys: "⌘4", refusal: null },
       {
         id: "cards.review-model",
-        label: "Choose a model for this card's review",
+        label: "Open the menu on this card's button",
         keys: "⌥⌘2",
         refusal: null,
       },
@@ -183,6 +183,13 @@ describe("command search's list", () => {
       {
         id: "cards.done",
         label: "Press the note's Done or Got it",
+        keys: undefined,
+        refusal: null,
+      },
+      // The approved plan: a finished change's Share new version is a command too.
+      {
+        id: "cards.share-version",
+        label: "Share a new version of what this card changed",
         keys: undefined,
         refusal: null,
       },
@@ -294,6 +301,7 @@ describe("command search's list", () => {
       ["cards.minimize", "⇧⌘M"],
       ["cards.minimize-all", "⌥⇧⌘M"],
       ["cards.done", undefined],
+      ["cards.share-version", undefined],
       ["cards.decline", undefined],
       ["cards.maximize", undefined],
       ["cards.share", "⇧⌘S"],

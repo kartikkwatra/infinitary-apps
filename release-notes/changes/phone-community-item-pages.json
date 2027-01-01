@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "phone-community-item-pages",
+      "kind": "feature",
+      "area": "settings",
+      "title": "See what is in a shared runbook or panel from your phone",
+      "body": "In the iPhone, iPad and Android apps, each item in Community now opens on a page of its own, with what is in it, its versions, Report and more by the same person. Panels show as pictures, and Find can put the newest, the most added or the most recently updated first.",
+      "picture": {
+        "dark": "phone-community-item-pages-dark.webp",
+        "light": "phone-community-item-pages-light.webp",
+        "alt": "A shared panel's page in the phone app's Community, with who shared it, Add, how many times it was added and its picture"
+      },
+      "docsSite": [
+        "iphone-and-ipad"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -45,16 +45,16 @@ struct PhoneWordsTests {
         let premium: [String: Any] = ["m": "placePremiumModelWait", "a": ["model": "openrouter/meter-1"]]
         let german = "Wartet: openrouter/meter-1, das für diese Aufgabe genannte Modell, liegt jetzt in der Stufe „Auf Abruf“, und ein Modell auf Abruf wurde nicht angefragt. Bestehende Arbeit bleibt, wo sie begonnen hat."
         let waits: [[String: Any]] = [
-            ["line": "\(german) · Beginn der Wartezeit nicht erfasst", "said": premium],
-            ["line": "\(german) · seit 29. Nov., 10:00", "since": 1_795_975_200_000, "said": premium],
-            ["line": "Waiting for a computer to start it · start of wait not recorded"],
+            ["line": "\(german)\u{2003}Beginn der Wartezeit nicht erfasst", "said": premium],
+            ["line": "\(german)\u{2003}seit 29. Nov., 10:00", "since": 1_795_975_200_000, "said": premium],
+            ["line": "Waiting for a computer to start it\u{2003}start of wait not recorded"],
         ]
         let decoded = try JSONDecoder().decode([PhoneTask.QueueWait].self, from: JSONSerialization.data(withJSONObject: waits))
         let english = "Waiting: openrouter/meter-1, the model named for this task, is now at On demand, and an on demand model was not asked for. Existing work stays where it started."
-        #expect(decoded.map(\.line).first == "\(english) · start of wait not recorded")
-        #expect(decoded[1].line.hasPrefix("\(english) · since "))
+        #expect(decoded.map(\.line).first == "\(english)\u{2003}start of wait not recorded")
+        #expect(decoded[1].line.hasPrefix("\(english)\u{2003}since "))
         #expect(decoded[1].since == 1_795_975_200_000)
-        #expect(decoded[2].line == "Waiting for a computer to start it · start of wait not recorded")
+        #expect(decoded[2].line == "Waiting for a computer to start it\u{2003}start of wait not recorded")
     }
 
     /// A start wait that began today keeps its date, as the desktop's line does, so the phone and the desktop read alike
@@ -63,9 +63,9 @@ struct PhoneWordsTests {
         let began = try #require(Calendar.current.date(bySettingHour: 22, minute: 35, second: 0, of: Date()))
         let today = Calendar.current.dateComponents([.month, .day], from: began)
         let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][try #require(today.month) - 1]
-        let wait: [String: Any] = ["line": "Wartet auf ihre Teile · seit heute", "since": began.timeIntervalSince1970 * 1000, "said": ["m": "taskQueueWaitParts"]]
+        let wait: [String: Any] = ["line": "Wartet auf ihre Teile\u{2003}seit heute", "since": began.timeIntervalSince1970 * 1000, "said": ["m": "taskQueueWaitParts"]]
         let decoded = try JSONDecoder().decode(PhoneTask.QueueWait.self, from: JSONSerialization.data(withJSONObject: wait))
-        #expect(decoded.line == "Waiting for its parts · since \(month) \(try #require(today.day)), 10:35 PM")
+        #expect(decoded.line == "Waiting for its parts\u{2003}since \(month) \(try #require(today.day)), 10:35 PM")
     }
 
     /// The same rule in the three languages whose Apple form joins a date to its time with a word, and in two that put
@@ -133,11 +133,39 @@ struct PhoneWordsTests {
         ])
         let worded = try #require(try note(.object(withFacts)).noteDone)
         #expect(worded.label == "Got it")
-        #expect(worded.rest == "Got it · the note stays on INF-7's record")
+        #expect(worded.rest == "Got it\u{2003}the note stays on INF-7's record")
         let older = try #require(try note(.object(french)).noteDone)
         #expect(older.label == "Compris")
         #expect(older.rest == "Compris · la note reste dans la fiche de INF-7")
         #expect(try note(nil).noteDone == nil)
+    }
+
+    /// The captain, on the plan that gave each choice its line: "we can have a tooltip per button that has what the "a line
+    /// per button" has". A phone reads the same line to VoiceOver: the author's as written, the app's own in the phone's
+    /// language, none on a card written before the line or once the card is past.
+    @Test func readsWhatFollowsEachButton() throws {
+        let actions: [PhoneJSON] = [
+            .object(["id": .string("orders"), "label": .string("Orders first"),
+                     "follows": .string("Orders starts now. Customers waits for it.")]),
+            .object(["id": .string("decline"), "label": .string("Decline"), "follows": .string("Refuse tout et ferme la carte."),
+                     "followsSaid": .object(["m": .string("cardFollowsDecline")])]),
+            .object(["id": .string("customers"), "label": .string("Customers first")]),
+        ]
+        func lines(past: Bool) throws -> [String?] {
+            var value: [String: PhoneJSON] = [
+                "id": .string("card-order"), "title": .string("Which list first"), "author": .string("crewmate"),
+                "body": .string("<p>Orders is exported most.</p>"), "actions": .array(actions),
+            ]
+            if past { value["ending"] = .object(["how": .string("acted"), "actionId": .string("orders")]) }
+            let card = try PhoneCard(.object(value))
+            return actions.map(card.follows(of:))
+        }
+        #expect(try lines(past: false) == [
+            "Orders starts now. Customers waits for it.",
+            "Says no to every choice and closes this card. None of them starts; words you type say why.",
+            nil,
+        ])
+        #expect(try lines(past: true) == [nil, nil, nil])
     }
 
     /// INF-15160's goal: a task record's Cards row says how each closed card ended in the phone's language, as the past
@@ -204,5 +232,18 @@ struct PhoneWordsTests {
         #expect(try card(withFact).endedLine == "Your first mate ended this card: The crewmate answered it under its own card. Nothing on it waits on you.")
         #expect(try card(french).endedLine == "Votre second a terminé cette carte : The crewmate answered it under its own card. Rien n’y attend plus de vous.")
         #expect(try card(nil).endedLine == nil)
+        // INF-18590: a question its task's close took down, the first mate's sentence after the line.
+        let dropped: [String: PhoneJSON] = ["m": .string("cardEndedTaskDropped"), "a": .object(["task": .string("INF-12")])]
+        let host: [String: PhoneJSON] = [
+            "by": .string("host"), "at": .number(1_793_000_003_000), "line": .string("La ligne enregistrée"),
+            "said": .object(["m": .string("cardEndedTaskSentence"), "a": .object(["line": .object(dropped), "sentence": .string("You no longer want it.")])]),
+        ]
+        #expect(try card(host).endedLine == "INF-12 was dropped before you answered, so nothing here was done. Your first mate: “You no longer want it.”")
+        // Any other crew card the close took down, kept for what the captain never sent on it (`taskClosedLineOf`).
+        let closed: [String: PhoneJSON] = [
+            "by": .string("host"), "at": .number(1_793_000_003_000), "line": .string("La ligne enregistrée"),
+            "said": .object(["m": .string("cardEndedWithTask"), "a": .object(["task": .string("INF-12")])]),
+        ]
+        #expect(try card(closed).endedLine == "This card ended when INF-12 closed. Nothing on it waits on you.")
     }
 }

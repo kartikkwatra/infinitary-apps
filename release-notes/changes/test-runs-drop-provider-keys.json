@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "test-runs-drop-provider-keys",
+      "reason": "Keep model provider keys from the shell that starts a test run out of the run and the apps it launches, so local journeys match CI; only how the project is checked changes."
+    }
+  ]
+}

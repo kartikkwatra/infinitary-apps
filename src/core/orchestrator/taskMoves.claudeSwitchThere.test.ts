@@ -27,6 +27,7 @@ async function idleOnTheMinisSpentAccount(
   proUseOn?: string[],
   resumeOn?: string,
   statesNoAccount = false,
+  openUnheld?: () => boolean,
 ) {
   const fable = { provider: CLAUDE_PROVIDER_ID, id: "claude-fable-5-1" };
   const crewmate = fakeCrewmate({ model: fable });
@@ -89,6 +90,7 @@ async function idleOnTheMinisSpentAccount(
     accountOf: () => (statesNoAccount ? undefined : "max@mac-mini"),
     cutOffOf: () => undefined,
     knows: () => false,
+    ...(openUnheld ? { openUnheld } : {}),
   } as unknown as CrewMachines;
   const fresh = reboot(
     h,
@@ -222,6 +224,53 @@ describe("a resume on a computer that runs work, read by the real Use on reader"
     await fresh.steer.steerCrewmate(taskId, "carry on");
     await vi.waitFor(() => expect(boot.promptCalls.length).toBeGreaterThan(0));
     expect(opened.length).toBe(openedAfterResume);
+    await fresh.disposeAll();
+  });
+});
+
+// Outside request #3600: an app's own move ends what the task's client runs, so it waits for that,
+// on a computer that runs work by that computer's own word.
+describe("the app's own move of work on a computer that runs work while its client runs commands", () => {
+  const RAN_OUT = { fromLabel: "max@example.com" };
+  const WAITS = { ok: false, said: { m: "crewmateSwitchRunsCommands" } };
+
+  it("waits while that computer keeps the client, and goes once it let it go or work waits", async () => {
+    for (const goesFor of ["let go", "a message"]) {
+      const { h, fresh, taskId, boot } = await idleOnTheMinisSpentAccount();
+      let keeps = true;
+      const letGoIdle = vi.fn(async () => !keeps);
+      Object.assign(boot, { letGoIdle });
+      await fresh.sessions.resumeTask(taskId, "lane-resume");
+      const move = () => fresh.moves.switchAccount(taskId, "pro@mac-mini", RAN_OUT);
+
+      expect(await move()).toMatchObject(WAITS);
+      // Tried at each sync, it asks that computer at most every 15 seconds.
+      expect(await move()).toMatchObject(WAITS);
+      expect(letGoIdle).toHaveBeenCalledOnce();
+      expect(boot.disposed).toBe(false);
+
+      if (goesFor === "a message") h.inbox.enqueue(taskId, "Carry on.");
+      else {
+        keeps = false;
+        vi.setSystemTime(Date.now() + 15_000);
+      }
+      expect(await move()).toMatchObject({ ok: true });
+      await fresh.disposeAll();
+    }
+  });
+
+  it("waits for a conversation open there that this home has not opened since it started", async () => {
+    let open = true;
+    const { fresh, taskId } = await idleOnTheMinisSpentAccount(
+      undefined,
+      undefined,
+      false,
+      () => open,
+    );
+    const move = () => fresh.moves.switchAccount(taskId, "pro@mac-mini", RAN_OUT);
+    expect(await move()).toMatchObject(WAITS);
+    open = false;
+    expect(await move()).toMatchObject({ ok: true });
     await fresh.disposeAll();
   });
 });

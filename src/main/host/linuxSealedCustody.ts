@@ -22,16 +22,20 @@ import {
   syncDirectory,
   writePrivateFile,
 } from "@core/secrets/custody";
+import { CustodyLine } from "@core/secrets/custodyLine";
 import { keyringCopy, readKeyringCopy } from "@core/secrets/recoveryHome";
 import { canReplaceSeal } from "@shared/secretSeal";
 import { type Credentials, probeCredentials, TPM_DEVICE, type TpmProbe } from "./linuxCredentials";
 import type { LinuxSecretCustody } from "./linuxSecretCustody";
 import { linuxTpmSetup } from "./linuxTpmSetup";
+import { desktopLogin } from "./sessionScreen";
 
 const SLOTS = [
   "root",
   "authority-head",
   "task-uses-head",
+  "project-uses-head",
+  "standby-locks-head",
   "post-quantum",
   "forge-sign-ins",
 ] as const satisfies readonly CustodySlot[];
@@ -41,6 +45,7 @@ type Choices = {
   name: string;
   standby: boolean;
   screen: () => Promise<boolean>;
+  login?: () => Promise<boolean>;
   keyring: LinuxSecretCustody;
   probe?: () => Promise<TpmProbe>;
   home?: string;
@@ -157,15 +162,8 @@ export function linuxSealedCustody(options: Choices): SecretCustody {
   let probe: TpmProbe | undefined;
   let state: SealState | undefined;
   let failure: { slot: CustodySlot; digest: string } | undefined;
-  let queued = Promise.resolve();
-  function serial<T>(work: () => Promise<T>): Promise<T> {
-    const next = queued.then(work);
-    queued = next.then(
-      () => {},
-      () => {},
-    );
-    return next;
-  }
+  const line = new CustodyLine();
+  const serial = <T>(work: () => Promise<T>): Promise<T> => line.run(work);
   const credentials = async () => {
     probe ??= await (options.probe ?? probeCredentials)();
     if (typeof probe === "string") {
@@ -263,15 +261,17 @@ export function linuxSealedCustody(options: Choices): SecretCustody {
     }
   }
 
-  async function migrate(service: Credentials): Promise<void> {
+  /** Answers whether the keyring was read whole and holds nothing of this store's. */
+  async function migrate(service: Credentials): Promise<boolean> {
     const slots = new Map<CustodySlot, Buffer>();
     try {
       for (const slot of SLOTS) {
         const read = await keyring.read(slot);
         if (read.kind === "value") slots.set(slot, read.bytes);
-        else if (read.kind !== "absent") return;
+        else if (read.kind !== "absent") return false;
       }
       if (slots.size) await publish(service, slots, false);
+      return slots.size === 0;
     } finally {
       for (const bytes of slots.values()) bytes.fill(0);
     }
@@ -287,18 +287,26 @@ export function linuxSealedCustody(options: Choices): SecretCustody {
       }
       return "sealed";
     }
-    screen ??= options.screen();
-    if ((await screen) && !(await present(waiting))) return "keyring";
+    // Asked here, so every start counts a desktop whose login is still going on:
+    // a move to the TPM is for good.
+    screen ??= options.screen().then((shown) => shown || (options.login ?? desktopLogin)());
+    const personsScreen = await screen;
+    if (personsScreen && !(await present(waiting))) return "keyring";
     const service = await credentials();
     if (!service) return "keyring";
-    if ((await keyring.setup?.()) === "no-store") return "new";
+    const lacks = await keyring.setup?.();
+    if (lacks === "no-store") return "new";
+    let empty = false;
     try {
-      await migrate(service);
+      empty = await migrate(service);
     } catch {
       // An interrupted move that never published leaves the keyring authoritative.
       chosen ||= await present(active);
     }
-    return chosen ? "sealed" : "keyring";
+    if (chosen) return "sealed";
+    // With no person's screen, a working TPM comes before asking anyone to make a
+    // keyring. An earlier item can still sit in another keyring of the store.
+    return empty && lacks === "no-keyring" && !personsScreen ? "new" : "keyring";
   }
 
   async function read(slot: CustodySlot): Promise<CustodyRead> {
@@ -316,6 +324,14 @@ export function linuxSealedCustody(options: Choices): SecretCustody {
     }
     const service = await credentials();
     const { result, digest } = await inspectCredential(active, name(slot), service);
+    // A version from before this slot moves the others here and leaves it in
+    // the keyring. Calling it absent would trust the plain lock file again.
+    if (slot === "standby-locks-head" && result.kind === "absent" && !(await present(alone))) {
+      const left = await keyring.read(slot);
+      return left.kind === "unavailable" && (await keyring.setup?.()) === "no-store"
+        ? result
+        : left;
+    }
     if (result.kind === "unavailable") {
       state = "unavailable";
       if (digest && service && standby && slot !== "authority-head") {
@@ -456,8 +472,13 @@ export function linuxSealedCustody(options: Choices): SecretCustody {
       recover: (password, stage) =>
         serial(() => recover(password, stage)).catch(() => "unavailable" as const),
     },
-    read: (slot) =>
-      serial(() => read(slot)).catch(() => (chosen ? CLOSED : { kind: "unavailable" as const })),
+    // A sealed home reads its credential; the keyring's silence is not its own.
+    silent: () => !chosen && (keyring.silent?.() ?? false),
+    onSilent: (hear) => keyring.onSilent?.((silent) => hear(silent && !chosen)),
+    read: (slot, leave) =>
+      line
+        .read(slot, () => read(slot), leave)
+        .catch(() => (chosen ? CLOSED : { kind: "unavailable" as const })),
     write: (slot, bytes) =>
       serial(async (): Promise<CustodyWrite> => {
         const selection = await select();

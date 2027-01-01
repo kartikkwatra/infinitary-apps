@@ -25,5 +25,10 @@
   "keyboard.scope.window": "Partout dans la fenêtre",
   "keyboard.scope.message-field": "Dans le message principal et la réponse d’une carte",
   "keyboard.scope.main-message": "Dans le message principal",
-  "share.imageAlt": "« Votre propre studio d’IA » à côté du second d’Infinitary, un cube lumineux aux deux yeux"
+  "share.imageAlt": "« Votre propre studio d’IA » à côté du second d’Infinitary, un cube lumineux aux deux yeux",
+  "notInStable.line": "Pas encore dans une version stable : {change}. Voir {link}.",
+  "notInStable.several": "Pas encore dans une version stable (voir {link}) :",
+  "notInStable.alpha": "{change} (en alpha à partir de {version})",
+  "notInStable.unreleased": "{change} (dans aucune version à la publication de cette page)",
+  "notInStable.link": "Stable ou alpha"
 }

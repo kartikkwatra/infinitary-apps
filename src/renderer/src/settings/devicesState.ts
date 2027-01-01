@@ -18,6 +18,7 @@ import {
 import type { DeviceSignIns } from "@shared/signIns";
 import type { DeviceTailscale, TailscaleStatus } from "@shared/tailscale";
 import { create } from "zustand";
+import type { DeviceEdits } from "./devicesSave";
 import type { AddingMac, DevicePanelMake } from "./devicesWords";
 import type { Tailnets } from "./deviceTailnet";
 
@@ -370,8 +371,8 @@ export const useAddTry = create<AddTryStore>((set, get) => ({
   shown: () => set({ outcome: null }),
 }));
 
-/** Which click is under way: making a link or a command, or removing a device. */
-export type Busy = "link" | "remove" | "carry" | null;
+/** Which click is under way for the whole tab: making a link or a command. */
+export type Busy = "link" | null;
 
 /**
  * Carry its tasks on's question (docs/devices.md, "Joined again"): asked
@@ -445,6 +446,12 @@ export type DevicesTabViewProps = {
   updating: string[];
   updateCopy?: Record<string, RemoteLoginCopy>;
   busy: Busy;
+  /** A row's presses only the home can judge, while it does: each its act and the device's id. */
+  working?: readonly string[];
+  /** The devices as the home has them, where `devices` draws a press over them. */
+  savedDevices?: readonly DeviceView[];
+  /** What a row saves; absent where the tab is only drawn. */
+  edits?: DeviceEdits;
   problem: string | null;
   onAddMac: () => void;
   onCancelAddress: () => void;

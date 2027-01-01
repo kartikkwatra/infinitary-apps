@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "wrapped-names-every-model-share",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Wrapped names the gray part of its Models bar",
+      "body": "On the Tiles picture, the models after your top four could draw as a gray stretch of the Models bar with no name under it. The list under the bar now always names every part, so the gray one reads Others with its percent. When the names are long, the list draws a little smaller to fit.",
+      "picture": {
+        "dark": "wrapped-names-every-model-share-dark.webp",
+        "light": "wrapped-names-every-model-share-light.webp",
+        "alt": "Usage's Wrapped view with the Tiles picture, whose Models bar has four colored parts and a gray one, each named under it, the gray one as Others 37%"
+      },
+      "noDocsSite": "The docs site says Wrapped draws a picture, without describing its Models bar.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

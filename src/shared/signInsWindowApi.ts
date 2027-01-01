@@ -2,6 +2,7 @@ import type { AccountView } from "./accounts";
 import type { AllowanceReaderCheck } from "./allowanceReader";
 import type { AccountBudget } from "./budget";
 import type { SetupClient } from "./clientSetup";
+import type { IntegrationCloudRequest } from "./cloudSandboxes";
 import type {
   CustomApiAddress,
   CustomApiConnectInput,
@@ -115,6 +116,8 @@ export type SignInsApi = {
         options?: { another?: true; deviceId?: string },
       ): Promise<AccountView | { signInId: string }>;
     };
+    /** Ends a refusal the row names, so the next turn asks again; it signs nothing in. */
+    tryAgain: (accountId: string, deviceId?: string) => Promise<{ ok: true }>;
     remove: (accountId: string, deviceId?: string) => Promise<{ ok: true }>;
     /** With `deviceId`, rename, pause and prefer act on that computer that runs work's own account. */
     rename: (accountId: string, label: string, deviceId?: string) => Promise<{ ok: true }>;
@@ -283,12 +286,16 @@ export type SignInsApi = {
     discord: (
       request: IntegrationDiscordRequest,
     ) => Promise<{ id?: string; view: IntegrationsView }>;
+    /** An account at a cloud sandbox provider: its key, its limits, its place in the order, and the yes to a project's code going there; nothing hands the key back. */
+    cloud: (request: IntegrationCloudRequest) => Promise<{ id?: string; view: IntegrationsView }>;
     /** Keep the person's own client from the file they dropped or pasted (Google's). */
     keepClient: (
       kind: IntegrationKind,
       file: string,
       target?: IntegrationSignInTarget,
     ) => Promise<IntegrationsView>;
+    /** Forget the client kept for the next account, which has not signed in yet. */
+    forgetClient: (kind: IntegrationKind) => Promise<IntegrationsView>;
     onChange: (listener: (view: IntegrationsView) => void) => () => void;
   };
 };

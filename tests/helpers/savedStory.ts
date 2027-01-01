@@ -72,6 +72,7 @@ export async function saved(
   kind: "github" | "gitlab" = "github",
   checkedOut?: CheckedOut,
   prepareContribution?: (taskId: string) => Promise<string | undefined>,
+  seed: Parameters<typeof insertDirectPrTask>[2] = {},
 ) {
   const bringBranchHome = vi.fn(async (): Promise<string> => {
     throw new Error("Work computer is asleep");
@@ -82,7 +83,10 @@ export async function saved(
     ...(prepareContribution ? { prepareContribution } : {}),
     ...(kind === "gitlab" ? { forge: new FakeForge({ kind, place: "GitLab" }) } : {}),
   });
-  await insertDirectPrTask(at.tasks, at.repos, { deviceId: "sleeping-work-computer" });
+  await insertDirectPrTask(at.tasks, at.repos, {
+    deviceId: "sleeping-work-computer",
+    ...seed,
+  });
   const story = storyFixture();
   const published = { ...publishedStory(story, 23), title: at.forge.change?.title };
   const region = published.region;

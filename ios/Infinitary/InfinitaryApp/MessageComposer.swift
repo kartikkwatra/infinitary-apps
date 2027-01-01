@@ -35,6 +35,8 @@ struct MessageComposer: View {
     /// draws the strip again when the newest message leaves the minute. The window rule reads the clock itself.
     @State private var replacing: String?
     @State private var now = Date()
+    /// The empty box's hint that fits its room now.
+    @State private var hint: String?
 
     /// The Mac's `READING_MS` (src/renderer/src/app/lastTurnFade.ts): the captain's choice.
     private static let readingTime = Duration.seconds(15)
@@ -52,12 +54,24 @@ struct MessageComposer: View {
 
     /// Call stands where Send does while there is nothing to send.
     private var callInSendsPlace: Bool {
-        session.offersCall && !session.call.on && !loading && photos.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        session.offersCall && !session.call.onAnywhere && !loading && photos.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// At rest beside the pill with nothing to send, Send would only take the short placeholder's room.
     private var restsEmpty: Bool {
         besideRest && !loading && photos.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The turn the box offers to interrupt; a phone that may change nothing offers none.
+    private var interruptible: PhoneFirstmateTurn? {
+        session.canChange ? session.firstmateTurn.flatMap { $0.offered ? $0 : nil } : nil
+    }
+
+    /// The empty box's hint; beside Interrupt, which takes the field's end, shorter words where those would not fit whole.
+    private var hints: [String] {
+        let hint = session.call.on ? PhoneMessages.phoneCallPlaceholder()
+            : besideRest ? PhoneMessages.phoneComposerAskPlaceholder() : PhoneMessages.phoneComposerPlaceholder()
+        return interruptible == nil ? [hint] : [hint, PhoneMessages.shellPromptMessageShortest()]
     }
 
     private func dial() { session.call.dial(card: messageContext.cardInFront) }
@@ -142,11 +156,11 @@ struct MessageComposer: View {
                             .opacity(session.messagesWhileReading ? 0.35 : 1)
                             .accessibilityIdentifier("add-photos")
                     }
-                    TextField(session.call.on ? PhoneMessages.phoneCallPlaceholder()
-                              : besideRest ? PhoneMessages.phoneComposerAskPlaceholder() : PhoneMessages.phoneComposerPlaceholder(),
-                              text: $text, axis: .vertical)
+                    TextField(hint.flatMap { hints.contains($0) ? $0 : nil } ?? hints[0], text: $text, axis: .vertical)
                         // With a Pencil in hand the box reserves four lines, as Apple's own handwriting fields do.
                         .lineLimit(messageContext.pencilRoom ? 4...4 : besideRest ? 1...1 : 1...(compact ? 2 : 4)).focused($focused)
+                        .fittingHint(hints) { hint = $0 }
+                        .measuresAtItsWidth()
                         .padding(.vertical, PhoneTheme.space3).frame(minHeight: 48)
                         // Without the photo glyph the words start 16 points in, where the glyph would.
                         .padding(.leading, besideRest ? PhoneTheme.space4 : 3)
@@ -155,6 +169,8 @@ struct MessageComposer: View {
                         // A copied picture goes in as the Photos button's do, and not while only words can go.
                         .pastesPhotos(when: !session.messagesWhileReading) { pictures in Task { await pastePhotos(pictures) } }
                         .tabReachesPhotos(photos, $look) { focused = false }
+                        .interruptsFirstmate(session)
+                    if let interruptible { PhoneInterruptButton(session: session, stopping: interruptible.isStopping) }
                     if callInSendsPlace {
                         PhoneCallButton(press: dial).hidesKeyboardBefore(focused && messageContext.keyboardUp, diameter: 32, height: 48)
                     } else if !restsEmpty {
@@ -176,6 +192,9 @@ struct MessageComposer: View {
                     }
                 }
                     if session.call.on { PhoneCallRow(call: session.call).frame(maxWidth: compact ? 260 : .infinity) }
+                    else if let other = session.call.elsewhere {
+                        PhoneOtherCallRow(other: other, session: session).frame(maxWidth: compact ? 260 : .infinity)
+                    }
                 }
                     // INF-589 item 11: out of reach, the input dims; a draft stays typeable and is kept. INF-3462: only what
                     // the box holds dims, so its glass keeps blurring the crew scene that passes behind it.
@@ -186,7 +205,7 @@ struct MessageComposer: View {
             .frame(maxWidth: besideRest ? PhoneColumn.inside : .infinity).frame(maxWidth: .infinity)
             .padding(.leading, besideRest ? messageContext.pillInset : 0)
             if let problem = session.call.problem {
-                PhoneCallNotice(problem: problem, computer: session.mac.name, again: dial) { session.call.dismissProblem() }
+                PhoneCallNotice(problem: problem, computer: session.mac.name, onDevice: session.call.elsewhere?.device, again: dial) { session.call.dismissProblem() }
             }
             if loading { ProgressView(PhoneMessages.phoneComposerAddingPhotos()) }
             // INF-4012 piece 2: reading only, the first mate still hears plain words, and the line says so.
@@ -201,6 +220,8 @@ struct MessageComposer: View {
             if let problem = problem ?? (compact ? session.takenBack[PhoneIntent.messagePlace] : nil) {
                 Text(problem).foregroundStyle(PhoneTheme.warning).accessibilityIdentifier("message-problem")
             }
+            // Last, so a notice already standing here keeps its place above it.
+            PhoneQuietNotice(session: session)
         }.font(PhoneFont.callout).padding(.top, compact || messageContext.besideRow ? PhoneTheme.space2 : PhoneTheme.space3)
             // INF-589 item 15: the message box lines up with the card above it, inside the gutters the footer keeps.
             // Beside the pager's pill the lines over and under the box take the whole row, as the pill and the box do.
@@ -243,6 +264,11 @@ struct MessageComposer: View {
             .sensoryFeedback(.phone, trigger: sent)
             .sheet(item: $conversationOpen) { opening in
                 PhoneConversationSheet(session: session, model: conversation, landing: opening.landing, openCard: openCard)
+            }
+            // With another card brought forward the tile's card is let go, or the Conversation would come back over the new one.
+            .onChange(of: messageContext.homeCleared) { _, cleared in
+                conversationOpen = nil
+                if cleared.forCard { conversation.opened = nil }
             }
             // A card a tile opened: once Home showed it and it left, the Conversation comes back as it was.
             .background {
@@ -355,7 +381,10 @@ struct MessageComposer: View {
                                 .fixedSize().accessibilityIdentifier("\(id)-reverted")
                         }
                         bubble(shown, id: id, open: open)
-                    }.opacity(strength)
+                    }
+                    // The revert icon's 32 points stand taller than a one-line bubble, so the newest row keeps that height
+                    // when the icon leaves at the minute's end: a box at the top, under a Pencil, never moves for it.
+                    .frame(minHeight: newest ? 32 : nil).opacity(strength)
                 }.modifier(Dissolve(gone: leaving))
             }
             if let press = shown.press, let card = press.card {
@@ -365,6 +394,10 @@ struct MessageComposer: View {
                 HStack(spacing: 8) {
                     MateMark(working: working, still: reduceMotion).frame(width: 16, height: 16)
                     mate(line, shown: shown, id: id, open: open)
+                    if case .reply = line, let ask = shown.waitsAsk {
+                        PhoneTryAgain(session: session, ask: ask)
+                        Spacer(minLength: 0)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading).opacity(strength).modifier(Dissolve(gone: leaving))
             } else if recorded?.card == nil {
                 Text(verbatim: " ").frame(minHeight: 24).accessibilityHidden(true)
@@ -403,7 +436,7 @@ struct MessageComposer: View {
     private func mate(_ line: MateLine, shown: PhoneShownRound, id: String, open: @escaping () -> Void) -> some View {
         switch line {
         case .reply(let reply):
-            replyButton(reply.shown, turn: shown.isTurn, arriving: false, ink: reply.problem == true ? PhoneTheme.danger : PhoneTheme.secondary, id: id, open: open)
+            replyButton(reply.shown, turn: shown.isTurn, arriving: false, hugs: shown.waitsAsk != nil, ink: reply.problem == true ? PhoneTheme.danger : PhoneTheme.secondary, id: id, open: open)
                 .contextMenu {
                     // A long press on words a model wrote offers Report; a tap still opens the Conversation.
                     if PhoneReportWriter.wrote(reply) {
@@ -419,18 +452,20 @@ struct MessageComposer: View {
             Text(PhoneMessages.phoneCommonSendingEllipsis()).foregroundStyle(PhoneTheme.muted)
                 .frame(minHeight: 24).accessibilityElement(children: .combine).accessibilityIdentifier("last-turn-sending")
         case .working:
-            Text(PhoneMessages.phoneComposerWorking()).foregroundStyle(PhoneTheme.muted)
+            Text(session.firstmateTurn?.isStopping == true ? PhoneMessages.shellInterrupting() : PhoneMessages.phoneComposerWorking())
+                .foregroundStyle(PhoneTheme.muted)
                 .frame(minHeight: 24).accessibilityElement(children: .combine).accessibilityIdentifier("\(id)-reply")
         }
     }
 
-    private func replyButton(_ text: String, turn: Bool, arriving: Bool, ink: Color, id: String, open: @escaping () -> Void) -> some View {
+    /// `hugs` keeps the button to its words, so Try again stands beside them.
+    private func replyButton(_ text: String, turn: Bool, arriving: Bool, hugs: Bool = false, ink: Color, id: String, open: @escaping () -> Void) -> some View {
         Button(action: open) {
             Group {
                 if turn { PhoneTurnWordsLine(parts: [PhoneTurnPart(text: text, dim: false)], arriving: arriving) }
                 else { WholeWordsLine(words: text) }
             }.foregroundStyle(ink)
-                .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading).contentShape(Rectangle())
+                .frame(maxWidth: hugs ? nil : .infinity, minHeight: 24, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityHint(PhoneMessages.phoneComposerConversationHint())
             .accessibilityIdentifier("\(id)-reply")
     }

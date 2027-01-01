@@ -22,8 +22,8 @@ import type { CrewmateSpec } from "./crewSession";
 
 fakeCrewTimersEachTest();
 
-/** A task's conversation reopened on another computer, which does or does not list the change. */
-async function reopenedElsewhere(listsSearch: boolean) {
+/** A task's conversation reopened on another computer, whose app lists this one change or none. */
+async function reopenedElsewhere(listed?: string) {
   const crewmate = fakeCrewmate();
   const h = setup(crewmate);
   seedProject(h.db, {
@@ -60,7 +60,7 @@ async function reopenedElsewhere(listsSearch: boolean) {
     signInsOf: async () => null,
     cutOffOf: () => undefined,
     knows: () => false,
-    listsChange: (_machine: string, change: string) => listsSearch && change === "codex-web-search",
+    listsChange: (_machine: string, change: string) => change === listed,
   } as unknown as CrewMachines;
   const specs: CrewmateSpec[] = [];
   const fresh = reboot(h, vi.fn(open), { machines, specs });
@@ -72,7 +72,14 @@ async function reopenedElsewhere(listsSearch: boolean) {
 
 describe("a crewmate on another computer", () => {
   it("is served as having no app search where that computer's app lacks it", async () => {
-    expect((await reopenedElsewhere(false))?.noAppSearch).toBe(true);
-    expect((await reopenedElsewhere(true))?.noAppSearch).toBeUndefined();
+    expect((await reopenedElsewhere())?.noAppSearch).toBe(true);
+    expect((await reopenedElsewhere("codex-web-search"))?.noAppSearch).toBeUndefined();
+  });
+
+  // INF-21966's approved plan: "older homes keep working". An app before the one story form refuses
+  // the command written out for it, so its crewmate is sent to that app's own help.
+  it("is served the written-out story only where that computer's app takes it", async () => {
+    expect((await reopenedElsewhere())?.procedure?.olderStory).toBe(true);
+    expect((await reopenedElsewhere("story-base-measured"))?.procedure?.olderStory).toBe(undefined);
   });
 });

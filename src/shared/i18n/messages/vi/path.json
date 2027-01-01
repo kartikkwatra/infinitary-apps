@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "tài khoản của bạn không có quyền",
+  "pathFaultFileMessage": "Infinitary không thể đọc {file}: {cause}. Công việc đã lưu của bạn không bị thay đổi.",
+  "pathFaultFileNext": "Hãy cho phép tài khoản của bạn đọc tệp đó, rồi mở lại Infinitary.",
+  "pathFaultFileTitle": "Infinitary không thể đọc công việc đã lưu của bạn",
+  "pathFaultFolderMessage": "Infinitary không thể dùng thư mục {folder} cho tệp tạm: {cause}. Công việc đã lưu của bạn không bị thay đổi.",
+  "pathFaultFolderNext": "Hãy kiểm tra rằng thư mục đó tồn tại, còn dung lượng trống và cho phép tài khoản của bạn ghi vào, rồi mở lại Infinitary.",
+  "pathFaultFolderTitle": "Infinitary không thể dùng thư mục tạm của mình",
+  "pathFaultFull": "không còn dung lượng trống",
+  "pathFaultMissing": "không tồn tại",
+  "pathFaultReadOnly": "chỉ cho phép đọc"
+}

@@ -114,18 +114,29 @@ Một máy tính chỉ dùng để điều khiển thuyền phó cần một li�
 Một trình duyệt bạn ghép nối hiển thị cùng cửa sổ như Infinitary, với các thẻ, tác vụ và cuộc trò chuyện của bạn.
 Nó điều khiển thuyền phó của bạn như một máy tính khác.
 
-1. Trên máy tính nơi thuyền phó của bạn sống, mở Cài đặt → **Thiết bị**.
+1. Trong Infinitary, mở Cài đặt → **Thiết bị**.
 2. Trong **Trình duyệt**, nhấn **Điều khiển từ trình duyệt web**.
-3. Trên máy tính đó, nhấn **Mở**, hoặc sao chép liên kết vào một bản Chrome, Edge, Firefox hoặc Safari mới ở đó.
-   Trên một thiết bị khác trong mạng Tailscale của bạn, quét mã hoặc mở liên kết thứ hai.
+3. Nếu được yêu cầu, nhấn **Đăng nhập Tailscale**, rồi đăng nhập hoặc tạo tài khoản trên trang vừa mở.
+   Tailscale cho máy tính nơi thuyền phó của bạn sống một địa chỉ web mà chỉ thiết bị của bạn mới mở được.
+4. Nếu được yêu cầu, nhấn **Mở Tailscale** và cho phép địa chỉ web an toàn ở đó.
+   Bạn chỉ làm việc này một lần.
+5. Khi địa chỉ của bạn hiện ra, quét mã của nó bằng điện thoại, hoặc mở nó trong một bản Chrome, Edge, Firefox hoặc Safari mới trên bất kỳ thiết bị nào của bạn.
 
-Mỗi liên kết chỉ dùng được một lần, trong mười phút.
-Trình duyệt giữ một khóa không bao giờ rời khỏi nó, nên không cần liên kết nữa.
+Nếu ứng dụng Tailscale đã chạy trên máy tính đó, hãy nhấn **Nhận địa chỉ của tôi** thay vì đăng nhập.
+Điện thoại hoặc máy tính không mở được địa chỉ cũng cần ứng dụng Tailscale, đăng nhập bằng cùng tài khoản.
 
-Để mở nó từ một thiết bị khác, bật **Tailscale tích hợp** trong Cài đặt → **Thiết bị** trên máy tính nơi thuyền phó của bạn sống, hoặc chạy ứng dụng Tailscale trên đó, và bật MagicDNS và HTTPS trong cài đặt DNS của Tailscale.
-Sau đó nhấn **Lấy chứng chỉ**.
-Chứng chỉ của Tailscale đưa tên máy tính đó vào nhật ký chứng chỉ công khai, mà ai cũng đọc được.
-Khi Tailscale tích hợp đang bật, liên kết thứ hai dùng tên riêng của nó, bắt đầu bằng `infinitary-`.
+Để mở địa chỉ trên thiết bị không có Tailscale, hãy bật **Cho phép mọi thiết bị mở địa chỉ web của bạn** bên cạnh địa chỉ.
+Khi bật, người lạ cũng có thể vào được trang thuyền phó của bạn, nhưng chỉ trình duyệt bạn kết nối bằng mã dùng một lần mới vào được bên trong.
+Lần đầu có thể mất đến mười phút mới hoạt động.
+Bạn có thể tắt ở cùng chỗ đó, hoặc trong **Trình duyệt** khi đã đóng bảng.
+Nếu địa chỉ đến từ ứng dụng Tailscale, trình duyệt bạn đã kết nối khi đang bật sẽ cần một liên kết mới sau khi bạn tắt.
+
+Để dùng trình duyệt trên máy tính nơi thuyền phó của bạn sống, nhấn **Mở** ở cuối chính bảng đó trên máy ấy.
+Cách này không cần Tailscale.
+
+Mỗi địa chỉ chỉ dùng được một lần, trong mười phút.
+Trình duyệt giữ một khóa không bao giờ rời khỏi nó, nên không cần địa chỉ mới.
+Ai cũng tìm được tên trong địa chỉ của bạn trong các danh sách công khai, nhưng không có liên kết của bạn thì không mở được gì.
 
 Trên điện thoại, hoặc trong bất kỳ cửa sổ trình duyệt nào hẹp hơn 960 pixel, bạn thấy các màn hình của Infinitary trên iPhone: **Trang chủ**, **Tác vụ**, **Hoạt động** và **Bảng**, với Cài đặt ở trên cùng.
 Vuốt một thẻ để xem thẻ tiếp theo.
@@ -216,6 +227,7 @@ Hãy đăng nhập cho máy đó vào một gói đăng ký trong Cài đặt �
 Sau đó giao cho nó một dự án.
 
 Trong Cài đặt → **Dự án**, mở một dự án và đặt **Chạy trên**: **Tự động**, **Máy tính này**, tức là máy tính nơi thuyền phó của bạn sống, hoặc một trong **Máy tính của bạn**.
+Đó cũng có thể là **Sandbox đám mây** ở một nhà cung cấp bạn đã kết nối (xem [Sandbox đám mây](/vi/projects/#cloud-sandboxes)).
 Khi máy tính đó ở ngoài tầm với, các tác vụ của dự án sẽ chờ, và không bao giờ chạy trên máy tính nơi thuyền phó của bạn sống thay thế.
 
 Một dự án chỉ có trên máy tính nơi thuyền phó của bạn sống cũng có thể chạy trên các máy tính khác của bạn.
@@ -273,13 +285,15 @@ Các lượt chạy đang diễn ra vẫn tiếp tục trong cả hai trường 
 Sau bản cập nhật bổ sung nó, máy tính nào có thủy thủ đoàn đang có lượt chạy chờ hoặc đang chạy thì vẫn giữ nó bật; các máy còn lại bắt đầu với nó tắt.
 
 Khi một máy tính khác có thể nhận công việc đó ngay, nó không phải chờ hàng giờ.
-Sau khi một lượt chạy đã chờ 30 phút, ứng dụng chuyển tác vụ của nó sang một máy tính nhận công việc, đang trong khung giờ của mình, không có lượt chạy nặng nào và còn chỗ cho nó, trừ khi bạn đã chọn hoặc giữ máy tính của tác vụ hay chỉ dẫn của bạn nói khác.
+Sau khi một lượt chạy đã chờ 30 phút, ứng dụng chuyển tác vụ của nó sang một máy tính nhận công việc, còn hơn 30 phút trong khung giờ của mình, không có lượt chạy nặng nào đang chờ và còn chỗ cho nó, trừ khi bạn đã chọn hoặc giữ máy tính của tác vụ hay chỉ dẫn của bạn nói khác.
+Máy tính đó có thể đang chạy việc khác, miễn là **Bộ điều phối tài nguyên hệ thống** của chính nó đang bật; nếu tắt, chỉ máy tính không có lượt chạy nặng nào mới nhận tác vụ.
 Tác vụ chuyển khi hết lượt, lượt chạy của nó giữ nguyên chỗ trong hàng chờ, và **Hoạt động** của tác vụ cho biết nó đã chờ bao lâu và chuyển đến đâu.
 
 ## Dung lượng đĩa trên một máy tính chạy công việc {#disk-space-on-a-computer-that-runs-work}
 
 Hoạt động cảnh báo một lần khi một ổ đĩa đầy nhanh đến mức sẽ hết chỗ trong vòng hai giờ hoặc còn trống dưới 20 GiB, ngay cả khi thủy thủ đoàn đang nghỉ.
 Thuyền phó liên hệ với thủy thủ có tác vụ đang ghi tệp đó, hoặc hỏi bạn khi thủy thủ đoàn không xử lý được.
+Trước khi đề nghị bạn dọn dẹp, thuyền phó cũng nhờ các thủy thủ có tác vụ đang mở chiếm nhiều chỗ nhất trên ổ đĩa đó xóa những tệp của chính họ mà họ có thể tạo lại; Infinitary không tự xóa gì cả.
 Một cảnh báo không ngăn các tác vụ mới bắt đầu.
 Khi đĩa chứa công việc của một tác vụ còn trống dưới 10 GiB, máy tính của nó, nếu đã bật Bộ điều phối tài nguyên hệ thống, chỉ chạy một lượt chạy nặng mỗi lần trên đĩa đó, như cài đặt, build hoặc kiểm tra, để đĩa nhỏ vẫn làm xong việc; các lượt đang chạy vẫn tiếp tục.
 Hồ sơ tác vụ cho thấy lượt chạy đang chờ đến lượt là đang chờ dung lượng đĩa, kèm dung lượng trống, và nó tự bắt đầu khi lượt chạy trước kết thúc hoặc đĩa có thêm chỗ.
@@ -305,6 +319,7 @@ Khi máy tính kia trở lại, nó ngừng làm tác vụ đó và lưu công v
 
 Một thủy thủ có thể sao chép một tệp từ một máy tính khác của bạn vào tác vụ của mình, để đọc.
 Thủy thủ chỉ đọc: không có gì được ghi lên máy tính khác.
+Một thủy thủ chạy dưới tên một người dùng khác trên máy tính nơi thuyền phó của bạn sống chỉ sao chép tệp từ máy tính đó, và nhờ thuyền phó của bạn lấy tệp trên máy tính khác.
 Mỗi bản sao thêm một dòng vào Hoạt động của tác vụ, nêu tên tệp và máy tính mà tệp đến từ đó.
 
 ## Chuyển thuyền phó của bạn {#move-your-first-mate}
@@ -330,6 +345,11 @@ Những gì máy tính đó đã chạy cho bạn trở thành của thuyền ph
 Nếu thuyền phó đã chuyển sang đó ở một phiên bản trước, nó làm điều tương tự ở lần khởi động đầu tiên sau khi cập nhật, và Hoạt động báo một lần; nếu không làm được, hàng của máy tính đó trong Cài đặt → **Thiết bị** sẽ báo, công việc của nó vẫn chạy như trước, và thuyền phó thử lại sau lần cập nhật tiếp theo.
 Khi danh sách cho biết một máy tính thiếu dung lượng đĩa mà việc chuyển cần, **Tìm dung lượng để giải phóng** dưới dòng đó sẽ nhờ thuyền phó tìm ở đó; thẻ của thuyền phó liệt kê những gì có thể xóa, và không có gì bị xóa trừ khi bạn chọn.
 
+Trong khi việc chuyển đang hoàn tất ở đó, Infinitary trên máy tính mới chỉ mở một cửa sổ cho biết thuyền phó đang chuyển sang đó; hãy mở lại sau vài phút.
+Nếu việc chuyển không thể hoàn tất, máy tính mới hoàn tác những gì việc chuyển đã thay đổi, và thuyền phó khởi động lại ở nơi cũ.
+Khi một chương trình ở đó đang mở một tệp mà việc này cần, cả hai máy tính đều nêu tên tệp: hãy đóng chương trình đó, máy tính mới sẽ tự làm tiếp.
+Mọi thứ thuyền phó đã ghi ở đó trước lúc ấy đều được giữ lại, không bao giờ bị xóa, và máy tính mà nó rời đi nêu tên thư mục.
+
 ## Giữ một bản sao trên máy tính khác {#keep-a-copy-on-another-computer}
 
 Một máy tính chạy công việc có thể giữ một bản sao trực tiếp của hồ sơ thuyền phó.
@@ -339,7 +359,7 @@ Nếu sau đó máy tính nơi thuyền phó của bạn sống bị mất, ho�
 2. Bật **Có thể chạy thuyền phó của bạn** trên hàng của nó.
 
 Máy đó tạo một bản sao đầy đủ, rồi nhận từng thay đổi mà thuyền phó lưu.
-Dưới công tắc đó, hàng của nó cho biết bản sao đang ở đâu, chẳng hạn **Bản sao đã đồng bộ** hoặc **Bản sao đang bắt kịp · 3 thay đổi**, và khi máy ở ngoài tầm với, **Bản sao từ** một thời điểm.
+Dưới công tắc đó, hàng của nó cho biết bản sao đang ở đâu, chẳng hạn **Bản sao đã đồng bộ** hoặc **Bản sao đang bắt kịp 3 thay đổi**, và khi máy ở ngoài tầm với, **Bản sao từ** một thời điểm.
 Bạn có thể giữ bản sao trên nhiều máy tính.
 
 Bản sao chứa các tác vụ, thẻ, cuộc trò chuyện, kiến thức và tự động hóa của thuyền phó.
@@ -372,7 +392,7 @@ Nếu có một bản sao mới hơn trong tầm với, máy tính bạn đang d
 
 1. Nhấn **Tiếp quản**.
 2. Nhấn **Tiếp quản** lần nữa để xác nhận, hoặc **Ở lại** để giữ mọi thứ như cũ.
-3. Trên máy Mac, xác nhận bằng Touch ID hoặc mật khẩu của bạn; trên PC Windows, bằng Windows Hello hoặc mật khẩu Windows của bạn.
+3. Trên máy Mac, xác nhận bằng Touch ID hoặc mật khẩu của bạn; trên PC Windows, bằng Windows Hello hoặc mật khẩu Windows của bạn; trên Linux, bằng mật khẩu của bạn.
 
 Thuyền phó của bạn sau đó khởi động trên máy tính bạn đang dùng, và giờ máy này chạy thuyền phó của bạn.
 Các máy tính khác và điện thoại của bạn tự tìm thấy thuyền phó ở đó, không cần liên kết mới.
@@ -396,7 +416,8 @@ Các lần gộp, lần đẩy lên và lần dùng bí mật sẽ chờ cho đ�
 ## Cách các máy tính tìm thấy nhau {#how-computers-find-each-other}
 
 Trên máy tính nơi thuyền phó của bạn sống, Cài đặt → **Thiết bị** hiển thị **Cách các thiết bị khác tìm thấy máy tính này**: **Trên mạng này** và **Trên mạng riêng của bạn**.
-**Qua internet** ghi “Không bao giờ. Infinitary không mở máy tính này ra internet.”
+**Qua internet** cho biết Infinitary chỉ mở máy tính này ra internet khi **Cho phép mọi thiết bị mở địa chỉ web của bạn** đang bật.
+Mục này tắt cho đến khi bạn bật; khi bật, người lạ có thể vào được trang đó, nhưng chỉ trình duyệt bạn kết nối bằng mã dùng một lần mới vào được bên trong.
 Để điều khiển thuyền phó từ nơi khác, hãy đặt cả hai máy tính trên cùng một mạng riêng.
 
 ### Kết nối thuyền phó ở địa chỉ khác {#reach-your-first-mate-at-another-address}

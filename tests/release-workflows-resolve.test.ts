@@ -578,6 +578,48 @@ describe("resolving a release", () => {
     expect(resolve(clone, { DRY_RUN: "true" }).outputs.source_commit).toBe(moved);
   });
 
+  // Alpha run 52354145963: GitHub refuses a run's own token a tag on a commit
+  // whose workflow files differ from main's, and said so only after signing.
+  it.each([
+    ["alpha", "v0.1.26-alpha.7"],
+    ["stable", "v0.1.26"],
+  ])(
+    "stops a live %s whose workflow files are behind main's, until its tag is there",
+    (channel, tag) => {
+      const { clone, commit, alpha13, head } = fixture();
+      const source = channel === "alpha" ? head : alpha13;
+      const request: Record<string, string> =
+        channel === "alpha"
+          ? { CANDIDATE: source }
+          : { CHANNEL: "stable", PROMOTE: "0.1.26-alpha.13", HIGHLIGHTS: "lead-change" };
+      const moveMain = (files: Record<string, string>) =>
+        git(clone, "update-ref", "refs/remotes/origin/main", commit("ci: a change on main", files));
+      moveMain({ ".github/actions/pnpm/action.yml": "1", "src.txt": "5" });
+      expect(resolve(clone, request).outputs.source_commit).toBe(source);
+
+      moveMain({ ".github/workflows/ci.yml": "1" });
+      const refused = resolve(clone, request);
+      refusedWith(
+        refused,
+        /^::error title=Release not resolved::GitHub would refuse this run the tag/,
+      );
+      expect(refused.stderr).toContain("because .github/workflows/ci.yml on main differ");
+      expect(refused.stderr).toContain(`make the tag ${tag} on ${source}, then re-run this run`);
+      expect(resolve(clone, { ...request, DRY_RUN: "true" }).status).toBe(0);
+
+      git(clone, "tag", tag, source);
+      const started = resolve(clone, request);
+      expect(started.status, started.stderr).toBe(0);
+      expect(started.outputs).toMatchObject({ source_commit: source, tag_name: tag });
+
+      git(clone, "tag", "-f", tag, git(clone, "rev-parse", "main"));
+      refusedWith(
+        resolve(clone, request),
+        channel === "alpha" ? /names [0-9a-f]{40}/ : /already released/,
+      );
+    },
+  );
+
   it("numbers an alpha from the newest stable tag and the run, the next minor after a breaking change", () => {
     const { clone, commit, head } = fixture();
     const alpha = resolve(clone, { CANDIDATE: head, RUN_NUMBER: "312" });

@@ -55,8 +55,8 @@ async function crewmateCard() {
     title: "Which layout should the settings page use",
     body: "<p>Keep the current layout, or move to two columns.</p>",
     actions: [
-      { id: "two", label: "Two columns", default: true },
-      { id: "keep", label: "Keep it" },
+      { id: "two", label: "Two columns", follows: "Its author takes it from here.", default: true },
+      { id: "keep", label: "Keep it", follows: "Its author takes it from here." },
     ],
   });
   crewmate.emit({ type: "turn_end", taskId });

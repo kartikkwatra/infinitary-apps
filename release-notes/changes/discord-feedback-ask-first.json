@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "discord-feedback-ask-first",
+      "reason": "Internal: how this project's own maintainers answer its Discord server - the writer is asked before anything is filed, planned work is said so, and the bot gets a privacy page. Nothing in the app changes."
+    }
+  ]
+}

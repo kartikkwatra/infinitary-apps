@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { Badge, type BadgeTone } from "../core/Badge";
@@ -72,8 +73,8 @@ export function SubscriptionCard({
           </span>
           <span
             style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-xs)",
+              fontFamily: "var(--font-ui)",
+              fontSize: "var(--text-sm)",
               color: "var(--fg-3)",
               overflow: "hidden",
               textOverflow: "ellipsis",
@@ -81,10 +82,10 @@ export function SubscriptionCard({
             }}
           >
             {plan}
-            {account ? ` · ${account}` : ""}
+            {account ? `${FACT_GAP}${account}` : ""}
           </span>
         </div>
-        <Badge tone={stateTone} dot mono>
+        <Badge tone={stateTone} dot>
           {stateLabel}
         </Badge>
       </div>
@@ -125,7 +126,7 @@ export function SubscriptionCard({
                     border: "none",
                     padding: 0,
                     cursor: "pointer",
-                    fontFamily: "var(--font-mono)",
+                    fontFamily: "var(--font-ui)",
                     fontSize: "var(--text-sm)",
                     color: model.override ? "var(--accent)" : "var(--fg-2)",
                   }}
@@ -136,7 +137,7 @@ export function SubscriptionCard({
               ) : (
                 <span
                   style={{
-                    fontFamily: "var(--font-mono)",
+                    fontFamily: "var(--font-ui)",
                     fontSize: "var(--text-sm)",
                     color: model.override ? "var(--accent)" : "var(--fg-2)",
                   }}

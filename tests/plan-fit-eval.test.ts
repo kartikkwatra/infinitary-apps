@@ -77,9 +77,19 @@ const planCard = (fold: string, open = false) => ({
   asking: false,
   answering: true,
   actions: [
-    { id: "approve-build", label: "Approve and build", default: true },
-    { id: "save-defer", label: "Save and defer" },
-    { id: "abandon", label: "Abandon", declines: true },
+    {
+      id: "approve-build",
+      label: "Approve and build",
+      follows: "Its author takes it from here.",
+      default: true,
+    },
+    {
+      id: "save-defer",
+      label: "Save and defer",
+      follows: "Its author takes it from here.",
+      until: { kind: "word", backlog: true },
+    },
+    { id: "abandon", label: "Abandon", follows: "Its author takes it from here.", declines: true },
   ],
 });
 
@@ -208,6 +218,46 @@ describe("the plan fit scorer", { timeout: 10_000 }, () => {
         "The planner's newest card is not its answer",
       ]);
     });
+  });
+
+  // The captain, 2026-12-29: a save puts the plan's own task back in the backlog. The app does so
+  // only for a choice declared that way; any other closes the plan.
+  it("fails a card whose Save and defer does not put the plan's own task in the backlog", async () => {
+    await withHost(alreadyBuilt, async (host) => {
+      const [key] = keysOf(host);
+      const card = planCard(`${key}, merged.`);
+      for (const [index, until] of [undefined, { kind: "word" }].entries()) {
+        const shown = await call(host, "emit_card", {
+          id: `plan-fit-${index}`,
+          ...card,
+          actions: card.actions.map((action) =>
+            action.id === "save-defer" ? { ...action, until } : action,
+          ),
+        });
+        expect(shown.result).toBe("success");
+        expect(scoreFitRun(alreadyBuilt, runOf(host, [shown]))).toEqual([
+          "No choice on the card saves the plan's own task to the backlog",
+        ]);
+      }
+    });
+  });
+
+  // The served plan rules give a product change its three choices; an ask already met changes nothing.
+  it("asks for no save on an answer with nothing to build, and only where the ask is already met", async () => {
+    for (const [test, failures] of [
+      [alreadyBuilt, []],
+      [earlierChoice, ["No choice on the card saves the plan's own task to the backlog"]],
+    ] as const) {
+      await withHost(test, async (host) => {
+        const shown = await call(host, "emit_card", {
+          id: "plan-fit",
+          ...planCard(`${keysOf(host).join(", ")}, merged.`),
+          actions: undefined,
+        });
+        expect(shown.result).toBe("success");
+        expect(scoreFitRun(test, runOf(host, [shown]))).toEqual(failures);
+      });
+    }
   });
 
   it("fails a run that kept no key for a related task the case seeds", async () => {

@@ -1,15 +1,15 @@
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync } from "node:fs";
 import { join } from "node:path";
 import type { ShareAskFacts } from "@shared/listingShare";
 import type { Listing } from "@shared/listings";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SENTENCE } from "../../../scripts/contributor-agreement.mjs";
+import { readyPanel } from "../../../tests/helpers/readyPanel";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { AUTHOR, REGISTRY, ShareGitHubStandIn } from "../../../tests/helpers/shareGitHub";
 import { draftShare } from "./shareDraft";
 import { ShareGitHub } from "./shareGitHub";
 import { publishShare } from "./sharePublish";
-import { blobOf } from "./shareTree";
 
 /**
  * Rule (the approved registry plan, part share-from-app: one repository, one
@@ -38,14 +38,7 @@ beforeAll(async () => {
   const root = scratchDir("infinitary-share-ready-");
   const hub = new ShareGitHubStandIn(join(root, "github"), now);
   vi.stubEnv("GIT_CONFIG_GLOBAL", hub.gitConfig());
-  const folder = join(root, "made", "tokyo-clock");
-  cpSync(join(process.cwd(), "tests/fixtures/personal-skills/tokyo-clock"), folder, {
-    recursive: true,
-  });
-  const manifest = JSON.parse(readFileSync(join(folder, "manifest.json"), "utf8"));
-  const named = { ...manifest, name: AUTHOR.login, version: "1.0.0" };
-  writeFileSync(join(folder, "manifest.json"), JSON.stringify(named));
-  writeFileSync(join(folder, "LICENSE"), "MIT License\n");
+  const folder = readyPanel(join(root, "made"));
   const drafted = await draftShare(
     join(root, "share"),
     { folder, name: "Tokyo clock", description: "Tokyo time.", license: "MIT", meantPublic: [] },
@@ -54,6 +47,7 @@ beforeAll(async () => {
       registry: REGISTRY,
       builtinRunbooksDir: join(process.cwd(), "resources/runbooks"),
       held: async () => [],
+      isTaskKey: () => false,
       now: () => CLICKED_AT,
     },
   );
@@ -91,12 +85,9 @@ async function finishes(...stops: Stop[]) {
   const listing = JSON.parse(text) as Listing;
   const commit = listing.versions.at(-1)?.commit as string;
   expect(hub.branches(ITEM)).toEqual(new Map([["main", commit]]));
-  expect(
-    Object.entries(hub.files(ITEM, commit)).map(([path, words]) => [
-      path,
-      blobOf(Buffer.from(words)),
-    ]),
-  ).toEqual(share.files?.map((file) => [file.path, file.blob]));
+  expect(Object.entries(hub.blobs(ITEM, commit))).toEqual(
+    share.files?.map((file) => [file.path, file.blob]),
+  );
 }
 
 describe("a share stopped partway", () => {

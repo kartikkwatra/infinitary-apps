@@ -20,7 +20,7 @@ import {
 } from "@shared/phoneLink";
 import { NETWORK_KINDS, type RemotePolicy, someRemoteAllowed } from "@shared/remoteAccess";
 import { remotePolicyLine } from "@shared/remoteAccessWords";
-import { phoneAppStores } from "@shared/sitePages";
+import { GET_APP_PAGE } from "@shared/sitePages";
 import { lockHolder, processAlive } from "./runCommand";
 import { commandWords } from "./workCommand";
 
@@ -197,7 +197,6 @@ export function linkOutput(
   answer: LinkAnswer,
   now: number,
   firewall: HomeFirewall | null = null,
-  stores = phoneAppStores(),
 ): LinkOutput {
   const fail = (lines: readonly string[]): LinkOutput => ({
     code: 1,
@@ -236,11 +235,7 @@ export function linkOutput(
     asked.for === "phone"
       ? [
           ...LINK_SAY.phone,
-          ...stores.map(({ store, page }) =>
-            store === "app-store"
-              ? `${m.settingsDevicesPanelPhoneAppStore()} ${page}`
-              : `${m.settingsDevicesPanelPhoneGooglePlay()} ${page}`,
-          ),
+          `${m.settingsDevicesPanelPhoneGetApp()} ${GET_APP_PAGE}`,
           "",
           ...terminalCode(phoneCodeModules(answer.link)),
           "",

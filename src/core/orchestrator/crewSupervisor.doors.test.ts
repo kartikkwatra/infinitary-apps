@@ -102,7 +102,7 @@ describe("the first mate's settle_task reaches the close each mode names", () =>
         closing_sentence: "The meter is fixed.",
       }),
     ).toBe(
-      "Cannot merge: task meter-fix does not deliver as a pull request; close it with settle_task land.",
+      "Cannot merge: task meter-fix does not deliver as a pull request; close it with infinitary-task-axi settle land.",
     );
     expect(tasks.get("meter-fix")?.status).toBe("active");
     expect(

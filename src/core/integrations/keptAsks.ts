@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
+import type { AllowWhy } from "@shared/allowMenu";
 import { savedScope } from "@shared/placeFacts";
-import type { IntegrationAsk, IntegrationScope, WriteAsk, WriteAskOutcome } from "@shared/writeAsk";
-import { MODE_WORDS, type ModeKeep } from "../yeses/outsideYeses";
+import {
+  type IntegrationAsk,
+  type IntegrationScope,
+  ownCardId,
+  type WriteAsk,
+  type WriteAskOutcome,
+} from "@shared/writeAsk";
+import { ANSWERS_WORDS, MODE_WORDS, type ModeKeep } from "../yeses/outsideYeses";
 import type { IntegrationAskStore } from "./askStore";
 import type {
   IntegrationActionSpec,
@@ -42,6 +49,8 @@ export type AskedCall = {
    * its card offers Only this time alone (`IntegrationAsk.once`).
    */
   mode?: ModeKeep;
+  /** Why a task's call asks (`whyActionAsks`). */
+  why?: AllowWhy;
   /** The caller is an unsafe data reader's task (docs/agents-reach.md, "An unsafe data reader"). */
   reader: boolean;
   /** What a grant binds to (`IntegrationsService.signature`). */
@@ -74,9 +83,15 @@ function panelLater(always: IntegrationAsk["always"]): string {
 /**
  * The host keeps the exact call and presents its own card (INF-950): on
  * the caller's task, or for the first mate or a panel on the row the host
- * files for that card (INF-1108). A panel's reason is its manifest's why.
+ * files for that card (INF-1108). The asker's calls to one connection wait
+ * together on one card. A panel's reason is its manifest's why.
  */
-export function keepAsk(call: AskedCall, asks: IntegrationAskStore | undefined): IntegrationAnswer {
+export function keepAsk(
+  call: AskedCall,
+  asks: IntegrationAskStore | undefined,
+  /** The caller's own waiting call of the same action this one takes the place of (`withWriteAsk`). */
+  replaces?: string,
+): IntegrationAnswer {
   const { caller, name, spec, reason, reader } = call;
   const firstmate = caller.kind === "firstmate";
   if (
@@ -96,12 +111,12 @@ export function keepAsk(call: AskedCall, asks: IntegrationAskStore | undefined):
       text: `Not run: ${name}'s ${spec.name} asks the captain. Call again with ${firstmate || reader ? "reason" : "--reason"} explaining why this action is needed.`,
       refused: "invalid",
     };
-  const ask = askOf(call);
+  const ask = replaces === undefined ? askOf(call) : { ...askOf(call), id: replaces };
   let card: string | undefined;
   let joined = false;
   try {
     if (caller.kind === "task") {
-      asks.keep(caller.taskId, ask);
+      asks.keep(caller.taskId, ask, replaces);
       joined = asks.present?.(caller.taskId, ask) === true;
     } else if (caller.kind === "panel") {
       const kept = asks.keepForPanel?.(ask);
@@ -113,12 +128,14 @@ export function keepAsk(call: AskedCall, asks: IntegrationAskStore | undefined):
               : `Not run: the captain chose Not now for ${name}'s ${spec.name}. The panel's line offers Ask again.`,
           refused: "refused",
         };
+      // i18n-exempt: what the panel's own code hears
       return {
-        text: `Not run: ${name}'s ${spec.name} asks the captain. The app raised its approval card for ask ${ask.id}: allowing it runs this call.${panelLater(ask.always)}`,
+        text: `Not run: ${name}'s ${spec.name} asks the captain. ${kept && kept.card !== ownCardId(ask.id) ? `The app added ask ${ask.id} to the approval card already waiting for this panel's calls to ${name}` : `The app raised its approval card for ask ${ask.id}`}: allowing it runs this call.${panelLater(ask.always)}`,
         refused: "refused",
       };
     } else {
-      card = asks.keepForFirstmate?.(ask);
+      card = asks.keepForFirstmate?.(ask, replaces);
+      joined = card !== undefined && card !== ownCardId(ask.id);
     }
   } catch (error) {
     return {
@@ -132,9 +149,14 @@ export function keepAsk(call: AskedCall, asks: IntegrationAskStore | undefined):
       refused: "refused",
       ...(caller.kind === "task" ? { asking: ask.id } : {}),
     };
-  const mode = call.mode ? ` ${MODE_WORDS.keep(call.mode)}` : "";
+  const mode = call.mode
+    ? ` ${MODE_WORDS.keep(call.mode)}`
+    : call.why?.reason === "only-answers"
+      ? ` ${ANSWERS_WORDS}`
+      : "";
+  // i18n-exempt: served to the agent as a tool answer
   return {
-    text: `Not run: ${name}'s ${spec.name} asks the captain.${mode} ${joined ? `The app added ask ${ask.id} to the approval card already waiting for your asks to ${name}.` : `The app raised its approval card for ask ${ask.id}.`} Do not emit another card or repeat the call. You will hear the outcome once through write-answered.`,
+    text: `Not run: ${name}'s ${spec.name} asks the captain.${mode} ${replaces !== undefined ? `The app put this call in the place of ask ${ask.id} on its approval card; the earlier version never runs.` : joined ? `The app added ask ${ask.id} to the approval card already waiting for your asks to ${name}.` : `The app raised its approval card for ask ${ask.id}.`} Do not emit another card or repeat the call. You will hear the outcome once through write-answered.`,
     refused: "refused",
     ...(caller.kind === "task" ? { asking: ask.id } : {}),
     ...(card ? { card } : {}),
@@ -144,6 +166,7 @@ export function keepAsk(call: AskedCall, asks: IntegrationAskStore | undefined):
 /** The ask a call keeps for the captain, as `keepAsk`, `keepConfirm` and asking ahead keep it. */
 export function askOf(call: AskedCall): IntegrationAsk {
   const { caller, spec, input } = call;
+  const warns = spec.warns?.(input);
   return {
     id: newAskId(),
     kind: "integration",
@@ -166,9 +189,11 @@ export function askOf(call: AskedCall): IntegrationAsk {
     ...(call.reason !== undefined ? { reason: call.reason } : {}),
     ...(call.standing !== undefined ? { standing: call.standing } : {}),
     input: JSON.stringify(input),
+    ...(warns ? { warns } : {}),
     // A reader's card offers no Allow for the rest of this task.
     ...(call.scope ? { scope: savedScope(call.scope) } : {}),
     ...(call.always ? { always: call.always } : {}),
+    ...(call.why ? { why: call.why } : {}),
     ...(call.mode && "once" in call.mode ? { once: true as const } : {}),
     at: call.now(),
   };
@@ -217,6 +242,7 @@ export function confirmAgain(
     always: _always,
     card: _card,
     sentAt: _sent,
+    untold: _untold,
     outcome: _outcome,
     ...asked
   } = answered;

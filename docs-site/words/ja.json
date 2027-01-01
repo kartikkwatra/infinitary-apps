@@ -25,5 +25,10 @@
   "keyboard.scope.window": "ウインドウ内のどこでも",
   "keyboard.scope.message-field": "メインのメッセージ欄とカードの返信欄",
   "keyboard.scope.main-message": "メインのメッセージ欄",
-  "share.imageAlt": "「あなただけの AI スタジオ」の文字と、Infinitary の一等航海士である、2 つの目を持つ光る立方体"
+  "share.imageAlt": "「あなただけの AI スタジオ」の文字と、Infinitary の一等航海士である、2 つの目を持つ光る立方体",
+  "notInStable.line": "まだ安定版に入っていない変更：{change}。「{link}」をご覧ください。",
+  "notInStable.several": "まだ安定版に入っていない変更（「{link}」をご覧ください）：",
+  "notInStable.alpha": "{change}（{version} 以降のアルファ版で使えます）",
+  "notInStable.unreleased": "{change}（このページの公開時点では、どのリリースにも入っていません）",
+  "notInStable.link": "安定版かアルファ版か"
 }

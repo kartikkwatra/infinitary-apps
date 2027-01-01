@@ -5,17 +5,7 @@ import { type Said, said, saidLine } from "@shared/i18n/said";
 import { type CrewSearch, crewSearchFor } from "@shared/providers";
 import type { SourceIdentity } from "@shared/selfSource";
 import { ROUTED_SEARCH } from "@shared/webSearch";
-import {
-  appCommandsNote,
-  appToolTextTokens,
-  appToolWordsFor,
-  commandOnlyNote,
-  commandOnlyTools,
-  servedAsTools,
-  splitAppCommands,
-  unservedToolTokens,
-} from "../axi/appToolSwitch";
-import { appTool, withAppToolWords } from "../axi/appToolWords";
+import { appTool } from "../axi/appToolWords";
 import {
   CREW_COMMAND_TOOL,
   type HeldCommands,
@@ -23,8 +13,14 @@ import {
   READER_RECORD_REFUSALS,
 } from "../axi/crewCommandTool";
 import { APP_COMMAND_TOOL_NAME } from "../axi/names";
+import {
+  appCommandsNote,
+  appToolTextTokens,
+  splitAppCommands,
+  unservedToolTokens,
+} from "../axi/servedAppCommands";
 import { type AppPaths, crewmateSessionsDir } from "../paths";
-import { crewmateToolsFor } from "../pi/crewmateTaskTools";
+import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import {
   buildCrewmateSystemPrompt,
   type CrewmateComputers,
@@ -34,6 +30,7 @@ import {
   toolFingerprints,
   toolsFingerprint,
 } from "../pi/piResources";
+import { builderCommandsNote } from "../prompts/builderText";
 import { captainCompletionHeadings, captainLanguageFact } from "../prompts/captainLanguage";
 import type { SelfSourceFacts } from "../selfSource/resolve";
 import { sourceContext, sourceIdentity } from "../selfSource/resolve";
@@ -60,6 +57,7 @@ import { type BoundTool, bindTools, type CrewmateToolDelegate } from "../session
 import { approvalOwner, type MergeIssuer, mergeApprover } from "./mergeIssuerWords";
 import { crossingTold, type MovePath } from "./moveCrossing";
 import { type RestartStanding, restartStandingWords } from "./restartStanding";
+import { type RestartTold, restartToldWords } from "./restartTold";
 
 export { type CrewmateComputers, type CrewmateProcedureFacts, crewmateProcedureFor };
 
@@ -82,6 +80,8 @@ export type CrewmateSpec = CrewmateToolDelegate & {
   /** Told each file its own write or edit tools write in the working copy (`SessionSpec.edits`). */
   edits?: (path: string) => void;
   source?: SelfSourceFacts;
+  /** Leaves the app's source facts out: a builder whose project is not the app. */
+  withoutSource?: true;
   taskId: string;
   /** The machine it runs on (D-11): "local", or the computer that runs work its task names. */
   machineId: string;
@@ -174,16 +174,11 @@ export type CrewmateSpec = CrewmateToolDelegate & {
   /** What its shell carries: its task's commands (docs/axi-commands.md). */
   shell?: TaskShell;
   /**
-   * Its runtime's switch serves it the bridged app tools as task commands in
-   * its shell instead of tools (docs/axi-commands.md, "The switch"); the
-   * opener sets it only where its shell is granted them.
-   */
-  appCommands?: true;
-  /**
-   * Its `appCommands` run through its command tool over the tools it holds,
+   * The app's commands run through its command tool over the tools it holds,
    * since it has no task channel: an unsafe data reader, which has no shell,
    * or a crewmate whose computer opened none (docs/axi-commands.md, "With no
-   * task channel"). The opener sets it with `appCommands`.
+   * task channel"). Absent, they run in its shell. The opener sets it
+   * (`withAppCommands`).
    */
   appCommandTool?: true;
   /** This task's state a bare command shows, where its command tool runs here. */
@@ -196,6 +191,8 @@ export type CrewmateSpec = CrewmateToolDelegate & {
    * "When the scheduler is off").
    */
   schedulerOff?: boolean;
+  /** Its computer runs Windows, where a heavy run's declared memory is committed memory. */
+  loadOnWindows?: boolean;
   /** Its shell has `infinitary-stops-axi`, here or on the computer it runs on (docs/leftover-programs.md). */
   stops?: boolean;
   /** A local protected owner granted the closed Secrets command; not secret authority. */
@@ -314,9 +311,13 @@ export function crewmateBuild(...builds: (SourceIdentity | undefined)[]): string
 export type CrewmateRestart =
   | SessionRenewal
   | { from: string; changed: "unopenable" }
-  /** The earlier one reached its model's context limit and could not go on (`CrewRenewals.recoverContext`). */
-  | { from: string; changed: "context" }
-  /** The provider kept refusing its requests the same way, and the first mate restarted it (`CrewRenewals.unstick`). */
+  /**
+   * The earlier one reached its model's context limit, or its provider
+   * refused to summarize it (`summaryRefused`), and could not go on
+   * (`CrewRenewals.recoverContext`).
+   */
+  | { from: string; changed: "context"; summaryRefused?: true }
+  /** Refused until another try could not help, by its provider or by the app's own custom reply rules, and the first mate restarted it (`CrewRenewals.unstick`). */
   | { from: string; changed: "refused" }
   /**
    * The app, or the computer that runs work it ran on, stopped unexpectedly
@@ -449,18 +450,24 @@ export function crewmateRestartText(input: {
   earlier?: string;
   /** The task's list and policies as the turn serving this is composed; none for a review. */
   now?: RestartStanding;
+  /** The goal now and what the task was told since its brief, read as the turn serving this is composed. */
+  told?: RestartTold;
 }): string {
   const { restart } = input;
   const standing = input.now ? restartStandingWords(input.now, input.brief) : "";
+  const told = input.told ? restartToldWords(input.told, input.brief, input.taskKey) : "";
   const kept =
     "A reopened conversation would have kept the old ones, so you continue in a new conversation on the current ones.";
   const why =
     restart.changed === "unopenable"
       ? "your earlier conversation could not be reopened, so you continue in a new one."
       : restart.changed === "context"
-        ? "your earlier conversation reached the model's context limit, so you continue in a new one."
+        ? restart.summaryRefused
+          ? // i18n-exempt: served to the crewmate, never shown to a person
+            "the provider refused to summarize your earlier conversation, so you continue in a new one."
+          : "your earlier conversation reached the model's context limit, so you continue in a new one."
         : restart.changed === "refused"
-          ? "the provider refused your earlier conversation's requests the same way several times in a row, so the first mate restarted you in a new one."
+          ? "another try in your earlier conversation would likely have been refused again, so the first mate restarted you in a new one."
           : restart.changed === "repair"
             ? // i18n-exempt: served to the crewmate, never shown to a person
               `${mergeApprover(restart.issuer)} approved your change, and while it waited to merge your earlier conversation ended. Something now needs the approved change repaired, so you continue in a new conversation that repairs it.`
@@ -493,6 +500,7 @@ export function crewmateRestartText(input: {
             : `Your task's brief, as you first received it:\n\n${input.brief}`,
         ]
       : []),
+    ...(told ? [told] : []),
     ...(standing ? [standing] : []),
     "The message that brought you back follows.",
   ].join("\n\n");
@@ -558,22 +566,9 @@ export function crewmateSessionSpec(
   spec: CrewmateSpec,
   binding: SessionBinding,
 ): SessionSpec {
-  // An unsafe data reader has no shell, so it is served commands only through its command tool.
-  const commands = spec.appCommands === true && (!spec.fenced || spec.appCommandTool === true);
-  return withAppToolWords(appToolWordsFor(commands), () =>
-    servedCrewmateSpec(paths, spec, binding, commands),
-  );
-}
-
-function servedCrewmateSpec(
-  paths: AppPaths,
-  spec: CrewmateSpec,
-  binding: SessionBinding,
-  commands: boolean,
-): SessionSpec {
   const resume = crewmateResume(spec.resumeToken, binding.backend);
   // Every tool it binds, wrapped as it is answered, before the prompt names
-  // the commands it holds; the words mode names them in each description.
+  // the commands it holds.
   // The routed `web_search` is bound only where its words name it, so the
   // tool and the words a session is served always agree (docs/web-search.md).
   // `generate_image` and `generate_video` likewise, only where their lines are
@@ -584,7 +579,7 @@ function servedCrewmateSpec(
     onGenerateVideo: _videos,
     ...searched
   } = spec.search?.tool === ROUTED_SEARCH.tool ? spec : unrouted;
-  const bound = bindTools(crewmateToolsFor(), {
+  const bound = bindTools(CREWMATE_TOOLS, {
     ...searched,
     ...(spec.images ? { onGenerateImage: spec.onGenerateImage } : {}),
     ...(spec.videos ? { onGenerateVideo: spec.onGenerateVideo } : {}),
@@ -596,14 +591,14 @@ function servedCrewmateSpec(
     spec.tempDir !== undefined && spec.machineId === LOCAL_MACHINE_ID
       ? serveAnswerFiles(served, spec.tempDir)
       : served;
-  const split = commands ? splitAppCommands(answered) : undefined;
+  const split = splitAppCommands(answered);
   // With no task channel its commands run through a tool of its own over the
   // tools they carry, its long answers saved as theirs are; a reader's reads
   // no file, its answers reach it whole, since its fence refuses that folder,
-  // and its bare command shows no task state, which a reader on tools cannot read.
+  // and its bare command shows no task state, which its fence keeps from it.
   const toolName = binding.backend === "claude" ? CREW_COMMAND_TOOL : APP_COMMAND_TOOL_NAME;
   const held =
-    split && spec.appCommandTool
+    spec.fenced || spec.appCommandTool
       ? heldCommandTool(
           {
             tools: split.commands,
@@ -621,15 +616,11 @@ function servedCrewmateSpec(
       : held
         ? [held]
         : [];
-  const tools = split ? [...split.kept, ...carried] : servedAsTools(answered);
-  // An unsafe data reader has no shell, so it holds no command-only tool on tools.
-  const shellCommands = split || spec.fenced ? [] : commandOnlyTools(answered);
-  const commandsNote = split
-    ? appCommandsNote(
-        split.commands,
-        held ? { kind: "tool", name: toolName, files: !spec.fenced } : { kind: "shell" },
-      )
-    : commandOnlyNote(shellCommands);
+  const tools = [...split.kept, ...carried];
+  const commandsNote = (spec.procedure?.builder ? builderCommandsNote : appCommandsNote)(
+    split.commands,
+    held ? { kind: "tool", name: toolName, files: !spec.fenced } : { kind: "shell" },
+  );
   const instructions =
     buildCrewmateSystemPrompt(
       binding.backend,
@@ -645,7 +636,7 @@ function servedCrewmateSpec(
       // Its integrations' command rides the same channel, here or there.
       spec.integrations !== undefined &&
         (spec.shell !== undefined || spec.machineId !== LOCAL_MACHINE_ID),
-      spec.load ? (spec.schedulerOff ? "off" : true) : undefined,
+      spec.load ? (spec.schedulerOff ? "off" : spec.loadOnWindows ? "windows" : true) : undefined,
       spec.runbookText,
       // Secrets uses run here, or there when the home decides them for that
       // computer (docs/secrets.md, "On a computer that runs work"); a computer
@@ -674,16 +665,19 @@ function servedCrewmateSpec(
       spec.noRepositorySkills,
       spec.fenced ? undefined : spec.approvalMode,
       held ? toolName : undefined,
-      spec.guides === true,
+      spec.guides !== undefined,
     ) +
     (commandsNote ? `\n\n${commandsNote}` : "") +
     (spec.images && spec.onGenerateImage ? `\n\n${CREWMATE_PICTURES_LINE}` : "") +
     (spec.videos && spec.onGenerateVideo ? `\n\n${CREWMATE_VIDEOS_LINE}` : "") +
-    (spec.machineId === LOCAL_MACHINE_ID
-      ? `\n${sourceContext(spec.source, spec.source && sourceIdentity(spec.source))}`
-      : "\nThe executing computer supplies its own Infinitary source facts separately. If absent, its source is unknown; never reuse a path from another computer.");
+    (spec.withoutSource
+      ? ""
+      : spec.machineId === LOCAL_MACHINE_ID
+        ? `\n${sourceContext(spec.source, spec.source && sourceIdentity(spec.source))}`
+        : "\nThe executing computer supplies its own Infinitary source facts separately. If absent, its source is unknown; never reuse a path from another computer.");
   return {
     ...(spec.source ? { homeSource: sourceIdentity(spec.source) } : {}),
+    ...(spec.withoutSource ? { withoutSource: true as const } : {}),
     machine: spec.machineId,
     owner: spec.taskId,
     cwd: spec.cwd,
@@ -717,9 +711,8 @@ function servedCrewmateSpec(
     ...(spec.providerSearch !== undefined ? { providerSearch: spec.providerSearch } : {}),
     ...(spec.noRepositorySkills ? { noRepositorySkills: true as const } : {}),
     tools,
-    ...(split ? { appCommands: split.commands } : {}),
+    appCommands: split.commands,
     ...(held ? { appCommandTool: true as const } : {}),
-    ...(shellCommands.length > 0 ? { shellCommands } : {}),
     ...(spec.shell ? { shell: spec.shell } : {}),
     ...(spec.browserEligible ? { browserEligible: true as const } : {}),
     ...(spec.load ? { load: true } : {}),
@@ -746,13 +739,10 @@ function servedCrewmateSpec(
     },
     // Crew turns are long by design: no time bound, the provider's retries.
     bounds: { request: { retries: CREWMATE_RETRIES } },
-    // Automatic's point for what this session was served: one served commands
-    // summarizes after the same work as one served tools.
+    // Automatic's point comes sooner by the tool schemas this session is spared.
     // Its command tool is served in their place, so its own text counts against them.
     compaction: automaticCompaction(
-      split
-        ? Math.max(0, unservedToolTokens(split.commands, commandsNote) - appToolTextTokens(carried))
-        : 0,
+      Math.max(0, unservedToolTokens(split.commands, commandsNote) - appToolTextTokens(carried)),
     ),
   };
 }

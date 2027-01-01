@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { Card } from "./cards";
+import { ALLOW_CLOUD_OP } from "./hostOps";
 import { CHANGE_SETTING_OP } from "./settingPress";
-import { SHARED_NAME_MAX } from "./share/sharedCard";
+import { SHARED_NAME_MAX } from "./share/noteLimits";
 
 /**
  * A card shared as a link, as the app keeps and shows it (docs/card-links.md, "Sharing from the app"): the Share
@@ -56,6 +57,11 @@ export const shareLookSchema = z.strictObject({
     .refine((style) => !/<\/style/i.test(style)),
   language: z.string().min(2).max(35),
   seen: z.string().max(64).optional(),
+  /**
+   * The picture and title for posts and chats the panel showed as this press was made (`LinkPost.id`). Without it, as
+   * from a window or phone older than previews, nothing readable leaves and the link shows Sealed.
+   */
+  post: z.string().max(64).optional(),
 });
 export type ShareLook = z.infer<typeof shareLookSchema>;
 
@@ -101,6 +107,11 @@ export const cardLinkViewSchema = z.strictObject({
   decided: z.boolean(),
   /** The page shows what the author decided, not only that they did. */
   showDecision: z.boolean(),
+  /**
+   * The share service holds the link's own preview, or may (`unsure`), and `url` carries the code that opens it; absent
+   * when it holds none and the link shows Sealed.
+   */
+  preview: z.enum(["kept", "unsure"]).optional(),
 });
 export type CardLinkView = z.infer<typeof cardLinkViewSchema>;
 
@@ -198,6 +209,40 @@ export const cardLinkResultSchema = z.union([
 ]);
 export type CardLinkResult = z.infer<typeof cardLinkResultSchema>;
 
+/** The picture a post or chat shows for a link, as the share service takes it. */
+export const LINK_PICTURE = { width: 1200, height: 630, maxBytes: 307_200 } as const;
+
+/**
+ * How long a link waits for its preview: a press of Create link or Update link for the picture to catch up with the
+ * choices shown, and Create link again for the service to take that picture, before the link goes on without it.
+ */
+export const LINK_PREVIEW_WAIT_MS = 3_000;
+
+/** Why a link would show Sealed, the picture every link shares: the person's switch, the card's scripts or a drawing that failed. */
+export const LINK_POST_SEALED = ["off", "scripts", "failed"] as const;
+
+/**
+ * What a post or chat would show for the link (docs/card-links.md, "Preview in posts and chats"): the exact picture
+ * and words that leave on Create link or Update link, or Sealed and why. Not offered while the share service says
+ * previews are closed.
+ */
+export const linkPostSchema = z.union([
+  z.strictObject({ offered: z.literal(false) }),
+  z.strictObject({
+    offered: z.literal(true),
+    /** The switch, Preview in posts and chats. */
+    on: z.boolean(),
+    sealed: z.enum(LINK_POST_SEALED).optional(),
+    /** Names this picture and these words, for the press that sends them (`ShareLook.post`); absent when Sealed. */
+    id: z.string().max(64).optional(),
+    title: z.string().max(240),
+    description: z.string().max(400),
+    /** The JPEG, base64. */
+    picture: z.string().max(Math.ceil(LINK_PICTURE.maxBytes / 3) * 4),
+  }),
+]);
+export type LinkPost = z.infer<typeof linkPostSchema>;
+
 export const cardLinkEndResultSchema = z.union([
   z.strictObject({ ok: z.literal(true) }),
   z.strictObject({ ok: z.literal(false), refusal: z.enum(CARD_LINK_REFUSALS) }),
@@ -230,6 +275,7 @@ const UNSHAREABLE_HOST_OPS: ReadonlySet<string> = new Set([
   CHANGE_SETTING_OP,
   "confirm-required-action",
   "answer-run-card",
+  ALLOW_CLOUD_OP,
 ]);
 
 /**

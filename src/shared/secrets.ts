@@ -2,7 +2,8 @@ import { z } from "zod";
 import { HERE } from "./deviceNames.ts";
 import { formatList, formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
-import { canReplaceSeal, sealStateSchema } from "./secretSeal.ts";
+import { sealStateSchema } from "./secretSeal.ts";
+import { type SecretsStillLocked, STILL_LOCKED_WORDS } from "./secretsUnlock.ts";
 import { secretUseFailureSchema } from "./secretUseFailure.ts";
 
 export const secretRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/);
@@ -45,6 +46,7 @@ export const secretConsumerSchema = z.enum([
   "decision-models",
   "live-voice",
   "custom-api",
+  "cloud-sandboxes",
 ]);
 export type SecretConsumer = z.infer<typeof secretConsumerSchema>;
 
@@ -146,6 +148,8 @@ export const secretHistorySchema = z.strictObject({
    * card (docs/secrets.md, "Allow for this task"), so it has no `approval`.
    */
   forTask: z.literal(true).optional(),
+  /** Its project's yes covered it (docs/secrets.md, "For this project"). */
+  forProject: z.literal(true).optional(),
   /**
    * Every secret it named is set to Always allowed, so that setting allowed it
    * (docs/secrets.md, "Always allowed"); its `approval` reads `rule`, which an
@@ -189,6 +193,15 @@ export const secretTaskAllowanceSchema = z.strictObject({
   task: z.string(),
   /** The computer that runs work it covers runs on, by name; absent for this computer. */
   computer: z.string().optional(),
+});
+/** One project's yes to one secret (docs/secrets.md, "For this project"): any program in its tasks may use it. */
+export const secretProjectYesSchema = z.strictObject({
+  id: z.string(),
+  secret: secretRefSchema,
+  /** The project's name. */
+  project: z.string(),
+  /** The start of the last day a run used it. */
+  usedOn: z.number(),
 });
 export const secretReadPermissionSchema = z.strictObject({
   id: z.string(),
@@ -313,14 +326,20 @@ export const secretsViewSchema = z.strictObject({
    */
   allowances: z.array(secretTaskAllowanceSchema).optional(),
   /**
+   * The project yeses this computer holds (docs/secrets.md, "For this
+   * project"), each ended with `end-allowance` by its id; absent from an older
+   * home. While `alwaysOff` is set they apply to nothing.
+   */
+  projectAllowances: z.array(secretProjectYesSchema).optional(),
+  /**
    * The captain's own secrets set to Always allowed (docs/secrets.md, "Always
    * allowed"), each used with no card; absent from an older home, which offers
    * no such setting, so a newer view shows no switch for it.
    */
   alwaysAllowed: z.array(secretRefSchema).optional(),
   /**
-   * The administrator's policy turned Always allowed off
-   * (`disableSecretsWithoutAsking`): no switch is offered and a saved one
+   * The administrator's policy turned Always allowed and For this project off
+   * (`disableSecretsWithoutAsking`): neither is offered and a saved one
    * applies to nothing.
    */
   alwaysOff: z.literal(true).optional(),
@@ -375,6 +394,8 @@ export const secretsViewSchema = z.strictObject({
    * otherwise, or from an older home.
    */
   restart: z.literal(true).optional(),
+  /** Unavailable only because the keyring gives no answer (docs/secrets.md, "When the keyring does not answer"). */
+  unanswered: z.literal(true).optional(),
   /**
    * Whether Unlock and Set up keyring here take the keyring password typed
    * in a window on another computer (docs/secrets.md, "From a window on
@@ -709,7 +730,7 @@ export const secretDecisionInputSchema = z.discriminatedUnion("kind", [
    * home allows none. `pass` is the Only this time the person pressed: the
    * home allows only while it is still one of the card's offers, so a row
    * that joined after the drawing pressed makes the press allow nothing.
-   * `always` and `short` require an enrolled computer and their own signed decision lines.
+   * `always`, `short` and `project` require an enrolled computer and their own signed decision lines.
    * `allows: "task"` is a press of Allow for this task (or Allow for each
    * task), whose signature ends `decision:allow-task` and whose `pass` is
    * that answer's; sent only to a home whose approvals list
@@ -728,7 +749,7 @@ export const secretDecisionInputSchema = z.discriminatedUnion("kind", [
       .max(SECRET_CARD_ROWS),
     refused: z.array(z.string()).max(SECRET_CARD_ROWS),
     signature: z.string().min(1).max(512),
-    allows: z.enum(["task", "always", "short"]).optional(),
+    allows: z.enum(["task", "project", "always", "short"]).optional(),
   }),
 ]);
 export const secretDecisionSchema = z.strictObject({
@@ -830,22 +851,6 @@ export function secretsCrewOff(view: Pick<SecretsView, "availability" | "allows"
   return (
     (view.availability === "available" || view.availability === "uninitialized") &&
     view.allows === "nowhere"
-  );
-}
-
-/**
- * A paired recovery signs on the approving computer, never through the
- * first mate's own confirmation. An older home omits `allows`.
- */
-export function secretsRecoveryCannotConfirm(
-  view: Pick<SecretsView, "availability" | "allows" | "signedRecoveryHere" | "seal">,
-): boolean {
-  return (
-    !view.signedRecoveryHere &&
-    (view.availability === "lost" ||
-      view.availability === "tampered" ||
-      canReplaceSeal(view.seal)) &&
-    (view.allows ?? "here") !== "here"
   );
 }
 
@@ -993,6 +998,10 @@ export const SECRETS_WORDS = {
   get task() {
     return m.secretsAllowTask();
   },
+  /** Offered on a computer, for a task's ask in a project (docs/secrets.md, "For this project"). */
+  get project() {
+    return m.secretsAllowProject();
+  },
   get short() {
     return m.secretsAllowShort({ minutes: SHORT_READ_SECONDS / 60 });
   },
@@ -1002,6 +1011,10 @@ export const SECRETS_WORDS = {
   /** Allow for this task on a card listing several uses: each row's own task (docs/secrets.md, "Uses that wait together"). */
   get eachTask() {
     return m.secretsAllowEachTask();
+  },
+  /** For this project on a card listing several uses: each row's own project. */
+  get eachProject() {
+    return m.secretsAllowEachProject();
   },
   waiting: "Review request",
   waitingFor: (names: string) =>
@@ -1164,6 +1177,8 @@ export const SECRET_MAC_WORDS = {
   confirmRows: (home: string, count: number) => m.secretsMacConfirmRows({ home, count }),
   /** The same, for Allow for this task, or Allow for each task on a shared card's ticked rows. */
   confirmTask: (home: string, count: number) => m.secretsMacConfirmTask({ home, count }),
+  /** The same, for For this project, or For each project on a shared card's ticked rows. */
+  confirmProject: (home: string, count: number) => m.secretsMacConfirmProject({ home, count }),
   confirmAlways: (home: string, count: number) =>
     m.secretsMacConfirmAlways({ home, count: formatNumber(count) }),
   confirmShort: (home: string) =>
@@ -1307,6 +1322,8 @@ export const SECRET_APPROVAL_CARD_WORDS = {
   /** The same line for a run on a computer that runs work, which the allowance covers only there. */
   taskOn: (many: boolean, computer: string) =>
     many ? m.secretsApprovalTaskManyOn({ computer }) : m.secretsApprovalTaskOneOn({ computer }),
+  /** For this project's line: any task of the project, until the person ends it. */
+  project: (project: string) => m.allowDetailProject({ project }),
   get read() {
     return m.secretsApprovalRead({ uses: SHORT_READ_USES });
   },
@@ -1351,6 +1368,7 @@ export const SECRET_APPROVAL_CARD_WORDS = {
   get confirmTask() {
     return m.secretsApprovalConfirmTask();
   },
+  confirmProject: (project: string) => m.secretsApprovalConfirmProject({ project }),
   get confirmRead() {
     return m.secretsApprovalConfirmRead({
       minutes: formatNumber(SHORT_READ_SECONDS / 60),
@@ -1411,115 +1429,10 @@ export function secretsNamedWords(names: readonly string[]): string {
   return m.secretsApprovalNamedOne({ name: names[0] ?? "" });
 }
 
-/**
- * The Allow box on each row of a Secrets card listing several uses, ticked as
- * the card comes (docs/secrets.md, "Uses that wait together"): one question per
- * row, named by its use's request, so a row that joins comes ticked. A ticked
- * box sends its one value; an unticked one sends none. An approving phone,
- * Mac or Windows PC window reads the same name to sign every ticked row at
- * once, or, from an older home, the oldest ticked row.
- */
-export const SECRET_ROW_FIELD = "inf-secret-allow-";
 /** The id every use card starts with (`UseCards` in src/core/secrets/useCards.ts). */
 export const SECRET_USE_CARD = "card-secrets-use-";
 /** The id every code card for setting up an approving device starts with, then its device (`SecretEnrollments`). */
 export const SECRET_ENROLL_CARD = "card-secrets-enroll-";
-export const SECRET_ROW_VALUE = "allow";
-export function secretRowField(request: string): string {
-  return `${SECRET_ROW_FIELD}${request}`;
-}
-
-/**
- * How a click read one row's box: `ticked` with its one value, `unticked`
- * with none, `unread` when the click carried no reading of it (a window that
- * draws no field), and `unreadable` for any other answer, which refuses the
- * whole click.
- */
-export function secretRowReading(
-  answers: readonly { name: string; values: readonly string[] }[] | undefined,
-  request: string,
-): "ticked" | "unticked" | "unread" | "unreadable" {
-  const answer = answers?.find((one) => one.name === secretRowField(request));
-  if (!answer) return "unread";
-  if (answer.values.length === 0) return "unticked";
-  return answer.values.length === 1 && answer.values[0] === SECRET_ROW_VALUE
-    ? "ticked"
-    : "unreadable";
-}
-
-/**
- * What keeps a click on a Secrets card's rows from running: the boxes read as
- * no answer they offer, or an allow (`arg`, its pass) with every row unticked;
- * undefined when the rows may run.
- */
-export function secretRowsProblem(
-  answers: readonly { name: string; values: readonly string[] }[] | undefined,
-  arg: string | undefined,
-): { unreadable: string[] } | "nothing-ticked" | undefined {
-  const rows = (answers ?? []).filter((answer) => answer.name.startsWith(SECRET_ROW_FIELD));
-  const unreadable = rows
-    .filter(
-      (answer) =>
-        secretRowReading([answer], answer.name.slice(SECRET_ROW_FIELD.length)) === "unreadable",
-    )
-    .map((answer) => answer.name);
-  if (unreadable.length > 0) return { unreadable };
-  if (
-    rows.length > 0 &&
-    rows.every((answer) => answer.values.length === 0) &&
-    arg?.startsWith("allow-")
-  )
-    return "nothing-ticked";
-  return undefined;
-}
-
-/** The words of a Secrets card listing several uses (docs/secrets.md, "Uses that wait together"). */
-export const SECRET_ROWS_WORDS = {
-  title: (count: number) => m.secretsRowsTitle({ count }),
-  get lead() {
-    return m.secretsRowsLead();
-  },
-  get allow() {
-    return m.secretsRowsAllow();
-  },
-  askedBy: (task: string) => m.secretsRowsAskedBy({ task }),
-  on: (computer: string) => m.secretsRowsOn({ computer }),
-  get joined() {
-    return m.secretsRowsJoined();
-  },
-  /** The tally under the rows, which the frame stylesheet counts: "2 of 3 ticked". */
-  get of() {
-    return m.secretsRowsOf();
-  },
-  get ticked() {
-    return m.secretsRowsTicked();
-  },
-  /** One line beside each button's name, saying what it does to the rows. */
-  get deny() {
-    return m.secretsRowsDeny();
-  },
-  get once() {
-    return m.secretsRowsOnce();
-  },
-  get task() {
-    return m.secretsRowsEachTask();
-  },
-  get always() {
-    return m.secretsRowsAlways();
-  },
-  get confirm() {
-    return m.secretsRowsConfirm();
-  },
-  confirmElsewhere: (devices: readonly string[]) =>
-    m.secretsRowsConfirmElsewhere({ devices: formatList(devices, "or") }),
-  get noneTicked() {
-    return m.secretsRowsNoneTicked();
-  },
-  /** The system's own confirmation, which names what one press allows. */
-  confirmOnce: (count: number) => m.secretsRowsConfirmOnce({ count }),
-  confirmTask: (count: number) => m.secretsRowsConfirmTask({ count }),
-  confirmAlways: (count: number) => m.secretsRowsConfirmAlways({ count }),
-};
 
 /**
  * The checked facts under an approval card's "Everything that was checked",
@@ -1613,6 +1526,14 @@ export const SAVED_DECISION_WORDS = {
     "Your saved decisions did not change. Confirmation failed or they changed while you were deciding.",
 } as const;
 
+export {
+  SECRET_ROW_FIELD,
+  SECRET_ROW_VALUE,
+  SECRET_ROWS_WORDS,
+  secretRowField,
+  secretRowReading,
+  secretRowsProblem,
+} from "./secretRows.ts";
 export { SECRET_USE_ANSWERS, type SecretUseAnswer, secretUseAnswerOf } from "./secretUseAnswer.ts";
 
 /**
@@ -1735,14 +1656,12 @@ export const SECRET_ASK_CARD_WORDS = {
   },
   /**
    * The warning at the top of a card while storage is locked, which holds
-   * Unlock instead of Save (`still` after an Unlock that left it locked). On a
-   * Mac the Keychain's Allow reads an item once and keeps no trust, so only
-   * Always Allow opens Secrets.
+   * Unlock instead of Save (`still` is what an Unlock that left it locked came to).
    */
-  lock: (still: boolean, mac: boolean) => ({
+  lock: (still: SecretsStillLocked | undefined, mac: boolean) => ({
     title: still ? m.secretsAskStillLockedTitle() : m.secretsAskLockedTitle(),
     how: still
-      ? SECRET_ASK_CARD_WORDS.stillLocked(mac)
+      ? SECRET_ASK_CARD_WORDS.stillLocked(still)
       : mac
         ? m.secretsAskLockedHowMac()
         : m.secretsAskLockedHow(),
@@ -1771,8 +1690,8 @@ export const SECRET_ASK_CARD_WORDS = {
    * mate's computer has no screen for the store's prompt.
    */
   noScreen: (computer: string) => m.secretsAskNoScreen({ computer }),
-  /** What to do after an Unlock that left storage locked, on the card and in Settings. */
-  stillLocked: (mac: boolean) => (mac ? m.secretsAskStillLockedMac() : m.secretsAskStillLocked()),
+  /** What an Unlock that left storage locked came to and what to do, on the card and in Settings. */
+  stillLocked: (why: SecretsStillLocked): string => STILL_LOCKED_WORDS[why](),
   get recovery() {
     return m.secretsAskRecovery();
   },

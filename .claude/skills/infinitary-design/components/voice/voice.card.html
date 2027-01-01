@@ -1,4 +1,4 @@
-<!-- @dsCard group="Components" viewport="700x960" name="Voice input" subtitle="Idle (keybind hint) → multi-line → recording (waveform + abandon/accept/submit), draft kept · disabled at full strength · a call: the Call button, live, working, muted" -->
+<!-- @dsCard group="Components" viewport="700x960" name="Voice input" subtitle="Idle (keybind hint) → multi-line → recording (waveform + abandon/accept/submit), draft kept, disabled at full strength, a call: the Call button, live, working, muted" -->
 <!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../../styles.css"><script src="../../vendor/react.development.js"></script><script src="../../vendor/react-dom.development.js"></script><script src="../../vendor/babel.min.js"></script><script src="../../_ds_bundle.js"></script></head><body style="margin:0;padding:20px;background:var(--bg-0)"><div id="root"></div>
 <!-- The prebuilt _ds_bundle.js carries a stale VoiceInput, so this card loads it from its source; Babel's UMD transform resolves the React import as lowercase react and its ../core imports as the bundle's. -->
 <script>window.react = window.React; window.IconButton = { IconButton: window.InfinitaryDesignSystem_94f559.IconButton }; window.KeyCap = { KeyCap: window.InfinitaryDesignSystem_94f559.KeyCap };</script>
@@ -6,7 +6,7 @@
 <script type="text/babel">
 const {VoiceInput}=window.VoiceInput;
 const face={state:"live",liveAt:0,muted:false,heldOpen:false,working:false,onEnd(){},onMute(){}};
-const call=(over)=>({onCall(){},face:{...face,...over},mutedWords:"Muted · right ⌥ opens the microphone"});
+const call=(over)=>({onCall(){},face:{...face,...over},mutedWords:"Muted right ⌥ opens the microphone"});
 function Demo(){
   const [draft,setDraft]=React.useState("Fix the flaky test.\n\nSteps:\n1. run it\n2. look at the log");
   return <div style={{display:"flex",flexDirection:"column",gap:20,alignItems:"center",paddingTop:8}}>
@@ -19,7 +19,7 @@ function Demo(){
     <VoiceInput mode="idle" width={560} keybindHint="talk, or type" call={call({})}/>
     <VoiceInput mode="idle" width={560} keybindHint="talk, or type" call={call({working:true})}/>
     <VoiceInput mode="idle" width={560} keybindHint="talk, or type" call={call({muted:true})}/>
-    <span style={{fontFamily:"var(--font-mono)",fontSize:11,color:"var(--fg-3)"}}>one line · multi-line (foot row) · recording · recording with a draft · disabled · Call button · on a call · working · muted</span>
+    <span style={{fontFamily:"var(--font-mono)",fontSize:11,color:"var(--fg-3)"}}>one line multi-line (foot row) recording recording with a draft disabled Call button on a call working muted</span>
   </div>;
 }
 ReactDOM.createRoot(document.getElementById("root")).render(<Demo/>);

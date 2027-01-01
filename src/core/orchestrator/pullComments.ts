@@ -43,7 +43,7 @@ export class PullComments {
     const { forge } = located;
     const number = currentChange(record.delivery, located.branch).number;
     if (number === undefined || !forge.pull || !forge.pullComments) return;
-    const pull = await forge.pull(number);
+    const pull = await this.context.readPull(taskId, forge, number);
     observePullReview(this.options.tasks, taskId, pull, this.context.now(), true);
     if (pull.merged || pull.state !== "open") return;
     const before = record.delivery?.commentCursor;

@@ -2,7 +2,18 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { asCode, checkFilesIn, flag, flagComment, LABEL } from "../scripts/check-file-flag.mjs";
 import { NEEDS_TRIAGE } from "../scripts/intake-labels.mjs";
-import { loadYamlFile } from "./helpers/releaseWorkflows";
+import {
+  type Commits,
+  changedBy,
+  comparison,
+  KEPT_BASE,
+  MERGED_HEAD,
+  MERGED_MAIN,
+  mergedMain,
+  pullFiles,
+  type Row,
+} from "./helpers/gitHubChanges";
+import { firstTry, loadYamlFile } from "./helpers/releaseWorkflows";
 
 // Part A of INF-3559's approved plan (the captain's pick "Check setup,
 // scripts, package and lock files, and packaging settings"): an outside pull
@@ -130,13 +141,18 @@ describe("the flag's comment", () => {
   });
 });
 
+const BASE = "d".repeat(40);
+const HEAD = "a".repeat(40);
 type Pull = ReturnType<typeof pullRequest>;
-function pullRequest({ own = false, labels = [] as string[] } = {}) {
+function pullRequest({ own = false, labels = [] as string[], files = editsNone as Row[] } = {}) {
   return {
     number: 40,
+    changed_files: files.length,
+    base: { ref: "main", sha: BASE },
     user: { login: "octo-contributor", id: 98765432, type: "User" },
     labels: labels.map((name) => ({ name })),
     head: {
+      sha: HEAD,
       ref: own ? "infinitary-batch/3f81080a" : "fix-typo",
       repo: {
         full_name: own ? "infinitary-labs/infinitary-apps" : "octo-contributor/infinitary-apps",
@@ -145,8 +161,13 @@ function pullRequest({ own = false, labels = [] as string[] } = {}) {
   };
 }
 
-/** GitHub's API for one pull request, in memory: its files, labels and comments. */
-function gitHub(pull: Pull, files: { filename: string }[]) {
+/**
+ * GitHub's API for one pull request, in memory: `files`, its list for it, then its labels, its comments
+ * and the commits it compares, where the pull request's change is that list unless `commits` say another.
+ */
+function gitHub(pull: Pull, files: Row[], commits?: Commits, main = BASE) {
+  const main0: Commits = { [BASE]: { parents: [], files: {} } };
+  const known = commits ?? { ...main0, [HEAD]: changedBy(main0, BASE, files) };
   const labels = new Set(pull.labels.map((label) => label.name));
   const comments: { id: number; user: typeof bot; body: string }[] = [];
   let writes = 0;
@@ -155,6 +176,11 @@ function gitHub(pull: Pull, files: { filename: string }[]) {
       pulls: {
         get: async () => ({ data: { ...pull, labels: [...labels].map((name) => ({ name })) } }),
         listFiles: async () => ({ data: files }),
+      },
+      repos: {
+        compareCommitsWithBasehead: async (asked: { basehead: string; page: number }) => ({
+          data: comparison(known, main, asked.basehead, asked.page),
+        }),
       },
       issues: {
         listComments: async () => ({ data: comments }),
@@ -203,7 +229,7 @@ const byHand = { repo: project, eventName: "workflow_dispatch", payload: {} };
 
 describe("the check-file flag", () => {
   it("labels an outside pull request that edits check files and names them once", async () => {
-    const pull = pullRequest();
+    const pull = pullRequest({ files: editsChecks });
     const api = gitHub(pull, editsChecks);
     expect(await flag({ github: api.github, context: event(pull), core })).toBe("flagged 4");
     expect([...api.labels]).toEqual([LABEL]);
@@ -242,32 +268,81 @@ describe("the check-file flag", () => {
   });
 
   it("removes the label once a later version no longer edits check files", async () => {
-    const pull = pullRequest();
+    const pull = pullRequest({ files: editsChecks });
     const api = gitHub(pull, editsChecks);
     await flag({ github: api.github, context: event(pull), core });
-    const later = gitHub({ ...pull, labels: [{ name: LABEL }] }, editsNone);
+    const next = pullRequest({ labels: [LABEL] });
+    const later = gitHub(next, editsNone);
     later.comments.push(...api.comments);
-    expect(
-      await flag({
-        github: later.github,
-        context: event({ ...pull, labels: [{ name: LABEL }] }),
-        core,
-      }),
-    ).toBe("unflagged");
+    expect(await flag({ github: later.github, context: event(next), core })).toBe("unflagged");
     expect([...later.labels]).toEqual([]);
     expect(later.comments.map((each) => each.body)).toEqual([flagComment([])]);
   });
 
   it("labels a pull request GitHub lists only in part, and says so", async () => {
     // GitHub lists at most 3,000 of a pull request's files.
-    const pull = { ...pullRequest(), changed_files: 3200 };
-    const api = gitHub(pull, editsNone);
+    const pictures = Array.from({ length: 3200 }, (_, index) => ({
+      filename: `release-notes/pictures/${String(index).padStart(4, "0")}.webp`,
+    }));
+    const commits: Commits = { [BASE]: { parents: [], files: {} } };
+    commits[HEAD] = changedBy(commits, BASE, pictures);
+    const { files, changed_files } = pullFiles(commits, BASE, HEAD);
+    const pull = { ...pullRequest(), changed_files };
+    const api = gitHub(pull, files, commits);
     expect(await flag({ github: api.github, context: event(pull), core })).toBe(
       "flagged 0 of a partial list",
     );
     expect([...api.labels]).toEqual([LABEL]);
     expect(api.comments.map((each) => each.body)).toEqual([flagComment([], { incomplete: true })]);
-    expect(api.comments[0]?.body).toContain("only part of this pull request's changed files");
+    expect(api.comments[0]?.body).toContain("a file not named here may edit checks too");
+  });
+
+  // INF-23758's ask: the label and its comment go only by the check files the pull request itself edits.
+  // For outside pull request #500 at 9e8c99b, GitHub listed 2,981 files, 17 of them in .github/, though
+  // its change edits 18 files and none is a check file.
+  describe("on a pull request GitHub still counts from an older main", () => {
+    const on = (commits: Commits, labels: string[] = []) => {
+      const { files, changed_files } = pullFiles(commits, KEPT_BASE, MERGED_HEAD);
+      const given = pullRequest({ labels });
+      const pull = {
+        ...given,
+        changed_files,
+        base: { ref: "main", sha: KEPT_BASE },
+        head: { ...given.head, sha: MERGED_HEAD },
+      };
+      return { pull, files, api: gitHub(pull, files, commits, MERGED_MAIN) };
+    };
+
+    it("leaves main's own check files out, and takes the label they brought off", async () => {
+      const fresh = on(mergedMain());
+      expect(checkFilesIn(fresh.files)).toHaveLength(6);
+      expect(await flag({ github: fresh.api.github, context: event(fresh.pull), core })).toBe(
+        "no check files",
+      );
+      expect(fresh.api.writes()).toBe(0);
+      const labeled = on(mergedMain(), [LABEL]);
+      expect(await flag({ github: labeled.api.github, context: event(labeled.pull), core })).toBe(
+        "unflagged",
+      );
+    });
+
+    it("names the check files its own change edits, though GitHub's list is cut short", async () => {
+      // #2099 at a6d8bcec: GitHub said 10,431 files, listed 3,000, and its change edits 159.
+      const mains = Array.from({ length: 3200 }, (_, index) => `scripts/main-${index}.ts`);
+      const { api, pull } = on(mergedMain({ own: ["scripts/phone-work.json", "a.md"], mains }));
+      expect(await flag({ github: api.github, context: event(pull), core })).toBe("flagged 1");
+      expect(api.comments.map((each) => each.body)).toEqual([
+        flagComment(["scripts/phone-work.json"]),
+      ]);
+    });
+
+    it("names a check file of main's that the author's merge left as it was", async () => {
+      const undone = [".github/workflows/ci.yml"];
+      const { api, pull, files } = on(mergedMain({ undone }));
+      expect(files.map((file) => file.filename)).not.toContain(undone[0]);
+      expect(await flag({ github: api.github, context: event(pull), core })).toBe("flagged 1");
+      expect(api.comments.map((each) => each.body)).toEqual([flagComment(undone)]);
+    });
   });
 
   it("leaves the project's own pull requests alone on their events", async () => {
@@ -279,7 +354,7 @@ describe("the check-file flag", () => {
 
   it("reads any pull request it is started on by hand, the project's own included", async () => {
     const own = pullRequest({ own: true });
-    const flagged = gitHub(own, editsChecks);
+    const flagged = gitHub({ ...own, changed_files: editsChecks.length }, editsChecks);
     expect(await flag({ github: flagged.github, context: byHand, core, pullNumber: "40" })).toBe(
       "flagged 4",
     );
@@ -325,7 +400,7 @@ describe("check-file-flag.yml", () => {
       "workflow_dispatch",
     ]);
     expect(Object.values(workflow.jobs).map((job) => job["runs-on"])).toEqual(["ubuntu-24.04"]);
-    const checkouts = steps.filter((step) => step.uses?.startsWith("actions/checkout@"));
+    const checkouts = firstTry(steps).filter((step) => step.uses?.startsWith("actions/checkout@"));
     expect(checkouts).toHaveLength(1);
     for (const step of checkouts) {
       // No ref or repository: the event's own commit, which for a pull
@@ -341,7 +416,7 @@ describe("check-file-flag.yml", () => {
         "scripts/intake-labels.mjs",
       ]);
     }
-    expect(steps.filter((step) => step.run)).toEqual([]);
+    expect(firstTry(steps).filter((step) => step.run)).toEqual([]);
   });
 
   it("holds only the writes it needs, and no secret", () => {

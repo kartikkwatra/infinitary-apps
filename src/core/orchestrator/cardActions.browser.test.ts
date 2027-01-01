@@ -5,6 +5,7 @@
  * Each case drives a real CrewSupervisor through the crew harness
  * (tests/helpers/crewHarness.ts) and reads what it answers, the cards and the record.
  */
+
 import type { Card } from "@shared/cards";
 import {
   SAVED_SIGN_IN_FAILED_LABEL,
@@ -21,6 +22,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { heldTools } from "../../../tests/helpers/fakeSession";
 import { startWords } from "../browser/pageStartSteps";
 import { BROWSER_SIGN_IN_STEP, EMIT_CARD_TOOL } from "../pi/cardTool";
 import { CREWMATE_BROWSER_LINE } from "../pi/piResources";
@@ -61,7 +63,7 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     body: "<p>Aurora needs your account to hold the fare, so I paused the browser on its sign-in page.</p><p>While you have control I cannot see the page, and your typing is not recorded.</p>",
     browser_handoff: HANDOFF,
     actions: [
-      { id: "leave", label: "Leave waiting" },
+      { id: "leave", label: "Leave waiting", follows: "Its author takes it from here." },
       {
         id: "sign-in",
         label: BROWSER_SIGN_IN_STEP,
@@ -196,8 +198,11 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     h.supervisor.cardActions.act(again.id, "leave");
     await tick();
     expect(h.tasks.get(h.taskId)).toMatchObject({ status: "active", closedReason: null });
-    expect(h.crewmate.steer).toHaveBeenCalledTimes(1);
-    expect(h.crewmate.steer.mock.calls[0]?.[0]).toContain('chose "Leave waiting"');
+    // Its turns are over, so the choice is its next turn's words, told once.
+    expect(h.crewmate.promptCalls.filter((said) => said.includes('chose "Leave waiting"'))).toEqual(
+      [h.crewmate.promptCalls.at(-1)],
+    );
+    expect(h.crewmate.steer).not.toHaveBeenCalled();
   });
 
   // INF-4585's plan: a sign-in request opens its site in the kept profile, so the host
@@ -555,7 +560,14 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     await expect(
       h.emitCard.run({
         ...REQUEST,
-        actions: [{ id: "leave", label: "Leave waiting", default: true }],
+        actions: [
+          {
+            id: "leave",
+            label: "Leave waiting",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+        ],
       }),
     ).rejects.toThrow(/exactly one action whose effect is/);
     expect(h.saved()).toBeUndefined();
@@ -677,7 +689,10 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
     // and the host's offer goes beside them.
     await h.emitCard.run({
       ...REQUEST,
-      actions: [{ id: "skip", label: "Book another airline" }, ...REQUEST.actions],
+      actions: [
+        { id: "skip", label: "Book another airline", follows: "Its author takes it from here." },
+        ...REQUEST.actions,
+      ],
     });
     expect(h.saved()?.actions.map((action) => action.id)).toEqual([
       "skip",
@@ -951,9 +966,9 @@ describe("a task's own browser (docs/task-browser.md)", () => {
       path: ["/app/axi-bin"],
     });
     expect(h.sessionSpecs.at(-1)?.instructions.base).toContain(CREWMATE_BROWSER_LINE);
-    expect(h.sessionSpecs.at(-1)?.tools.filter((tool) => tool.name.startsWith("browser_"))).toEqual(
-      [],
-    );
+    expect(
+      heldTools(h.sessionSpecs.at(-1)).filter((tool) => tool.name.startsWith("browser_")),
+    ).toEqual([]);
 
     const bare = setup(fakeCrewmate());
     await bare.supervisor.intake.commission({
@@ -965,7 +980,7 @@ describe("a task's own browser (docs/task-browser.md)", () => {
     expect(bare.sessionSpecs.at(-1)?.shell).toBeUndefined();
     expect(bare.sessionSpecs.at(-1)?.instructions.base).not.toContain(CREWMATE_BROWSER_LINE);
     const emitCardOf = (harness: typeof h) =>
-      harness.sessionSpecs.at(-1)?.tools.find((tool) => tool.name === "emit_card");
+      heldTools(harness.sessionSpecs.at(-1)).find((tool) => tool.name === "emit_card");
     expect(emitCardOf(h)?.parameters.properties).toHaveProperty("browser_button");
     expect(emitCardOf(bare)?.parameters.properties).not.toHaveProperty("browser_button");
   });
@@ -1018,8 +1033,13 @@ describe("a task's own browser (docs/task-browser.md)", () => {
         '<p>The sign-up page said "Thanks, Sam" after Send.</p>' +
         "<p>Its browser is still open on this computer, so you can try the page yourself.</p>",
       actions: [
-        { id: "not-yet", label: "Not yet" },
-        { id: "looks-right", label: "Looks right", default: true },
+        { id: "not-yet", label: "Not yet", follows: "Its author takes it from here." },
+        {
+          id: "looks-right",
+          label: "Looks right",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
       ],
     };
 

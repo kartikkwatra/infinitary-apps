@@ -68,3 +68,24 @@ it("does not wait for a sign-in when nothing holds one, as before", async () => 
   const words = englishOf(saidPart("placeSignInWait", { provider: "Claude" }));
   expect(h.tasks.get(taskId)?.shape?.placement_wait?.words).not.toBe(words);
 });
+
+// INF-20903: a models.json model the person placed in a level needs no sign-in, so the work
+// opens on it instead of waiting for the account they lost.
+it("starts on a placed model this computer serves without an account, over that wait", async () => {
+  const runtimeModel = { provider: "local-lab", id: "llama-9" };
+  const h = setup(fakeCrewmate(), {
+    routeResult: { bucket: "high", rule: "R8", runtimeModel },
+    accounts: accountsHolding(() => ({
+      account: "acct-claude",
+      providerId: "anthropic-claude",
+      class: "signed_out",
+    })),
+  });
+  const { taskId } = await h.supervisor.intake.commission({
+    title: "Read the project",
+    intent: intentOf("read the project and report"),
+  });
+  await tick();
+  expect(h.tasks.get(taskId)?.status).toBe("active");
+  expect(h.sessionSpecs.map((spec) => spec.model)).toEqual([runtimeModel]);
+});

@@ -27,6 +27,7 @@ import {
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { attachmentPath, keepImages } from "../attachments";
+import { APP_COMMAND_TOOL_NAME } from "../axi/names";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import { createCrewmateTranscriptResolver } from "../observe/transcriptSource";
 import { initOverflowDir, type MessageFile, withPastedFiles } from "../overflow";
@@ -256,7 +257,7 @@ describe("a task that runs on a computer that runs work", () => {
   // cards would read a write on someone else's card as its own card shown,
   // so the home refuses it before anything is saved.
   it("refuses a write on someone else's card from a computer before shared cards, saving nothing", async () => {
-    const at = await world(undefined, { changes: [] });
+    const at = await world(undefined, { changes: ["app-command-tool"] });
     const home = at.home();
     // Its hello has arrived; a list with no names is sent as none at all.
     await expect.poll(() => home.devices.version(at.deviceId)?.contract).toBe(PROTOCOL_VERSION);
@@ -330,13 +331,13 @@ describe("a task that runs on a computer that runs work", () => {
       getRunbookStates: () => ({}),
       setRunbookStates: () => {},
     });
-    const at = await world(undefined, { changes: [], runbooks });
+    const at = await world(undefined, { changes: ["app-command-tool"], runbooks });
     model([{ text: "The bundled guidance reached this computer." }]);
     await at.start("t-runbooks-major");
     await expect
       .poll(() => at.home().tasks.get("t-runbooks-major")?.outcome)
       .toBe("The bundled guidance reached this computer.");
-    expect(at.home().devices.version(at.deviceId)?.changes ?? []).toEqual([]);
+    expect(at.home().devices.version(at.deviceId)?.changes).toEqual(["app-command-tool"]);
     const request = JSON.stringify(api.requests);
     expect(request).toContain("Runbook resources:");
     expect(request).toContain("lessons");
@@ -461,7 +462,7 @@ describe("a task that runs on a computer that runs work", () => {
     expect(readFileSync(atHome)).toEqual(readFileSync(found));
     expect(statSync(atHome).mode & 0o777).toBe(0o600);
     expect(home.tasks.get("t-find")?.outcome).toContain(
-      `Files handed on, kept for steer_crewmate files_from ${home.tasks.get("t-find")?.key}: ${kept}`,
+      `Files handed on, kept for infinitary-crew-axi steer files_from ${home.tasks.get("t-find")?.key}: ${kept}`,
     );
     model([{ text: "Using it." }]);
     const words = await home.supervisor.sessions.handFiles("t-find", "t-wait");
@@ -575,7 +576,11 @@ describe("a task that runs on a computer that runs work", () => {
       expect.objectContaining({ type: "task_started", taskId: "t-first", machineId: at.deviceId }),
     );
     expect(home.events).toContainEqual(
-      expect.objectContaining({ type: "tool_start", taskId: "t-first", toolName: "report" }),
+      expect.objectContaining({
+        type: "tool_start",
+        taskId: "t-first",
+        toolName: APP_COMMAND_TOOL_NAME,
+      }),
     );
     const there = at.folders("t-first").sessions;
     const [file] = readdirSync(there);
@@ -948,7 +953,7 @@ describe("a task that runs on a computer that runs work", () => {
     });
     await expect
       .poll(() => home.cards().find((card) => card.taskId === "t-lines")?.body)
-      .toContain("+1 added · −0 deleted");
+      .toContain("+1 added\u2003−0 deleted");
     expect(home.tasks.get("t-lines")?.delivery?.changeLines).toMatchObject({
       head: first,
       base: project.main,
@@ -981,7 +986,7 @@ describe("a task that runs on a computer that runs work", () => {
     seedDelivery(home.tasks, "t-lines", { headSha: second, ci: "green", ciAt: Date.now() });
     await expect
       .poll(() => home.cards().find((card) => card.taskId === "t-lines")?.body)
-      .toContain("+2 added · −0 deleted");
+      .toContain("+2 added\u2003−0 deleted");
     expect(home.tasks.get("t-lines")?.delivery?.changeLines).toMatchObject({
       head: second,
       base: first,
@@ -1003,8 +1008,18 @@ describe("a task that runs on a computer that runs work", () => {
               title: "The batch did not pass",
               body: "<p>One test group failed, and the batch repair owns the fix.</p>",
               actions: [
-                { id: "look-deeper", label: "Look deeper", default: true },
-                { id: "leave-it", label: "Leave it here", declines: true },
+                {
+                  id: "look-deeper",
+                  label: "Look deeper",
+                  follows: "Its author takes it from here.",
+                  default: true,
+                },
+                {
+                  id: "leave-it",
+                  label: "Leave it here",
+                  follows: "Its author takes it from here.",
+                  declines: true,
+                },
               ],
             },
           },

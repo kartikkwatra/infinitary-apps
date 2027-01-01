@@ -2,7 +2,9 @@ import { z } from "zod";
 import { LISTING_WITHDRAWN_REASONS } from "./addedItems";
 import type { MineItem } from "./listingShare";
 import { newestListed } from "./newestListed";
-import { PERSONAL_ID_MAX_LENGTH, PERSONAL_ID_PATTERN } from "./personal/manifest";
+import { PANEL_PREVIEW_THEMES } from "./panelPreviewFiles";
+import { PERSONAL_ID_MAX_LENGTH, PERSONAL_ID_PATTERN } from "./personal/storeRequest";
+import type { CopiesView, CopyChangeAnswer, CopyChangeRequest } from "./sharedCopies";
 
 /**
  * One panel or runbook in the public registry: the one owner of what its
@@ -165,14 +167,23 @@ export const LISTED_ROWS = 20;
 export const LISTED_EACH_ROWS = 6;
 export const LISTED_WORDS_MAX = 200;
 
-const LISTED_PLACE = /^\d{1,3}\.[012]\.\d{4}-\d{2}-\d{2}\.[a-z0-9-]+$/;
+const LISTED_PLACE = /^\d{1,3}\.[012]\.(?:[au]\d{1,15}\.)?\d{4}-\d{2}-\d{2}\.[a-z0-9-]+$/;
+
+/**
+ * The orders a question can ask for: first shared last, most added, and newest version last shared.
+ * Words typed with `newest`, or with no order, answer the best match first.
+ */
+export const LISTED_ORDERS = ["newest", "added", "updated"] as const;
+
+export type ListedOrder = (typeof LISTED_ORDERS)[number];
 
 /** A question to the public list; `listingSearch.ts` in the core says which item comes before which. */
 export const listedAskSchema = z.strictObject({
   /** What is looked for, as typed; none asks for the newest. */
   words: z.string().max(LISTED_WORDS_MAX),
   kind: z.enum(["panel", "runbook"]).optional(),
-  /** An earlier answer's `next`: the rows after its last one. */
+  order: z.enum(LISTED_ORDERS).optional(),
+  /** An earlier answer's `next`: the rows after its last one, in the order that answer was in. */
   after: z.string().max(200).regex(LISTED_PLACE).optional(),
   /** The first few of each kind, judged as one search. */
   each: z.literal(true).optional(),
@@ -187,6 +198,51 @@ export type ListedAsk = z.infer<typeof listedAskSchema>;
 
 const { id, kind, name, description, author, repository, folder, license } = listingSchema.shape;
 
+/**
+ * How many times an item was added, as the registry rounds it: `total` is 0 below ten, and `month`,
+ * the last 30 days, is 0 when the source has none to show (docs/personal-panels.md, "How many adds").
+ */
+export const listedAddsSchema = z.object({
+  total: z.int().nonnegative(),
+  month: z.int().nonnegative(),
+});
+
+export type ListedAdds = z.infer<typeof listedAddsSchema>;
+
+/** How many of each thing a runbook holds, as the registry read its files. */
+export const listedHoldsSchema = z.object({
+  skills: z.int().nonnegative(),
+  cardParts: z.int().nonnegative(),
+  panels: z.int().nonnegative(),
+});
+
+export type ListedHolds = z.infer<typeof listedHoldsSchema>;
+
+/** The most bytes a shared panel's picture holds, as the registry's check has it (scripts/registry/inside.mjs). */
+export const LISTED_PICTURE_BYTES_MAX = 300_000;
+
+const pictureHashSchema = z.string().regex(/^[0-9a-f]{64}$/);
+
+/** A shared panel's picture in one theme: the fingerprint the registry recorded and its size in pixels. */
+export const listedPictureSchema = z.object({
+  theme: z.enum(PANEL_PREVIEW_THEMES),
+  sha256: pictureHashSchema,
+  width: z.int().positive(),
+  height: z.int().positive(),
+});
+
+export type ListedPicture = z.infer<typeof listedPictureSchema>;
+
+/** Which picture a window asks for; the home answers one the list records for the item now. */
+export const listedPictureAskSchema = z.strictObject({ id, sha256: pictureHashSchema });
+
+export type ListedPictureAsk = z.infer<typeof listedPictureAskSchema>;
+
+/** The picture's PNG in base64, only when its bytes have that fingerprint; null when it cannot be shown. */
+export const listedPictureAnswerSchema = z.object({ png: z.string().nullable() });
+
+export type ListedPictureAnswer = z.infer<typeof listedPictureAnswerSchema>;
+
 /** One found item: its newest version alone, and how it stands with this home. */
 export const listedRowSchema = z.object({
   ...{ id, kind, name, description, author, repository, folder, license },
@@ -199,6 +255,12 @@ export const listedRowSchema = z.object({
   mine: z.literal(true).optional(),
   /** The newer version Update takes, of an added item. */
   update: z.string().optional(),
+  /** Absent when the totals were never read, and from a home older than them. */
+  adds: listedAddsSchema.optional(),
+  /** A runbook's contents at this version; absent until the registry has read them. */
+  holds: listedHoldsSchema.optional(),
+  /** A panel's pictures at this version; absent when it has none, and from a home older than pictures. */
+  pictures: z.array(listedPictureSchema).optional(),
 });
 
 export type ListedRow = z.infer<typeof listedRowSchema>;
@@ -213,6 +275,8 @@ export const listedFoundSchema = z.object({
   shared: perKindSchema,
   /** How many of each kind the question finds. */
   found: perKindSchema,
+  /** The orders this home can answer now; absent from one older than orders. */
+  orders: z.array(z.enum(LISTED_ORDERS)).optional(),
   /** Best first; an ask for each kind answers the runbooks, then the panels. */
   rows: z.array(listedRowSchema),
   /** Where to continue from, when more are found than these rows and those before them. */
@@ -305,7 +369,12 @@ export type ListedOutline = z.infer<typeof listedOutlineSchema>;
 export const listedAboutSchema = z.object({
   row: listedRowSchema,
   /** Every version with the day it was shared, newest first. */
-  versions: z.array(listingVersionSchema.pick({ version: true, listedOn: true })),
+  versions: z.array(
+    listingVersionSchema
+      .pick({ version: true, listedOn: true })
+      // Absent from an older home, and for a version whose author said nothing.
+      .extend({ note: z.string().optional() }),
+  ),
   withdrawn: listingSchema.shape.withdrawn,
   /** The same author's other items, newest first. */
   more: z.array(listedRowSchema),
@@ -342,14 +411,20 @@ export type ListedAddAnswer = z.infer<typeof listedAddAnswerSchema>;
 
 /** The window's requests about the public list (`FirstmateApi.listings`). */
 export type ListingsApi = {
-  /** The whole list, which the phone apps and windows from before `find` read. */
+  /** The whole list, which windows and phone apps from before `find` read. */
   get: (fresh?: boolean) => Promise<ListingsView>;
   /** The items a question finds, a page at a time. */
   find: (ask: ListedAsk) => Promise<ListedFound>;
   /** The captain's own panels and runbooks, each with how it stands in the list as last read. */
   mine: () => Promise<MineItem[]>;
+  /** The same with how each one's copies stand; `fresh` reads the shared ones on GitHub first. */
+  copies: (fresh?: boolean) => Promise<CopiesView>;
+  /** Keeps a change out of later versions, or says which item a listing belongs to. */
+  link: (request: CopyChangeRequest) => Promise<CopyChangeAnswer>;
   /** What a listed runbook's files say or a listed panel reaches, read there and added nowhere. */
   look: (id: string) => Promise<ListedLook>;
+  /** A shared panel's picture; asked only for one its row names, which an older home's never does. */
+  picture: (ask: ListedPictureAsk) => Promise<ListedPictureAnswer>;
   /** Ask to add a listed item: its consent card comes up, as when asking the first mate. */
   add: (id: string) => Promise<ListedAddAnswer>;
 };

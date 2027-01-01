@@ -31,6 +31,14 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
         else action["label"].text?.let { worded.text(it, body, action["labelSaid"]) }
 
     /**
+     * What follows a button's press, in the app's language from the fact the computer sent beside it, as the Mac's
+     * `followsWords` and the iPhone's `follows(of:)`: the desktop's tooltip, read here by TalkBack alone. Null on a past
+     * card's button and on one written before the line.
+     */
+    fun follows(action: JsonElement): String? =
+        if (isPast) null else action["follows"].text?.let { worded.text(it, said = action["followsSaid"]) }
+
+    /**
      * A live note's one button, Done or Got it, in the app's language from the fact the computer sent beside its label, as
      * the Mac's `wordedNoteDone` and the iPhone's `noteDone`; the label as sent by a computer from before that fact. Null
      * on a card the computer gave no such button.
@@ -43,8 +51,8 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
         }
 
     /**
-     * The computer's line on a card its author ended (INF-3071), in the app's language from the fact saved beside it, as
-     * the Mac's `endedLineWords` and the iPhone's `endedLine`; the English as saved on a card ended before that fact.
+     * The computer's line on a card its author or its task's close ended, in the app's language from the fact saved
+     * beside it, as the Mac's `endedLineWords` and the iPhone's `endedLine`; the English as saved on a card ended before that fact.
      * Null on a card not ended.
      */
     val endedLine: String?
@@ -89,6 +97,9 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
      */
     val faceId: String get() = (offerId ?: body).let { offer -> value["theirs"]["story"].text?.let { "$offer:$it" } ?: offer }
     val lifecycleId: String? get() = value["lifecycleId"].text
+    /** The card's version as the home names it to a call's voice (`cardVersionOf`, `src/shared/cardVersion.ts`). */
+    val version: String?
+        get() = if (offerId.isNullOrEmpty() && lifecycleId.isNullOrEmpty()) null else "${offerId.orEmpty()}/${lifecycleId.orEmpty()}"
     val currentUpdateId: String? get() = value["currentUpdateId"].text
     val currentUpdateSeen: Boolean get() = value["currentUpdateSeen"].flag
     val actions: List<JsonElement> get() = value["actions"].list
@@ -125,7 +136,7 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
     val minimized: Boolean get() = value["minimized"].flag
 
     /**
-     * A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cards.ts) and
+     * A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cardStanding.ts) and
      * the iPhone's `mergeHeld`: it asks nothing until its crewmate shows the newer version, so its task never waits on the
      * captain for it.
      */
@@ -240,7 +251,7 @@ class PhoneCard private constructor(val value: JsonObject, internal val worded: 
 
     /**
      * The lines the card's back shows, as the iPhone's `messages`: a past card's own, or else the computer's [thread]. A card
-     * its author ended carries the computer's app line among them by when it ended (INF-3071), so a line written after it,
+     * its author or its task's close ended carries the computer's app line among them by when it ended, so a line written after it,
      * naming the work a reply started, reads under it.
      */
     fun messages(thread: JsonElement?): List<JsonElement> {

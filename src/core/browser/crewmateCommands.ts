@@ -3,7 +3,7 @@ import { HERE } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
 import { said } from "@shared/i18n/said";
 import { FRESH_LOOK_WORDS } from "@shared/taskBrowser";
-import { FORM_RESEND, type HostLoadOutcome } from "../host";
+import { CLIENT_CERTIFICATE_REFUSED, FORM_RESEND, type HostLoadOutcome } from "../host";
 import { KEY_HIDDEN } from "../keyFormats";
 import { auditSender } from "./browserAudit";
 import { browserPolicyRefusal } from "./browserPolicy";
@@ -45,7 +45,7 @@ import {
   unreadKeyOn,
   unreadTypedOn,
 } from "./outline";
-import { clip, guardRefusalLead } from "./pageNotices";
+import { clip, guardRefusalLead, refusalWords } from "./pageNotices";
 import { foundWords, nextBlock, type WindowAsk, windowOf } from "./window";
 
 /**
@@ -154,6 +154,25 @@ export type BrowserAnswer = {
 /** A refusal: the words say why nothing was done, and what to do instead. */
 export function refused(text: string): BrowserAnswer {
   return { text, refused: "refused" };
+}
+
+/** What a command answers when its crewmate's stop came before it finished. */
+export function stoppedFirst(begun: boolean): BrowserAnswer {
+  return refused(
+    begun
+      ? // i18n-exempt: a command answer served to the crewmate, not shown to a person
+        "Your stop ended this command: this task's browser stopped before it finished."
+      : // i18n-exempt: a command answer served to the crewmate, not shown to a person
+        "Your stop came first, so this command was not run.",
+  );
+}
+
+/** What the stop itself answers when it ended an open whose browser had not opened yet. */
+export function stoppedOpening(): BrowserAnswer {
+  return {
+    // i18n-exempt: a command answer served to the crewmate, not shown to a person
+    text: `Stopped the open that was still running, so no browser is open for this task. ${browserCommand("open <url>")} opens a fresh one.`,
+  };
 }
 
 /** A refusal because of who holds the browser, typed so nothing reads its words. */
@@ -438,6 +457,14 @@ function loadLead(browser: Browser, outcome: HostLoadOutcome, done: string, href
   const notices = browser.notices;
   const host = siteOf(href);
   const hostname = hostnameOf(href);
+  // A site that ends the connection over it gives a code of its own choosing.
+  const asked = refusalWords({ kind: "client-certificate", url: href });
+  if (outcome.code === CLIENT_CERTIFICATE_REFUSED || notices.refusals.includes(asked)) {
+    const others = notices.refusals.filter((line) => line !== asked);
+    notices.refusals.splice(0, notices.refusals.length, ...others);
+    // i18n-exempt: a command answer served to the crewmate, not shown to a person
+    return `The page did not open: ${host}, or where it led, asked for a client certificate, which this browser never offers. If the task needs this site, say so in your report.`;
+  }
   if (/^ERR_CERT_|^ERR_SSL_/.test(outcome.code)) {
     // The lead says it; the refusals below need not say it again.
     const own = notices.refusals.filter((line) => !line.startsWith(`${host}:`));
@@ -599,6 +626,8 @@ export class CrewmateCommands {
       const inProfile = await this.core.grants.openIn(taskId, opened, href);
       if (cancelled()) return browserPolicyRefusal();
       const outcome = inProfile ?? (await loadOwn(opened.current, opened.current.page.load(href)));
+      // A browser that stopped ends its load, which can read as one that finished.
+      if (this.core.browsers.get(taskId) !== opened) return this.noBrowser(taskId);
       return answer(opened, () => `${fresh}${loadLead(opened, outcome, `Opened ${href}.`, href)}`);
     });
   }

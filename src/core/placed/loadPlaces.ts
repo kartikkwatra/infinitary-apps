@@ -11,8 +11,9 @@ import type { Held } from "./loadRunCalls";
  */
 export const KEPT_PLACE_MS = 2 * 60_000;
 /**
- * How long a place given back after its task's move ended waits for the task's
- * claim (docs/heavy-runs.md, "A task that moves"). The crewmate is woken as the
+ * How long a place given back after its task's move ended, or kept through its
+ * task's move to another account or model, waits for the task's claim
+ * (docs/heavy-runs.md, "A task that moves"). The crewmate is woken as the
  * move ends and asks again in its next turn, which may first wait for its
  * conversation to open and its dependencies to install on another computer.
  * In memory only.
@@ -77,14 +78,18 @@ export class LoadPlaces {
     this.kept = this.kept.filter((place) => place.until > now);
   }
 
-  /** Keeps a leaving waiter's place for `KEPT_PLACE_MS`, with its passing window's start. */
-  keep(held: Held, since: number | undefined): void {
+  /**
+   * Keeps a leaving waiter's place, with its passing window's start, for
+   * `KEPT_PLACE_MS`, or `MOVED_PLACE_MS` when its task's move to another
+   * account or model ended it (`moved`).
+   */
+  keep(held: Held, since: number | undefined, moved: boolean): void {
     this.kept.push({
       taskId: held.taskId,
       demand: held.demand,
       ...(held.joined === undefined ? {} : { joined: held.joined }),
       ...(since === undefined ? {} : { since }),
-      until: this.line.now() + KEPT_PLACE_MS,
+      until: this.line.now() + (moved ? MOVED_PLACE_MS : KEPT_PLACE_MS),
     });
   }
 

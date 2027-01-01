@@ -684,7 +684,7 @@ describe("the session's own guardrails", () => {
   });
 
   it("refuses a second turn rather than orphaning the first", async () => {
-    const { factory } = scriptedQuery({
+    const { factory, harness } = scriptedQuery({
       onInput: (message, emit) => opens(emit, message),
       onInterrupt: interruptedBy(interruptedResult),
     });
@@ -693,7 +693,8 @@ describe("the session's own guardrails", () => {
     await expect(session.prompt("two")).rejects.toThrow(/still working/);
     // The first turn is still live and still settles - it was not dropped:
     // a dismissal interrupts it and lets it end.
-    await vi.waitFor(() => expect(session.isStreaming()).toBe(true));
+    await vi.waitFor(() => expect(harness().inputs).toHaveLength(1));
+    expect(session.isStreaming()).toBe(true);
     session.dispose();
     await expect(first).resolves.toBeUndefined();
     await session.closed();

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "diagnostic-after-plan-revision",
+      "reason": "Internal crew bookkeeping: a crewmate's request for a diagnostic check is now accepted after a plan revision the same review asked for, and its refusals name their reason. A person sees no screen or behavior change; the check still waits for a review."
+    }
+  ]
+}

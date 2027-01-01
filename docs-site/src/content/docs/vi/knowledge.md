@@ -64,6 +64,8 @@ Bên cạnh mỗi chỉ dẫn, bảng ghi chỉ dẫn đó dành cho ai, chẳng
 Một chỉ dẫn **Mọi nơi** không có tên bên cạnh, vì ai cũng đọc nó.
 Nhấn vào một chỉ dẫn để đọc nó, hoặc vào liên kết đếm chúng, chẳng hạn **Tất cả 6 chỉ dẫn**, để xem tất cả.
 
+Thẻ nhắc đến một chỉ dẫn hiển thị mã của chỉ dẫn đó, chẳng hạn `d:release-review`, dưới dạng liên kết: đặt con trỏ hoặc bàn phím lên đó để đọc chỉ dẫn, hoặc nhấn vào để mở chỉ dẫn trong **Kiến thức**.
+
 Để thay đổi hoặc ngừng dùng một chỉ dẫn, hãy nói với thuyền phó, chẳng hạn “đừng hỏi tôi trước khi gộp trong website nữa”.
 Kiến thức không có nút nào tự thay đổi một chỉ dẫn.
 Khi thuyền phó biết rằng một chỉ dẫn có thể không còn áp dụng, nó có thể đề nghị ngừng dùng chỉ dẫn đó trên một thẻ, và bạn chọn.

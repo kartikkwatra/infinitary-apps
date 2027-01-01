@@ -147,7 +147,7 @@ Canvas drawings that read colors once, the first mate and the crew ring, read th
 The iPhone and iPad app offers the built-in themes in its own Theme, beside Device, Dark and Light, and each device keeps its own pick (`docs/ios.md`, "Settings").
 `scripts/generate-phone-theme.ts` runs `workOutTheme` on each built-in theme and writes its palette into `PhoneTheme.generated.swift`,
 with each theme's name and base in InfinitaryKit's `PhoneColorThemes.generated.swift`;
-`pnpm install` and every phone build write both.
+every phone build writes both.
 Every `PhoneTheme` color resolves from the window's traits: the chosen theme's palette when its base matches the window's style, else Dark's or Light's, as `shownTheme` does.
 The window carries the pick twice, as its interface style (the base) and as a trait of its own (`PhoneColorThemeTrait`), which is bridged into SwiftUI's environment, so SwiftUI's own views redraw when the pick moves between two themes on one base.
 Words on an accent-filled control use the theme's `onAccent`, at least 4.5:1.

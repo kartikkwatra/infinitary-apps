@@ -77,6 +77,12 @@ export type AppPaths = {
    */
   memoryRecordPath: string;
   /**
+   * The slow waits of a window that shows another computer's first mate
+   * (docs/freeze-recorder.md, "A window's own waits"): one JSON line per
+   * wait, written only by the window's own watcher thread; never sent.
+   */
+  windowWaitsPath: string;
+  /**
    * The panels' log (docs/personal-panels.md, "The panel log"): every line a
    * panel's code logs or prints and the host's own lines about panels,
    * appended only by `PanelLog`, moved aside to `panels.old.log` past its
@@ -194,6 +200,10 @@ export type AppPaths = {
   installedCacheDir: string;
   /** The public list of shared panels and runbooks as last read, written only by `ListingIndex`. */
   listingsFile: string;
+  /** What the registry says of its items beside the list, written only by `ListingFacts`. */
+  listingFactsDir: string;
+  /** What each listed panel's pictures are, and the pictures already read (./plugins/listingPictures.ts). */
+  listingPicturesDir: string;
   /** The app-managed default local-only repo for repo-less tasks. */
   defaultWorkspaceDir: string;
   /** The Firstmate agent's neutral cwd - never a project or worktree. */
@@ -239,6 +249,7 @@ export function appPathsFor(userData: string): AppPaths {
     freezeTallyPath: join(userData, "freeze-tally.json"),
     passRecordPath: join(userData, "minute-passes.jsonl"),
     memoryRecordPath: join(userData, "memory.jsonl"),
+    windowWaitsPath: join(userData, "window-waits.jsonl"),
     panelLogPath: join(userData, "logs", "panels.log"),
     voiceLogPath: join(userData, "logs", "voice.log"),
     claudeRenewalRecordPath: join(userData, "logs", "claude-renewals.jsonl"),
@@ -264,6 +275,8 @@ export function appPathsFor(userData: string): AppPaths {
     pluginsStagingDir: join(userData, "plugins-staging"),
     installedCacheDir: join(userData, "cache", "installed"),
     listingsFile: join(userData, "cache", "listings.json"),
+    listingFactsDir: join(userData, "cache", "listing-facts"),
+    listingPicturesDir: join(userData, "cache", "listing-pictures"),
     defaultWorkspaceDir: join(userData, "default-workspace"),
     firstmateHomeDir: join(userData, "firstmate", "home"),
     firstmateSessionsDir: join(userData, "firstmate", "sessions"),

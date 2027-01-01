@@ -660,7 +660,8 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
 /**
  * The hand-over's ways back (docs/alpha.md, "When installing cannot
  * finish"), each run directly with stand-ins the journey above cannot
- * reach. A program the test compiles stands in for the installer, exiting
+ * reach, and an update let go once it started, which it leaves alone. A
+ * program the test compiles stands in for the installer, exiting
  * as it is told and recording its arguments, and for a copy that starts
  * but never shows a window; a disposable process that outlives the wait,
  * shortened to seconds, stands in for an app still saving; the installed
@@ -669,7 +670,7 @@ test("Infinitary on Windows updates itself from its channel, refusing a wrong ch
  * which must keep running; and a copy without its app cannot open. The
  * download page is a batch file that records it opened.
  */
-test("the Windows hand-over keeps a copy still saving, reopens a copy on its own data folder and says how to recover one that cannot open", async () => {
+test("the Windows hand-over does nothing for an update let go, keeps a copy still saving, reopens a copy on its own data folder and says how to recover one that cannot open", async () => {
   test.setTimeout(15 * 60_000);
   const [entry] = removalEntries();
   if (!entry) throw new Error("no removal entry");
@@ -710,10 +711,13 @@ test("the Windows hand-over keeps a copy still saving, reopens a copy on its own
     );
     return { pid, ended };
   };
-  const handOver = (values: Parameters<typeof windowsHandOverScript>[0]) =>
+  // The file that says an update is still wanted, which stands unless a step lets its update go.
+  const wanted = join(root, "update.wanted");
+  writeFileSync(wanted, "");
+  const handOver = (values: Omit<Parameters<typeof windowsHandOverScript>[0], "wanted">) =>
     start([
       "-EncodedCommand",
-      Buffer.from(windowsHandOverScript(values), "utf16le").toString("base64"),
+      Buffer.from(windowsHandOverScript({ wanted, ...values }), "utf16le").toString("base64"),
     ]);
   // The app the hand-over waits for, already ended.
   const endedApp = async () => {
@@ -794,6 +798,42 @@ test("the Windows hand-over keeps a copy still saving, reopens a copy on its own
       others = [...new Set([pid, ...topAppProcesses().map((p) => p.pid)])];
       expect(others).toContain(pid);
     });
+
+    // Intent (#3530; docs/alpha.md, "Words not yet sent"): Update later lets a waiting update go,
+    // also once its hand-over started. The app has put its channel back by then.
+    for (const { when, waitSeconds } of [
+      { when: "while the hand-over still waits for the app", waitSeconds: 300 },
+      { when: "after the hand-over gave up on the app", waitSeconds: 5 },
+    ])
+      await test.step(`an update let go ${when} installs and opens nothing once the app ends`, async () => {
+        writeFileSync(marker, "the channel this update chose");
+        const saving = start(["-Command", "Start-Sleep -Seconds 900"]);
+        const run = handOver({
+          pid: saving.pid,
+          installer: finishes.file,
+          executable,
+          dataDir: profile,
+          resultFile,
+          result,
+          marker: { file: marker, earlier: "the channel it followed" },
+          page,
+          waitSeconds,
+        });
+        if (waitSeconds < 300)
+          await expect.poll(() => existsSync(resultFile), { timeout: 60_000 }).toBe(true);
+        rmSync(wanted);
+        rmSync(resultFile, { force: true });
+        writeFileSync(marker, "the channel chosen since");
+        end(saving.pid);
+        expect(await run.ended).toBe(0);
+        expect(finishes.ran()).toBeNull();
+        expect(appProcessesOn(executable, profile)).toEqual([]);
+        expect(readFileSync(marker, "utf8")).toBe("the channel chosen since");
+        expect(existsSync(resultFile)).toBe(false);
+        expect(existsSync(opened)).toBe(false);
+        expect(stillRunning(others)).toEqual(others);
+        writeFileSync(wanted, "");
+      });
 
     await test.step("an app still running after the wait gets nothing installed, its channel back and its copy opened once it ends", async () => {
       writeFileSync(marker, "the channel this update chose");

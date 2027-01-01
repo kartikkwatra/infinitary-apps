@@ -25,5 +25,10 @@
   "keyboard.scope.window": "überall im Fenster",
   "keyboard.scope.message-field": "in der Hauptnachricht und in der Antwort einer Karte",
   "keyboard.scope.main-message": "in der Hauptnachricht",
-  "share.imageAlt": "„Dein eigenes KI-Studio“ neben dem ersten Offizier von Infinitary, einem leuchtenden Würfel mit zwei Augen"
+  "share.imageAlt": "„Dein eigenes KI-Studio“ neben dem ersten Offizier von Infinitary, einem leuchtenden Würfel mit zwei Augen",
+  "notInStable.line": "Noch in keiner stabilen Version: {change}. Siehe {link}.",
+  "notInStable.several": "Noch in keiner stabilen Version (siehe {link}):",
+  "notInStable.alpha": "{change} (in Alpha ab {version})",
+  "notInStable.unreleased": "{change} (in keiner Version, als diese Seite veröffentlicht wurde)",
+  "notInStable.link": "Stabil oder Alpha"
 }

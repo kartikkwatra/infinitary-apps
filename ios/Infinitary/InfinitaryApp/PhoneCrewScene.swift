@@ -119,6 +119,7 @@ struct PhoneCrewScene: View {
         .onChange(of: computerPreview) { _, _ in if computerPreview != nil { stopBrowsing() } }
         .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { _ in stopBrowsing() }
         .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { _ in stopBrowsing() }
+        .onChange(of: messageContext.homeCleared) { _, _ in record = nil; preview = nil; previewComputer = nil }
         // INF-1926: a crewmate's summary is the system's standard sheet; Open task swaps it for the task record.
         .sheet(item: sheet, onDismiss: { if record == nil && !messageContext.recordInPlace { messageContext.taskID = nil } }) { shown in
             switch shown {

@@ -1,5 +1,5 @@
 import type { AccountView } from "@shared/accounts";
-import { formatDate, formatList } from "@shared/i18n/format";
+import { formatDate } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { checksModelsFree, type ModelCheckList, type ModelCheckOutcome } from "@shared/modelCheck";
 import { catalogEntry } from "@shared/providers";
@@ -25,7 +25,11 @@ export type ModelCheckLine =
       outcome: ModelCheckOutcome | "refused";
       text: string;
       details?: readonly string[];
+      lists?: readonly ModelCheckNames[];
     };
+
+/** Models a check found that the account offers and Infinitary will not run, under what holds them back. */
+export type ModelCheckNames = { label: string; names: readonly string[] };
 
 /**
  * How long "Checked just now" and a failure's line stay under the row: past
@@ -77,12 +81,13 @@ export function checkLineText(outcome: ModelCheckOutcome, providerName: string):
  * What a checked read found, one line each: the main line names the Codex or
  * Claude Code version the list was asked as; then each model the Models
  * board marks new and where it sits, or that none is; then the catalog's
- * date, any model the account offers that Infinitary cannot run yet, and
- * any it offers that never runs with a ChatGPT account.
+ * date. The models the account offers that Infinitary cannot run yet, and
+ * those that never run with a ChatGPT account, are lists of their own.
  */
 export function checkedLines(list: ModelCheckList | undefined): {
   text: string;
   details?: string[];
+  lists?: ModelCheckNames[];
 } {
   // An answer naming a version and no program is an older home's, which named Codex alone.
   const text = !list?.clientVersion
@@ -110,22 +115,18 @@ export function checkedLines(list: ModelCheckList | undefined): {
           }),
         ]
       : []),
-    ...(list?.cannotRun?.length
-      ? [
-          m.settingsSubscriptionsModelCheckCannotRun({
-            models: formatList(list.cannotRun.map((model) => model.name ?? model.id)),
-          }),
-        ]
-      : []),
-    ...(list?.failsWithChatGpt?.length
-      ? [
-          m.settingsSubscriptionsModelCheckChatGpt({
-            models: formatList(list.failsWithChatGpt.map((model) => model.name ?? model.id)),
-          }),
-        ]
-      : []),
   ];
-  return details.length > 0 ? { text, details } : { text };
+  const lists = [
+    { label: m.settingsSubscriptionsModelCheckCannotRun(), models: list?.cannotRun ?? [] },
+    { label: m.settingsSubscriptionsModelCheckChatGpt(), models: list?.failsWithChatGpt ?? [] },
+  ]
+    .filter(({ models }) => models.length > 0)
+    .map(({ label, models }) => ({ label, names: models.map((model) => model.name ?? model.id) }));
+  return {
+    text,
+    ...(details.length > 0 ? { details } : {}),
+    ...(lists.length > 0 ? { lists } : {}),
+  };
 }
 
 /**

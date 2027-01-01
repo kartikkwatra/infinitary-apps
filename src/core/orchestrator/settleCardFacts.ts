@@ -4,10 +4,11 @@ import {
   batchKindOf,
   waitingUntilSaid,
 } from "@shared/batches";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import { MERGE_HELD_MARK, takesTaskFacts } from "@shared/cardStanding";
 import {
   type Card,
-  MERGE_HELD_MARK,
-  mergeEffectOf,
+  passesHold,
   SETTLE_FACT_VALUE_CLASS,
   SETTLE_FACTS_OPEN,
   SETTLE_LEVELS,
@@ -15,11 +16,12 @@ import {
   type SettleLevel,
   splitSettleFacts,
   type TaskFactsPart,
-  takesTaskFacts,
   taskFactsPartOf,
   withMergeClosesLine,
 } from "@shared/cards";
 import type { ChangeReceipt, ChangeRecord } from "@shared/change";
+import { checksLead } from "@shared/checkListWords";
+import { CHECK_ROWS, checkKinds, shortCheckNames } from "@shared/checkNames";
 import {
   CHECKS_ABSENT_WORDS,
   CHECKS_UNREADABLE_WORDS,
@@ -39,10 +41,10 @@ import {
   runningForSaid,
 } from "@shared/checksSpan";
 import { type FactDotState, factDotSvg } from "@shared/factDot";
+import { FACT_GAP } from "@shared/factGap";
 import { sameRequestLink } from "@shared/forge";
 import { changePageUrl } from "@shared/forgeKinds";
 import { overrideCellSaid, overrideRestSaid, standingOverride } from "@shared/holds";
-import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
   cardWordsMark,
@@ -65,14 +67,8 @@ import {
   projectFileReach,
   projectSettingSaid,
 } from "@shared/projectFiles";
-import {
-  codeOwnerHandles,
-  type KeptPullReview,
-  offersReviewDraft,
-  reviewerHandle,
-  reviewWho,
-} from "@shared/pullReview";
-import { opensPullRequest, type RepoDelivery } from "@shared/repos";
+import { codeOwnerHandles, offersReviewDraft, reviewWho } from "@shared/pullReview";
+import { opensPullRequest, type RepoDelivery, reviewGateOn } from "@shared/repos";
 import { crewSectionsOf, projectRunbookId, type RunbookManifest } from "@shared/runbooks";
 import {
   BATCH_CHECK_SAID,
@@ -86,12 +82,13 @@ import {
   MERGE_ANYWAY_SAID,
   MERGE_ANYWAY_WORDS,
   MERGE_NOT_NOW_SAID,
+  MERGE_WITHOUT_APPROVAL_SAID,
+  MERGE_WITHOUT_APPROVAL_WORDS,
   REVIEW_CAREFULLY_SAID,
   REVIEW_SAID,
   RUN_WATCH_SAID,
   rigorReferenceSaid,
 } from "@shared/vocabulary";
-import { goesIntoOwnBranch } from "@shared/workingBranch";
 import { changeCountFrom } from "../batches/countFrom";
 import { recordSections } from "../forge/recordSections";
 import type { EmittedCardInput } from "../session/tools";
@@ -100,11 +97,13 @@ import type { RunWatch, TaskDelivery, TaskRecord } from "../storage/taskRecords"
 import { crewFilingStateOf } from "../tasks/queueWait";
 import { TaskService } from "../tasks/taskService";
 import { escapeCardText } from "./cardText";
+import { ChangeBase } from "./changeBase";
 import { checkVerdicts } from "./checkVerdicts";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { draftApprovalWords, draftOnlyWords } from "./draftApprovalWords";
 import { currentHandoff } from "./draftHandoff";
 import { ownChangeLines } from "./ownChangeLines";
-import { offeredDraftReview, offeredPullReview } from "./pullReviews";
+import { offeredDraftReview, offeredPullReview, owedProjectReview } from "./pullReviews";
 import { reviewCoversHead, reviewPassesUnpushed, reviewSameFilesAt } from "./reviewCarry";
 import { reviewSlot, type TheirChange, type TheirStory, theirChangeOf } from "./theirChange";
 
@@ -129,13 +128,14 @@ export type SettleFactsReading = {
   mergeLabel?: (card: Card) => string | undefined;
   sendOnlyRound?: (card: Card) => string | null | undefined;
   mergeAnyway?: (card: Card) => string | undefined;
+  mergeWithoutApproval?: (card: Card) => string | undefined;
   /**
    * Why a merge card no longer shows its task's current change
    * (`MergeBehind`): null while it shows it, undefined when the card has
    * no offer to compare.
    */
   behind?: (card: Card) => MergeBehind | null | undefined;
-  /** The rows of work the crew filed under the task's name now (`SettleFacts.followupNotice`). */
+  /** The rows of work filed under the task's name now (`SettleFacts.followupNotice`). */
   followups?: () => string | undefined;
   /** The titles of the review's questions about the task still waiting on the captain. */
   reviewQuestions?: () => readonly string[];
@@ -231,6 +231,20 @@ export function authorWrittenBody(body: string): string {
     .replace(REVIEW_QUESTIONS_LINE, "");
 }
 
+/** The merges the host draws beside a card's own, each passing one hold on the click. */
+const BESIDE_MERGE = {
+  mergeAnyway: {
+    label: MERGE_ANYWAY_WORDS,
+    marks: { passes: "checks" },
+    is: (action: Card["actions"][number]) => action.passes === "checks",
+  },
+  mergeWithoutApproval: {
+    label: MERGE_WITHOUT_APPROVAL_WORDS,
+    marks: { withoutApproval: true },
+    is: (action: Card["actions"][number]) => action.withoutApproval === true,
+  },
+} as const;
+
 /**
  * A card with the facts the record holds now: its strip replaced in place,
  * its merge relabeled, and Merge anyway standing beside the merge or gone.
@@ -242,14 +256,20 @@ export function settleCardFacts(card: Card, read: SettleFactsReading): Card {
   // The merge of the task's current change, whose words the checks draw.
   const merges = (action: Card["actions"][number]) => {
     const merge = mergeEffectOf(action);
-    return merge !== undefined && !merge.review && !action.passes;
+    return merge !== undefined && !merge.review && !passesHold(action);
   };
   // The follow-up rows follow the record like the strip (INF-4031): a row
-  // whose task closed goes, and the rows go when none is open.
-  if (read.followups && FOLLOWUPS.test(card.body)) {
-    const rows = read.followups() ?? "";
-    const body = card.body.replace(FOLLOWUPS, () => rows);
-    if (body !== card.body) card = { ...card, body };
+  // whose task closed goes, and the rows go when none is open. A merge card
+  // that went up with none gains them where its emit would have put them,
+  // since what a change leaves open is filed only after its card is up. A
+  // card offering Send for review stands for the same change's merge.
+  if (read.followups) {
+    const carried = FOLLOWUPS.test(card.body);
+    if (carried || mergeActionsOf(card).length > 0 || card.actions.some((a) => a.sendDraft)) {
+      const rows = read.followups() ?? "";
+      const body = carried ? card.body.replace(FOLLOWUPS, () => rows) : `${card.body}${rows}`;
+      if (body !== card.body) card = { ...card, body };
+    }
   }
   // A card behind its change holds its Merge (INF-4031): the click would
   // only be refused, so no such button is left, and one line says why. A
@@ -282,7 +302,7 @@ export function settleCardFacts(card: Card, read: SettleFactsReading): Card {
       body: line
         ? card.body
         : `${heldLine(behind.why === "story" ? "pushed" : behind.why, taken, behind.conflict)}${card.body}`,
-      actions: card.actions.filter((action) => !merges(action) && action.passes !== "checks"),
+      actions: card.actions.filter((action) => !merges(action) && !passesHold(action)),
     };
   }
   // The review's open questions follow the record like the strip: a merge
@@ -305,28 +325,31 @@ export function settleCardFacts(card: Card, read: SettleFactsReading): Card {
       actions: card.actions.map((action) => (merges(action) ? { ...action, label } : action)),
     };
   };
-  // Merge anyway follows the record like the merge's words: it stands
-  // beside the merge while the host offers it, and goes when it does not.
-  const anyway = (card: Card): Card => {
-    const offered = card.actions.find((action) => action.passes === "checks");
-    const wanted = card.actions.some(merges) ? read.mergeAnyway?.(card) : undefined;
+  // Merge anyway and Merge without an approval follow the record like the
+  // merge's words: each stands beside the merge while the host offers it,
+  // and goes when it does not.
+  const beside = (card: Card, kind: keyof typeof BESIDE_MERGE): Card => {
+    const { label, marks, is } = BESIDE_MERGE[kind];
+    const offered = card.actions.find(is);
+    const wanted = card.actions.some(merges) ? read[kind]?.(card) : undefined;
     if (offered?.id === wanted) return card;
-    const actions = card.actions.filter((action) => action.passes !== "checks");
+    const actions = card.actions.filter((action) => !is(action));
     if (!wanted) return { ...card, actions };
     const at = actions.findIndex(merges);
-    const beside = actions[at];
+    const merge = actions[at];
     const action: Card["actions"][number] = {
       id: wanted,
-      label: MERGE_ANYWAY_WORDS,
+      label,
       variant: "secondary",
-      effect: (beside && mergeEffectOf(beside)) ?? { kind: "merge", after: "close" },
-      passes: "checks",
+      effect: (merge && mergeEffectOf(merge)) ?? { kind: "merge", after: "close" },
+      ...marks,
     };
     return {
       ...card,
       actions: [...actions.slice(0, at), action, ...actions.slice(at)],
     };
   };
+  const buttons = (card: Card): Card => beside(beside(card, "mergeAnyway"), "mergeWithoutApproval");
   // Never relabel a merge as a send. Even a stale window must submit a different action ID.
   const sending = card.actions.find((a) => a.sendDraft);
   if ((sending || card.actions.some(merges)) && read.sendOnlyRound) {
@@ -335,13 +358,13 @@ export function settleCardFacts(card: Card, read: SettleFactsReading): Card {
       card = {
         ...card,
         body: saidMark(said("draftOnlyOfferEnded"), "p") + card.body,
-        actions: card.actions.filter((a) => !merges(a) && !a.passes && !a.sendDraft),
+        actions: card.actions.filter((a) => !merges(a) && !passesHold(a) && !a.sendDraft),
       };
     else if (round && !sending)
       card = {
         ...card,
         actions: card.actions
-          .filter((a) => !a.passes)
+          .filter((a) => !passesHold(a))
           .map((a) =>
             merges(a)
               ? {
@@ -360,9 +383,9 @@ export function settleCardFacts(card: Card, read: SettleFactsReading): Card {
     read.othersOpen(),
   );
   const split = facts ? splitSettleFacts(card.body) : undefined;
-  if (!facts || !split) return anyway(relabeled(card));
+  if (!facts || !split) return buttons(relabeled(card));
   const body = split.body.slice(0, split.at) + facts + split.body.slice(split.at);
-  return anyway(relabeled(body === card.body ? card : { ...card, body }));
+  return buttons(relabeled(body === card.body ? card : { ...card, body }));
 }
 
 /**
@@ -514,6 +537,8 @@ export type SettleFactsHost = {
   now(): number;
   taskDelivery(taskId: string): RepoDelivery | undefined;
   reviewOpen(taskId: string): boolean;
+  /** Draws the open strips again, once something the record does not keep was read. */
+  redraw?(): void;
 };
 
 /**
@@ -524,11 +549,20 @@ export type SettleFactsHost = {
 export class SettleFacts {
   /** Tasks whose change lines are being read now (`readChangeLines`). */
   private readonly readingLines = new Set<string>();
+  /** The version each task's lines were last counted for before its card (`countAhead`). */
+  private readonly countedAhead = new Map<string, string>();
+  private readonly base: ChangeBase;
 
   constructor(
     private readonly options: CrewSupervisorOptions,
     private readonly host: SettleFactsHost,
-  ) {}
+  ) {
+    this.base = new ChangeBase(
+      () => this.host.now(),
+      () => this.host.redraw?.(),
+      this.options.hostDefaultBranch,
+    );
+  }
 
   /**
    * What the host knows about a settle card's task and writes on the card
@@ -650,7 +684,7 @@ export class SettleFacts {
             : countsSaid;
       const age =
         span?.finishedAt != null
-          ? `<span class="inf-foot-age"> · ${saidMark(checksFinishedAgoSaid(span.finishedAt, now))}</span>`
+          ? `<span class="inf-foot-age">${FACT_GAP}${saidMark(checksFinishedAgoSaid(span.finishedAt, now))}</span>`
           : "";
       const alone = STANDALONE_CHECK_WORDS.has(word);
       // On rest the counts and how long the checks took lead, unless the
@@ -811,7 +845,9 @@ export class SettleFacts {
     // A review the host requires of the pull request on offer (docs/forge.md,
     // "A review the host requires"): who it waits on or who asked for
     // changes. Its own fact, beside the crew's Review above.
-    const approval = offeredPullReview(factsDelivery);
+    const gateOn = reviewGateOn(record.repoId ? this.options.repos.get(record.repoId) : undefined);
+    const offeredReview = offeredPullReview(factsDelivery);
+    const approval = offeredReview?.projectRule && !gateOn ? undefined : offeredReview;
     // The crew's review draft (docs/forge.md, "A project whose merges need a
     // review"): who the click would ask, before anyone has seen it.
     const handoff = currentHandoff(factsDelivery);
@@ -823,7 +859,7 @@ export class SettleFacts {
         "approval",
         "idle",
         saidMark(said("settleApprovalLabel")),
-        saidMark(sendOnly ? draftOnlyWords(handoff) : draftApprovalWords(kept)),
+        saidMark(sendOnly ? draftOnlyWords(handoff) : draftApprovalWords(kept, gateOn)),
       );
     } else if (approval) {
       const who = reviewWho(approval);
@@ -849,6 +885,13 @@ export class SettleFacts {
         saidMark(
           approval.signInMaySkip ? said("settleApprovalSignInMaySkip", { state: held }) : held,
         ),
+      );
+    } else if (owedProjectReview(factsDelivery, gateOn)) {
+      state(
+        "approval",
+        "idle",
+        saidMark(said("settleApprovalLabel")),
+        saidMark(said("settleApprovalUnread")),
       );
     }
     // The captain's standing override (docs/delivery-rigor.md, "The
@@ -899,10 +942,6 @@ export class SettleFacts {
         `<span data-fact="${fact}"${!title ? "" : typeof title === "string" ? ` title="${escapeCardText(title)}"` : saidTitle(title)}><span class="${SETTLE_FACT_VALUE_CLASS}">${value}</span>${after}</span>`,
       );
     ref("project", repo ? escapeCardText(repo.name) : DEFAULT_WORKSPACE_WORD);
-    // A change going into a branch other than the project's own names it
-    // (docs/forge.md, "A task's own branch").
-    const into = goesIntoOwnBranch(record, repo) ? record.shape?.into?.trim() : undefined;
-    if (into) ref("into", saidMark(said("settleIntoBranch", { branch: into })));
     // The change by the forge's own label (`#N`, or the sent-up branch) and
     // its page where the host has one - never parsed back out of a link.
     const changeLabel =
@@ -917,6 +956,11 @@ export class SettleFacts {
       targetRepo && targetRepo !== record.repoId
         ? this.options.repos.get(targetRepo)?.name
         : undefined;
+    const into = this.base.of(record, repo, factsDelivery, {
+      elsewhere: Boolean(targetRepo && targetRepo !== record.repoId),
+      local: !opensPullRequest(delivery) && !scoped,
+    });
+    if (into) ref("into", saidMark(said("settleIntoBranch", { branch: into })));
     if (changeLabel || link) {
       const label = escapeCardText(
         `${elsewhere ? `${elsewhere} ` : ""}${changeLabel ?? (prUrl as string)}`,
@@ -925,7 +969,13 @@ export class SettleFacts {
         "change",
         link ? `<a href="${link}">${label}</a>` : label,
         undefined,
-        draft ? ` · ${saidMark(said("settleChangeDraft"))}` : "",
+        draft
+          ? `${FACT_GAP}${saidMark(said("settleChangeDraft"))}`
+          : // A pull request opened before the task's delivery moved to
+            // local-only: the local merge closes it (`landTaskOnce`).
+            !opensPullRequest(delivery) && factsDelivery?.prNumber !== undefined
+            ? `${FACT_GAP}${saidMark(said("settleChangeClosesOnMerge"))}`
+            : "",
       );
     }
     // What the whole offered change adds and deletes (INF-820), read from
@@ -941,12 +991,12 @@ export class SettleFacts {
       ref(
         "lines",
         made
-          ? `${changeLinesShortWords(lines.added, lines.deleted)} · ${saidMark(said("settleLinesGenerated", { lines: changeLinesShortWords(made.added, made.deleted) }))}`
+          ? `${changeLinesShortWords(lines.added, lines.deleted)}${FACT_GAP}${saidMark(said("settleLinesGenerated", { lines: changeLinesShortWords(made.added, made.deleted) }))}`
           : changeLinesShortWords(lines.added, lines.deleted),
         made
           ? [
               changeLinesSaid(lines.added, lines.deleted),
-              "·",
+              FACT_GAP,
               said("settleLinesGeneratedRest", {
                 lines: changeLinesSaid(made.added, made.deleted),
               }),
@@ -1198,6 +1248,19 @@ export class SettleFacts {
   }
 
   /**
+   * Counts a pushed version's lines as its checks are first read: on a busy computer git takes
+   * longer than the person does to open its merge card. Once per version, counted or not, since its
+   * checks are read every minute; the card reads it again (`strip`).
+   */
+  countAhead(taskId: string): void {
+    const record = this.options.tasks.get(taskId);
+    const head = record?.delivery?.headSha;
+    if (!record || !head || this.countedAhead.get(taskId) === head) return;
+    this.countedAhead.set(taskId, head);
+    if (record.delivery?.changeLines?.head !== head) this.readChangeLines(record);
+  }
+
+  /**
    * Read the lines the task's offered change adds and deletes and keep them
    * on its delivery facts (INF-820), when the version on offer or its base
    * moved since the last reading. The offered version is the head the last
@@ -1428,6 +1491,7 @@ function nonCurrentDelivery(
       ...(prNumber !== undefined ? { prNumber } : {}),
       ...(prUrl ? { prUrl } : {}),
       ...(changeLabel ? { changeLabel } : {}),
+      ...(change?.base ? { prBase: change.base } : {}),
       ...(headSha ? { headSha } : {}),
       ...(checks?.state ? { ci: checks.state } : {}),
       ...(checks?.snapshot ? { checks: checks.snapshot } : {}),
@@ -1538,10 +1602,14 @@ function batchCheck(delivery: TaskDelivery):
   const run = kept?.link && /^https:\/\//.test(kept.link) ? escapeCardText(kept.link) : undefined;
   if (kept?.words && (kind === "paused" || kind === "failed")) {
     const link = run ? ` <a href="${run}">${saidMark(BATCH_CHECK_SAID.run)}</a>` : "";
+    // The served words name every check for the crew; a person reads the one that failed.
+    const named = kept.checks;
+    const words = named ? saidMark(checksLead(named)) : escapeCardText(kept.words);
     return {
       dot,
       value: word,
-      why: `${escapeCardText(kept.words)}${link}`,
+      ...(named && "whole" in named && named.whole !== named.check ? { rest: named.whole } : {}),
+      why: `${words}${link}`,
       ...(history ? { history } : {}),
     };
   }
@@ -1569,14 +1637,37 @@ function sentBackHistory(entries: readonly BatchSendBackFact[]): string {
         ? `<a href="${link}">${escapeCardText(entry.change)}</a>: `
         : `${escapeCardText(entry.change)}: `
       : "";
-    const never = !entry.notRun
+    const cut = entry.notRun?.filter((name) => !entry.skipped?.includes(name));
+    const never = !cut
       ? ` ${saidMark(BATCH_CHECK_SAID.neverRanUnknown)}`
-      : entry.notRun.length
-        ? ` ${saidMark(BATCH_CHECK_SAID.neverRan(entry.notRun))}`
-        : "";
+      : neverRanThere(cut, `never-ran-${entry.at}`);
     return `<li>${change}${escapeCardText(entry.reason)}${never}</li>`;
   });
-  return `<details class="inf-foot-why" data-history="batch">${saidMark(BATCH_CHECK_SAID.sentBackSummary(entries.length), "summary")}<ul>${items.join("")}</ul></details>`;
+  // The same identity in every reading, unlike a failed check's row: another
+  // send-back joins the reasons a person has open and replaces none of them.
+  return `<details class="inf-foot-why" data-history="batch" data-inf-disclosure="batch-history">${saidMark(BATCH_CHECK_SAID.sentBackSummary(entries.length), "summary")}<ul>${items.join("")}</ul></details>`;
+}
+
+/**
+ * The batch's checks that never ran on a sent-back version: a few on the line itself where their
+ * short names are whole, and otherwise a count that opens to their kinds, and a kind to its whole
+ * names, so no reader meets a wall of names and the keyboard reaches each whole one. `identity`
+ * is this send-back's in every reading: a refresh of the strip keeps an opened fold open by it.
+ */
+function neverRanThere(names: readonly string[], identity: string): string {
+  if (names.length === 0) return "";
+  const short = shortCheckNames(names);
+  if (names.length <= CHECK_ROWS && names.every((name) => short.get(name) === name))
+    return ` ${saidMark(BATCH_CHECK_SAID.neverRan(names))}`;
+  const kinds = checkKinds(names, short).map(({ kind, members }) => {
+    const many = members.length > 1 ? `${FACT_GAP}${members.length}` : "";
+    const row = `${escapeCardText(kind)}${many}`;
+    if (members.every(({ name }) => name === kind)) return `<li>${row}</li>`;
+    const whole = members.map(({ name }) => `<li>${escapeCardText(name)}</li>`).join("");
+    const own = escapeCardText(`${identity}-${kind}`);
+    return `<li><details data-inf-disclosure="${own}"><summary>${row}</summary><ul>${whole}</ul></details></li>`;
+  });
+  return `<details data-never-ran data-inf-disclosure="${identity}">${saidMark(BATCH_CHECK_SAID.neverRanCount(names.length), "summary")}<ul>${kinds.join("")}</ul></details>`;
 }
 
 /** A line under the status line saying why a state needs the captain, in the open. */
@@ -1604,7 +1695,7 @@ const RISK_SAID = {
 
 /**
  * A review's verdict on rest, with the version it read and its risk where
- * they are known, `Passed 0123456 · risk low`, ending its sentence when
+ * they are known, `Passed 0123456  risk low`, ending its sentence when
  * more follows it (`more`).
  */
 function reviewRestSaid(
@@ -1632,6 +1723,7 @@ const HOST_BUTTONS_MARK = cardWordsMark([
   MERGE_NOT_NOW_SAID,
   REVIEW_CAREFULLY_SAID,
   MERGE_ANYWAY_SAID,
+  MERGE_WITHOUT_APPROVAL_SAID,
 ]);
 
 /**
@@ -1670,36 +1762,6 @@ export function storyNoteMergeReceipt(record: TaskRecord, card: Card): ChangeRec
   const landed = record.delivery?.landedHead;
   if (story && landed && story !== landed) return undefined;
   return receipt;
-}
-
-function draftOnlyWords(review: NonNullable<TaskDelivery["draftHandoff"]>): Said {
-  if (!review?.asks) return said("draftOnlyRecipientsUnknown");
-  if (!review.asks.length) return said("settleApprovalDraftNoOne");
-  const who = formatList([...new Set(review.asks.map(reviewerHandle))]);
-  return review.eligible ? said("draftOnlyEligible", { who }) : said("draftOnlyAsks", { who });
-}
-
-/**
- * What the merge click does with the crew's review draft, as the Approval
- * state says it: who the host would ask, code owners marked, or who its
- * rules let approve where it asks no one by itself; that no one would be
- * asked, so the captain may name someone; or, when the host could
- * not say, only that it sends it. A sign-in the host lets merge past the
- * review merges at once.
- */
-function draftApprovalWords(review: KeptPullReview | undefined): Said {
-  if (review?.signInMaySkip) return said("settleApprovalDraftSignInMaySkip");
-  const asks = review?.asks;
-  if (!asks) return said("settleApprovalDraftUnknown");
-  if (asks.length === 0) return said("settleApprovalDraftNoOne");
-  const handles = [...new Set(asks.map(reviewerHandle))];
-  if (review?.asksEligible)
-    return said("settleApprovalDraftEligible", { who: formatList(handles) });
-  const owners = [...new Set(asks.filter((item) => item.codeOwner).map(reviewerHandle))];
-  const who = formatList(handles);
-  if (owners.length === 0) return said("settleApprovalDraftAsks", { who });
-  if (owners.length === handles.length) return said("settleApprovalDraftAsksOwners", { who });
-  return said("settleApprovalDraftAsksSomeOwners", { who, owners: formatList(owners) });
 }
 
 /**

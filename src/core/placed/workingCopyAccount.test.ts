@@ -109,10 +109,10 @@ describe("a placed start for a project with its own code-host account", () => {
 // INF-18976's goal: a project's Runs in "works on the home and every computer that runs work", and
 // "never falls back to a working copy", which an older computer would make without a word.
 describe("a placed start for a task whose commands run in a container", () => {
-  function copies(changes: string[], answer: object) {
+  function copies(changes: string[], answer: object, runsIn = "podman") {
     const sent: unknown[] = [];
     const placed = new PlacedCopies({
-      tasks: { get: () => ({ repoId: "repo-atlas", runsIn: "podman" }) },
+      tasks: { get: () => ({ repoId: "repo-atlas", runsIn }) },
       devices: {
         version: () => ({ changes }),
         ask: async (_deviceId: string, _channel: string, args: unknown) => {
@@ -143,6 +143,13 @@ describe("a placed start for a task whose commands run in a container", () => {
     const older = copies([], made);
     await expect(older.start()).rejects.toThrow(ComputerBehindError);
     expect(older.sent).toEqual([]);
+  });
+
+  // INF-18980's goal, "Each provider's key is kept in Secrets": no other computer is given one.
+  it("sends no other computer a task that runs in a cloud sandbox", async () => {
+    const { start, sent } = copies(["project-runs-in"], made, "cloud");
+    await expect(start()).rejects.toThrow(/run in a cloud sandbox/);
+    expect(sent).toEqual([]);
   });
 
   it("says which runtime the computer lacks, by the computer's name", async () => {

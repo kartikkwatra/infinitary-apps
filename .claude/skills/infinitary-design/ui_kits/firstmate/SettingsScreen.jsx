@@ -6,17 +6,17 @@ const KEY="Vq3oP8h1sLx0w2yT6mZkNcE4rB7aJ9dGfQ5uHi3KeAo";
 const LINK=`infinitary://join?as=mac&at=192.168.1.20:47623&key=${KEY}&code=…`;
 const PANELS={
   link:{label:"New link",say:"Paste this link into Infinitary on your other computer, at its first launch.",text:LINK,copy:"Copy link",joined:"iMac joined. It can control your first mate and run its work.",
-    add:{id:"imac",name:"iMac",detail:"a computer · joined today 15:20 · seen just now",summary:"Controlling your first mate now · Runs no project yet · No sign-ins yet"}},
-  mac:{label:"New command · another computer",say:"Run this once in Terminal on the other computer, as the user who should run its work. It gets Infinitary from this computer, so both need the same network.",
+    add:{id:"imac",name:"iMac",detail:"a computer joined today 15:20 seen just now",summary:"Controlling your first mate now Runs no project yet No sign-ins yet"}},
+  mac:{label:"New command another computer",say:"Run this once in Terminal on the other computer, as the user who should run its work. It gets Infinitary from this computer, so both need the same network.",
     text:`curl -fsSk --pinnedpubkey 'sha256//${KEY}=' https://192.168.1.20:47623/work | sh -s '${LINK}'`,copy:"Copy command",joined:"Mac mini joined. It has git and Claude Code, and no sign-ins yet.",
-    add:{id:"mini",name:"Mac mini",detail:"a computer · joined today 15:22 · seen just now",summary:"Runs no project yet · No sign-ins yet"}},
-  user:{label:"New command · running as another user",say:"Log in as the user who should run the work, and run this once in Terminal. Switch back when it says it joined.",
+    add:{id:"mini",name:"Mac mini",detail:"a computer joined today 15:22 seen just now",summary:"Runs no project yet No sign-ins yet"}},
+  user:{label:"New command running as another user",say:"Log in as the user who should run the work, and run this once in Terminal. Switch back when it says it joined.",
     text:`'/Applications/Infinitary.app/Contents/MacOS/Infinitary' 'work' 'join' 'infinitary://join?as=user&at=127.0.0.1:47623&key=${KEY}&code=…'`,copy:"Copy command",joined:"Running as Builder is set up. It runs work only, and has no sign-ins yet.",
-    add:{id:"builder",name:"Running as Builder",detail:"another user on this computer · runs work only, while Builder is logged in · seen just now",summary:"Runs no project yet · No sign-ins yet"}}
+    add:{id:"builder",name:"Running as Builder",detail:"another user on this computer runs work only, while Builder is logged in seen just now",summary:"Runs no project yet No sign-ins yet"}}
 };
 const ADDRESSES=[{value:"192.168.1.20",kind:"this network"},{value:"100.101.7.3",kind:"private network"}];
-const THIS_MAC={id:"here",name:"This computer",detail:"MacBook Pro · your first mate lives here",summary:"Runs website, api and notes · Signed in to Codex, Claude and GitHub",state:"1 task",busy:true};
-function SectionLabel({children}){return <div style={{fontSize:"var(--text-xs)",fontWeight:500,letterSpacing:"var(--tracking-label)",textTransform:"uppercase",color:"var(--fg-3)",marginBottom:14}}>{children}</div>;}
+const THIS_MAC={id:"here",name:"This computer",detail:"MacBook Pro your first mate lives here",summary:"Runs website, api and notes Signed in to Codex, Claude and GitHub",state:"1 task",busy:true};
+function SectionLabel({children}){return <div style={{fontSize:"var(--text-xs)",fontWeight:500,color:"var(--fg-3)",marginBottom:14}}>{children}</div>;}
 const box={background:"var(--bg-1)",border:"1px solid var(--line-1)",borderRadius:"var(--radius-m)"};
 const boxRow={display:"flex",alignItems:"center",gap:14,padding:"14px 18px",borderTop:"1px solid var(--line-1)"};
 const mono={fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"};
@@ -36,7 +36,7 @@ function contactPath(x,y,broken){
   return `M50 50L${ax} ${ay} M${bx} ${by}L${x} ${y} M${ax-px} ${ay-py}l${2*px} ${2*py} M${bx-px} ${by-py}l${2*px} ${2*py}`;
 }
 function DevicesTab(){
-  const [devices,setDevices]=React.useState([{id:"air",name:"MacBook Air",detail:"a computer · joined today 14:06 · seen just now",summary:"Controlling your first mate now · Runs no project yet · No sign-ins yet"},{id:"studio",name:"Mac Studio",contact:"away",detail:"a computer · seen yesterday",summary:"Runs no project yet"}]);
+  const [devices,setDevices]=React.useState([{id:"air",name:"MacBook Air",detail:"a computer joined today 14:06 seen just now",summary:"Controlling your first mate now Runs no project yet No sign-ins yet"},{id:"studio",name:"Mac Studio",contact:"away",detail:"a computer seen yesterday",summary:"Runs no project yet"}]);
   const [removing,setRemoving]=React.useState(null);
   const [map,setMap]=React.useState(true);
   const [selected,setSelected]=React.useState("here");
@@ -58,7 +58,7 @@ function DevicesTab(){
   const addByAddress=()=>{
     setChoosing(null);
     add({id:"mini",name:"Mac mini",contact:"trying",detail:"a computer",summary:`Reaching ${remote} with your SSH key…`});
-    setTimeout(()=>setDevices(list=>list.map(x=>x.id==="mini"?{id:"mini",name:"Mac mini",detail:`a computer · ${remote} · seen just now`,summary:"Runs no project yet · No sign-ins yet"}:x)),1200);
+    setTimeout(()=>setDevices(list=>list.map(x=>x.id==="mini"?{id:"mini",name:"Mac mini",detail:`a computer ${remote} seen just now`,summary:"Runs no project yet No sign-ins yet"}:x)),1200);
   };
   const p=panel&&PANELS[panel.kind];
   const peers=devices.filter(d=>d.id!=="builder");
@@ -76,7 +76,7 @@ function DevicesTab(){
         <Button size="sm" onClick={()=>{setCopied(true);setTimeout(()=>setCopied(false),1500);}}>{copied?"Copied":p.copy}</Button>
       </div>
       <div style={{display:"flex",gap:12,alignItems:"center",marginTop:10}}>
-        <span style={mono}>works once · {mmss(panel.left)} left</span>
+        <span style={mono}>works once {mmss(panel.left)} left</span>
         <Button variant="ghost" size="sm" onClick={()=>setPanel(null)}>Stop it</Button>
         <span style={{flex:1}}></span>
         <Button variant="secondary" size="sm" onClick={joinMock}>Mock: it joins</Button>
@@ -138,7 +138,7 @@ function DevicesTab(){
         <span className="fm-dot" data-tone="ok"/>
         <span style={{flex:1}}>
           <div style={{fontWeight:500}}>Local address</div>
-          <div style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"}}>192.168.4.48 · kuns-macbook-pro.local</div>
+          <div style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"}}>192.168.4.48 kuns-macbook-pro.local</div>
           <div style={{fontSize:"var(--text-sm)",color:"var(--fg-2)"}}>Computers on the same Wi-Fi or cable network.</div>
         </span>
         <span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)"}}>ready</span>
@@ -152,7 +152,7 @@ function DevicesTab(){
       </div>
         </>}
       <div style={boxRow}>
-        <span style={{...mono,letterSpacing:"var(--tracking-label)",textTransform:"uppercase"}}>Add</span>
+        <span style={{...mono}}>Add</span>
         <button type="button" onClick={()=>setChoosing("address")} style={chip}><span aria-hidden="true" style={{color:"var(--fg-3)"}}>+</span>A computer</button>
         <button type="button" onClick={()=>open("user")} style={chip}><span aria-hidden="true" style={{color:"var(--fg-3)"}}>+</span>Running as another user</button>
       </div>

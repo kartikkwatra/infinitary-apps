@@ -3,6 +3,10 @@
  * lists it (`idle-let-go.md`; the approved plan of INF-7775, part A): an
  * older computer reads that order as a plain detach, which can cut the
  * client's background work, so it is never asked and keeps its client.
+ *
+ * A task's move to another account says so on the let-go
+ * (`moved-client-jobs.md`, outside request #3600), so that computer can name
+ * the move as what ended its commands.
  */
 import type { WorkOrderChannel } from "@shared/work";
 import { describe, expect, it } from "vitest";
@@ -49,6 +53,20 @@ describe("a waiting client held on a computer that runs work", () => {
       },
     ]);
     expect(await session(true, true).placed.letGoIdle()).toBe(true);
+  });
+
+  it("is told when it goes because its task moves, and only then", async () => {
+    const moved = session(true);
+    moved.placed.dispose("move");
+    await moved.placed.closed();
+    const closed = session(true);
+    closed.placed.dispose();
+    await closed.placed.closed();
+    const sent = [moved, closed].map(({ orders }) => orders.map(({ args }) => args));
+    expect(sent).toEqual([
+      [[{ orderId: expect.stringMatching(/^detach:/), task: "t-1", moved: true }]],
+      [[{ orderId: expect.stringMatching(/^detach:/), task: "t-1" }]],
+    ]);
   });
 
   it("is never asked on a computer without the idle form", async () => {

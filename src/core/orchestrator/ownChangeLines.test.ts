@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { mergeApproval } from "../../../tests/helpers/mergeApproval";
+import { FakeForge } from "../../../tests/helpers/prCiHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { appPathsFor } from "../paths";
@@ -12,6 +13,7 @@ import { git } from "../workspace/git";
 import { seedProject } from "../workspace/seedProject";
 import type { ApprovedVersion } from "../workspace/stackedBase";
 import { WorkspaceService } from "../workspace/workspaceService";
+import { createChangeDelivery } from "./changeDelivery";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { ownChangeLines } from "./ownChangeLines";
 import { SettleFacts } from "./settleCardFacts";
@@ -115,6 +117,48 @@ it("a merge card shows only a change's own lines once main holds the work under 
   });
   seedDelivery(tasks, "totals", { headSha: await git(repoDir, ["rev-parse", "HEAD"]) });
   await expect.poll(() => linesCell(facts.strip("totals"))).toBe("+7 −0");
+});
+
+// INF-24244's approved plan: the count starts when the app first reads a pushed version's checks,
+// once per version, so it is there when the merge card goes up.
+it("a pushed version's lines are counted when its checks are first read, once, before any card", async () => {
+  const { workspace, repoDir, tasks, facts, offered } = await stackedChange();
+  const counts = vi.spyOn(workspace, "changeLines");
+  const forge = new FakeForge();
+  const pushed = (headSha: string) => {
+    forge.change = {
+      branch: "inf/totals",
+      headSha,
+      number: 23,
+      title: "feat: add the totals",
+      url: "https://github.com/o/meter/pull/23",
+    };
+  };
+  const repo = { id: "meter", name: "meter", path: repoDir, delivery: "direct-pr" };
+  const { checks } = createChangeDelivery({
+    tasks,
+    repos: { get: () => repo, onAddressChange: () => {} } as never,
+    forgeFor: () => forge,
+    checksRecorded: (taskId) => facts.countAhead(taskId),
+  });
+  const kept = () => tasks.get("totals")?.delivery?.changeLines;
+
+  // A version this computer does not hold is tried once and keeps no count.
+  pushed("9".repeat(40));
+  await checks.run("totals");
+  await expect.poll(() => counts.mock.settledResults).toEqual([{ type: "fulfilled", value: null }]);
+  await checks.run("totals");
+  expect(counts).toHaveBeenCalledTimes(1);
+  expect(kept()).toBeUndefined();
+
+  counts.mockClear();
+  pushed(offered);
+  await checks.run("totals");
+  await expect.poll(kept).toMatchObject({ head: offered, added: 7, deleted: 0 });
+  await checks.run("totals");
+  expect(counts).toHaveBeenCalledTimes(1);
+  // The card's first drawing shows it.
+  expect(linesCell(facts.strip("totals"))).toBe("+7 −0");
 });
 
 // INF-17160: a computer from before replayed-line-count.md would try each version it is named by

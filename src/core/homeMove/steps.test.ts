@@ -82,7 +82,7 @@ describe("a move's steps", () => {
     const snapshot = steps.snapshot();
     expect(snapshot.startedAt).toBeUndefined();
     expect(snapshot.steps.slice(0, 5).map((step) => [step.state, step.endedAt, step.done])).toEqual(
-      Array(5).fill(["done", undefined, undefined]),
+      new Array(5).fill(["done", undefined, undefined]),
     );
     expect(snapshot.steps[5]).toMatchObject({
       id: "start",

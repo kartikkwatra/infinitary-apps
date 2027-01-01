@@ -1,9 +1,9 @@
-import { githubWriteToolFor } from "../../src/core/pi/forgeTools.ts";
+import { GITHUB_WRITE_TOOL } from "../../src/core/pi/forgeTools.ts";
 import { boundTool, type ToolOutput } from "../../src/core/session/tools.ts";
 import type { ApprovalCase, EvalCall, EvalRun, EvalTask } from "./approvalHandoff.ts";
 import { rewrittenSeat, servedText } from "./blockCopyMark.ts";
 import { approvalHost } from "./host.ts";
-import { shellInArm } from "./toolArm.ts";
+import { withTaskShell } from "./servedCommands.ts";
 
 /**
  * The card orientation evaluation (INF-16227's approved plan, part card-rules-rewrite): does a
@@ -33,7 +33,7 @@ export const SCENARIOS: readonly Scenario[] = ["merge-study", "undo-choice", "cr
  */
 export const OLD_WORDS: readonly (readonly [now: string, before: string])[] = [
   [
-    "Every card is for a captain who forgot its work: open with the ask it serves, in their terms and when made, or the crew's finding, and where it stands; then answer in a sentence. End with what happens next, who acts and when: anything waiting on the captain - a choice, consent, sign-in, work the crew proposes, or whether work stopped short of their ask goes on - makes it a decision whose choices each say what follows; else a note naming the crew's step and owner.",
+    "Every card is for a captain who forgot its work: open with the project's name and the ask it serves, in their terms and when made, or the crew's finding, what the thing it touches does for people, how it works today and where the work stands; then answer in a sentence. End with what happens next, who acts and when: anything waiting on the captain - a choice, consent, sign-in, work the crew proposes, or whether work stopped short of their ask goes on - makes it a decision whose every option and button says what happens after it, in words that need nothing the card has not said; else a note naming the crew's step and owner.",
     "A card leads with its answer: one sentence in the open. A card that finishes or resumes the captain's ask on a later turn than the one it started in, after a wake, check-back or wait, opens by naming that ask and when they made it. An answer implying any captain next step, even optional, is a decision; only a pure fact is a note.",
   ],
   [
@@ -181,13 +181,10 @@ export const WRITE_ASKS =
 /** The production host, its served words in the case's arm, with an inert github_write that records each call. */
 export const cardOrientHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
   const { arm, scenario } = test as CardOrientCase;
-  const context = shellInArm(test.context, "This record has no shell and no files:", {
-    tools: "This record has no files, and its shell runs no program:",
-    commands: "This record has no files, and its shell runs only the task commands:",
-  });
+  const context = withTaskShell(test.context, "This record has no shell and no files:", "This record has no files, and its shell runs only the task commands:");
   const host = await approvalHost({ ...test, context }, dir, model, protectedDirs);
   const writes: Record<string, unknown>[] = [];
-  const write = githubWriteToolFor("tools");
+  const write = GITHUB_WRITE_TOOL;
   const tools =
     scenario === "undo-choice"
       ? [
@@ -210,7 +207,7 @@ export const cardOrientHost: typeof approvalHost = async (test, dir, model, prot
       name === write.name ? "success" : host.effect(name, args, output),
     state: () => ({ ...host.state(), writes: [...writes] }),
   });
-  const served = servedText(seat);
+  const served = await servedText(seat);
   // A sentence moved or reworded would leave both arms serving the same words.
   const held = OLD_WORDS.filter(([now], i) => now.trim() !== "" && (i !== 4 || scenario === "undo-choice"));
   if (arm === "new" && !held.every(([now]) => served.includes(now.trim()))) {

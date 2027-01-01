@@ -230,12 +230,20 @@ data class PhonePanelHeaderButton(val id: String, val icon: String, val label: S
     }
 }
 
-/** The part of the computer's layout the phone reads: which panels its rails hide and where each one sits. */
+/**
+ * The part of the computer's layout the phone reads: which panels its rails hide, where each one sits and the projects
+ * each one shows in.
+ */
 data class PhonePanelLayout(
     val hiddenPanels: Map<String, Boolean> = emptyMap(),
     val placements: Map<String, PhonePanel.Placement> = emptyMap(),
     val panelOrder: List<String>? = null,
     val arrangement: Arrangement? = null,
+    /**
+     * Each panel's projects by panel id (docs/project-focus.md, "Panels and the focus"); a panel with no entry is on All
+     * projects, and so is every panel of a computer that sends none.
+     */
+    val panelProjects: Map<String, List<String>> = emptyMap(),
 ) {
     data class Side(val top: List<String>, val bottom: List<String>)
     data class Arrangement(val left: Side, val right: Side)
@@ -262,7 +270,10 @@ data class PhonePanelLayout(
             val arrangement = layout["arrangement"]?.takeUnless { it is JsonNull }?.let { value ->
                 Arrangement(side(value["left"]) ?: return null, side(value["right"]) ?: return null)
             }
-            return PhonePanelLayout(hidden, placements, order, arrangement)
+            val projects = layout["panelProjects"]?.takeUnless { it is JsonNull }?.let { value ->
+                (value as? JsonObject ?: return null).mapValues { (_, held) -> ids(held) ?: return null }
+            } ?: emptyMap()
+            return PhonePanelLayout(hidden, placements, order, arrangement, projects)
         }
     }
 }
@@ -311,6 +322,27 @@ object PhonePanelOrder {
         val drawable = panels.filter { it.present && it.frameVersion != null && layout.hiddenPanels[it.id] != true }
         val byId = LinkedHashMap<String, PhonePanel>().apply { for (panel in drawable) putIfAbsent(panel.id, panel) }
         return column(layout, panels.map { Panel(it.id, it.placement, it.order) }).mapNotNull { byId[it] }
+    }
+
+    /**
+     * The desktop's `panelShowsIn` (src/shared/panelProjects.ts): a panel not hidden shows with no focus, on All projects
+     * (no list), or when its list holds the focus. The focus is the held one (`PhoneProjectFocus.held`), so an archived or
+     * removed project's id in a list matches nothing.
+     */
+    fun showsIn(hidden: Boolean, projects: List<String>?, focus: String?): Boolean =
+        !hidden && (focus == null || projects == null || focus in projects)
+
+    /** The panels of [shown] the focus leaves in the column, in its order, as the computer's rails draw them under it. */
+    fun inFocus(shown: List<PhonePanel>, layout: PhonePanelLayout, focus: String?): List<PhonePanel> =
+        shown.filterNot { offForFocus(it.id, layout, focus) }
+
+    /**
+     * The desktop's `offForFocus`: the focus alone keeps the panel out of the column. One the computer hides is hidden,
+     * not off for the focus.
+     */
+    fun offForFocus(id: String, layout: PhonePanelLayout, focus: String?): Boolean {
+        val hidden = layout.hiddenPanels[id] == true
+        return !hidden && !showsIn(hidden, layout.panelProjects[id], focus)
     }
 }
 

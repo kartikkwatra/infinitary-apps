@@ -54,7 +54,13 @@ type Then =
   | "exit-after-running"
   | "exit-after-taking";
 type Second = "none" | "gap" | "own-turn";
-type Case = { sent: Sent; then: Then; lines: "together" | "apart"; second: Second; wake: boolean };
+type Case = {
+  sent: Sent;
+  client: Then;
+  lines: "together" | "apart";
+  second: Second;
+  wake: boolean;
+};
 
 const FIRST = "is the anchor chain sound?";
 const LATER = "and count the lanterns too";
@@ -83,15 +89,15 @@ const THENS: Record<Sent, Then[]> = {
 };
 
 const CASES: Case[] = (["working", "closing", "closed"] as const).flatMap((sent) =>
-  THENS[sent].flatMap((then) =>
+  THENS[sent].flatMap((client) =>
     (["together", "apart"] as const).flatMap((lines) =>
       (["none", "gap", "own-turn"] as const).flatMap((second) =>
         [false, true].flatMap((wake) =>
           // A second message needs its moment: a gap the lines leave, or a turn of the client's.
           (second === "gap" && lines === "together") ||
-          (second === "own-turn" && then !== "own-turn")
+          (second === "own-turn" && client !== "own-turn")
             ? []
-            : [{ sent, then, lines, second, wake }],
+            : [{ sent, client, lines, second, wake }],
         ),
       ),
     ),
@@ -301,25 +307,25 @@ async function run(c: Case) {
     await send(FIRST, 1);
   };
   if (c.sent === "working") await first();
-  const folds = c.then === "folds" && c.sent === "working" ? [take(1)] : [];
+  const folds = c.client === "folds" && c.sent === "working" ? [take(1)] : [];
   await say(...folds, result("The crew is idle."));
   if (c.sent === "closing") await first();
 
   const busyWhile: (boolean | undefined)[] = [];
   const noteBusy = () => busyWhile.push(w.heard().at(-1));
-  if (c.then === "exit-before-idle") client.end();
-  else if (c.sent === "closed" || c.then === "folds") {
+  if (c.client === "exit-before-idle") client.end();
+  else if (c.sent === "closed" || c.client === "folds") {
     await say(idle);
     if (c.sent === "closed") {
       await until(() => expect(w.heard()).toContain(false));
       await first();
     }
-  } else if (c.then === "folds-late-receipt") await say(idle, take(1));
+  } else if (c.client === "folds-late-receipt") await say(idle, take(1));
   else {
     const own: unknown[] =
-      c.then === "exit-after-idle"
+      c.client === "exit-after-idle"
         ? []
-        : c.then === "exit-after-running"
+        : c.client === "exit-after-running"
           ? [running]
           : [running, take(1), words];
     if (c.second === "gap") {
@@ -333,7 +339,7 @@ async function run(c: Case) {
       await send(LATER, 2);
       noteBusy();
       await say(take(2), result("The chain is sound and there are nine lanterns."), idle);
-    } else if (c.then === "own-turn") {
+    } else if (c.client === "own-turn") {
       // The real client says idle once, after every message it was handed.
       await say(...(c.second === "gap" ? [take(2)] : []), result("The chain is sound."), idle);
     } else client.end();
@@ -362,11 +368,11 @@ describe("a message the Claude client may answer in a turn of its own", () => {
   });
 
   it.each(CASES)(
-    "sent $sent, client $then, lines $lines, second $second, report $wake",
+    "sent $sent, client $client, lines $lines, second $second, report $wake",
     async (c) => {
       const w = await run(c);
       // A turn cut after the message was read serves it again, as any cut turn's.
-      expect(w.reads(FIRST)).toBe(c.then === "exit-after-taking" ? 2 : 1);
+      expect(w.reads(FIRST)).toBe(c.client === "exit-after-taking" ? 2 : 1);
       if (c.second !== "none") expect(w.reads(LATER)).toBe(1);
       if (c.wake) expect(w.reads(REPORT)).toBe(1);
       const saved = w.f.db.prepare("SELECT text, turn_state FROM captain_asks").all() as {
@@ -382,7 +388,7 @@ describe("a message the Claude client may answer in a turn of its own", () => {
       expect(w.busyWhile).toEqual(w.busyWhile.map(() => true));
       expect(w.heard().at(-1)).toBe(false);
       expect(w.f.agent.isBusy()).toBe(false);
-      if (c.then === "own-turn" && c.second !== "gap" && !c.wake)
+      if (c.client === "own-turn" && c.second !== "gap" && !c.wake)
         expect(w.heard().slice(w.sentAt)).toEqual([true, true, false]);
     },
   );

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PERSONAL_ID_MAX_LENGTH, PERSONAL_ID_PATTERN } from "./personal/manifest";
+import { PERSONAL_ID_MAX_LENGTH, PERSONAL_ID_PATTERN } from "./personal/storeRequest";
 import { PROJECT_PANELS_FOLDER, PROJECT_RUNBOOKS_FOLDER } from "./projectFiles";
 import { projectFolderWaitingSchema } from "./runbooks";
 

@@ -188,8 +188,9 @@ export async function observeSecretHome(
  * home is selected by its native root item alone: root, authority head and
  * generation are committed in one native write, never an agent-writable file.
  * Older apps see a non-root-sized item and refuse rather than misreading it.
- * The saved task allowances' head stays its own item in both layouts: it
- * names one home's sealed file, so in any other home it matches nothing.
+ * The saved task and project yeses' heads stay items of their own in both
+ * layouts: each names one home's sealed file, so in any other home it matches
+ * nothing.
  */
 export async function openSecretHome(
   base: string,
@@ -214,10 +215,11 @@ export async function openSecretHome(
     identity(current) === expectedRoot &&
     (current.kind === "recovered" ? current.envelope.generation : undefined) === generation;
   const custody: SecretCustody = {
-    async read(slot): Promise<CustodyRead> {
+    silent: () => native.silent?.() ?? false,
+    async read(slot, leave): Promise<CustodyRead> {
       let read: CustodyRead | undefined;
       try {
-        read = await native.read("root");
+        read = await native.read("root", leave);
         if (read.kind !== "value") return read;
         const current = layout(read.bytes);
         // A different home never lends its root or head to this old directory.
@@ -232,7 +234,7 @@ export async function openSecretHome(
           };
         }
         return current.kind === "legacy" || slot !== "authority-head"
-          ? await native.read(slot)
+          ? await native.read(slot, leave)
           : {
               kind: "value",
               bytes: Buffer.from(canonical(current.envelope.head)),

@@ -36,8 +36,8 @@ export type PlaceReads = {
   hold(card: Card): StageHold;
   /** The open automation card that draws this one as a row (`RunCards.showing`). */
   holder(id: string): string | undefined;
-  /** Ended and still drawn until the captain closes it (`EndedCards`). */
-  ended(id: string): boolean;
+  /** A card still drawn until the captain closes it, with how it ended (`EndedCards`). */
+  ended(id: string): Pick<Card, "ended" | "minimized"> | undefined;
 };
 
 /**
@@ -47,7 +47,13 @@ export type PlaceReads = {
  */
 export function cardPlaceOf(id: string, reads: PlaceReads): CardPlace | undefined {
   const card = reads.open(id);
-  if (!card) return reads.ended(id) ? { place: "ended" } : undefined;
+  if (!card) {
+    const card = reads.ended(id);
+    const ended = card?.ended;
+    if (!ended) return undefined;
+    if (card.minimized) return { place: "aside", ended: true };
+    return ended.by === "host" ? { place: "ended", withTask: true } : { place: "ended" };
+  }
   const holderId = reads.holder(id);
   const holder = holderId ? reads.open(holderId) : undefined;
   if (holderId && holder)

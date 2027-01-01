@@ -15,6 +15,7 @@ if [[ "$RUNNER_OS" == Linux ]]; then
   export NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR="$root"
 fi
 
-# The lab drives only the desktop (docs/testing/phone-files.md).
+# The lab drives only the desktop, and the versions of Dec 28, 2026 wrote the phone's generated files at install unless
+# told to skip them (docs/testing/phone-files.md).
 INFINITARY_PHONE_FILES=skip pnpm install --frozen-lockfile
 [[ "${BUILD:-true}" != true ]] || pnpm build

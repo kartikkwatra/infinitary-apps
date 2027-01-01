@@ -138,16 +138,25 @@ function namedDetail(answer: unknown, name: () => string): unknown {
 
 /**
  * The whole reason is named, as Activity names its line of the same choice,
- * so a standing direction the reason quotes is named there too.
+ * so a standing direction the reason quotes is named there too. Its label and
+ * reason keep a fact only while it words them without saying this computer.
  */
 function namedRunsOn(
   runsOn: NonNullable<TaskDetail["runsOn"]>,
   name: string,
 ): NonNullable<TaskDetail["runsOn"]> {
+  const { labelSaid: _label, reasonSaid: _reason, ...rest } = runsOn;
+  const label = namedWords({ text: runsOn.label, said: runsOn.labelSaid }, name);
+  const reason =
+    runsOn.reason === undefined
+      ? undefined
+      : namedWords({ text: runsOn.reason, said: runsOn.reasonSaid }, name);
   return {
-    ...runsOn,
-    label: hereAs(runsOn.label, name),
-    ...(runsOn.reason === undefined ? {} : { reason: hereAs(runsOn.reason, name) }),
+    ...rest,
+    label: label.text,
+    ...(label.said ? { labelSaid: label.said } : {}),
+    ...(reason ? { reason: reason.text } : {}),
+    ...(reason?.said ? { reasonSaid: reason.said } : {}),
     ...(runsOn.candidates
       ? { candidates: runsOn.candidates.map((line) => hereAs(line, name)) }
       : {}),

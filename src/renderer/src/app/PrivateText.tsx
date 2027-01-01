@@ -1,4 +1,5 @@
-import { type OnScreenKind, onScreenDetails } from "@shared/privateDetails";
+import { onScreenDetails } from "@shared/privateDetails";
+import type { OnScreenKind } from "@shared/screenPatterns";
 import { useSyncExternalStore } from "react";
 import { useRestLabel } from "../design/core/restLabel";
 import { privateHidden, privateVersion, revealPrivate, subscribePrivate } from "./privateOnScreen";

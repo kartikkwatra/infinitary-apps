@@ -124,6 +124,37 @@ it("reads once the outputs of each task that can still hold some, those in kept 
   expect(asked).toHaveLength(2);
 });
 
+// INF-22990: kept working files a left first mate's computer brought into its own list
+// are of tasks whose records name no computer, which no task's own visit reaches there.
+it("asks the computer that lists a task's kept files for them, though the task's record names none", async () => {
+  const paths = appPathsFor(join(scratchDir("infinitary-kept-listed-"), "userData"));
+  const db = openInMemoryDatabase();
+  const tasks = new TaskService({ db, strict: true });
+  const settings = new SettingsStore(db);
+  const closedAt = Date.now();
+  seedTask(tasks, { id: "t-ran-here", title: "Send the invoice", status: "cancelled" });
+  settings.setKeptFilesThere({
+    [COMPUTER]: [{ task: "t-ran-here", key: "INV-2", closedAt, bytes: 4_096 }],
+  });
+  const asked: unknown[] = [];
+  const tick = passOver({
+    paths,
+    tasks,
+    settings,
+    now: () => closedAt + 40 * DAY,
+    placed: {
+      cleaningOutputs: () => [COMPUTER],
+      deleteOutsideKept: async (deviceId: string, taskId: string) => {
+        asked.push([deviceId, taskId]);
+        return "changed";
+      },
+    },
+  });
+  await tick();
+  await tick();
+  expect(asked).toEqual([[COMPUTER, "t-ran-here"]]);
+});
+
 /** A Pi session's lines for one shell command and what it printed. */
 const shellCall = (command: string, printed: string, at: number) =>
   [

@@ -82,7 +82,7 @@ import XCTest
                 XCTAssertTrue(glyph.batch); XCTAssertEqual(glyph.batchRunning, state == "in-batch")
                 XCTAssertEqual(glyph.wait, 1); XCTAssertEqual(glyph.work, 0); XCTAssertEqual(glyph.job, 0)
                 let status = PhoneTaskFacts.status(glyph.task)
-                XCTAssertEqual(status.label, "Working · Waiting for the batch check")
+                XCTAssertEqual(status.label, "Working\u{2003}Waiting for the batch check")
                 XCTAssertEqual(PhoneTaskList.word(glyph.task), PhoneTaskRowWords.batch)
                 XCTAssertEqual(glyph.task.group, .working)
                 if state == "waiting" {

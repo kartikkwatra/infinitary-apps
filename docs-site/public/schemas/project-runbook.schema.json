@@ -89,6 +89,12 @@
                     "type": "boolean"
                   }
                 },
+                "builder": {
+                  "type": "array",
+                  "items": {
+                    "type": "boolean"
+                  }
+                },
                 "changes": {
                   "maxItems": 100,
                   "type": "array",
@@ -188,6 +194,12 @@
                     }
                   },
                   "reader": {
+                    "type": "array",
+                    "items": {
+                      "type": "boolean"
+                    }
+                  },
+                  "builder": {
                     "type": "array",
                     "items": {
                       "type": "boolean"

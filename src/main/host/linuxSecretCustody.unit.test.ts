@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { CustodySlot } from "../../core/secrets/custody";
 import {
   createLinuxSecretCustody,
+  KEYRING_LIMIT_MS,
   KEYRING_PROMPT_LIMIT_MS,
   LibsecretFailure,
   type LibsecretService,
@@ -15,6 +16,7 @@ import {
 const STORE = "infinitary-probe";
 const COLLECTION = "/org/freedesktop/secrets/collection/login";
 const ROOT = Buffer.alloc(32, 5);
+const PASSWORD = "invented-login-password";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -40,7 +42,7 @@ function fixture() {
   let acceptUnlock = true;
   let presence: "running" | "startable" | "absent" = "running";
   // GNOME Keyring's own password for the login keyring, and whether the store answering is GNOME Keyring.
-  let keyringPassword = "invented-login-password";
+  let keyringPassword = PASSWORD;
   let gnome = true;
   // The store's new-keyring prompt: answered with a password, dismissed, or
   // never answered, as KWallet leaves a cancelled new-wallet prompt.
@@ -586,8 +588,6 @@ describe("a Linux store that lacks what a first key needs", () => {
 // store's own password methods and never a prompt; the lock state read after
 // is the answer, so a wrong password says so; any other store is unchanged.
 describe("a GNOME Keyring opened with its password", () => {
-  const PASSWORD = "invented-login-password";
-
   // The Linux seal recovery confirmation must not accept GNOME's already-open shortcut.
   it("requires a fresh password for the copy even when the keyring is already open", async () => {
     const f = fixture();
@@ -673,4 +673,210 @@ describe("a GNOME Keyring opened with its password", () => {
     );
     expect(none.service.createWithPassword).not.toHaveBeenCalled();
   });
+});
+
+/** The keyring behind a connection that stalls: `stall` holds every call as it comes, `delay` slows each. */
+function stalling() {
+  const f = fixture();
+  f.add("root");
+  let stalled: Array<() => void> | undefined;
+  let delay = 0;
+  let calls = 0;
+  let hangAt: number | undefined;
+  const service = new Proxy(f.service, {
+    get(target, name: keyof typeof f.service) {
+      const call = target[name] as unknown as
+        | ((...given: unknown[]) => Promise<unknown>)
+        | undefined;
+      if (typeof call !== "function") return call;
+      return async (...given: unknown[]) => {
+        calls += 1;
+        if (stalled && (hangAt === undefined || calls === hangAt))
+          await new Promise<void>((resolve) => stalled?.push(resolve));
+        if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+        return call(...given);
+      };
+    },
+  });
+  const api = libsecretFromService(service);
+  const custody = createLinuxSecretCustody(api, { store: STORE });
+  return {
+    ...f,
+    api,
+    custody,
+    calls: () => calls,
+    slow: (ms: number) => {
+      delay = ms;
+    },
+    stall: (at?: number) => {
+      calls = 0;
+      hangAt = at;
+      stalled = [];
+    },
+    /** The store wakes: every call it held is carried out and answered now. */
+    wake: () => {
+      const held = stalled ?? [];
+      stalled = undefined;
+      for (const answer of held) answer();
+    },
+  };
+}
+
+// Intent: issue #3433, a stalled Linux keyring stopped every kept secret and
+// GitHub sign-in until the keyring answered again: one operation without an answer
+// held the line for good, and a slow store served its waiting checks one by one.
+describe("a keyring that stops answering", () => {
+  const inTime = async (work: () => Promise<void>) => {
+    vi.useFakeTimers();
+    try {
+      await work();
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it("gives a read up at its limit, says the store is silent, and serves the next read once it wakes", () =>
+    inTime(async () => {
+      const k = stalling();
+      const heard: boolean[] = [];
+      k.custody.onSilent?.((silent) => heard.push(silent));
+      k.stall();
+      const answers: string[] = [];
+      void k.custody.read("root").then((answer) => answers.push(answer.kind));
+      // The first silence is asked again once, since a new connection may be all it takes.
+      await vi.advanceTimersByTimeAsync(2 * KEYRING_LIMIT_MS - 1);
+      expect(answers).toEqual([]);
+      expect(heard).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(answers).toEqual(["unavailable"]);
+      expect(k.custody.silent?.()).toBe(true);
+      // While it stays silent a read holds the line for one limit only.
+      void k.custody.read("root").then((answer) => answers.push(answer.kind));
+      await vi.advanceTimersByTimeAsync(KEYRING_LIMIT_MS);
+      expect(answers).toEqual(["unavailable", "unavailable"]);
+      k.wake();
+      expect(await k.custody.read("root")).toEqual({ kind: "value", bytes: ROOT });
+      expect(k.custody.silent?.()).toBe(false);
+      expect(heard).toEqual([true, false]);
+    }));
+
+  it("answers eight checks waiting on a store of twelve-second calls with two reads", () =>
+    inTime(async () => {
+      const k = stalling();
+      k.slow(12_000);
+      const answers: string[] = [];
+      const ask = () => void k.custody.read("root").then((answer) => answers.push(answer.kind));
+      ask();
+      await vi.advanceTimersByTimeAsync(1_000);
+      for (let check = 1; check < 8; check += 1) ask();
+      // A read is a search and a fetch. The first check's had started; the other seven share the second.
+      await vi.advanceTimersByTimeAsync(4 * 12_000);
+      expect(answers).toEqual(Array.from({ length: 8 }, () => "value"));
+      expect(k.calls()).toBe(4);
+    }));
+
+  // A write cut after it was sent has an unknown outcome, which stops Secrets until a restart.
+  it.each([
+    ["replacing write", "root", 20_000],
+    ["first write", "authority-head", 14_000],
+  ] as const)(
+    "stores a %s on a slow keyring whose calls together outlast one limit",
+    (_name, slot, each) =>
+      inTime(async () => {
+        const k = stalling();
+        k.slow(each);
+        const value = Buffer.alloc(32, 9);
+        const written = k.custody.write(slot, value).catch((error: Error) => error.message);
+        await vi.advanceTimersByTimeAsync(4 * each);
+        expect(await written).toBe("stored");
+        k.slow(0);
+        const read = k.custody.read(slot);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(await read).toEqual({ kind: "value", bytes: value });
+      }),
+  );
+
+  it("says the store is silent when a write's send gets no answer", () =>
+    inTime(async () => {
+      const k = stalling();
+      const heard: boolean[] = [];
+      k.custody.onSilent?.((silent) => heard.push(silent));
+      // A replacing write is a search, then the send.
+      k.stall(2);
+      void k.custody.write("root", Buffer.alloc(32, 9)).catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(KEYRING_LIMIT_MS);
+      expect(heard).toEqual([true]);
+    }));
+
+  // Every operation the adapter has but the store's own prompt, whose unanswered
+  // case is tested with Unlock above, with each service call it makes hung in its turn: the
+  // operation ends, the line is free, and the late answer sets off nothing more.
+  type Stalling = ReturnType<typeof stalling>;
+  const operations: Record<
+    string,
+    { from?: (k: Stalling) => void; operate: (k: Stalling) => unknown }
+  > = {
+    read: { operate: (k) => k.custody.read("root") },
+    "replacing write": { operate: (k) => k.custody.write("root", Buffer.alloc(32, 9)) },
+    "first write": { operate: (k) => k.custody.write("authority-head", Buffer.alloc(32, 9)) },
+    remove: { operate: (k) => k.custody.remove?.("root") },
+    setup: { operate: (k) => k.custody.setup?.() },
+    unlock: { operate: (k) => k.custody.unlock() },
+    "password form's check": { operate: (k) => k.custody.keyringPassword.offered() },
+    "password's unlock": {
+      from: (k) => k.lock(),
+      operate: (k) => k.custody.keyringPassword.open(Buffer.from(PASSWORD), false),
+    },
+    "password's new keyring": {
+      from: (k) => {
+        k.items.clear();
+        k.noCollection();
+      },
+      operate: (k) => k.custody.keyringPassword.open(Buffer.from(PASSWORD), true),
+    },
+    "password's check of the root": {
+      operate: (k) => k.custody.keyringPassword.confirmRoot?.(Buffer.from(PASSWORD)),
+    },
+    "window key's removal": {
+      from: (k) => k.add("root", ROOT, "safe-storage:infinitary"),
+      operate: (k) => k.api.removeSafeStorage("infinitary"),
+    },
+    "removal of a window key that is not there": {
+      operate: (k) => k.api.removeSafeStorage("infinitary"),
+    },
+  };
+  it.each(Object.entries(operations))(
+    "sends nothing more for a %s given up at any of its calls, and frees the line",
+    (name, { from, operate }) =>
+      inTime(async () => {
+        const whole = stalling();
+        from?.(whole);
+        await operate(whole);
+        const positions = whole.calls();
+        expect(positions).toBeGreaterThan(0);
+        for (let at = 1; at <= positions; at += 1) {
+          const k = stalling();
+          from?.(k);
+          k.stall(at);
+          let ended = false;
+          void Promise.resolve(operate(k)).then(
+            () => {
+              ended = true;
+            },
+            () => {
+              ended = true;
+            },
+          );
+          await vi.advanceTimersByTimeAsync(KEYRING_PROMPT_LIMIT_MS + 2 * KEYRING_LIMIT_MS);
+          expect(ended, `ended when call ${at} hung`).toBe(true);
+          const sent = k.calls();
+          // Only a read is asked again after its first silence, in full.
+          expect(sent, `sent once call ${at} hung`).toBe(name === "read" ? at + positions : at);
+          k.wake();
+          await vi.advanceTimersByTimeAsync(0);
+          expect(k.calls(), `sent after call ${at} was given up`).toBe(sent);
+          expect((await k.custody.read("authority-head")).kind).not.toBe("unavailable");
+        }
+      }),
+  );
 });

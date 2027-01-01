@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "Đã hủy {name}"
+  "attachCancelled": "Đã hủy {name}",
+  "attachTextGone": "Bản sao đã lưu của một văn bản đính kèm không còn hoặc đã thay đổi: {files}. Hãy gửi lại văn bản để thủy thủ có thể đọc."
 }

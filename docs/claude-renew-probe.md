@@ -12,9 +12,11 @@ Infinitary starts the installed client idle in the account’s own folder,
 the way the model list read does (`src/core/claude/claudeIdleQuery.ts`):
 an input stream that never yields,
 so no model turn starts and no allowance is spent,
-the person’s own Claude settings and connectors left out but for their proxy and certificate authority ([Claude client](claude-client.md)),
+the person’s own Claude settings and connectors left out but for their proxy, certificate authority and privacy choices ([Claude client](claude-client.md)),
 and no ambient key.
 It sends the SDK’s `get_usage` control request once; the client refreshes its saved sign-in before it sends that read, and again once after a 401, through its own sign-in code.
+The exception is a person who turned off the client’s nonessential traffic: their client then never sends that read,
+so it refreshes a sign-in past its expiry and leaves one refused before that for the next turn a session runs ([Claude client](claude-client.md), "What a person turned off").
 A time limit (`USAGE_READ_TIMEOUT_MS`) bounds the step, and the session is closed on every path: an answer, a refusal, a failure and the time limit.
 `claude auth status --json` is not the step: it reads the saved sign-in and renews nothing.
 

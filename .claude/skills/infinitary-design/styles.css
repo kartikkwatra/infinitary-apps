@@ -114,8 +114,6 @@
   display: block;
   font-size: var(--text-xs);
   color: var(--fg-3);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   margin-bottom: 2px;
 }
 

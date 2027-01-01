@@ -1,6 +1,7 @@
 import type { DirectionCitation } from "@shared/actions";
 import type { CaptainAllowance } from "@shared/captainAllowances";
-import { anythingElseOf, type Card, mergeEffectOf, requestWriteEffectOf } from "@shared/cards";
+import { mergeEffectOf } from "@shared/cardActionEffects";
+import { anythingElseOf, type Card, passesHold, requestWriteEffectOf } from "@shared/cards";
 import {
   choiceWords,
   type HoldOverride,
@@ -18,6 +19,7 @@ import type { KnowledgeDirectionHeard } from "@shared/knowledge";
 import { CREWMATE_TAB_VIA } from "@shared/provenance";
 import { formatRefusalList } from "@shared/refusalList";
 import { appTool } from "../axi/appToolWords";
+import type { HeardDirection } from "../pi/appTools";
 import type { TaskRecord } from "../storage/taskRecords";
 import { allowedLineage, alreadyAllowed, inheritedOverride } from "../tasks/alreadyAllowed";
 import { TaskService } from "../tasks/taskService";
@@ -154,17 +156,28 @@ function directionRefused(why: string): { ok: false; text: string } {
  * does not hold is refused, so nothing is saved under a mark it lacks.
  */
 export function heardDirection(
-  turn: { canCreate: boolean; asked: readonly string[]; typed: boolean; spoken?: true },
+  turn: {
+    canCreate: boolean;
+    asked: readonly string[];
+    askedAt?: number;
+    typed: boolean;
+    spoken?: true;
+  },
   change: DirectionCitation & { id?: string; text?: string; scope?: string },
   overrides: Pick<CaptainOverrides, "directionWords">,
-): { ok: true; heard?: KnowledgeDirectionHeard } | { ok: false; text: string } {
+): HeardDirection | { ok: false; text: string } {
   const from = change.from?.trim();
   if (!from) return change.task ? directionRefused(DIRECTION_WHY.taskAlone) : { ok: true };
   if (from === "turn") {
     // Words spoken on a call are a transcript, never the captain's own typed
     // words, so they cite nothing a crewmate may take as the captain's yes.
     if (turn.spoken) return directionRefused(DIRECTION_WHY.spoken);
-    if (turn.typed && turn.asked.join("\n").trim()) return { ok: true, heard: { from: "turn" } };
+    if (turn.typed && turn.asked.join("\n").trim())
+      return {
+        ok: true,
+        heard: { from: "turn" },
+        ...(turn.askedAt === undefined ? {} : { heardAt: turn.askedAt }),
+      };
     return directionRefused(
       turn.asked.length > 0 ? DIRECTION_WHY.choiceOnly : DIRECTION_WHY.noTurnWords,
     );
@@ -700,16 +713,18 @@ export class CaptainOverrides {
     taskRef: string | undefined,
     id: string | undefined,
     saved: { text?: string; scope?: string } = {},
-  ): { ok: true; heard: KnowledgeDirectionHeard } | { ok: false; text: string } {
+  ): { ok: true; heard: KnowledgeDirectionHeard; heardAt: number } | { ok: false; text: string } {
     if (cited === CREWMATE_TAB_VIA || cited === STANDING_WORDS_FROM) {
       if (!taskRef) return directionRefused(DIRECTION_WHY.taskNeeded(cited));
       const record = this.options.tasks.resolve(taskRef);
       if (!record) return directionRefused(DIRECTION_WHY.noTask(taskRef));
       const handle = record.key || record.id;
-      if (cited === CREWMATE_TAB_VIA)
-        return this.typedWords(record.id, CREWMATE_TAB_VIA).ok
-          ? { ok: true, heard: { from: "crewmate-tab", task: handle } }
+      if (cited === CREWMATE_TAB_VIA) {
+        const typed = this.typedWords(record.id, CREWMATE_TAB_VIA);
+        return typed.ok
+          ? { ok: true, heard: { from: "crewmate-tab", task: handle }, heardAt: typed.at }
           : directionRefused(DIRECTION_WHY.noTabWords(handle));
+      }
       const standing = standingOverride(record.delivery, record.delivery?.headSha);
       if (!standing) return directionRefused(DIRECTION_WHY.noStanding(handle));
       if (standing.mergeClick) return directionRefused(DIRECTION_WHY.mergeClick);
@@ -717,7 +732,7 @@ export class CaptainOverrides {
       // direction could confirm itself.
       if (standing.direction)
         return directionRefused(DIRECTION_WHY.standingDirection(handle, standing.direction.id));
-      return { ok: true, heard: { from: "standing", task: handle } };
+      return { ok: true, heard: { from: "standing", task: handle }, heardAt: standing.at };
     }
     // A start of a direction's id names it as the change itself will (`StandingDirections.resolveId`).
     const resolved = id ? this.options.knowledge?.directions.resolveId(id) : undefined;
@@ -777,7 +792,11 @@ export class CaptainOverrides {
         return directionRefused(DIRECTION_WHY.unticked(card.title, named, bare));
     }
     // The mark keeps at most 400 characters of the title, as its schema reads it back.
-    return { ok: true, heard: { from: "card", card: card.id, title: card.title.slice(0, 400) } };
+    return {
+      ok: true,
+      heard: { from: "card", card: card.id, title: card.title.slice(0, 400) },
+      heardAt: words.at,
+    };
   }
 
   /**
@@ -917,7 +936,7 @@ export class CaptainOverrides {
   private clickApprovesMerge(card: Card, actionId: string | undefined): boolean {
     const action = actionId ? card.actions.find((entry) => entry.id === actionId) : undefined;
     const effect = action ? mergeEffectOf(action) : undefined;
-    if (!action || !effect || action.passes) return false;
+    if (!action || !effect || passesHold(action)) return false;
     if (!effect.review) return true;
     const review = card.taskId
       ? this.options.tasks

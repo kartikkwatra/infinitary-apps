@@ -16,9 +16,12 @@ import { SHORT_TITLE_MAX, SHORT_TITLE_WORDS } from "@shared/taskTitle";
 import { type Static, type TSchema, Type } from "typebox";
 import { z } from "zod";
 import { seatTool } from "../axi/appToolWords";
-import { answerKindRefusal, parseSpawnIntent, type SpawnIntent } from "../orchestrator/intentBrief";
+import {
+  parseSpawnIntent,
+  type SpawnIntent,
+  undeclaredWorkRefusal,
+} from "../orchestrator/intentBrief";
 import { CAPTAIN_WAIT_WORDS } from "../prompts/captainWait";
-import { START_DIRECTION_HOLDS } from "../prompts/startDirection";
 import { openedField } from "../session/toolArgs";
 import {
   bindTool,
@@ -40,6 +43,7 @@ import {
   type TaskQueryRow,
 } from "../tasks/taskQuery";
 import { inTurns } from "../turnParts";
+import { batchesRefusal, batchLinesOf, batchReads } from "./batchPages";
 import {
   CONSTRAINTS_PARAM,
   checkInto,
@@ -64,24 +68,23 @@ import {
   isEntryField,
   listCursor,
   listNext,
-  parseTaskEntries,
   taskEntryReads,
 } from "./taskEntryPages";
 import {
-  type FieldAs,
   fitsPage,
   parseTasksFieldPage,
-  type TasksFieldPage,
   taskFieldBody,
   tasksFieldPageParts,
 } from "./taskFieldPages";
 import { MARKER_QUERY_PARAMETERS, MARKERS_PARAM, markerQueryRefusal } from "./taskMarkerTools";
+import { type OmittedField, OVERVIEW_NOTE, SHORT_NAMED, SHORT_NOTE } from "./taskQueryReads";
 
 export {
   parseTasksFieldPage,
   renderTasksFieldPage,
   TASK_QUERY_PAGE_CHARACTERS,
 } from "./taskFieldPages";
+export { assembleTasksReads, type ParsedTasksQuery, parseTasksQueryText } from "./taskQueryReads";
 
 /**
  * The Firstmate agent's graph tools (task-system P2, design section 7):
@@ -109,6 +112,8 @@ export type TaskToolsDelegate = NamedWords & {
     captainStop?: boolean;
     /** The outside event a side-effect task waits for, as a plan part's start does. */
     waitsFor?: PlanEvent;
+    /** The change whose story left open what this task is filed for (`TaskGraph.linkFound`). */
+    foundOn?: string;
   }): { taskId: string; key: string; text: string };
   /** Checks `into` where the project lives before anything is filed or edited (`checkTaskInto`). */
   checkInto?: IntoChecker;
@@ -144,6 +149,8 @@ export type TaskToolsDelegate = NamedWords & {
     captainPart?: CaptainGives;
     /** Prerequisites to add. Already-linked ones stay; none are removed. */
     declaredBlockers?: string[];
+    /** The change whose story left open what this task already holds (`TaskGraph.linkFound`). */
+    foundOn?: string;
     verdict?: string | null;
     basis?: string;
     /** The result shape its report must carry (INF-799); null clears it. */
@@ -210,7 +217,11 @@ export type TaskToolsDelegate = NamedWords & {
   /** Correct a required action's words, keeping its filing (docs/required-actions.md). */
   reviseRequiredAction?(input: RequiredActionRevisionInput): string;
   /** File an approved plan's parts and steps in one write (docs/task-graph.md, "An approved plan's chain"). */
-  startPlan?(input: { task: string; changes: PlanChange[]; careful?: string[] }): string;
+  startPlan?(input: {
+    task: string;
+    changes: PlanChange[];
+    careful?: string[];
+  }): string | Promise<string>;
   /**
    * Record the captain's override (docs/delivery-rigor.md, "The holds"):
    * his words from this turn, or from the message `from` cites - his reply
@@ -316,6 +327,10 @@ export const SHORT_TITLE_ROOM = `Max ${SHORT_TITLE_WORDS} words, ${SHORT_TITLE_M
 /** A task's short title as every tool that writes a title asks for it (docs/task-record.md). */
 export const SHORT_TITLE_DESCRIPTION = `Its name in at most ${SHORT_TITLE_WORDS} words and ${SHORT_TITLE_MAX} chars, in the title's language, where a label holds only a few words, such as "Bridge alpha". Write one with every title.`;
 
+/** Which change a task is filed for; the ask in the change's report names it (`reportFromStory`). */
+const FOUND_ON_DESCRIPTION =
+  "The task whose change left this open: its merge card lists this and never waits on it.";
+
 export function createTaskTools(delegate: TaskToolsDelegate) {
   const tagsOf = (task: string, names: string[]): string =>
     delegate.tags ? delegate.tags({ task, names }) : "Tags are not available here.";
@@ -349,6 +364,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
           description: "Prerequisite ids/keys. Required for when-ready; [] declares none.",
         }),
       ),
+      found_on: Type.Optional(Type.String({ description: FOUND_ON_DESCRIPTION })),
       start_policy: Type.Optional(START_POLICY),
       // What it records is said on start_policy, so it is served bare.
       captain_stop: Type.Optional(Type.Boolean()),
@@ -473,8 +489,8 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         ...(params.constraints ? { constraints: params.constraints } : {}),
         ...(params.delivery_note !== undefined ? { delivery_note: params.delivery_note } : {}),
       });
-      const contradicts = answerKindRefusal(intent, params.kind);
-      if (contradicts) return { text: `Nothing was filed. ${contradicts}` };
+      const undeclared = undeclaredWorkRefusal(intent, params);
+      if (undeclared) return { text: `Nothing was filed. ${undeclared}` };
       const waitsFor =
         params.waits_for === undefined ? undefined : planEventSchema.safeParse(params.waits_for);
       if (waitsFor && !waitsFor.success)
@@ -495,6 +511,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         ...(params.priority !== undefined ? { priority: params.priority } : {}),
         ...(Object.keys(shape).length > 0 ? { shape } : {}),
         ...(params.captain_stop ? { captainStop: true } : {}),
+        ...(params.found_on?.trim() ? { foundOn: params.found_on.trim() } : {}),
       });
       // A refused filing answers with no task id, and its words alone.
       const intoNote = planned.taskId && into && "note" in into && into.note ? ` ${into.note}` : "";
@@ -518,7 +535,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       "Edit tasks; only unstarted open work can change project.",
       "Only captain-requested start_again replaces dropped work, keeping saved work/waits and returning a new key.",
       "Drop with drop true and reason; confirm true also supersedes open children. Use replaced_by for replacement, including a required action another task already does; settle_task for started work.",
-      "start_now applies edits first, stops on refusals, and starts queued work on an available model despite allowance waits.",
+      "start_now applies edits first, stops on refusals, and starts queued work on an available model despite allowance waits, never a wait for a computer with room; only override holds room-wait, on the captain's words to start it anyway, passes that.",
       "Explicit captain requests alone authorize delivery/autonomy/rigor/decision_cards edits; don't re-ask. Project resets overrides, omission keeps them. Policy edits never start/restart work.",
       "Local Careful = Default; keep request. No silent PR close or fallback without access. Ask only unclear task/scope/consent; refusals name blockers.",
     ].join(" "),
@@ -555,6 +572,9 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         Type.Array(Type.String(), {
           description: "As create_task's blocked_by. Adds any not yet linked; never removes.",
         }),
+      ),
+      found_on: Type.Optional(
+        Type.String({ description: "As create_task's found_on, on the task that has it." }),
       ),
       parent: Type.Optional(Type.String({ description: "Parent id/key; empty clears" })),
       project: Type.Optional(
@@ -669,12 +689,13 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       runs_on: Type.Optional(
         Type.String({
           description:
-            "Before start, for task and parts: computer name/id, this-mac, automatic, or project to reset. Name a computer only when the captain names one for this task or crew reports a need; a direction about where work runs keeps automatic, which follows it while the computer decision use is on. Never pin for a computer's hours: set its device-hours.",
+            "Before start, for task and parts: computer name/id, this-mac, automatic, cloud (a cloud sandbox), or project to reset. Name a computer or cloud only when the captain names one for this task or crew reports a need; a direction about where work runs keeps automatic, which follows it while the computer decision use is on. Never pin for a computer's hours: set its device-hours.",
         }),
       ),
       direction: Type.Optional(
         Type.String({
-          description: `Record the standing direction id (d:...) behind this edit. While the merge decision use is on, autonomy on from a direction is taken only before the task starts, from a direction heard from the captain that lets this task's kind merge on its own, such as a held batch's fix. A kind only the finished change shows, such as tests only, is the merge offer's. ${START_DIRECTION_HOLDS}`,
+          description:
+            "Record the standing direction id (d:...) behind this edit; see the delivery guide for autonomy.",
         }),
       ),
       direction_item: Type.Optional(
@@ -775,8 +796,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
             from: Type.Optional(Type.String()),
           },
           {
-            description:
-              "Captain's words (this turn's; or from: a card id, their reply or click there; crewmate-tab; standing, the recorded words, to add holds; or a heard direction of the task's project or everywhere by d: id, on any turn, ending when it is revised or retired) pass soft holds you judge, until as they mean, even unrefused; empty holds takes it back.",
+            description: "Pass or withdraw soft holds on the captain’s words (delivery guide).",
           },
         ),
       ),
@@ -913,10 +933,17 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       }
       if (params.start_plan) {
         if (!delegate.startPlan) return { text: "A plan cannot be started here." };
+        const beside = (["into", "branch", "branch_from"] as const).filter((field) =>
+          params[field]?.trim(),
+        );
+        if (beside.length)
+          return {
+            text: `Nothing was filed. start_plan files several tasks, so ${beside.join(" and ")} beside it names none of them. For the branch a part's work goes into, give {id, into} for that part in start_plan's changes, one entry for each part the captain's words cover; the start-plan guide says how a new branch is made.`,
+          };
         const changes = parsePlanChanges(params.start_plan.changes ?? []);
         if ("refused" in changes) return { text: `Nothing was filed. ${changes.refused}` };
         return {
-          text: delegate.startPlan({
+          text: await delegate.startPlan({
             task: params.task,
             changes,
             ...(params.start_plan.careful ? { careful: params.start_plan.careful } : {}),
@@ -992,6 +1019,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         into: params.into ?? "",
         task: params.task,
         ...(params.branch ? { branch: params.branch } : {}),
+        ...(policies.delivery !== undefined ? { delivery: policies.delivery } : {}),
       });
       if (into && "refused" in into) return { text: `Nothing changed. ${into.refused}` };
       const edits = {
@@ -1057,6 +1085,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         ...(params.captain_stop ? { captainStop: true } : {}),
         ...(params.captain_part ? { captainPart: params.captain_part } : {}),
         ...(params.blocked_by !== undefined ? { declaredBlockers: params.blocked_by } : {}),
+        ...(params.found_on?.trim() ? { foundOn: params.found_on.trim() } : {}),
         ...(params.verdict !== undefined ? { verdict: params.verdict } : {}),
       };
       const hasEdits = Object.keys(edits).some(
@@ -1149,9 +1178,9 @@ export const TASKS_QUERY_TOOL_DESCRIPTION = [
   "Beyond context: a list row is key, status, title, waiting line, hold and closing reason; a key read gives the rest.",
   "Key reads: reports with their whole asks, cards, choices, brief, checks/reviews, sessions, earlier attempt. Timeline and exact sources only with field: timeline.",
   "Resolution is facts; HANDOFF governs authorization.",
-  "A key read is an overview: long fields are named with their length, one field read away; card_words is the newest card's words, card its markup; a closing body is its words, its markup in field: resolution.",
+  "A key read names long fields with their length, one field read away; card_words is the newest card's words, card its markup; a closing body is its words, its markup in field: resolution.",
   "field: timeline or reports gives entries newest first, limit of them or what fits a short read; its next gives the older ones.",
-  "A text search lists a typed key, title or goal substrings, then tasks ranked by words in reports, cards, answers, messages and replies; rows add match: where it matched (in), its ref and a snippet.",
+  "A text search lists a typed key, title or goal substrings, then tasks ranked by words in reports, cards, answers, messages and replies; rows add match: its place (in), ref and a snippet.",
 ].join(" ");
 
 /**
@@ -1167,17 +1196,11 @@ export const TASK_OVERVIEW_FIELD_CHARACTERS = 1_000;
  * which a builder's goal is written from.
  */
 const OVERVIEW_KEEPS = new Set(["resolution", "plan_parts"]);
-const OVERVIEW_NOTE =
-  "An overview: each field below is one read away with field; nextOffset continues it.";
 
-type OmittedField = { field: string; as: FieldAs; length: number };
 /** What a named field holds, said beside its length when its name alone does not. */
 type FieldRoles = Readonly<Record<string, string>>;
 /** `full` is what a crewmate's command parses again; `short` says each fact once (`shortOverview`). */
 type OverviewForm = "full" | "short";
-
-const SHORT_NOTE = "Empty fields are left out.";
-const SHORT_NAMED = `${SHORT_NOTE} Shortened or left out, whole with field: `;
 
 /**
  * The row with its longest fields named instead of shown: every field over
@@ -1311,83 +1334,6 @@ const OFFER_IN_CARD: FieldRoles = {
   card_words: "the closing offer's body as words",
 };
 
-const OMITTED_FIELD = /^([A-Za-z0-9_]+) as (text|json), (\d+) characters(?:, .+)?$/;
-
-export type ParsedTasksQuery = {
-  rows: TaskQueryRow[];
-  omitted: OmittedField[];
-  /** Fields a short overview shortened or left out, each whole with its own read. */
-  shortened: string[];
-};
-
-/** The row read: fitting JSON, or an index that names the fields still to page. */
-export function parseTasksQueryText(text: string): ParsedTasksQuery {
-  if (text === "No tasks match." || text.endsWith(LIST_NOTE))
-    return { rows: [], omitted: [], shortened: [] };
-  const jsonAt = text.indexOf("\n[");
-  if (jsonAt < 0) throw new Error("A task read must include its rows");
-  const notes = text.slice(0, jsonAt).split("\n").slice(1);
-  const omitted: OmittedField[] = [];
-  const shortened: string[] = [];
-  for (const line of notes) {
-    if (!line || line === OVERVIEW_NOTE || line === SHORT_NOTE) continue;
-    if (line.startsWith(SHORT_NAMED)) {
-      shortened.push(...line.slice(SHORT_NAMED.length).split(", "));
-      continue;
-    }
-    const match = OMITTED_FIELD.exec(line);
-    if (!match) throw new Error("A task read note must name a field");
-    omitted.push({ field: match[1]!, as: match[2] as FieldAs, length: Number(match[3]) });
-  }
-  return {
-    rows: JSON.parse(text.slice(jsonAt + 1).replace(MORE_PAGES, "")) as TaskQueryRow[],
-    omitted,
-    shortened,
-  };
-}
-
-/**
- * The index read plus every field page, in any order, as the complete rows.
- * A field a short overview shortened stays short unless its pages are given.
- */
-export function assembleTasksReads(reads: string[]): TaskQueryRow[] {
-  const index = reads.find((read) => !parseTasksFieldPage(read) && !parseTaskEntries(read));
-  if (!index) throw new Error("A paged task read needs its row");
-  const parsed = parseTasksQueryText(index);
-  const pages = new Map<string, TasksFieldPage[]>();
-  for (const read of reads) {
-    const page = parseTasksFieldPage(read);
-    if (!page) continue;
-    pages.set(page.field, [...(pages.get(page.field) ?? []), page]);
-  }
-  const whole = parsed.shortened.flatMap((field) => {
-    const page = pages.get(field)?.[0];
-    return page ? [{ field, as: page.as, length: page.length }] : [];
-  });
-  return parsed.rows.map((row) => {
-    const filled: Record<string, unknown> = { ...row };
-    for (const omitted of [...parsed.omitted, ...whole]) {
-      const parts = (pages.get(omitted.field) ?? []).sort((a, b) => a.offset - b.offset);
-      if (omitted.length === 0) {
-        filled[omitted.field] = omitted.as === "text" ? "" : JSON.parse("null");
-        continue;
-      }
-      let at = 1;
-      let text = "";
-      for (const part of parts) {
-        if (part.offset !== at || part.as !== omitted.as || part.length !== omitted.length) {
-          throw new Error(`field ${omitted.field} page does not continue the index`);
-        }
-        text += part.text;
-        at = part.nextOffset ?? part.offset + part.text.length;
-      }
-      if (at !== omitted.length + 1) throw new Error(`field ${omitted.field} is incomplete`);
-      filled[omitted.field] = omitted.as === "json" ? JSON.parse(text) : text;
-    }
-    return filled as TaskQueryRow;
-  });
-}
-
 /** What every `tasks` query takes, the Firstmate's and a crewmate's alike. */
 const TASKS_QUERY_PARAMETERS = {
   project: Type.Optional(Type.String({ description: "A project key" })),
@@ -1454,6 +1400,12 @@ const TASKS_QUERY_OBJECT = Type.Object(TASKS_QUERY_PARAMETERS);
 
 /** The `tasks` query also lists projects and their folders (INF-1217). */
 const PROJECTS_PARAMETER = Type.Optional(Type.Boolean({ description: "List project folders" }));
+const BATCHES_PARAMETER = Type.Optional(
+  Type.Boolean({
+    description:
+      "What the Batches panel shows: line, open batch, left out, last day; project or key narrows",
+  }),
+);
 
 export const TIMELINE_PAGING_RESTART =
   "This timeline read is no longer retained. Read field timeline from offset 1.";
@@ -1503,6 +1455,7 @@ function tasksQueryRun(
     { id: string; filters: Omit<TaskQueryInput, "ids">; order: string[]; size: number }
   >();
   const entryReads = taskEntryReads();
+  const batches = batchReads();
   // A cut entry, on the first page or an older one, names the character offset that reads it
   // whole, and a later timeline offset reads only the copy kept here.
   const entryPage = (read: EntryRead | { text: string }) => {
@@ -1515,6 +1468,7 @@ function tasksQueryRun(
   return async (
     params: Static<typeof TASKS_QUERY_OBJECT> & {
       projects?: boolean;
+      batches?: boolean;
       skip?: number;
       next?: string;
     },
@@ -1527,6 +1481,17 @@ function tasksQueryRun(
         return { text: "card reads one card alone; give it without other filters." };
       if (!onReadCard) return { text: "Card reads are not available here." };
       return { text: await callWithSignal(onReadCard, [card], signal) };
+    }
+    const onward = await batches.next(params);
+    if (onward) return { text: onward };
+    if (params.batches) {
+      const refused = batchesRefusal(params);
+      if (refused) return { text: refused };
+      if (params.next !== undefined) return { text: LIST_PAGING_RESTART };
+      const { project, key, limit } = params;
+      const ask = { batches: true, ...(project ? { project } : {}), ...(key ? { key } : {}) };
+      const read = await callWithSignal(onQueryTasks, [ask], signal);
+      return { text: await batches.first(batchLinesOf(read), limit) };
     }
     const older =
       params.next !== undefined ? await inTurns(entryReads.next(params.next, params)) : undefined;
@@ -1739,6 +1704,7 @@ const tasksQueryTool = (overview: OverviewForm) =>
     parameters: Type.Object({
       ...TASKS_QUERY_PARAMETERS,
       projects: PROJECTS_PARAMETER,
+      batches: BATCHES_PARAMETER,
       skip: Type.Optional(
         Type.Integer({
           minimum: 0,

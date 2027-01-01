@@ -618,14 +618,16 @@ export async function keepOwnerOnly(
   };
 }
 
-/** The folder a Windows data folder keeps temporary files in when the system's is not private. */
+/** The folder a data folder keeps temporary files in when the system's does not work or, on Windows, is not private. */
 export const PRIVATE_TEMP_DIR = "private-temp";
 
 /**
  * Clears what earlier launches left in the data folder's own temporary
- * folder, which Windows' cleanup never reaches. Only the launch that holds the
- * data folder runs it, before anything it starts writes there; a file still
- * open somewhere is left for the next launch.
+ * folder, which the system's cleanup never reaches. Only the launch that holds
+ * the data folder runs it, before anything it starts writes there. A folder
+ * holding a single-instance socket is left: this launch's own, or that of a
+ * window opened beside a run. So is a file still open on Windows; a Mac and
+ * Linux remove it, so a program that outlived the last launch loses it.
  */
 export async function clearPrivateTemp(temp: string): Promise<void> {
   let names: string[];
@@ -634,8 +636,10 @@ export async function clearPrivateTemp(temp: string): Promise<void> {
   } catch {
     return;
   }
-  for (const name of names)
+  for (const name of names) {
+    if (await exists(join(temp, name, "SingletonSocket"))) continue;
     await rm(join(temp, name), { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 /** The data folder kept private, or why it cannot be; and where temporary files now go, if moved. */

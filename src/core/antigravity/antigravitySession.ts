@@ -4,9 +4,9 @@ import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { ShellAuditBody } from "@shared/auditEvents";
 import type { CutOff } from "@shared/authFailure";
 import type { FmUsage } from "@shared/events";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import * as m from "@shared/i18n/messages.generated";
 import type { ReasoningCapabilities } from "@shared/modelSlots";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
 import { keepsOneAccount } from "@shared/providers";
 import type { Reasoning } from "@shared/reasoning";
 import { hostEnv, withTaskShell } from "../hostEnv";
@@ -903,6 +903,8 @@ export class AntigravitySession implements ModelSession {
   private noteShell(call: Record<string, unknown>): void {
     const callId = typeof call.toolCallId === "string" ? call.toolCallId : "";
     if (!callId || call.kind !== "execute") return;
+    // The program starts its commands inside its own process group, beside the helpers it keeps.
+    if (this.live?.acp.pid) processRoots.runsCommand(this.live.acp.pid);
     const args = toolArgsOf(call);
     const text = (...keys: string[]) =>
       keys.map((key) => args[key]).find((value): value is string => typeof value === "string");

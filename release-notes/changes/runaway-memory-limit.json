@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "runaway-memory-limit",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "A runaway crew program is stopped before your Mac runs out of memory",
+      "body": "When a Mac is about to run out of memory, Infinitary now stops the crew command that holds the most, if it runs outside the heavy-run line or holds twice the memory it declared. It works even while Infinitary itself is stuck. The crewmate hears what was stopped and runs the work in smaller parts, and Activity says so in one line. Your own programs, your crew's sessions, simulators and virtual machines are left alone.",
+      "noPicture": "It adds only one line of words to Activity.",
+      "noDocsSite": "It works by itself: there is nothing to turn on or choose.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

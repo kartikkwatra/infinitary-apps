@@ -99,6 +99,8 @@ export type GitLabStubPipeline = {
   kind?: "branch" | "head" | "merge";
   status: string;
   jobs?: GitLabStubJob[];
+  /** Its trigger jobs, which GitLab lists apart from its jobs (`/bridges`). */
+  triggers?: GitLabStubJob[];
   /** The head it ran for; the merge request's current head when absent. */
   head?: string;
   /** How GitLab started it; `merge_request_event` for a merge request or merged-result one by default. */
@@ -154,10 +156,19 @@ type StubMergeRequest = {
   squashed?: boolean;
   draft?: boolean;
   /** Its approval rules, as GitLab lists them for the merge request. */
-  approvalRules?: unknown[];
-  /** GitLab holds it `not_approved` once it is not a draft: its rules want an approval no one gave. */
-  needsApproval?: boolean;
+  approvalRules?: StubApprovalRule[];
+  /** Who approved it. */
+  approvedBy?: string[];
 };
+
+/** A rule may ask for no approval (`approvals_required: 0`), which GitLab holds nothing for. */
+type StubApprovalRule = { approvals_required: number } & Record<string, unknown>;
+
+const approvalsRequired = (request: StubMergeRequest): number =>
+  Math.max(0, ...(request.approvalRules ?? []).map((rule) => rule.approvals_required));
+/** GitLab holds a request `not_approved`, once it is no draft, while this is above 0. */
+const approvalsLeft = (request: StubMergeRequest): number =>
+  Math.max(0, approvalsRequired(request) - (request.approvedBy ?? []).length);
 
 /** A merged result's commit for a head, as GitLab names one: distinct per head. */
 export function gitlabMergedResultSha(head: string): string {
@@ -226,7 +237,7 @@ export async function startGitLabStub(host: string) {
   const mergeRequests = new Map<number, StubMergeRequest>();
   let nextIid = 1;
   /** The project's approval rules (`/approval_rules`), which every merge request it opens takes. */
-  let projectApprovalRules: unknown[] = [];
+  let projectApprovalRules: StubApprovalRule[] = [];
   /** Each merge request whose title lost its "Draft: " prefix through the API, by number, in order. */
   const readied: number[] = [];
   let headOf: ((branch: string) => string) | null = null;
@@ -316,7 +327,7 @@ export async function startGitLabStub(host: string) {
             ? "draft_status"
             : conflict
               ? "conflict"
-              : request.needsApproval
+              : approvalsLeft(request) > 0
                 ? "not_approved"
                 : "mergeable",
       merge_commit_sha: request.mergedCommit
@@ -339,6 +350,7 @@ export async function startGitLabStub(host: string) {
       status: string;
       source: string;
       jobs: GitLabStubJob[];
+      triggers?: GitLabStubJob[];
       iid?: number;
       /** A merged result's head: the second parent of its own commit. */
       merges?: string;
@@ -363,6 +375,7 @@ export async function startGitLabStub(host: string) {
           status: pipeline.status,
           source: pipeline.source ?? (kind === "branch" ? "push" : "merge_request_event"),
           jobs: pipeline.jobs ?? PASSED_JOBS,
+          ...(pipeline.triggers ? { triggers: pipeline.triggers } : {}),
           iid: request.iid,
           ...(kind === "merge" ? { merges: head } : {}),
         });
@@ -641,9 +654,7 @@ export async function startGitLabStub(host: string) {
           description: runQuickActions(String(body.description ?? ""), quickActions),
           state: "opened",
           ...(title.startsWith("Draft: ") ? { draft: true } : {}),
-          ...(projectApprovalRules.length
-            ? { approvalRules: projectApprovalRules, needsApproval: true }
-            : {}),
+          ...(projectApprovalRules.length ? { approvalRules: projectApprovalRules } : {}),
         };
         mergeRequests.set(request.iid, request);
         send(201, requestJson(request));
@@ -715,6 +726,19 @@ export async function startGitLabStub(host: string) {
         send(200, mergeRequests.get(Number(rules[1]))?.approvalRules ?? []);
         return;
       }
+      const reviewed = /^\/merge_requests\/(\d+)\/(approvals|reviewers)$/.exec(rest);
+      if (method === "GET" && reviewed) {
+        const asked = mergeRequests.get(Number(reviewed[1]));
+        if (!asked) send(404, { message: "404 Not found" });
+        else if (reviewed[2] === "reviewers") send(200, []);
+        else
+          send(200, {
+            approvals_required: approvalsRequired(asked),
+            approvals_left: approvalsLeft(asked),
+            approved_by: (asked.approvedBy ?? []).map((username) => ({ user: { username } })),
+          });
+        return;
+      }
       const numbered = /^\/merge_requests\/(\d+)(\/merge|\/pipelines)?$/.exec(rest);
       const request = numbered ? mergeRequests.get(Number(numbered[1])) : undefined;
       if (numbered && !request) {
@@ -769,7 +793,7 @@ export async function startGitLabStub(host: string) {
           send(422, { message: "Branch cannot be merged" });
           return;
         }
-        if (request.needsApproval) {
+        if (approvalsLeft(request) > 0) {
           send(405, { message: "405 Method Not Allowed" });
           return;
         }
@@ -796,15 +820,25 @@ export async function startGitLabStub(host: string) {
       if (method === "GET" && rest === "/pipelines") {
         const sha = url.searchParams.get("sha");
         const source = url.searchParams.get("source");
+        const ref = url.searchParams.get("ref");
         send(
           200,
           paged(
             listedPipelines().filter(
               (pipeline) =>
-                (!sha || pipeline.sha === sha) && (!source || pipeline.source === source),
+                (!sha || pipeline.sha === sha) &&
+                (!ref || pipeline.ref === ref) &&
+                (!source || pipeline.source === source),
             ),
           ).map(pipelineJson),
         );
+        return;
+      }
+      const bridges = /^\/pipelines\/(\d+)\/bridges$/.exec(rest);
+      if (method === "GET" && bridges) {
+        const pipeline = listedPipelines().find((listed) => listed.id === Number(bridges[1]));
+        if (pipeline) send(200, paged(pipeline.triggers ?? []));
+        else send(404, { message: "404 Not found" });
         return;
       }
       const jobs = /^\/pipelines\/(\d+)\/jobs$/.exec(rest);
@@ -959,17 +993,17 @@ export async function startGitLabStub(host: string) {
     onBranchDelete: (apply: (branch: string) => void) => {
       onBranchDelete = apply;
     },
-    /** The project's approval rules; a merge request the app opens then waits for an approval. */
-    setProjectApprovalRules: (rules: unknown[]) => {
+    /** The project's approval rules, which each merge request the app opens takes. */
+    setProjectApprovalRules: (rules: StubApprovalRule[]) => {
       projectApprovalRules = rules;
     },
     /** Each merge request marked ready through the API (its "Draft: " prefix taken off), in order. */
     readied: () => [...readied],
-    /** A reviewer approves merge request N where its rules want one. */
-    approve: (iid: number) => {
+    /** A reviewer approves merge request N, whether or not its rules want one. */
+    approve: (iid: number, username: string) => {
       const request = mergeRequests.get(iid);
       if (!request) throw new Error(`GitLab holds no merge request !${iid}`);
-      request.needsApproval = false;
+      request.approvedBy = [...(request.approvedBy ?? []), username];
     },
     /** Open a merge request as a person would on GitLab's own page, for a change the app finds. */
     openMergeRequest: (input: {
@@ -979,8 +1013,7 @@ export async function startGitLabStub(host: string) {
       sourceProjectId?: number;
       /** A draft, its title starting "Draft: " as GitLab writes one. */
       draft?: boolean;
-      approvalRules?: unknown[];
-      needsApproval?: boolean;
+      approvalRules?: StubApprovalRule[];
     }) => {
       const request: StubMergeRequest = {
         iid: nextIid++,
@@ -988,7 +1021,6 @@ export async function startGitLabStub(host: string) {
         title: input.draft ? `Draft: ${input.title}` : input.title,
         ...(input.draft ? { draft: true } : {}),
         ...(input.approvalRules ? { approvalRules: input.approvalRules } : {}),
-        ...(input.needsApproval ? { needsApproval: true } : {}),
         ...(input.sourceProjectId !== undefined ? { sourceProjectId: input.sourceProjectId } : {}),
         description: input.description ?? "",
         state: "opened",

@@ -3,8 +3,9 @@ import type { BatchRecord } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
 import { resolveCommitName } from "../workspace/commitName";
 import { fetchFailureKind } from "../workspace/fetchFailure";
-import { git, gitFailure } from "../workspace/git";
+import { git } from "../workspace/git";
 import { contains, pushAhead } from "./combine";
+import { failedRead } from "./failedRead";
 
 /**
  * The waiting batch's commits, sent to where the project lives while its changes wait
@@ -88,7 +89,7 @@ export class SentAhead {
       for (let { next } = sending; next; { next } = sending) {
         sending.next = undefined;
         await this.sendOne(next.repo, next.head).catch((caught: unknown) =>
-          console.warn("[batches] sending the waiting batch ahead:", gitFailure(caught)),
+          console.warn("[batches] sending the waiting batch ahead:", failedRead(caught)),
         );
       }
       this.sends.delete(repo.id);

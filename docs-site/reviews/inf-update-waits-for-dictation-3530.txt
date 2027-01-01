@@ -1,0 +1,11 @@
+reviewed ar/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22
+reviewed de/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22
+reviewed es/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22
+reviewed fr/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22
+reviewed ja/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22
+reviewed ko/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22
+reviewed pt-br/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22
+reviewed ru/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22
+reviewed vi/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22
+reviewed zh-hans/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22
+reviewed zh-hant/update-and-remove.md start read=24cdf5a9463f14c7 lines=99b89c22

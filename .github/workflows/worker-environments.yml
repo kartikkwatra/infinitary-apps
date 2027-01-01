@@ -3,9 +3,10 @@ name: worker-environments
 # The worker environments standard's check kit (docs/worker-environments.md,
 # "The kit on every change"): each pushed task branch and pull request that
 # touches the standard, the app's driver host or a driver runs it against the
-# container driver on Docker and on Podman, and beside it a crewmate's journey
-# through a container of each ("The container journey"). It holds no secret and
-# publishes nothing.
+# container driver on Docker and on Podman, and against the cloud driver over
+# each provider's published requests answered on the machine itself, and beside
+# it a crewmate's journey through a container of each ("The container
+# journey"). It reaches no provider, holds no secret and publishes nothing.
 # A pushed task branch runs it through ci.yml, which calls it when the
 # branch's own files are on the list below (scripts/own-files-checks.ts).
 on:
@@ -22,14 +23,25 @@ on:
       - "src/core/axi/crewCommandTool.ts"
       - "src/core/browser/pageStarts.ts"
       - "src/core/claude/claudeCrewShell.ts"
+      - "src/core/claude/claudeInsideCalls.ts"
+      - "src/core/claude/claudeInsideTools.ts"
+      - "src/core/claude/claudeSessionOptions.ts"
       - "src/core/hostEnv.ts"
+      - "src/core/jobs/jobManager.ts"
+      - "src/core/pi/insideTools.ts"
+      - "src/core/secrets/insideRecipient.ts"
+      - "src/core/storage/cloudSpendingStore.ts"
       - "src/core/tasks/leftoverPrograms.ts"
       - "src/core/workspace/cloneCommands.ts"
       - "src/core/workspace/cloneSettings.ts"
+      - "src/core/workspace/insideCopy.ts"
+      - "src/core/workspace/stashes.ts"
       - "src/core/workspace/taskClone.ts"
       - "src/core/workspace/taskCloneFile.ts"
       - "resources/axi-bin/infinitary-crew-shell"
+      - "package.json"
       - "tests/containers/**"
+      - "tests/worker-environments/cloudStandIn.ts"
       - "playwright.containers.config.ts"
       - ".github/workflows/worker-environments.yml"
 
@@ -51,11 +63,60 @@ jobs:
     # GitHub's hosted machines have both runtimes; some of the project's own
     # Linux machines are containers themselves.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &kit-checkout
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *kit-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -77,6 +138,63 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The cloud driver, whose providers are stand-ins with containers for machines
+  # (tests/worker-environments/cloudStandIn.ts), so its keys are made up.
+  cloud:
+    name: ${{ format('{0} · Worker environment kit for {1} (Linux)', inputs.trigger || 'Pull request', matrix.provider) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { provider: e2b, template: base }
+          - { provider: boat, template: boat }
+          - { provider: agent37, template: agent37-base }
+    # The kit's reason.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &cloud-checkout
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *cloud-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Download the machines' image
+        run: docker pull docker.io/library/node:24-bookworm
+      - name: Run the kit
+        env:
+          PROVIDER: ${{ matrix.provider }}
+          TEMPLATE: ${{ matrix.template }}
+          E2B_API_KEY: stand-in-key
+          BOAT_API_KEY: stand-in-key
+          AGENT37_API_KEY: stand-in-key
+        run: |
+          node tests/worker-environments/cloudStandIn.ts docker "$RUNNER_TEMP/bin" > "$RUNNER_TEMP/address" &
+          for _ in $(seq 1 40); do [ -s "$RUNNER_TEMP/address" ] && break; sleep 0.5; done
+          WORKENV_CLOUD_ADDRESS="$(cat "$RUNNER_TEMP/address")"
+          export WORKENV_CLOUD_ADDRESS WORKENV_DRIVER_STATE="$RUNNER_TEMP/state" PATH="$RUNNER_TEMP/bin:$PATH"
+          node worker-environments/kit/run.ts --template "$TEMPLATE" --report "$RUNNER_TEMP/report.json" -- node "$GITHUB_WORKSPACE/worker-environments/drivers/cloud/main.ts" --provider "$PROVIDER"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: worker-environments-${{ matrix.provider }}
+          path: ${{ runner.temp }}/report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
   # A crewmate's work in a container of a real runtime, in the running app.
   journey:
     name: ${{ format('{0} · A crewmate in a container on {1} (Linux)', inputs.trigger || 'Pull request', matrix.runtime) }}
@@ -88,9 +206,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &journey-checkout
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *journey-checkout
       - uses: ./.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -102,6 +233,7 @@ jobs:
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       - uses: ./.github/actions/linux-desktop
+      - uses: ./.github/actions/window-recorder
       - uses: ./.github/actions/demo-encoder
       # The journey's time is the crewmate's, not the image's download.
       - name: Download the container's image
@@ -113,6 +245,8 @@ jobs:
       - name: Work in a container, then close its task
         env:
           INFINITARY_CONTAINER_RUNTIME: ${{ matrix.runtime }}
+        # A session of its own (docs/testing/step-own-session.md).
+        shell: setsid --wait bash --noprofile --norc -eo pipefail {0}
         run: |
           Xvfb :99 -screen 0 1920x1200x24 -ac -displayfd 1 > "$RUNNER_TEMP/xvfb-display" &
           export DISPLAY=:99

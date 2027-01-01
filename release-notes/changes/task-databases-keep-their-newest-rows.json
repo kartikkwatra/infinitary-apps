@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "task-databases-keep-their-newest-rows",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A task's own database keeps its newest rows when work changes computers",
+      "body": "When a task came back from another computer, or your first mate took over the work on the computer it moved to, a database your crewmate kept in the task's files could lose its newest rows, and a small git repository kept there could go back to an older commit or stop opening. Both now arrive as they were on the computer the work ran on. When your first mate takes work over, the older copy it replaces is still kept whole.",
+      "noPicture": "No screen changes: this is about the files a task keeps.",
+      "noDocsSite": "The pages say a task keeps its files when it moves, which now holds for these files too.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

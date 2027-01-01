@@ -409,7 +409,7 @@
     (c || [])
       .map((x, i) => x && `${fmt(x)} ${DID[i]}`)
       .filter(Boolean)
-      .join(" · ");
+      .join("\u2003");
   const box = (ref, key, label, sub, kind, x) =>
     Object.assign({ ref, key, label, sub, kind, pull: 0 }, x);
   const filesWords = (n) => (n && n.files !== undefined ? `${fmt(n.files)} files` : "");
@@ -587,7 +587,7 @@
             N.get(a),
             N.get(b),
             0,
-            st === "~" ? `${why} · was ${old}` : why,
+            st === "~" ? `${why}\u2003was ${old}` : why,
             cmp < 0 || !ref.known ? null : st || "=",
           );
       });
@@ -633,7 +633,7 @@
               ? `${e.c[0] ? `+${fmt(e.c[0])} ` : ""}${e.c[1] ? `−${fmt(e.c[1])} ` : ""}${e.c[2] ? `~${fmt(e.c[2])} ` : ""}links`
               : `${fmt(e.n)} links`
             : e.st === "~" && e.old !== undefined && e.old !== e.why
-              ? `${e.why} · was ${e.old}`
+              ? `${e.why}\u2003was ${e.old}`
               : e.why || "";
     }
     // a box is as large as what uses it here

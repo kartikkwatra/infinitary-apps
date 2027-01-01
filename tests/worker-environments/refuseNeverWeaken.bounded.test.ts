@@ -12,7 +12,7 @@ import { HOST, MemoryComputer } from "./memoryRuntime";
  * field a driver cannot honor is refused by its name, and never weakened.
  *
  * A bounded check on the real driver: every combination of the values below,
- * on four kinds of runtime. Whether each value can be honored is typed here,
+ * on five kinds of runtime. Whether each value can be honored is typed here,
  * beside the value, from the standard's text.
  */
 
@@ -24,6 +24,25 @@ type Kind = {
   isolation: Runtime["isolation"];
   wholeCpus: boolean;
   host?: Partial<RuntimeHost>;
+  sizeOf?: Runtime["sizeOf"];
+};
+/** Guests as Tart has them: a machine's own image, no folder of the computer's, and no clock inside to keep a lease. */
+const GUESTS: Kind = {
+  name: "guests with no shared folder",
+  isolation: "vm",
+  wholeCpus: true,
+  sizeOf: () => ({ usual: { cpus: 2, memoryMiB: 4096 }, least: { cpus: 2, memoryMiB: 1024 } }),
+  host: {
+    systems: ["linux", "macos"],
+    capabilities: {
+      base: ["vmImage"],
+      workspace: ["inside"],
+      folders: false,
+      egress: ["open"],
+      lease: "none",
+      methods: [],
+    },
+  },
 };
 const KINDS: Kind[] = [
   { name: "containers", isolation: "container", wholeCpus: false },
@@ -40,6 +59,7 @@ const KINDS: Kind[] = [
     wholeCpus: false,
     host: { limitsMemory: false },
   },
+  GUESTS,
 ];
 
 /** One value of one field: the field a refusal must name, or nothing when it is honored. */
@@ -48,10 +68,13 @@ type Value = {
   refused?: string | ((kind: Kind) => string | undefined);
 };
 
+const guestsRefuse = (field: string) => (kind: Kind) => (kind === GUESTS ? field : undefined);
+const onlyGuests = (field: string) => (kind: Kind) => (kind === GUESTS ? undefined : field);
+
 const FIELDS: Value[][] = [
   [
-    { spec: { base: { image: "tools:1" } } },
-    { spec: { base: { vmImage: "debian" } }, refused: "base.vmImage" },
+    { spec: { base: { image: "tools:1" } }, refused: guestsRefuse("base.image") },
+    { spec: { base: { vmImage: "debian" } }, refused: onlyGuests("base.vmImage") },
     { spec: { base: { template: "small" } }, refused: "base.template" },
     { spec: { base: { devcontainer: ".devcontainer.json" } }, refused: "base.devcontainer" },
   ],
@@ -59,6 +82,7 @@ const FIELDS: Value[][] = [
     { spec: {} },
     { spec: { platform: { os: "linux", arch: "arm64" } } },
     { spec: { platform: { arch: "amd64" } }, refused: "platform.arch" },
+    { spec: { platform: { os: "macos" } }, refused: onlyGuests("platform.os") },
     { spec: { platform: { os: "windows" } }, refused: "platform.os" },
   ],
   [
@@ -71,8 +95,9 @@ const FIELDS: Value[][] = [
     },
   ],
   [
-    { spec: {} },
-    { spec: { network: { egress: "none" } } },
+    // worker-environments/README.md, "The environment spec": a spec that names no network asks for none.
+    { spec: {}, refused: guestsRefuse("network.egress") },
+    { spec: { network: { egress: "none" } }, refused: guestsRefuse("network.egress") },
     { spec: { network: { egress: "open" } } },
     { spec: { network: { egress: { allow: ["example.com"] } } }, refused: "network.egress" },
   ],
@@ -87,22 +112,28 @@ const FIELDS: Value[][] = [
   [
     { spec: {} },
     { spec: { workspace: { mode: "inside", path: "/work" } } },
-    { spec: { workspace: { mode: "shared", path: "/work", source: folder } } },
-    { spec: { workspace: { mode: "shared", path: "/work" } }, refused: "workspace.source" },
+    {
+      spec: { workspace: { mode: "shared", path: "/work", source: folder } },
+      refused: guestsRefuse("workspace.mode"),
+    },
+    {
+      spec: { workspace: { mode: "shared", path: "/work" } },
+      refused: (kind) => (kind === GUESTS ? "workspace.mode" : "workspace.source"),
+    },
     {
       spec: { workspace: { mode: "shared", path: "/work", source: join(folder, "absent") } },
-      refused: "workspace.source",
+      refused: (kind) => (kind === GUESTS ? "workspace.mode" : "workspace.source"),
     },
   ],
   [
     { spec: {} },
-    { spec: { folders: [{ path: "/more", source: folder }] } },
+    { spec: { folders: [{ path: "/more", source: folder }] }, refused: guestsRefuse("folders") },
     {
       spec: { folders: [{ path: "/more", source: join(folder, "absent") }] },
-      refused: "folders.0.source",
+      refused: (kind) => (kind === GUESTS ? "folders" : "folders.0.source"),
     },
   ],
-  [{ spec: {} }, { spec: { lease: { seconds: 600 } } }],
+  [{ spec: {} }, { spec: { lease: { seconds: 600 } }, refused: guestsRefuse("lease") }],
 ];
 
 function* everyChoice(fields: readonly Value[][]): Generator<Value[]> {
@@ -147,11 +178,14 @@ describe("the container driver's create, for every combination of fields", () =>
       const [container] = computer.containers.values();
       const asked = spec as EnvironmentSpec;
       const { cpus = 0, memoryMiB = 0 } = asked.resources ?? {};
+      // A runtime that can only give the open network never says it gave none.
       const open = asked.network?.egress === "open";
       const holds = {
         network: container?.network === (open ? "open" : "none"),
         "told network": environment.egress === (open ? "open" : "none"),
         cpus: container !== undefined && container.cpus >= cpus && container.cpus <= HOST.cpus,
+        system: container?.os === (asked.platform?.os ?? "linux"),
+        "told system": environment.platform.os === container?.os,
         "told cpus": environment.size.cpus === container?.cpus,
         memory: container !== undefined && container.memoryMiB >= memoryMiB,
         "told memory": environment.size.memoryMiB === container?.memoryMiB,
@@ -171,6 +205,6 @@ describe("the container driver's create, for every combination of fields", () =>
         if (!held) throw new Error(`${said} was weakened: ${what}`);
       }
     }
-    expect(cases).toBe(4 * 4 * 4 * 4 * 6 * 5 * 3 * 2);
+    expect(cases).toBe(4 * 5 * 4 * 4 * 6 * 5 * 3 * 2);
   });
 });

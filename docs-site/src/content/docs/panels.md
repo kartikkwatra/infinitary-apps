@@ -116,6 +116,19 @@ In a one-line field, press Enter.
 In a box of several lines, Enter adds a line, and ⌘Enter (Ctrl+Enter on Linux and Windows) sends.
 If a panel built earlier does not send this way, ask your first mate to update it.
 
+## Let your crew use a panel
+
+A panel you asked for can offer some of its actions to your first mate, your crew and your automations, such as adding a meal to a week's plan.
+Ask in your own words, such as "Let the crew add meals to my Meals panel".
+They can use only the actions the panel offers.
+The panel makes each change itself, so it shows the new state at once.
+
+Each action asks you on a card before it runs, until you choose **Always allow** for it.
+To see or change what each one may do, open **Settings**, then **Integrations**, and open the panel's row.
+
+While the panel is turned off, paused, stopped or being changed, nothing runs, and your first mate hears why.
+A panel you added from somewhere else cannot offer actions.
+
 ## Add a panel from your own folder
 
 You can add a panel whose files are in a folder on the computer where your first mate works, such as one you wrote yourself.

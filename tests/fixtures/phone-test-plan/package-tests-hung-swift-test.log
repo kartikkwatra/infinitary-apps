@@ -1,0 +1,155 @@
+Test Case '-[PhoneWeakLinkTests.PhoneWeakLinkTests testADropOnAWeakLinkComesBackFromTheReplay]' started.
+Test Case '-[PhoneWeakLinkTests.PhoneWeakLinkTests testADropOnAWeakLinkComesBackFromTheReplay]' skipped (0.001 seconds).
+Test Suite 'PhoneMoveReachTests' started at 2026-12-29 21:47:41.230.
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testALateProxyCountsAgainstTheDialsLimit]' started.
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testALateProxyCountsAgainstTheDialsLimit]' passed (5.107 seconds).
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testAnswersEachAddressTheHomeAsked]' started.
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testAnswersEachAddressTheHomeAsked]' passed (1.209 seconds).
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testKeepsAnAddressOnlyWhereThePinnedKeyAnswered]' started.
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testKeepsAnAddressOnlyWhereThePinnedKeyAnswered]' passed (0.010 seconds).
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testReadsOnlyItsOwnReachCheck]' started.
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testReadsOnlyItsOwnReachCheck]' passed (0.001 seconds).
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testReadsTheTypedAddressAsTheComputerDoes]' started.
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testReadsTheTypedAddressAsTheComputerDoes]' passed (0.000 seconds).
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testTryItKeepsOnlyAnAddressWhereTheComputersKeyAnswered]' started.
+Test Case '-[InfinitaryKitTests.PhoneMoveReachTests testTryItKeepsOnlyAnAddressWhereTheComputersKeyAnswered]' passed (0.147 seconds).
+Test Suite 'PhoneMoveReachTests' passed at 2026-12-29 21:47:47.706.
+◇ Test run started.
+◇ Test run started.
+◇ Suite PhoneCommunityTests started.
+◇ Suite PhoneGlanceSavesTests started.
+◇ Suite PhoneCardDraftsTests started.
+◇ Suite PhonePushHoldTests started.
+◇ Suite PhoneAskListTests started.
+◇ Suite "PhoneFirstRun" started.
+◇ Suite PhonePanelStopsTests started.
+◇ Suite PhonePanelKeptFileTests started.
+◇ Suite SSHJoinTests started.
+◇ Suite PhoneBrowserTests started.
+◇ Suite PhoneChromeTests started.
+◇ Suite PhoneRoundWaitTests started.
+◇ Suite PhoneLineDirectionTests started.
+◇ Suite PhoneCallTests started.
+◇ Suite PhoneCallTurnsTests started.
+◇ Test aPhoneThatMayOnlyReadOrIsOutOfReachSendsNoPress() started.
+◇ Test theRecordEndsAsIfEachChangeWasMadeAtOnce() started.
+◇ Test aSettingThatDidNotArriveGoesAgainOnlyWhileTheCardShowsIt() started.
+◇ Test aChangeRefusedForItsSizeIsNotSentAgainUnchanged() started.
+◇ Test aCardClosedElsewhereLetsItsDraftGo() started.
+◇ Test ownKeptWordsReplaceAnotherScreensWaitingWords() started.
+◇ Test aPickOfTheRecommendedOptionGoesOnceTheCaptainPauses() started.
+◇ Test wordsTheBodyHoldsOverAnotherScreensChangeNeverGoBack() started.
+◇ Test theLastModelPickedIsTheOneBothScreensHoldInEveryOrder() started.
+◇ Test autoGoesAsANullPick() started.
+◇ Test wordsTypedInOneRunGoOnceTheCaptainPauses() started.
+◇ Test anotherScreensNewerPickOfTheSamePartWinsOverOneMadeOutOfReach() started.
+◇ Test aTypedQuestionsWordsGoOnlyWhenTheCaptainTypedThemInEveryOrder() started.
+◇ Test aPickMadeOutOfReachGoesOnReturnAgainstTheRevisionItWasMadeAt() started.
+◇ Test aNoteQueuedOnThePhoneGoesAndAnotherScreensNoteShowsHere() started.
+◇ Test theSessionShowsAnArrivalOnceTheCardRests() started.
+◇ Test aPreviewsSettingGoesOnlyWhenTheCaptainMovedItInEveryOrder() started.
+◇ Test joinsADateToItsTimeAsTheDesktopDoes(language:words:) started.
+◇ Test wordsTypedBackAfterTheBodyTookAnotherScreensChangeGo() started.
+◇ Test yourAsksIsReadAgainWhenTheComputerSaysItMoved() started.
+◇ Test aPanelThatShowsHasMissedNothingInAnyOrderOfUpToSevenEvents(acts:) started.
+◇ Test theExplicitEndingShowsWithoutEditingTheHomeReading(_:) started.
+◇ Test aComputerWithoutTheReadOffersNoSwitchAndIsNotAsked() started.
+◇ Test onePanelsTurnHandsItOnlyWhatItsOwnReadsAndStoreHear(id:reads:sql:turn:) started.
+◇ Test "decodes stage greeting state and evaluates visibility invariant across all combinations" started.
+◇ Test everyOrderOfUpToEightEventsKeepsTheRule() started.
+◇ Test everySingleFaultAtEveryPieceLeavesNoCopy() started.
+◇ Test hidesOnlyWhileReadingAndComesBack() started.
+◇ Test composedWordsGoBeforeWhatThePersonAsksNext() started.
+◇ Test aTapLeavesInItsOrder() started.
+◇ Test aWelcomeRefreshesEachHeldReadOnce() started.
+◇ Test onlyAHeldPageOnTheScreenTakesInput() started.
+◇ Test aConnectionWhoseCatchUpNeverShowedWaitsBeforeTheNextRound() started.
+◇ Test everyArabicLineReadsRightToLeft() started.
+◇ Test tellsWhereTheVoicePlaysOnlyToAHomeThatKeepsIt() started.
+◇ Test aMoveWithNoHomeDrawnSaysNoCardIsInFront() started.
+◇ Test everyPieceLeavesWhenAFewAnswersComeBetweenTwoLongOnes() started.
+◇ Test theVoicesWordsFollowTheSoundAndStopWhereTheCaptainCutsIn() started.
+◇ Test theCardInFrontFollowsTheCallAndOneChangedWhileItOpenedIsSentOnce() started.
+◇ Test tellsTheHomeWhereTheVoicePlaysAtTheStartAndOnEachChange() started.
+◇ Test runsTheVoicesMovesInOrderAndAnswersEach() started.
+◇ Test aCallSaysWhyItCouldNotStartOrStopped() started.
+◇ Test theVoicesWordsOnlyGrowAndStopWhereTheCaptainCutsIn(text:) started.
+◇ Test onlyAMessageSaidOnTheCallTakesTheWordsHeardAfterIt() started.
+◇ Test answersNothingForAMoveOnACallThatEndedWhileItRan() started.
+◇ Test muteSendsASecondOfSilenceAndNothingSaidBeforeOrAfterIt() started.
+◇ Test theMicrophoneReachesTheHomeOnlyWhileACallIsOnAndOpen() started.
+◇ Test everyPieceOfSpeechLeavesWhileTheHomesAnswersAreLate() started.
+◇ Test speechStopsLeavingEightSecondsIntoAStallAndLeavesAgainAfterIt() started.
+◇ Test anEndedCallsTurnsSettleAndStayUntilTheNextCall() started.
+◇ Test aCallIsOfferedOnlyWhileTheComputerInReachOffersCalls() started.
+◇ Test case passing 2 arguments language → "fr-FR", words → "27 déc., 22:35" to joinsADateToItsTimeAsTheDesktopDoes(language:words:) started.
+◇ Test case passing 2 arguments language → "ko-KR", words → "12월 27일 오후 10:35" to joinsADateToItsTimeAsTheDesktopDoes(language:words:) started.
+◇ Test case passing 2 arguments language → "en-US", words → "Dec 27, 10:35 PM" to joinsADateToItsTimeAsTheDesktopDoes(language:words:) started.
+◇ Test case passing 2 arguments language → "vi-VN", words → "22:35 27 thg 12" to joinsADateToItsTimeAsTheDesktopDoes(language:words:) started.
+◇ Test case passing 2 arguments language → "pl-PL", words → "27 gru, 22:35" to joinsADateToItsTimeAsTheDesktopDoes(language:words:) started.
+✔ Test joinsADateToItsTimeAsTheDesktopDoes(language:words:) with 5 test cases passed after 1.991 seconds.
+✔ Test theExplicitEndingShowsWithoutEditingTheHomeReading(_:) with 2 test cases passed after 2.016 seconds.
+✔ Test onePanelsTurnHandsItOnlyWhatItsOwnReadsAndStoreHear(id:reads:sql:turn:) with 5 test cases passed after 2.016 seconds.
+✔ Test "decodes stage greeting state and evaluates visibility invariant across all combinations" passed after 2.016 seconds.
+✔ Suite "PhoneFirstRun" passed after 2.060 seconds.
+◇ Test asksOnceAboutTheHomesKeyAndStopsOnAnother() started.
+✔ Test aPanelThatShowsHasMissedNothingInAnyOrderOfUpToSevenEvents(acts:) with 2 test cases passed after 2.096 seconds.
+✔ Test wordsTypedBackAfterTheBodyTookAnotherScreensChangeGo() passed after 3.558 seconds.
+✔ Test onlyAMessageSaidOnTheCallTakesTheWordsHeardAfterIt() passed after 3.555 seconds.
+✔ Test tellsWhereTheVoicePlaysOnlyToAHomeThatKeepsIt() passed after 3.557 seconds.
+✔ Test theCardInFrontFollowsTheCallAndOneChangedWhileItOpenedIsSentOnce() passed after 3.557 seconds.
+✔ Test anEndedCallsTurnsSettleAndStayUntilTheNextCall() passed after 3.557 seconds.
+✔ Test runsTheVoicesMovesInOrderAndAnswersEach() passed after 3.557 seconds.
+✔ Test aMoveWithNoHomeDrawnSaysNoCardIsInFront() passed after 3.558 seconds.
+✔ Test wordsTypedInOneRunGoOnceTheCaptainPauses() passed after 3.563 seconds.
+✔ Test autoGoesAsANullPick() passed after 3.564 seconds.
+✔ Test anotherScreensNewerPickOfTheSamePartWinsOverOneMadeOutOfReach() passed after 3.564 seconds.
+✔ Test aPickMadeOutOfReachGoesOnReturnAgainstTheRevisionItWasMadeAt() passed after 3.564 seconds.
+✔ Test aTapLeavesInItsOrder() passed after 3.561 seconds.
+✔ Test tellsTheHomeWhereTheVoicePlaysAtTheStartAndOnEachChange() passed after 3.561 seconds.
+✔ Test wordsTheBodyHoldsOverAnotherScreensChangeNeverGoBack() passed after 3.569 seconds.
+✔ Test aChangeRefusedForItsSizeIsNotSentAgainUnchanged() passed after 3.569 seconds.
+✔ Test aCardClosedElsewhereLetsItsDraftGo() passed after 3.569 seconds.
+✔ Test aPickOfTheRecommendedOptionGoesOnceTheCaptainPauses() passed after 3.569 seconds.
+✔ Test aNoteQueuedOnThePhoneGoesAndAnotherScreensNoteShowsHere() passed after 3.569 seconds.
+✔ Test aWelcomeRefreshesEachHeldReadOnce() passed after 3.571 seconds.
+✔ Test ownKeptWordsReplaceAnotherScreensWaitingWords() passed after 3.580 seconds.
+✔ Test answersNothingForAMoveOnACallThatEndedWhileItRan() passed after 3.580 seconds.
+✔ Test composedWordsGoBeforeWhatThePersonAsksNext() passed after 3.593 seconds.
+✔ Test aSettingThatDidNotArriveGoesAgainOnlyWhileTheCardShowsIt() passed after 3.605 seconds.
+✔ Test muteSendsASecondOfSilenceAndNothingSaidBeforeOrAfterIt() passed after 3.609 seconds.
+✔ Test theVoicesWordsFollowTheSoundAndStopWhereTheCaptainCutsIn() passed after 3.634 seconds.
+✔ Test everySingleFaultAtEveryPieceLeavesNoCopy() passed after 3.639 seconds.
+✔ Suite PhonePanelKeptFileTests passed after 3.643 seconds.
+✔ Test aCallSaysWhyItCouldNotStartOrStopped() passed after 3.679 seconds.
+✔ Test everyPieceLeavesWhenAFewAnswersComeBetweenTwoLongOnes() passed after 3.715 seconds.
+✔ Test speechStopsLeavingEightSecondsIntoAStallAndLeavesAgainAfterIt() passed after 3.731 seconds.
+✔ Test aComputerWithoutTheReadOffersNoSwitchAndIsNotAsked() passed after 3.744 seconds.
+✔ Test everyPieceOfSpeechLeavesWhileTheHomesAnswersAreLate() passed after 3.784 seconds.
+✔ Test aPhoneThatMayOnlyReadOrIsOutOfReachSendsNoPress() passed after 3.852 seconds.
+✔ Suite PhoneCommunityTests passed after 3.854 seconds.
+✔ Test onlyAHeldPageOnTheScreenTakesInput() passed after 3.964 seconds.
+✔ Suite PhoneBrowserTests passed after 3.969 seconds.
+✔ Test aCallIsOfferedOnlyWhileTheComputerInReachOffersCalls() passed after 4.031 seconds.
+✔ Test aTypedQuestionsWordsGoOnlyWhenTheCaptainTypedThemInEveryOrder() passed after 4.074 seconds.
+✔ Test theSessionShowsAnArrivalOnceTheCardRests() passed after 4.452 seconds.
+✔ Suite PhonePushHoldTests passed after 4.453 seconds.
+✔ Test everyOrderOfUpToEightEventsKeepsTheRule() passed after 4.900 seconds.
+✔ Suite PhonePanelStopsTests passed after 4.903 seconds.
+✔ Test everyArabicLineReadsRightToLeft() passed after 5.189 seconds.
+✔ Suite PhoneLineDirectionTests passed after 5.194 seconds.
+✔ Test yourAsksIsReadAgainWhenTheComputerSaysItMoved() passed after 5.548 seconds.
+✔ Suite PhoneAskListTests passed after 5.550 seconds.
+✔ Test aConnectionWhoseCatchUpNeverShowedWaitsBeforeTheNextRound() passed after 5.636 seconds.
+✔ Suite PhoneRoundWaitTests passed after 5.640 seconds.
+✔ Test aPreviewsSettingGoesOnlyWhenTheCaptainMovedItInEveryOrder() passed after 6.161 seconds.
+✔ Test theVoicesWordsOnlyGrowAndStopWhereTheCaptainCutsIn(text:) with 2 test cases passed after 6.640 seconds.
+✔ Suite PhoneCallTurnsTests passed after 6.645 seconds.
+✔ Test theRecordEndsAsIfEachChangeWasMadeAtOnce() passed after 7.010 seconds.
+✔ Suite PhoneGlanceSavesTests passed after 7.011 seconds.
+✔ Test theLastModelPickedIsTheOneBothScreensHoldInEveryOrder() passed after 7.949 seconds.
+✔ Suite PhoneCardDraftsTests passed after 7.951 seconds.
+✔ Test hidesOnlyWhileReadingAndComesBack() passed after 13.038 seconds.
+✔ Suite PhoneChromeTests passed after 13.042 seconds.
+✔ Test theMicrophoneReachesTheHomeOnlyWhileACallIsOnAndOpen() passed after 13.213 seconds.
+✔ Suite PhoneCallTests passed after 13.218 seconds.

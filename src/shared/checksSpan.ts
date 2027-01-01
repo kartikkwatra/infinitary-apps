@@ -6,6 +6,7 @@ import {
   queuedSince,
   runNotStarted,
 } from "./checkSnapshot";
+import { FACT_GAP } from "./factGap.ts";
 import { formatTime } from "./i18n/format.ts";
 import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said.ts";
 import { relativeAge } from "./relativeAge";
@@ -157,9 +158,9 @@ function clock(at: number): string {
 
 /**
  * What the checks' words show on rest: when the first check started and
- * when the app last read them, `Started 9:01 PM · read 9:13 PM`; either part
+ * when the app last read them, `Started 9:01 PM  read 9:13 PM`; either part
  * left out where it is unknown. `lead` goes first: the counts and how long
- * the checks took, `3 skipped · 1 passed in 7m · started 9:01 PM · read 9:13 PM`,
+ * the checks took, `3 skipped  1 passed in 7m  started 9:01 PM  read 9:13 PM`,
  * as a merge card's Checks state says them in English (`checksRestSaid`).
  */
 export function checksRestWords(
@@ -171,7 +172,7 @@ export function checksRestWords(
     ...(lead ? [lead] : []),
     ...(span ? [`started ${clock(span.startedAt)}`] : []),
     ...(readAt !== null ? [`read ${clock(readAt)}`] : []),
-  ].join(" · ");
+  ].join(FACT_GAP);
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -186,7 +187,7 @@ const REST_SPANNED = {
  * words in its own language: the counts and how long the checks took when
  * the open words do not say them already (`counts`), when the first check
  * started and when the app last read them,
- * `3 skipped · 1 passed in 7m · started 9:01 PM · read 9:13 PM`. Its first
+ * `3 skipped  1 passed in 7m  started 9:01 PM  read 9:13 PM`. Its first
  * letter is drawn a capital where it is shown (`saidSentence`).
  */
 export function checksRestSaid(

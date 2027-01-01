@@ -5,8 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { ApiRoute } from "../forge/api";
 import { guardApiWrite, MERGE_WRITE_REFUSAL } from "../forge/apiWriteGuard";
+import { type FirstmateTaskToolsHost, firstmateTaskTools } from "./firstmateTaskTools";
 import { routeWorkingBranches } from "./protectedBranches";
-import { checkTaskInto, INTO_PERSONAL_REFUSAL } from "./taskInto";
+import { checkPlanBranches, checkTaskInto, INTO_PERSONAL_REFUSAL, intoChecker } from "./taskInto";
 
 // Integration budget (docs/test-cohorts.md): real git, the slowest case under a second.
 vi.setConfig({ testTimeout: 5_000 });
@@ -33,6 +34,7 @@ function project(workingBranch?: string): RepoView {
     name: "meter",
     path: folder,
     kind: "git",
+    delivery: "direct-pr",
     ...(workingBranch ? { workingBranch } : {}),
   } as unknown as RepoView;
 }
@@ -53,11 +55,23 @@ describe("checkTaskInto", () => {
     expect(answer).toEqual({ refused: expect.stringContaining('into "release" is not a branch') });
   });
 
-  it("refuses a branch under infinitary-batch/, even where the project lives", async () => {
-    const repo = project();
-    git(repo.path, "push", "origin", "HEAD:refs/heads/infinitary-batch/x");
-    const answer = await checkTaskInto({ into: "infinitary-batch/x", repo });
-    expect(answer).toEqual({ refused: expect.stringContaining("keeps for its batches") });
+  // INF-23273: a batch's branch is known under the project's own batch branch name too, by the
+  // record, so a teammate's branch that only starts the same way is taken.
+  it("refuses a batch's branch, under either name, even where the project lives", async () => {
+    const own = "acme/batch-3fa9c1d2";
+    const repo: RepoView = {
+      ...project(),
+      batch: { line: [], ownBranches: [{ branch: own, origin: null, at: 1 }] } as never,
+    };
+    for (const into of ["infinitary-batch/x", own, "acme/batch-notes"])
+      git(repo.path, "push", "origin", `HEAD:refs/heads/${into}`);
+    for (const into of ["infinitary-batch/x", own])
+      expect(await checkTaskInto({ into, repo })).toEqual({
+        refused: expect.stringContaining("keeps for its batches"),
+      });
+    expect(await checkTaskInto({ into: "acme/batch-notes", repo })).toEqual({
+      into: "acme/batch-notes",
+    });
   });
 
   it("refuses the task's own branch, even where the project lives", async () => {
@@ -83,6 +97,129 @@ describe("checkTaskInto", () => {
     expect(answer).toEqual({ note: expect.stringContaining("staging is already meter's branch") });
     const onDefault = await checkTaskInto({ into: "main", repo: project() });
     expect(onDefault).toEqual({ note: expect.stringContaining("main is already meter's branch") });
+  });
+
+  // Outside issue #2427, a branch lost: the clone keeps the default it was made
+  // with, main, after the host's became staging.
+  describe("in a project whose default branch changed on its host", () => {
+    const changed = () => {
+      const repo = { ...project(), delivery: "queue-pr" } as RepoView;
+      git(repo.path, "commit", "--allow-empty", "-m", "fix: staging");
+      git(repo.path, "push", "origin", "HEAD:refs/heads/staging");
+      return repo;
+    };
+    const hostDefault = async () => "staging";
+
+    it("keeps the old default as the task's own branch, and nothing for the new one", async () => {
+      const repo = changed();
+      await expect(checkTaskInto({ into: "main", repo, hostDefault })).resolves.toEqual({
+        into: "main",
+      });
+      await expect(checkTaskInto({ into: "staging", repo, hostDefault })).resolves.toEqual({
+        note: expect.stringContaining("staging is already meter's branch"),
+      });
+    });
+
+    // Naming the old default was dropped as the project's own, so the work went into the new one.
+    it("answers create_task and update_task by the host's default", async () => {
+      const repo = changed();
+      const { checkInto } = firstmateTaskTools({
+        options: {
+          supervisor: {},
+          repos: { get: () => repo },
+          tasks: { resolve: () => ({ repoId: repo.id, shape: null }) },
+          hostDefaultBranch: hostDefault,
+        },
+      } as unknown as FirstmateTaskToolsHost);
+      for (const call of [{ repoId: repo.id }, { task: "MTR-1" }]) {
+        await expect(checkInto?.({ into: "main", ...call })).resolves.toEqual({ into: "main" });
+        await expect(checkInto?.({ into: "staging", ...call })).resolves.toEqual({
+          note: expect.stringContaining("staging is already meter's branch"),
+        });
+      }
+    });
+
+    // Kept as the task's own, the project's branch would take the work out of its batches.
+    it("keeps no branch while the host cannot say which is the project's own", async () => {
+      const repo = changed();
+      const unread = async () => {
+        throw new Error("the host did not answer");
+      };
+      await expect(checkTaskInto({ into: "staging", repo, hostDefault: unread })).resolves.toEqual({
+        refused: expect.stringContaining("the host did not answer"),
+      });
+    });
+
+    const PART = {
+      id: "read",
+      title: "Read the meter",
+      goal: "Read it.",
+      kind: "implement" as const,
+      needs: [],
+      into: "feature/x",
+      into_new: true as const,
+    };
+    const start = (repo: RepoView, hostDefaultBranch: () => Promise<string>) =>
+      checkPlanBranches(
+        {
+          tasks: { get: () => ({ repoId: repo.id }) },
+          repos: { get: () => repo, list: () => [repo] },
+          hostDefaultBranch,
+        } as unknown as Parameters<typeof checkPlanBranches>[0],
+        "plan",
+        [PART],
+        { declared: [PART] },
+      );
+    const tip = (repo: RepoView, branch: string) =>
+      git(repo.path, "ls-remote", "origin", `refs/heads/${branch}`).split("\t")[0];
+
+    it("makes a plan's new branch from the new default", async () => {
+      const repo = changed();
+      await start(repo, hostDefault);
+      expect(tip(repo, "feature/x")).toBe(tip(repo, "staging"));
+      expect(tip(repo, "staging")).not.toBe(tip(repo, "main"));
+    });
+
+    it("makes no branch while the host cannot say", async () => {
+      const repo = changed();
+      const answer = await start(repo, async () => {
+        throw new Error("the host did not answer");
+      });
+      expect(answer).toEqual({ refused: expect.stringContaining("the host did not answer") });
+      expect(tip(repo, "feature/x")).toBe("");
+    });
+  });
+
+  // A local merge moves only a branch the folder holds, and was refused at the
+  // click for one that was only on origin.
+  describe("for work that merges on this computer, in a project with an origin", () => {
+    it("refuses a branch that is only on origin, and keeps one in the folder", async () => {
+      const repo = { ...project(), delivery: "local-only" } as RepoView;
+      await expect(checkTaskInto({ into: "hotfix", repo })).resolves.toEqual({
+        refused: expect.stringContaining('"hotfix" is on origin and not in meter\'s folder'),
+      });
+      git(repo.path, "branch", "hotfix");
+      await expect(checkTaskInto({ into: "hotfix", repo })).resolves.toEqual({ into: "hotfix" });
+    });
+
+    it("reads the task's own delivery over its project's", async () => {
+      const repo = { ...project(), delivery: "local-only" } as RepoView;
+      const checkInto = intoChecker({
+        repos: { get: () => repo },
+        tasks: {
+          resolve: () => ({ repoId: repo.id, shape: { delivery_ask: "direct-pr" as const } }),
+        },
+        hostDefault: async () => "main",
+      });
+      await expect(checkInto({ into: "hotfix", task: "MTR-1" })).resolves.toEqual({
+        into: "hotfix",
+      });
+      const refused = { refused: expect.stringContaining("is on origin and not in") };
+      await expect(checkInto({ into: "hotfix", task: "MTR-1", delivery: null })).resolves.toEqual(
+        refused,
+      );
+      await expect(checkInto({ into: "hotfix", repoId: repo.id })).resolves.toEqual(refused);
+    });
   });
 });
 

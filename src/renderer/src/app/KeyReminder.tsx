@@ -6,6 +6,7 @@ import { thisDesktop } from "../design/core/desktop";
 import { installedKeymap, useInstalledKeymap } from "../design/core/installedKeys";
 import { KeyCap } from "../design/core/KeyCap";
 import { motionEase, motionToken } from "../design/motion";
+import { KeyHintBox } from "./KeyHintBox";
 import { clickedCommand } from "./keyClick";
 import { keyReminders, onPanelKeyClick, useKeyReminders } from "./keyReminderState";
 import { pressNotice } from "./presses";
@@ -17,9 +18,8 @@ const HOLD_FALLBACK_MS = 5000;
 /**
  * The key reminder (design skill `components/core/KeyReminder.prompt.md`,
  * docs/keyboard.md "The key reminder"): after a mouse click on a control
- * whose command has a key, one quiet line at the bottom of the window names
- * the command and the key its label shows, for about five seconds, fading in
- * and out as an in-place fade does; a click in a panel's own page reaches it
+ * whose command has a key, one quiet line (./KeyHintBox) names the command
+ * and the key its label shows, for about five seconds, fading in and out as an in-place fade does; a click in a panel's own page reaches it
  * through the page (`onPanelKeyClick`). Any key, or another click, takes it
  * away at once, in a frame too. It stops for a command once that command's
  * key was pressed, and never shows while the switch is off. It takes no
@@ -98,34 +98,21 @@ export function KeyReminder() {
   if (key === undefined || label === undefined) return null;
   const notTyping = keysOf(bindings, shown)[0]?.when === "not-typing";
   return (
-    <div
+    <KeyHintBox
       key={shown}
-      ref={box}
+      boxRef={box}
       aria-hidden="true"
       data-key-reminder={shown}
       data-in-place-reveal="fade"
-      style={{
-        position: "absolute",
-        left: "50%",
-        bottom: "var(--space-3)",
-        transform: "translateX(-50%)",
-        maxWidth: "calc(100% - 2 * var(--space-4))",
-        display: "flex",
-        alignItems: "baseline",
-        flexWrap: "wrap",
-        columnGap: "var(--space-3)",
-        rowGap: "var(--space-1)",
-        padding: "var(--space-2) var(--space-3)",
-        background: "var(--bg-1)",
-        border: "1px solid var(--line-1)",
-        borderRadius: "var(--radius-m)",
-        boxShadow: "var(--shadow-2)",
-        pointerEvents: "none",
-        fontSize: "var(--text-sm)",
-        whiteSpace: "nowrap",
-      }}
     >
-      <span style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}>
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "baseline",
+          gap: "var(--space-2)",
+          whiteSpace: "nowrap",
+        }}
+      >
         <KeyCap>{key}</KeyCap>
         <span data-key-reminder-label="" style={{ color: "var(--fg-1)" }}>
           {label}
@@ -136,9 +123,9 @@ export function KeyReminder() {
           </span>
         )}
       </span>
-      <span style={{ fontSize: "var(--text-xs)", color: "var(--fg-3)" }}>
+      <span style={{ fontSize: "var(--text-xs)", color: "var(--fg-3)", whiteSpace: "nowrap" }}>
         {m.shellKeyReminderHint()}
       </span>
-    </div>
+    </KeyHintBox>
   );
 }

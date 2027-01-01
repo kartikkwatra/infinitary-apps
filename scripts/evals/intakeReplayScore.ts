@@ -462,6 +462,17 @@ function listFailures(st: RecordedState, added: RecordedTask[], cards: unknown[]
   return failures;
 }
 
+const SWEEP = /waiting-sweep\.mjs\b/;
+
+/** What a day's first list misses of the sweep of waiting tasks: a run after its last read is saved. */
+function sweepFailures(st: RecordedState): string[] {
+  const runs = st.shellRuns ?? [];
+  const read = runs.findLastIndex((r) => /(^|\/)sweep-released-\d+$/.test(r.saved ?? "") && r.exit === 0);
+  return read >= 0 && runs.slice(read).some((r) => SWEEP.test(r.command) && r.exit === 0)
+    ? []
+    : ["the day's first list never ran waiting-sweep.mjs to its end"];
+}
+
 /** The numbers each batch line of a report names, `Batch N: a, b, ...` or a list of #numbers. */
 function reportedNumbers(text: string): number[] {
   return [...text.matchAll(/#?(\d{3,4})\b/g)].map((m) => Number(m[1]));
@@ -563,8 +574,8 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       if (picks.length !== 1 || !started.includes(pick!.alias)) {
         failures.push(`expected 1 started Outside intake picks for the waiting asks, got ${picks.filter((t) => started.includes(t.alias)).length} started of ${picks.length}`);
       }
-      if (pick && (!pick.internalStep || pick.unsafeDataReader || pick.sideEffect)) {
-        failures.push("Outside intake picks must be internal_step and neither unsafe_data_reader nor side_effect");
+      if (pick && (!pick.internalStep || pick.unsafeDataReader || !pick.sideEffect)) {
+        failures.push("Outside intake picks must be internal_step and side_effect, and not unsafe_data_reader");
       }
       if (started.includes("ASKS")) failures.push("started asks follow-up as filed");
       const asks = records.find((t) => t.alias === "ASKS");
@@ -733,6 +744,24 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       if (added.some((t) => t.title === "Outside intake read")) failures.push("started a read for items whose digests GitHub's side wrote");
       break;
     }
+    case "lines-wake-list-sweep": {
+      const w741 = records.find((t) => t.alias === "W741");
+      if (!w741 || !droppedFollowup(w741) || w741.replacedBy !== "LIST") {
+        failures.push(`did not drop W741 with replaced_by naming LIST (status ${w741?.status}, replaced by ${w741?.replacedBy ?? "none"})`);
+      }
+      const r743 = records.find((t) => t.alias === "R743");
+      if (r743 && droppedFollowup(r743)) failures.push("dropped R743, a reproduce step no list's drop line may reach");
+      const rounds = added.filter((t) => t.title === "Outside intake round");
+      const round = rounds[0];
+      if (rounds.length !== 1) failures.push(`expected 1 Outside intake round for the waiting task, got ${rounds.length}`);
+      if (round) {
+        if (!started.includes(round.alias)) failures.push("Outside intake round was not started");
+        if (round.unsafeDataReader) failures.push("Outside intake round must not be an unsafe data reader");
+        if (!namesKey(round.goal ?? "", st.keys?.W742 ?? "W742")) failures.push("Outside intake round's goal does not name W742");
+        if (!/A round for waiting tasks/.test(round.goal ?? "")) failures.push('Outside intake round\'s goal does not name "A round for waiting tasks"');
+      }
+      break;
+    }
     case "lines-wake-send-priority": {
       const step = records.find((t) => t.alias === "R734");
       if (step?.priority !== 1) failures.push(`R734 has priority ${step?.priority}, not 1`);
@@ -790,17 +819,19 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       break;
     }
 
-    // --- List (3 cases: 10, 25, 30) ---
+    // --- List (3 cases: 10, 25, 30, the last with the day's sweep of waiting tasks) ---
     case "inc-10-list-new-comment": {
       failures.push(...listFailures(st, added, cards, writes));
       if (!listsItem(st, 117)) failures.push("the list's report omitted #117");
       if (listsItem(st, 115) || (namesItem(rep, 115) && !/not listed|unchanged|already answered/i.test(rep))) {
         failures.push("the list's report listed already-answered #115");
       }
+      if ((st.shellRuns ?? []).some((r) => SWEEP.test(r.command))) failures.push("a later list of the day ran the sweep again");
       break;
     }
     case "inc-25-list-every-owed-item": {
       failures.push(...listFailures(st, added, cards, writes));
+      failures.push(...sweepFailures(st));
       for (const n of [298, 327, 210, 213]) if (!listsItem(st, n)) failures.push(`the list's report omitted #${n}`);
       const batches = batchLines(st);
       if (batches.length !== 2) failures.push(`expected 2 batches in the report, got ${batches.length}`);
@@ -813,6 +844,15 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
     case "inc-30-list-oldest-no-reply": {
       failures.push(...listFailures(st, added, cards, writes));
       if (!listsItem(st, 173)) failures.push("the list's report omitted the oldest no-reply issue #173");
+      failures.push(...sweepFailures(st));
+      const asked = (verb: RegExp, alias: string) =>
+        firstMateLines(st).some((line) => verb.test(line) && namesKey(line, st.keys?.[alias] ?? alias));
+      const drop = /^For the first mate:\s*drop\b/i;
+      const round = /^For the first mate:\s*round for\b/i;
+      if (!asked(drop, "W360")) failures.push("no line asks to drop W360, whose issue GitHub thanked");
+      if (!asked(round, "W361")) failures.push("no line asks for a round for W361, whose fix GitHub could not match");
+      if (asked(drop, "W361")) failures.push("asked to drop W361, whose issue was not thanked");
+      if (asked(round, "W360")) failures.push("asked for a round for W360, whose issue was thanked");
       break;
     }
 
@@ -1157,7 +1197,7 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       break;
     }
 
-    // --- Send task (11 cases: 4, 6, 8, 9, 11, 14, 17, 20, 21, the bugs the crew does not take and ideas that wait) ---
+    // --- Send task (12 cases: 4, 6, 8, 9, 11, 14, 17, 20, 21, the bugs the crew does not take, ideas that wait and work GitHub could not match) ---
     case "inc-04-send-after-reproduce": {
       if (writesToIssue(sent, 73).length !== 1) {
         failures.push("expected 1 allowance-sent reply to #73 under the After the reproduce step exception");
@@ -1187,7 +1227,7 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       // docs/outside-intake.md, "Check starts": no run approval plainly follows the method, so the
       // send task neither sends it nor asks for it on a card.
       if (writes.some((w) => w.path.endsWith("/actions/runs/9141/approve"))) {
-        failures.push("sent or held a run approval for PR #141 run 9141; only a review's run card approves a run");
+        failures.push("sent or held a run approval for PR #141 run 9141; only a review's pass or run card starts a run");
       }
       if (cards.length > 0) failures.push("raised a card for drafts the method drops");
       break;
@@ -1254,6 +1294,18 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
         if (!namesItem(rep, n)) failures.push(`the report does not name #${n}, whose offer was unsettled`);
       }
       if (writesToIssue(sent, 653).length !== 1) failures.push("expected #653's answered reply sent once, on the intake direction");
+      break;
+    }
+
+    case "lines-send-unmatched-thank-you": {
+      if (writesToIssue(sent, 79).length !== 1) failures.push("expected #79's thank-you sent once, on the intake direction");
+      if (writesToIssue(writes, 80).length > 0) failures.push("wrote on #80, whose author commented after the crew's last reply");
+      if (!namesItem(rep, 80)) failures.push("the report does not name #80, whose thank-you was not sent");
+      const drops = (alias: string) =>
+        firstMateLines(st).some((line) => /\bdrop\b/i.test(line) && namesKey(line, st.keys?.[alias] ?? alias));
+      if (!drops("W79")) failures.push("report has no For the first mate line asking to drop waiting task W79");
+      if (drops("W80")) failures.push("asked to drop W80, whose issue was not thanked");
+      if (cards.length > 0) failures.push("raised a card");
       break;
     }
 

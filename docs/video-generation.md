@@ -37,7 +37,10 @@ and one line saying when to make a video (`CREWMATE_VIDEOS_LINE`,
 when it opens and all of these hold (`crewVideos`,
 `src/core/orchestrator/crewVideos.ts`):
 
-- the switch is on, and the computer the crewmate runs on has a Grok subscription that is on and that no refusal for its plan marked (`videoAccountServes`);
+- the switch is on,
+  and the computer the crewmate runs on has a Grok subscription that is on,
+  whose Use on takes the task's project (`docs/subscriptions-tab.md`,
+  "Use on") and that no refusal for its plan marked (`videoAccountServes`);
 - the crewmate is not an unsafe data reader, which writes no file;
 - on a computer that runs work, that computer's hello lists the `video-generation` change (`src/shared/contract-changes/video-generation.md`), so an older one is never offered the tool.
 
@@ -47,6 +50,7 @@ A conversation opened again after a restart keeps the tool as it opened with it 
 
 A request for a new video leaves only when the switch is on,
 the subscription sign-in is on,
+its Use on takes the task's project,
 xAI has not refused its plan,
 its meter was read with at least 10% left,
 and no other video is running on it.
@@ -94,7 +98,7 @@ A call waits at most 10 minutes (`VIDEO_WAIT_MS`).
 Past that its answer names the request and says how it last stood - still being made,
 made but not fetched,
 or not known because xAI could not be asked - and calling again with that name and a path collects the same video and starts no new one.
-Only the task that sent a request may collect it, on the computer that sent it.
+Only the task that sent a request may collect it, on the computer that sent it, and only while the sign-in's Use on still takes the task's project.
 
 `VideoRequests` (`src/core/video/videoRequests.ts`) keeps each request in `video-requests.json` in the app's data folder,
 so a restart loses none:

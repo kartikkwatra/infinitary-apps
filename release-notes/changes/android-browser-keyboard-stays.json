@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "android-browser-keyboard-stays",
+      "kind": "fix",
+      "area": "devices",
+      "title": "The keyboard stays up in a task's browser on Android",
+      "body": "On Android, the keyboard could close by itself just after it opened while you typed on a page in a task's browser. It now stays up until you hide it. After you hide it with Back, the button takes about two seconds to change to Show keyboard.",
+      "noPicture": "The screen looks the same; the fix only keeps the keyboard from closing by itself.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

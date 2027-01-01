@@ -1,28 +1,24 @@
+import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
   cpSync,
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import * as m from "@shared/i18n/messages.generated";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SENTENCE } from "../../../scripts/contributor-agreement.mjs";
-import { freshDatabase } from "../../../tests/helpers/database";
+import { PREVIEWS } from "../../../scripts/registry/inside.mjs";
 import { pngOf } from "../../../tests/helpers/pngs";
-import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { AUTHOR, REGISTRY, ShareGitHubStandIn } from "../../../tests/helpers/shareGitHub";
-import type { HeldIdentifier } from "../feedback/guard";
-import type { Forge } from "../forge";
-import { GithubGatewayService } from "../orchestrator/githubGateway";
-import { keepPictureFile } from "../pi/cardImages";
-import { seedTask } from "../tasks/seedTask";
-import { TaskService } from "../tasks/taskService";
-import { RepoRegistry } from "../workspace/repoRegistry";
-import { type TaskShare, taskShare } from "./shareCommand";
-import { ShareGitHub } from "./shareGitHub";
+import { readyPanel } from "../../../tests/helpers/readyPanel";
+import { AUTHOR, REGISTRY } from "../../../tests/helpers/shareGitHub";
+import { type ShareWorld, shareWorld, TASK } from "../../../tests/helpers/shareTask";
+import type { TaskShare } from "./shareCommand";
+import { keptId } from "./sharedCopyStore";
 import { shareStrip } from "./shareStrip";
 
 /**
@@ -38,77 +34,20 @@ vi.mock("../utilityQos", async (importOriginal) =>
 );
 vi.setConfig({ testTimeout: 60_000 });
 
-const TASK = "11111111-2222-4333-8444-555555555555";
 /** Made up, in the shape of a GitHub token. */
 const PLANTED = `ghp_${"a1B2c3D4e5F6".repeat(3)}`;
-const HELD: HeldIdentifier[] = [
-  { kind: "account name", value: "monalisa" },
-  { kind: "sign-in", value: AUTHOR.login },
-];
 
-let root: string;
-let hub: ShareGitHubStandIn;
-let tasks: TaskService;
-let gateway: GithubGatewayService;
-let share: TaskShare;
-let signedIn: boolean;
+let world: ShareWorld;
+let { root, hub, tasks, gateway, share, copies, workspace } = {} as ShareWorld;
 
 beforeEach(() => {
-  root = scratchDir("infinitary-share-command-");
-  hub = new ShareGitHubStandIn(join(root, "github"));
-  vi.stubEnv("GIT_CONFIG_GLOBAL", hub.gitConfig());
-  signedIn = true;
-  const db = freshDatabase();
-  tasks = new TaskService({ db });
-  seedTask(tasks, { id: TASK, title: "Share Tokyo clock", status: "running" });
-  const forge = {
-    kind: "github",
-    host: "github.com",
-    api: { place: "GitHub", call: hub.call },
-  } as unknown as Forge;
-  gateway = new GithubGatewayService({
-    tasks,
-    repos: new RepoRegistry(db, join(root, "fleet")),
-    forgeFor: () => forge,
-    accountForge: () => forge,
-    accountOfSignIn: () => String(AUTHOR.id),
-    readChecks: async () => "",
-    now: Date.now,
-    sleep: async () => {},
-  });
-  share = taskShare(
-    {
-      registry: REGISTRY,
-      builtinRunbooksDir: join(process.cwd(), "resources/runbooks"),
-      held: async () => HELD,
-      now: Date.now,
-      github: () => (signedIn ? new ShareGitHub(hub) : undefined),
-      login: () => AUTHOR.login,
-      items: async () => [],
-      root: () => join(root, "share"),
-      keepPicture: (taskId, file) =>
-        keepPictureFile(file, { dir: join(root, "cards"), taskId })?.src,
-      keep: (taskId, facts) => gateway.keepShare(taskId, facts),
-      shareOf: (taskId) => gateway.shareOf(taskId),
-      finish: (taskId) => gateway.finishShare(taskId),
-    },
-    TASK,
-  );
+  world = shareWorld();
+  ({ root, hub, tasks, gateway, share, copies, workspace } = world);
 });
 afterEach(() => vi.unstubAllEnvs());
 
-function panel(extra: Record<string, string | Buffer> = {}): string {
-  const dir = join(root, "made", "tokyo-clock");
-  cpSync(join(process.cwd(), "tests/fixtures/personal-skills/tokyo-clock"), dir, {
-    recursive: true,
-  });
-  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
-  const named = { ...manifest, name: AUTHOR.login, version: "1.0.0" };
-  writeFileSync(join(dir, "manifest.json"), JSON.stringify(named));
-  writeFileSync(join(dir, "LICENSE"), "MIT License\n\nCopyright octocat\n");
-  for (const [path, text] of Object.entries(extra)) writeFileSync(join(dir, path), text);
-  return dir;
-}
+const panel = (files: Record<string, string | Buffer> = {}) =>
+  readyPanel(join(root, "made"), { files });
 
 const draft = (folder: string, meantPublic: string[] = [], repository?: string) =>
   share.draft({
@@ -170,13 +109,33 @@ describe("what stops a share before its card", () => {
     expect(hub.asked).toBe(0);
   });
 
+  // The person's words: "we need to make sure picture is always required for all panel submissions".
+  // Every other mix of the two is sharePictures.bounded.integration.test.ts's.
+  it("a panel with no pictures, saying how to draw them and what to do when it cannot be drawn", async () => {
+    const folder = panel();
+    for (const name of PREVIEWS) rmSync(join(folder, name));
+    for (const answer of [await share.check({ folder, meantPublic: [] }), await draft(folder)]) {
+      expect(answer.refused).toBe("refused");
+      for (const words of [
+        ...PREVIEWS,
+        "infinitary-panel-axi capture --folder",
+        "--samples",
+        '"Draw a panel\'s pictures"',
+        "share nothing and say why on your card",
+      ])
+        expect(answer.text).toContain(words);
+    }
+    expect(asks()).toEqual([]);
+    expect(hub.asked).toBe(0);
+  });
+
   it("never lets a key through, however it is named", async () => {
     const answer = await draft(panel({ "notes.md": `key ${PLANTED}\n` }), [PLANTED]);
     expect(answer.refused).toBe("refused");
   });
 
   it("a missing GitHub sign-in, saying how the card offers it", async () => {
-    signedIn = false;
+    world.signedIn = false;
     const answer = await draft(panel());
     expect(answer.refused).toBe("refused");
     expect(answer.text).toContain('{"kind":"open","target":"projects","sign_in":"github.com"}');
@@ -210,6 +169,27 @@ describe("the share card and its click", () => {
     expect(strip).toContain('name="inf-share-agreement" value="accept" required');
     expect(strip).toContain("Version 1");
     expect(hub.asked).toBe(0);
+  });
+
+  // The approved plan for a picture of every shared panel: "the Share card shows both pictures beside
+  // every file before anything is public".
+  it("shows a panel's two pictures above its files", async () => {
+    await draft(panel());
+    const [ask] = asks();
+    if (!ask || !("share" in ask) || !ask.share) throw new Error("nothing was kept");
+    const strip = await shareStrip(ask.share);
+    const above = strip.slice(0, strip.indexOf(m.listingStripFiles()));
+    const shown = [
+      ...above.matchAll(/<figure><img src="([^"]+)"[^>]*><figcaption>([^<]+)<\/figcaption>/g),
+    ];
+    expect(shown.map(([, , theme]) => theme)).toEqual([
+      m.settingsAppearanceThemeDark(),
+      m.settingsAppearanceThemeLight(),
+    ]);
+    const kept = shown.map(([, src]) => src);
+    for (const [at, name] of ["preview-dark.png", "preview-light.png"].entries())
+      expect(strip).toContain(`<img src="${kept[at]}" alt="${name}">`);
+    expect(new Set(kept).size).toBe(2);
   });
 
   it("is refused once a file no longer holds the bytes that would be published", async () => {
@@ -285,5 +265,98 @@ describe("the share card and its click", () => {
   it("keeps no copy of what it refused", async () => {
     await draft(panel({ "notes.md": `key ${PLANTED}\n` }));
     expect(readdirSync(join(root, "share"))).toEqual([]);
+  });
+});
+
+/**
+ * The approved plan for linked copies: "Share never starts a second listing",
+ * "sharing moves both", and Keep to myself "records what later versions leave out".
+ */
+describe("a new version of an item already shared", () => {
+  const OWN = { kind: "panel" as const, id: "clock" };
+  const TOLD = { note: "The clock is easier to read.", changed: ["The clock reads better."] };
+  const send = (folder: string, more: Partial<Parameters<TaskShare["draft"]>[0]> = {}) =>
+    share.draft({
+      folder,
+      name: "Tokyo clock",
+      description: "The time in Tokyo.",
+      license: "MIT",
+      meantPublic: [],
+      ...more,
+    });
+
+  async function sharedOnce(): Promise<string> {
+    cpSync(
+      join(process.cwd(), "tests/fixtures/personal-skills/tokyo-clock"),
+      join(workspace, OWN.id),
+      { recursive: true },
+    );
+    const folder = panel();
+    const { data } = await send(folder, { item: OWN.id });
+    expect((await click(data?.ask)).ok).toBe(true);
+    world.listed = [hub.accept(100)];
+    return folder;
+  }
+
+  it("links the item to its listing at the click, both copies level", async () => {
+    await sharedOnce();
+    expect((await copies.view(false)).items).toMatchObject([
+      { ...OWN, stands: "shared", listing: "tokyo-clock", copy: { stands: "in-step" } },
+    ]);
+  });
+
+  it("still goes out from a workspace whose first commit could not happen", async () => {
+    execFileSync("git", ["update-ref", "-d", "HEAD"], { cwd: workspace });
+    await sharedOnce();
+    expect((await copies.view(false)).items).toMatchObject([
+      { ...OWN, stands: "shared", listing: "tokyo-clock", copy: { stands: "unread" } },
+    ]);
+  });
+
+  it("goes to the listing it has, and is refused a second one by name", async () => {
+    const folder = await sharedOnce();
+    const other = join(root, "made", "octo-clock");
+    renameSync(folder, other);
+    const answer = await send(other, { item: OWN.id });
+    expect(answer.refused).toBe("refused");
+    expect(answer.text).toContain('already shared as "tokyo-clock", from octocat/tokyo-clock');
+    expect(await send(other, { item: "no-such" })).toMatchObject({ refused: "refused" });
+    expect(asks()).toHaveLength(1);
+  });
+
+  it("holds back each change the captain kept to themself until they say that one may go out", async () => {
+    const folder = await sharedOnce();
+    const secret = "// Office hours follow my own calendar.\n";
+    const other = "// The clock greets me by name.\n";
+    for (const line of [secret, other]) {
+      appendFileSync(join(workspace, OWN.id, "panel.tsx"), line);
+      const seen = (await copies.view(false)).items[0]?.copy?.yours?.seen ?? "";
+      expect(await copies.change({ act: "keep", item: OWN, seen })).toEqual({ done: true });
+    }
+    const manifest = JSON.parse(readFileSync(join(folder, "manifest.json"), "utf8"));
+    writeFileSync(join(folder, "manifest.json"), JSON.stringify({ ...manifest, version: "1.1.0" }));
+    const source = readFileSync(join(folder, "panel.tsx"), "utf8");
+    writeFileSync(join(folder, "panel.tsx"), source + secret + other);
+    const refused = await send(folder, TOLD);
+    expect(refused.refused).toBe("refused");
+    expect(refused.text).toContain("keeps this change to themself");
+    expect(refused.text).toContain('panel.tsx: "// Office hours follow my own calendar."');
+    const names = [...(refused.text ?? "").matchAll(/--share-kept ([0-9a-f]+-[0-9a-f]+)/g)].map(
+      ([, name]) => name as string,
+    );
+    expect(names).toHaveLength(2);
+
+    // A yes to the first is no yes to the second, which the draft still holds.
+    const one = await send(folder, { ...TOLD, sharesKept: names.slice(0, 1) });
+    expect(one.refused).toBe("refused");
+    expect(one.text).toContain("The clock greets me by name.");
+    expect(one.text).not.toContain("Office hours");
+
+    // Without the second's line the draft goes out, and the second stays kept past the click.
+    writeFileSync(join(folder, "panel.tsx"), source + secret);
+    const meant = await send(folder, { ...TOLD, sharesKept: names });
+    expect(meant.refused).toBeUndefined();
+    expect((await click(meant.data?.ask)).ok).toBe(true);
+    expect(copies.linkedShare(OWN)?.kept.map(keptId)).toEqual(names.slice(1));
   });
 });

@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { PANEL_CHANGE_NAMES } from "../panelChanges";
 import { SQL_VIEWS, sqlViewNameSchema } from "../sql";
+import { actionNameSchema } from "./actionName.ts";
+import { PANEL_NAME_PATTERN } from "./panelCardEmit";
 import {
   PANEL_CARD_VIEWS_MAX,
-  PANEL_NAME_PATTERN,
   panelCardsDeclarationSchema,
   panelCommandsSchema,
   panelHeaderSchema,
@@ -237,13 +238,6 @@ const readNameSchema = z
   .min(1)
   .max(64)
   .regex(/^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*$/, "dotted read-catalog name");
-
-/** An action catalog line's name, as a panel's `actions` grant spells it. */
-export const actionNameSchema = z
-  .string()
-  .min(1)
-  .max(64)
-  .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/);
 
 export const capabilitiesSchema = z.strictObject({
   /** Retired: refused with `retiredGrantWords`. */

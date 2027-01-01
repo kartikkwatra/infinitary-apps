@@ -1,0 +1,11 @@
+reviewed ar/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e
+reviewed de/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e
+reviewed es/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e
+reviewed fr/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e
+reviewed ja/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e
+reviewed ko/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e
+reviewed pt-br/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e
+reviewed ru/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e
+reviewed vi/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e
+reviewed zh-hans/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e
+reviewed zh-hant/cards-and-decisions.md #pointing-at-part-of-a-card read=669b42795da006c4 lines=2ec80a7e

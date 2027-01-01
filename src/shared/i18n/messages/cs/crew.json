@@ -1,6 +1,7 @@
 {
   "crewAPart": "Část",
   "crewFirstmateLabel": "První důstojník – {state}",
+  "crewGatewayCannotStart": "Teď to nemůže zahájit žádný účet Claude. {refusal} {way}",
   "crewLabelReview": "Posouzení: {name}",
   "crewLabels": "Popisky posádky",
   "crewNextComputers": "Další počítače",

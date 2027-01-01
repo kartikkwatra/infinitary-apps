@@ -92,14 +92,14 @@ describe("Settings → Projects with a project of several repositories", () => {
       ["harbor-ledger-api", "Harbor Ledger"],
       ["personal", null],
     ]);
-    expect(page.projects[1]?.group?.line).toBe("HBL · 2 repositories");
+    expect(page.projects[1]?.group?.line).toBe("HBL\u20032 repositories");
   });
 });
 
 describe("a task record's Project fact", () => {
   it("names the project, with the repository beside it only in a project of several", () => {
     const [, website, wallet] = projects;
-    expect(projectFact(wallet, "harbor-ledger-api")).toBe("Harbor Ledger · harbor-ledger-api");
+    expect(projectFact(wallet, "harbor-ledger-api")).toBe("Harbor Ledger\u2003harbor-ledger-api");
     expect(projectFact(website, "website")).toBe("website");
     expect(projectFact(undefined, "website")).toBe("website");
   });

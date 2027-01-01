@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "Zrušeno: {name}"
+  "attachCancelled": "Zrušeno: {name}",
+  "attachTextGone": "Uložená kopie přiloženého textu chybí nebo se změnila: {files}. Pošlete text znovu, aby si ho člen posádky mohl přečíst."
 }

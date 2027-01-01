@@ -4,6 +4,7 @@ import {
   type DecisionUseId,
   decisionUseViewSchema,
 } from "./decisionUses";
+import { FACT_GAP } from "./factGap.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { catalogEntry } from "./providers";
 
@@ -298,7 +299,7 @@ export function decisionModelDone(value: unknown): string {
     answerer.kind === "native"
       ? answerer.id
       : pick
-        ? `${decisionProviderName(pick.provider)} · ${pick.model}`
+        ? `${decisionProviderName(pick.provider)}${FACT_GAP}${pick.model}`
         : answerer.kind === "adapted" && answerer.offering !== "auto"
           ? answerer.offering
           : undefined;
@@ -614,7 +615,8 @@ export const decisionsViewSchema = z.strictObject({
   uses: z.array(decisionUseViewSchema).optional(),
   /**
    * Whether the pinned offering is the model answering, so the row names
-   * it only while it is. Absent unless a specific model is pinned.
+   * it only while it is. On Auto it is only ever `held`, while no placed
+   * model can answer; otherwise absent.
    */
   pinned: decisionPinStateSchema.optional(),
   /**

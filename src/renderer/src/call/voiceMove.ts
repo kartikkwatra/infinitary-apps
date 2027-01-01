@@ -7,6 +7,7 @@ import { VOICE_MOVE_REFUSALS, type VoiceMove } from "@shared/voiceMoves";
 import { bringForwardHeld } from "../app/bringForwardHeld";
 import { cardSearchRefusal } from "../app/cardSearchRows";
 import { cardReadyForCommands, scrollShownCard } from "../app/cardStage";
+import { homeCardsOf } from "../app/predictedCards";
 import { runWindowCommand, windowCommandRefusal } from "../app/shellCommands";
 import { type CenterView, centerView, shownEntry } from "../app/stack";
 import { cardsPutAside } from "../app/stackActions";
@@ -121,9 +122,12 @@ async function showSection(
 /** How much of a section's name its refusal says, so the answer fits the wire (`callMovedSchema`). */
 const SECTION_REFUSED_NAME = 120;
 
-/** Whether every card in `ids` has left the put-aside list, as a bring-back saves them. */
+/** Whether every card in `ids` has left the home's put-aside list, as a bring-back saves them: a press only drawn is not said aloud as done. */
 export function broughtBack(ids: readonly string[]): boolean {
-  return !cardsPutAside(useShellStore.getState()).some((card) => ids.includes(card.id));
+  const shell = useShellStore.getState();
+  return !cardsPutAside({ ...shell, cards: homeCardsOf(shell) }).some((card) =>
+    ids.includes(card.id),
+  );
 }
 
 /** Whether the card in front is still drawing, when the window's commands wait for it. */

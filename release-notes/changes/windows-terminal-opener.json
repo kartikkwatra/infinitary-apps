@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "windows-terminal-opener",
+      "kind": "fix",
+      "title": "Run in Terminal opens a window on Windows",
+      "body": "On a Windows PC, choosing Run in Terminal now finds Windows Terminal when it is installed and opens the command there. When Windows Terminal is not installed, PowerShell opens in a window of its own and waits for Return, even when the step's folder path holds characters such as `&` and `^`. If no window starts within 30 seconds, the step says that no terminal opened and comes back rather than waiting for a command that never starts.",
+      "area": "cards",
+      "noPicture": "The fix changes how a terminal window opens outside the app, so there is no screen inside the app to photograph.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

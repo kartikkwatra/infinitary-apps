@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { generatedPaths, git, nearestAncestor } from "./git";
+import { nearestAncestor } from "./ancestry";
+import { generatedPaths, git } from "./git";
+import { OLDER_SEEDED_REF, SEEDED_REF } from "./workspaceRefs";
 
 /**
  * The ref a review diff is measured from: the default branch read in place
@@ -16,6 +18,29 @@ export async function reviewDiffBase(
   const name = workingBranch?.trim() || (await defaultBranchName(repoDir));
   const remote = `refs/remotes/origin/${name}`;
   return (await resolveCommit(repoDir, remote)) ? remote : `refs/heads/${name}`;
+}
+
+/**
+ * The commit the home sent a computer that runs work, by its ref, where a
+ * commit there is measured from it; undefined where the repository's own
+ * branch (`reviewDiffBase`) serves. A task with no project starts at that
+ * commit, and that computer's own default workspace, made there with a first
+ * commit of its own, may share no history with it (#3354) or stand behind it.
+ * Tasks of a local project that go into different branches move the one ref
+ * between them, so where the own branch meets the commit later, that serves.
+ */
+export async function seededReviewBase(
+  repoDir: string,
+  headSha: string,
+): Promise<string | undefined> {
+  const forkFrom = (ref: string) => git(repoDir, ["merge-base", ref, headSha]).catch(() => null);
+  for (const ref of [SEEDED_REF, OLDER_SEEDED_REF]) {
+    const fork = await forkFrom(ref);
+    if (!fork) continue;
+    const own = await forkFrom(await reviewDiffBase(repoDir));
+    return own && (await isAncestor(repoDir, fork, own)) ? undefined : ref;
+  }
+  return undefined;
 }
 
 /** Where a change reading is measured from (`readChangeReading`). */

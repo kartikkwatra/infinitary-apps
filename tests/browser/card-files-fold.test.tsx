@@ -100,7 +100,7 @@ test("a note's sixteen files fold to three rows and a counting row; Show all, Sh
     FILES.slice(0, 3).map((file) => expect.stringContaining(file.name)),
   );
   expect(count().textContent).toContain(
-    `${cardFilesMoreWords(13)} · ${fileSizeWords(sum(FILES.slice(3)))}`,
+    `${cardFilesMoreWords(13)}\u2003${fileSizeWords(sum(FILES.slice(3)))}`,
   );
   // The folded strip is no taller than four rows: three files and the counting row.
   const strip = shown("[data-card-files]") as HTMLElement;
@@ -128,7 +128,9 @@ test("a note's sixteen files fold to three rows and a counting row; Show all, Sh
   expect(sixth.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
   expect(seventh.bottom).toBeGreaterThan(box.bottom);
   expect(count().getBoundingClientRect().top).toBeGreaterThanOrEqual(box.bottom);
-  expect(count().textContent).toContain(`${cardFilesAllWords(16)} · ${fileSizeWords(sum(FILES))}`);
+  expect(count().textContent).toContain(
+    `${cardFilesAllWords(16)}\u2003${fileSizeWords(sum(FILES))}`,
+  );
 
   // Section: Space on Show fewer folds it again, focus still on the toggle.
   await userEvent.keyboard(" ");
@@ -174,7 +176,7 @@ test("a note's sixteen files fold to three rows and a counting row; Show all, Sh
   expect(rows()).toHaveLength(0);
   const line = count().querySelector("[data-card-files-count-line]") as HTMLElement;
   expect(line.textContent).toContain(
-    `${cardFilesAllWords(5)} · ${fileSizeWords(sum(FILES.slice(0, 5)))}`,
+    `${cardFilesAllWords(5)}\u2003${fileSizeWords(sum(FILES.slice(0, 5)))}`,
   );
   for (const file of FILES.slice(0, 5)) expect(line.textContent).toContain(file.name);
   expect(FILES.slice(5).some((file) => line.textContent?.includes(file.name))).toBe(false);

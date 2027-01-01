@@ -19,6 +19,8 @@ export type KeptCall = {
   result: Record<string, unknown>;
   /** The call changed or sent something. */
   change: boolean;
+  /** Google asked the captain before it ran this call, and they allowed it. */
+  asked?: true;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;

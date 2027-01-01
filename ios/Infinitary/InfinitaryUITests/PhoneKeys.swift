@@ -97,8 +97,12 @@ let englishPhone = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
 /// INF-1735's single-press regression passes repeatDiscarded: false: even a proven discarded tap fails, never repeats.
 /// A tap at a point waits on the element the point is read against, or on `steady` when that element holds moving
 /// drawings the tap does not touch, such as a window behind a sheet.
-@MainActor func tapOnPhone(_ element: XCUIElement, orbiting: Bool = false, repeatDiscarded: Bool = true) {
-    tapOnPhone("\(element)", steady: orbiting ? nil : element, repeatDiscarded: repeatDiscarded) { element.tap() }
+/// The outcome can take 30 seconds to arrive on a starved simulator, so what must follow the touch sooner goes in `sent`.
+@MainActor func tapOnPhone(_ element: XCUIElement, orbiting: Bool = false, repeatDiscarded: Bool = true, sent: () -> Void = {}) {
+    tapOnPhone("\(element)", steady: orbiting ? nil : element, repeatDiscarded: repeatDiscarded) {
+        element.tap()
+        sent()
+    }
 }
 
 @MainActor func tapOnPhone(_ point: XCUICoordinate, orbiting: Bool = false, steady: XCUIElement? = nil) {

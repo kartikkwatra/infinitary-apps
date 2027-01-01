@@ -3,6 +3,7 @@ import { Worker } from "node:worker_threads";
 import type { DiskLocation, DiskResources } from "@shared/diskResources";
 import { hostEnv } from "../hostEnv";
 import { READ_VOLUME, READ_VOLUMES } from "./diskVolumeProbe";
+import type { OwnSpaceStart } from "./taskSpace";
 
 export type VolumeSpace = {
   diskName?: DiskResources["volumes"][number]["panelDisk"];
@@ -41,6 +42,8 @@ export type DiskDiscovery = ((
    * discovery itself reads them, so a discovery that never reads the disk keeps rechecks off it too.
    */
   readonly recheck?: DiskDiscovery;
+  /** Starts a process that measures what tasks' folders hold; without it, no task is measured. */
+  readonly ownSpace?: OwnSpaceStart;
 };
 
 /** The discovery process's last message, after every path it could answer. */

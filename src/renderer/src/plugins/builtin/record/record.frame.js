@@ -410,7 +410,7 @@
     node.textContent = text(at);
     node.setAttribute("data-record-age", "");
     node.setAttribute("role", "img");
-    node.setAttribute("aria-label", `${node.textContent} · ${exact}`);
+    node.setAttribute("aria-label", `${node.textContent}, ${exact}`);
     if (!holder) node.setAttribute("tabindex", "0");
     restLabel.hold(node, holder ?? node, () => exact);
     ages.push({ node, at, text });
@@ -445,7 +445,7 @@
       entry.node.textContent = entry.text(entry.at);
       entry.node.setAttribute(
         "aria-label",
-        `${entry.node.textContent} · ${new Date(entry.at).toLocaleString(frameLocale)}`,
+        `${entry.node.textContent}, ${new Date(entry.at).toLocaleString(frameLocale)}`,
       );
     }
   }
@@ -521,7 +521,7 @@
           how.textContent = card.minimized ? word("recordCardPutAside") : word("recordCardOnStage");
         else {
           const text = card.ending ?? word("recordCardClosed");
-          aged(how, card.at, (at) => `${text} · ${short(at)}`);
+          aged(how, card.at, (at) => `${text}\u2003${short(at)}`);
         }
         const kind = span(
           "mono",
@@ -575,7 +575,7 @@
               });
         const how = span(
           "how",
-          [kind, revisions, ...(use.retired ? [word("recordUseRetired")] : [])].join(" · "),
+          [kind, revisions, ...(use.retired ? [word("recordUseRetired")] : [])].join("\u2003"),
         );
         how.setAttribute("data-record-use-revisions", "");
         node.append(link, how);
@@ -1006,7 +1006,7 @@
         policies.rigor.source,
       );
     } else if (lands.length > 0)
-      facts.push(...fact("delivery", word("recordFactDelivery"), lands.join(" · ")));
+      facts.push(...fact("delivery", word("recordFactDelivery"), lands.join("\u2003")));
     // Who answers its decision cards when it is not Ask me (docs/fleet.md, "Decision cards").
     if (current.decisionCards)
       policy(
@@ -1093,7 +1093,7 @@
       ...(current.repo?.into ? [word("recordMoreGoesInto")] : []),
       ...(current.runsOn?.reason ? [word("recordMoreComputerChoice")] : []),
       ...(policies || lands.length > 0 ? [word("recordMoreDelivery")] : []),
-    ].join(" · ");
+    ].join("\u2003");
     section("details", facts.length > 0 || used > 0 || validation);
   }
 

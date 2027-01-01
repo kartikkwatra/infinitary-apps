@@ -1,3 +1,4 @@
+import { FACT_GAP } from "../factGap.ts";
 import { currentLanguage } from "./current.ts";
 import { textDirection } from "./languages.ts";
 
@@ -51,5 +52,5 @@ export function joinedRow(parts: readonly string[]): string {
   const turns =
     textDirection(currentLanguage()) === "rtl" &&
     parts.some((part) => lettersOf(part).some((letter) => RIGHT_TO_LEFT_LETTER.test(letter)));
-  return turns ? `\u200F${parts.map(setApart).join(" · ")}` : parts.join(" · ");
+  return turns ? `\u200F${parts.map(setApart).join(FACT_GAP)}` : parts.join(FACT_GAP);
 }

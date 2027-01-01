@@ -1,15 +1,28 @@
-Infinitary na Androida utrzymuje cię w kontakcie z Infinitary na twoim komputerze, gdzie pierwszy oficer i załoga agentów AI pracują nad twoimi projektami w ramach twoich własnych subskrypcji modeli.
+Infinitary to twoje własne studio AI. Jeden pierwszy oficer przyjmuje twoją prośbę, planuje ją i przekazuje każdą część załodze agentów AI. Pracują obok siebie na twoim własnym komputerze. To, co wymaga ciebie, wraca jako karta.
 
-Z telefonu możesz:
-- Odpowiadać na karty, które kładzie przed tobą pierwszy oficer: wybór, plan do zatwierdzenia, zmianę do scalenia.
-- Wysyłać pierwszemu oficerowi wiadomości i zdjęcia oraz uruchamiać, kontynuować, kierować i zatrzymywać zadania.
-- Widzieć każde zadanie i to, czym zajmuje się każdy członek załogi, oraz śledzić na bieżąco aktywność swojego komputera.
-- Korzystać z kilku komputerów, na przykład z jednego w domu i jednego w pracy, i przełączać się między nimi.
+Ta aplikacja przenosi załogę na twój telefon.
 
-Widżet na ekranie głównym pokazuje, co na ciebie czeka. Przytrzymaj ikonę aplikacji, aby wysłać wiadomość, sprawdzić, co czeka, albo otworzyć kartę. Na tabletach i urządzeniach składanych, gdy jest dość miejsca, możesz mieć swoje zadania i widok „Główna” obok siebie. Na obsługiwanych urządzeniach składanych układ może dzielić się na zgięciu.
+Odpowiadaj na karty, nie na czaty
+Każda karta prosi o jedną decyzję i ją rysuje: plan do zatwierdzenia, opcje do porównania albo gotową zmianę z jej ryzykiem i dowodami. Odpowiedz stuknięciem albo własnymi słowami.
 
-Twoja praca pozostaje twoja. Twoje wiadomości i odpowiedzi trafiają wyłącznie na twój własny komputer, przez szyfrowane połączenie, które ufa tylko kluczowi twojego komputera. Aby karty z twojego komputera docierały do ciebie także wtedy, gdy aplikacja jest zamknięta, telefon rejestruje się też w przekaźniku powiadomień Infinitary, który przekazuje zapieczętowane karty, których nie może odczytać. Aplikacja niczego nie wysyła dostawcom AI, nie wymaga konta i nie wyświetla reklam.
+Zaczynaj pracę z każdego miejsca
+Powiedz pierwszemu oficerowi, czego chcesz, i dodaj zdjęcia, jeśli pomogą. Uruchamiaj, kontynuuj, ukierunkowuj i zatrzymuj zadania i patrz, co robi każdy członek załogi.
 
-Jak zacząć: zainstaluj Infinitary na komputerze Mac albo komputerze z systemem Windows lub Linux ze strony getinfinitary.com, a następnie otwórz Ustawienia, Urządzenia, Telefon i zeskanuj kod tą aplikacją.
+Oddaj rutynę
+Pierwszy oficer może powtarzać pracę według harmonogramu i przynosić ci wynik jako kartę.
+
+Miej to na oku
+Widżet na ekranie głównym pokazuje, co czeka i kto pracuje. Panele zrobione na komputerze masz ze sobą. Tablety i urządzenia składane pokazują zadania i ekran główny obok siebie.
+
+Twoje komputery, twoje subskrypcje
+Załoga działa na twoich własnych komputerach Mac, Windows lub Linux, z subskrypcjami AI, które już masz. Połącz kilka komputerów i przełączaj się między nimi.
+
+Twoja praca pozostaje twoja
+Twoje wiadomości i odpowiedzi trafiają wyłącznie na twój własny komputer, przez szyfrowane połączenie, które ufa tylko kluczowi twojego komputera. Aby karty z twojego komputera docierały do ciebie także wtedy, gdy aplikacja jest zamknięta, telefon rejestruje się też w przekaźniku powiadomień Infinitary, który przekazuje zapieczętowane karty, których nie może odczytać. Aplikacja niczego nie wysyła dostawcom AI, nie wymaga konta i nie wyświetla reklam. Jej kod jest otwarty.
+
+Niektóre karty mogą używać twojej kamery lub mikrofonu, gdy są otwarte, na przykład mała gra, która śledzi twoje ruchy. Za każdym razem zezwalasz na to na karcie, aplikacja pokazuje to przez cały czas, gdy jest włączone, a nic, co karta widzi lub słyszy, nie jest wysyłane, dopóki czegoś w niej nie naciśniesz.
+
+Jak zacząć
+Zainstaluj Infinitary na komputerze Mac albo komputerze z systemem Windows lub Linux ze strony getinfinitary.com, a następnie otwórz Ustawienia, Urządzenia, Telefon i zeskanuj kod tą aplikacją.
 
 Nie masz jeszcze komputera? Stuknij „Rozejrzyj się po przykładzie”, aby wypróbować aplikację na zmyślonej pracy.

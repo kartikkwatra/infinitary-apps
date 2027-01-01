@@ -1,6 +1,6 @@
 import type { WorkHours } from "@shared/workHours";
 import { describe, expect, it } from "vitest";
-import { hoursOpen, nextOpening } from "./workHours";
+import { hoursOpen, hoursOpenFor, nextOpening } from "./workHours";
 
 /**
  * A computer's work hours on the wall clock of their own zone (INF-16603's
@@ -112,5 +112,23 @@ describe("work hours", () => {
   it("is any time with no hours", () => {
     expect(hoursOpen(undefined, at("2026-12-22T17:21:00Z"))).toBe(true);
     expect(nextOpening(null, at("2026-12-22T17:21:00Z"))).toBe(at("2026-12-22T17:21:00Z"));
+  });
+
+  // INF-23736's plan, part 2: waiting work passes over a computer whose hours end within 30 minutes.
+  it("tells hours that last from ones about to end, over windows that meet", () => {
+    const HALF_HOUR = 30 * 60_000;
+    const night: WorkHours = { zone: LA, windows: [{ days: EVERY_DAY, from: 120, to: 480 }] };
+    // 7:29:59 AM, then 7:30 AM, then 1:59 AM.
+    expect(hoursOpenFor(night, at("2026-12-22T15:29:59Z"), HALF_HOUR)).toBe(true);
+    expect(hoursOpenFor(night, at("2026-12-22T15:30:00Z"), HALF_HOUR)).toBe(false);
+    expect(hoursOpenFor(night, at("2026-12-22T09:59:00Z"), HALF_HOUR)).toBe(false);
+    // 7:59 AM, asked for no time after it.
+    expect(hoursOpenFor(night, at("2026-12-22T15:59:00Z"), 0)).toBe(true);
+    const meets: WorkHours = {
+      zone: LA,
+      windows: [...night.windows, { days: EVERY_DAY, from: 480, to: 600 }],
+    };
+    expect(hoursOpenFor(meets, at("2026-12-22T15:45:00Z"), HALF_HOUR)).toBe(true);
+    expect(hoursOpenFor(undefined, at("2026-12-22T15:45:00Z"), HALF_HOUR)).toBe(true);
   });
 });

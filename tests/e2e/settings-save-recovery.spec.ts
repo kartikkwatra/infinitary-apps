@@ -65,7 +65,8 @@ for (const theme of ["dark"] as const) {
 
       await refuseNext(app, "inf:settings:notifications:set", false, REFUSAL, true);
       await notify.getByRole("switch").click();
-      await expect(notify.getByRole("switch")).toBeDisabled();
+      // Its new value shows while the save is still held.
+      await expect(notify.getByRole("switch")).not.toBeChecked();
       await releaseSave(app);
       await assertRefusal(notify.getByRole("alert"), REFUSAL);
       await expect(notify.getByRole("switch")).toBeChecked();
@@ -237,7 +238,7 @@ for (const theme of ["dark"] as const) {
       const alwaysUse = alwaysUseSwitch(panel, selected.label);
       await refuseNext(app, "inf:settings:routing:set", false, REFUSAL, true);
       await alwaysUse.click();
-      await expect(models.getByRole("button", { name: /^Models/ })).toBeDisabled();
+      await expect(alwaysUse).toBeChecked();
       await releaseSave(app);
       await assertRefusal(routing, REFUSAL);
       await expect(alwaysUse).not.toBeChecked();

@@ -103,7 +103,7 @@ extension PhoneJourney {
     }
 
     /// Picks `id` (a project's id, or all-projects) in the Filter sheet, which closes on the pick.
-    private func pickInFilter(_ id: String) {
+    func pickInFilter(_ id: String) {
         tapOnPhone(app.buttons["project-filter"])
         let row = app.buttons["project-filter-\(id)"]
         XCTAssertTrue(row.waitForPresence(timeout: 10), app.debugDescription)

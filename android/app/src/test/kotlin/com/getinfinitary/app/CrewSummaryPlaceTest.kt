@@ -54,7 +54,7 @@ class CrewSummaryPlaceTest : PhoneScreenFixture() {
     @Test fun aTaskAsAnotherUserOutOfReach() {
         summary(row("backlog on a computer out of reach", "place" to AS_BUILDER), "crew-summary-project")
         assertEquals("als Builder", words("crew-summary-project"))
-        assertEquals("Außer Reichweite: Läuft als Builder", words("crew-summary-status").substringAfter(" · "))
+        assertEquals("Außer Reichweite: Läuft als Builder", words("crew-summary-status").substringAfter("\u2003"))
     }
 
     @Test fun aProgramsRunningPart() {

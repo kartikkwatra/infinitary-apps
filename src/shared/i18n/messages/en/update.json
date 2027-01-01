@@ -36,10 +36,13 @@
   "updateLinuxInstallerStopped": "The system's installer stopped, so nothing changed. It said: {said}",
   "updateLinuxInstallerStoppedSilent": "The system's installer stopped, so nothing changed.",
   "updateLinuxNoPrompt": "This computer has no way to ask for your password, so nothing was installed.",
+  "updateMacNoAnswer": "macOS did not answer in time, so the update was not installed. Quit Infinitary on the computer that was updating and open it again, and the update can go through.",
   "updateMacNotInApplications": "Copy Infinitary into Applications and open that copy before updating.",
   "updateMacNotInstalled": "The update could not be installed. Try again, or download the disk image from the releases page.",
   "updateMacNotStaged": "The update downloaded, but it could not be prepared to replace this copy, so nothing changed. Try again, or download the disk image from the releases page.",
   "updateMacTooOld": "Install Infinitary on macOS Monterey or later to use in-app updates.",
+  "updateNixConfiguration": "Your Nix configuration installs this copy: replace its recipe there, then rebuild.",
+  "updateNixNotInProfile": "No Nix profile of this account holds Infinitary, so nothing changed.",
   "updateNoRelease": "No release is available on this channel yet.",
   "updateNoneToInstall": "There is no update this app can install itself.",
   "updateNotFollowed": "This app no longer follows that version, so nothing was installed.",
@@ -103,6 +106,7 @@
   "updateUpToDate": "Up to date on {channel}.",
   "updateUpdatingButton": "Updating…",
   "updateViewRelease": "View release",
+  "updateWaitingButton": "Waiting…",
   "updateWindowsChannelNotPutBack": "Infinitary could not put back the update channel it followed before, so check the channel in Settings → General.",
   "updateWindowsInstallFailed": "The installer stopped before it finished, so this copy was kept.",
   "updateWindowsNoCopy": "Infinitary could not open again after its update. Download the installer from {page} and run it; your tasks and settings are kept.",
@@ -114,5 +118,6 @@
   },
   "updateWorkSaving": "Saving work before the update. Running work finishes first, so nothing is lost.",
   "updateWorkUpdating": "Updating. Infinitary checks the new copy and restarts.",
-  "updateWorkWaitingFor": "Waiting for “{task}” to finish what it is running."
+  "updateWorkWaitingFor": "Waiting for “{task}” to finish what it is running.",
+  "updateWorkWaitingWords": "The update waits until the message or reply you are typing or dictating is sent or cleared."
 }

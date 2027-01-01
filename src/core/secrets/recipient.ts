@@ -1,6 +1,5 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { constants, createReadStream } from "node:fs";
+import { constants } from "node:fs";
 import {
   access,
   chmod,
@@ -29,12 +28,14 @@ import {
 } from "node:path";
 import type { SecretUseFailure } from "@shared/secretUseFailure";
 import { hostPlatform } from "../platform";
+import { digestFile, needsItsFolder, WINDOWS_PROGRAMS, windowsProgram } from "../programFile";
 import { windowsGit } from "../windowsGit";
 import { readRunOutput, type SourceOutput } from "./bringOutput";
 import { canonical, sha256 } from "./custody";
 import {
   errorTail,
   failureOf,
+  libraryNotLoaded,
   presentHere,
   type RunCopies,
   type StartCode,
@@ -117,14 +118,6 @@ export function keepsHostVariable(
   return kept.some((keep) => keep.toUpperCase() === folded);
 }
 
-/** The program extensions Windows starts directly, without a shell to read the file. */
-const WINDOWS_PROGRAMS = [".exe", ".com"];
-
-/** Whether Windows starts this file as a program, rather than a script an interpreter reads. */
-export function windowsProgram(path: string): boolean {
-  return WINDOWS_PROGRAMS.includes(win32.extname(path).toLowerCase());
-}
-
 /**
  * The file names a command name may be on Windows' search path: itself when
  * it names a program, else that name as a program. A batch file is never
@@ -175,7 +168,16 @@ export function gitBashSearchPath(searchPath: string, gitRoot: string | undefine
  * runs from a private copy because this user could change it; otherwise
  * nothing this user runs can replace it, and it runs in place.
  */
-type Bound = { path: string; sha256: string; copied: boolean };
+export type Bound = { path: string; sha256: string; copied: boolean };
+
+/**
+ * The task's own environment a run starts in (docs/secrets.md, "In a task's
+ * environment"): what the person knows it by, whether it is a virtual
+ * machine, and who keeps the machine when it is not one of the person's
+ * computers. Every key a saved decision may name holds it, so a decision for a
+ * run on the computer never meets one here.
+ */
+export type RunsInside = { name: string; guest?: true; provider?: string };
 
 /** Every fact an approval covers. Reasons and labels are not facts; they are shown beside them. */
 export type RecipientFacts = {
@@ -191,7 +193,17 @@ export type RecipientFacts = {
   /** Recipient variable to secret reference. */
   env: Record<string, string>;
   delivery: "environment";
+  /** Absent for a run on the computer itself. */
+  environment?: RunsInside;
 };
+
+/**
+ * Whether the run's secrets reach a machine its provider keeps. No saved
+ * decision covers such a run (docs/secrets.md, "In a task's environment").
+ */
+export function leavesComputers(facts: Pick<RecipientFacts, "environment">): boolean {
+  return facts.environment?.provider !== undefined;
+}
 
 /**
  * Which check a recipient failed, as a typed fact the crew's pre-check names
@@ -250,11 +262,12 @@ export function copiedSlots(facts: RecipientFacts): CopiedSlot[] {
  * a name or content, and absent when it left none or they could not be read.
  * `failure` is why a run that failed did, from the closed list (`failureOf`),
  * worked out before the folder goes; `notStarted` is a start the system
- * refused, so nothing ran.
+ * refused, so nothing ran. `libraryNotLoaded` is a signal end the system's
+ * loader explains (`libraryNotLoaded`).
  */
 export type LaunchResult =
   | { exitCode: number; filesRemoved?: number; failure?: SecretUseFailure }
-  | { signal: string; filesRemoved?: number; failure?: SecretUseFailure }
+  | { signal: string; filesRemoved?: number; failure?: SecretUseFailure; libraryNotLoaded?: true }
   | { notStarted: StartCode }
   | "changed"
   | "undeliverable";
@@ -381,7 +394,7 @@ export async function prepareRecipient(
   const runsInPlace = async (from: string): Promise<boolean> => {
     const mutable = await changeable(from);
     if (!mutable) return true;
-    if ((windows && windowsProgram(from)) || (await nativeProgram(from, platform))) {
+    if (await needsItsFolder(from, platform)) {
       checkedAgain.push(from);
       return true;
     }
@@ -599,11 +612,18 @@ export async function prepareRecipient(
               await runCopies(),
               presentHere,
             ))().catch(() => undefined);
+          const unloaded =
+            "signal" in ended &&
+            (await errorTail(stderr).then(
+              (errors) => libraryNotLoaded(ended.signal, errors),
+              () => false,
+            ));
           const filesRemoved = await filesLeft(runDir, runs.values()).catch(() => 0);
           return {
             ...ended,
             ...(filesRemoved > 0 ? { filesRemoved } : {}),
             ...(failure ? { failure } : {}),
+            ...(unloaded ? { libraryNotLoaded: true as const } : {}),
           };
         } finally {
           await stderr.close();
@@ -738,6 +758,7 @@ export function placedOperation(
     cwd: inside(facts.cwd),
     env: facts.env,
     delivery: facts.delivery,
+    ...(facts.environment ? { environment: facts.environment } : {}),
   };
   return placed ? sha256(canonical({ project: place.project, facts: placedFacts })) : undefined;
 }
@@ -779,32 +800,6 @@ function insideAny(path: string, folders: readonly string[]): boolean {
     const rel = relative(folder, path);
     return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
   });
-}
-
-/** The first bytes of a native program: Mach-O (thin either way round, or universal) and ELF. */
-const MACH_O = [0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe, 0xbebafeca];
-const ELF = 0x7f454c46;
-
-/**
- * Whether a file is a native program for this system, read from its first
- * bytes as a script's `#!` line is: a Mach-O on a Mac, an ELF on Linux. A
- * Windows program is told by its extension instead (`windowsProgram`).
- */
-export async function nativeProgram(
-  path: string,
-  platform: NodeJS.Platform = hostPlatform(),
-): Promise<boolean> {
-  if (platform !== "darwin" && platform !== "linux") return false;
-  const handle = await open(path, "r");
-  try {
-    const head = Buffer.alloc(4);
-    const { bytesRead } = await handle.read(head, 0, 4, 0);
-    if (bytesRead < 4) return false;
-    const magic = head.readUInt32BE(0);
-    return platform === "darwin" ? MACH_O.includes(magic) : magic === ELF;
-  } finally {
-    await handle.close();
-  }
 }
 
 export async function regularFile(path: string): Promise<string | undefined> {
@@ -867,6 +862,24 @@ async function onSearchPath(
   return undefined;
 }
 
+/** How much of a file's start holds its `#!` line. */
+export const SCRIPT_LINE_BYTES = 256;
+
+/** What a `#!` line names: an interpreter by its path, or a name `env` looks up. */
+export type ScriptLine = { interpreter: string; arg?: string } | { search: string };
+
+/** Reads a file's `#!` line from its first bytes: none for no script, `unbound` for one that names nothing to bind. */
+export function scriptLine(head: Buffer): ScriptLine | undefined | "unbound" {
+  const text = head.subarray(0, SCRIPT_LINE_BYTES).toString("utf8");
+  if (!text.startsWith("#!")) return undefined;
+  const line = text.slice(2).split("\n")[0]?.trim() ?? "";
+  const [interpreter, ...args] = line.split(/\s+/);
+  if (!interpreter || !isAbsolute(interpreter) || args.length > 1) return "unbound";
+  const [arg] = args;
+  if (basename(interpreter) !== "env") return { interpreter, ...(arg ? { arg } : {}) };
+  return !arg || arg.startsWith("-") ? "unbound" : { search: arg };
+}
+
 /**
  * The interpreter a script's `#!` line names, by real path, with the one
  * argument the line passes it. `env NAME` resolves NAME on the recipient's own
@@ -879,34 +892,24 @@ export async function scriptInterpreter(
   windows = false,
 ): Promise<{ path: string; name: string; arg?: string } | undefined | "unbound"> {
   const handle = await open(path, "r");
-  let head: string;
+  let line: ScriptLine | undefined | "unbound";
   try {
-    const buffer = Buffer.alloc(256);
+    const buffer = Buffer.alloc(SCRIPT_LINE_BYTES);
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-    head = buffer.subarray(0, bytesRead).toString("utf8");
+    line = scriptLine(buffer.subarray(0, bytesRead));
   } finally {
     await handle.close();
   }
-  if (!head.startsWith("#!")) return undefined;
-  const line = head.slice(2).split("\n")[0]?.trim() ?? "";
-  const [interpreter, ...args] = line.split(/\s+/);
-  if (!interpreter || !isAbsolute(interpreter) || args.length > 1) return "unbound";
-  const [arg] = args;
-  if (basename(interpreter) === "env") {
-    if (!arg || arg.startsWith("-")) return "unbound";
+  if (!line || line === "unbound") return line;
+  if ("search" in line) {
     // A Windows caller passes Git Bash's lookup order (gitBashSearchPath).
-    const resolved = await onSearchPath(arg, searchPath, windows);
-    return resolved ? { path: resolved, name: arg } : "unbound";
+    const resolved = await onSearchPath(line.search, searchPath, windows);
+    return resolved ? { path: resolved, name: line.search } : "unbound";
   }
+  const { interpreter, arg } = line;
   const mapped = windows ? windowsInterpreter(interpreter, windowsGit()?.root) : undefined;
   const resolved = await regularFile(mapped ?? interpreter);
   return resolved ? { path: resolved, name: interpreter, ...(arg ? { arg } : {}) } : "unbound";
-}
-
-export async function digestFile(path: string): Promise<string> {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-  return hash.digest("hex");
 }
 
 /** A path a Windows computer bound or named: a drive letter then a separator, or a share's `\\server\`. */

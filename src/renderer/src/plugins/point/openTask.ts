@@ -5,7 +5,8 @@ import { z } from "zod";
 import { bringForwardHeld } from "../../app/bringForwardHeld";
 import { readCardsAgain } from "../../app/cardsReadAgain";
 import { pressesSoFar } from "../../app/presses";
-import { isHeldEntry, shownEntry } from "../../app/stack";
+import { isHeldEntry, shownEntry, sideBySide } from "../../app/stack";
+import { focusedColumn } from "../../app/stage/columnFocus";
 import { useShellStore } from "../../app/store";
 import { boardOnScreen, searchedTask } from "../reads/appExecutor";
 
@@ -126,5 +127,10 @@ export async function openTaskFromKey(task: Pick<TaskView, "id">): Promise<void>
   const shell = useShellStore.getState();
   const from = shownEntry(shell);
   if (shell.view !== "home") shell.setView("home");
+  // A key pressed in the conversation's column leaves the keyboard on the key there; Esc would
+  // then close the conversation rather than the record, so the card's column takes it, as it does
+  // when a conversation tile opens a card.
+  const inConversation = sideBySide(shell) && focusedColumn() === "conversation";
   shell.openRecord(task.id, from && !isHeldEntry(from) ? { cardId: from.id } : undefined);
+  if (inConversation) useShellStore.getState().focusColumn("stack");
 }

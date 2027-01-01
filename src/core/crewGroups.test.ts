@@ -4,8 +4,12 @@ import {
   crewCeiling,
   crewCeilingBytes,
   crewGroups,
+  crewLifted,
+  crewLineBytes,
   crewPrograms,
+  endLift,
   inTaskGroup,
+  liftCrew,
   ownerWord,
   refreshCrewCeiling,
   resetCrewGroups,
@@ -184,6 +188,8 @@ describe("starting the groups", () => {
       ],
     ]);
     expect(crewCeilingBytes()).toBe(1_421_201_408);
+    // The heavy-run line gives out only up to where the kernel starts slowing the crew.
+    expect(crewLineBytes()).toBe(1_279_081_267);
   });
 
   // #759: with Ubuntu's stock settings systemd-oomd watched the person's session
@@ -217,7 +223,7 @@ describe("starting the groups", () => {
         [unit("auto", 0), unit("kill", 2_147_483_648), unit("kill", 3_435_973_837)].join("\n"),
       ),
     ).toEqual(crewAt(25));
-    // Nothing watched: the app brings no stop of its own.
+    // Nothing watched: the app does not ask systemd-oomd to watch the crew.
     expect(await watchedAt(UNWATCHED)).toEqual([]);
   });
 
@@ -345,6 +351,189 @@ describe("starting the groups", () => {
   });
 });
 
+// A crew past its slowing point with swap full stayed slowed for over an hour, every task stuck and
+// no program stopped. The recorded "Hold them at a ceiling; stop one only if holding fails" stands: the
+// relief is the crew's last tenth, and a limit on the one task that holds the most.
+describe("ending a slowing that failed", () => {
+  const HEAVY = "infinitary-crew-795ec4ec.slice";
+  const RELIEF = "infinitary-crew-795ec4ec-relief.slice";
+  const set = (slice: string, ...properties: string[]) => [
+    "systemctl",
+    "--user",
+    "set-property",
+    "--runtime",
+    slice,
+    ...properties,
+  ];
+  const crewSlowedFrom = (bytes: number) => set("infinitary-crew.slice", `MemoryHigh=${bytes}`);
+  const crew = `/sys/fs/cgroup${MANAGER}/infinitary.slice/infinitary-crew.slice`;
+  const folders: Record<string, string> = {
+    "infinitary-crew.slice": crew,
+    [HEAVY]: `${crew}/${HEAVY}`,
+    [RELIEF]: `${crew}/${HEAVY}/${RELIEF}`,
+  };
+  const appStat = `/sys/fs/cgroup${MANAGER}/app.slice/infinitary.service/memory.stat`;
+  async function started(
+    answers: { refuse?: string; late?: string } = {},
+    files: Record<string, string> = {},
+  ) {
+    const unlimited = [HEAVY, RELIEF].map((slice) => [`${folders[slice]}/memory.max`, "max"]);
+    const vm = ubuntuVm({ files: { ...Object.fromEntries(unlimited), ...files } });
+    const run = vm.host.run;
+    let pending: (() => void) | undefined;
+    let starting = true;
+    vm.host.run = async (file, args, env) => {
+      const answer = await run(file, args, env);
+      if (!args.includes("set-property")) return answer;
+      if (!starting && answers.refuse && args.includes(answers.refuse))
+        return { ok: false, out: "" };
+      const folder = folders[args.find((arg) => arg.endsWith(".slice")) ?? ""];
+      if (!folder) return answer;
+      const apply = () => {
+        for (const arg of args) {
+          const [key, value] = arg.split("=");
+          if (key === "MemoryHigh") vm.files[`${folder}/memory.high`] = value;
+          if (key === "MemoryMax")
+            vm.files[`${folder}/memory.max`] = value === "infinity" ? "max" : value;
+        }
+      };
+      if (!starting && answers.late && args.includes(answers.late)) {
+        pending = apply;
+        return { ok: false, out: "" };
+      }
+      apply();
+      return answer;
+    };
+    await startCrewGroups(vm.host);
+    starting = false;
+    vm.calls.length = 0;
+    return {
+      ...vm,
+      applyLate: () => {
+        if (!pending) throw new Error("Expected a timed-out set-property");
+        pending();
+        pending = undefined;
+      },
+    };
+  }
+
+  it("limits the heaviest task before it lets the crew up to its ceiling, then puts both back", async () => {
+    const { host, calls } = await started();
+    await liftCrew(HEAVY, 900_000_000, host);
+    // The other order would let that task take the room meant for the rest.
+    expect(calls).toEqual([set(RELIEF, "MemoryMax=900000000"), crewSlowedFrom(1_421_201_408)]);
+    // What the line gives out stays under the slowing point meanwhile.
+    expect(crewLineBytes()).toBe(1_279_081_267);
+    calls.length = 0;
+    await endLift([HEAVY], host);
+    // The other order would let the kernel choose across every task's programs.
+    expect(calls).toEqual([crewSlowedFrom(1_279_081_267), set(RELIEF, "MemoryMax=infinity")]);
+  });
+
+  // #3173: a person can limit a task by hand, and the app may take off only its own limit.
+  it("leaves a person's limit on the heaviest task as they set it, one changed meanwhile included", async () => {
+    const { host, files } = await started();
+    const persons = `${folders[HEAVY]}/memory.max`;
+    files[persons] = "1073741824";
+    await liftCrew(HEAVY, 900_000_000, host);
+    expect(files[persons]).toBe("1073741824");
+    files[persons] = "536870912";
+    await liftCrew(HEAVY, 800_000_000, host);
+    await endLift([HEAVY], host);
+    expect(files[persons]).toBe("536870912");
+    expect(files[`${folders[RELIEF]}/memory.max`]).toBe("max");
+  });
+
+  // A limit that cannot be read is not the same as none: a blind write could raise the app's own.
+  it.each([undefined, "", "unreadable"])(
+    "changes nothing where the kernel does not say what limit the app has there (%s)",
+    async (shown) => {
+      const { host, files, calls } = await started();
+      files[`${folders[RELIEF]}/memory.max`] = shown;
+      await liftCrew(HEAVY, 900_000_000, host);
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it("keeps slowing the whole crew where the heaviest task's limit is refused", async () => {
+    const { host, calls } = await started({ refuse: RELIEF });
+    await liftCrew(HEAVY, 900_000_000, host);
+    expect(calls).toEqual([set(RELIEF, "MemoryMax=900000000")]);
+  });
+
+  it("resumes after a late task cap without issuing the timed-out write again", async () => {
+    const { host, calls, applyLate } = await started({ late: RELIEF });
+    await liftCrew(HEAVY, 900_000_000, host);
+    expect(calls).toEqual([set(RELIEF, "MemoryMax=900000000")]);
+    applyLate();
+    await liftCrew(HEAVY, 900_000_000, host);
+    expect(calls).toEqual([set(RELIEF, "MemoryMax=900000000"), crewSlowedFrom(1_421_201_408)]);
+  });
+
+  it("keeps the heaviest task's limit until the crew is slowed again", async () => {
+    const { host, calls } = await started({ refuse: "infinitary-crew.slice" });
+    await endLift([HEAVY], host);
+    expect(calls).toEqual([crewSlowedFrom(1_279_081_267)]);
+  });
+
+  // systemctl gets ten seconds, and a computer short on memory is where it takes longer.
+  it.each([
+    { lift: "answered in time", answers: {} },
+    { lift: "applied past the command's time limit", answers: { late: "MemoryHigh=13743895347" } },
+  ])(
+    "keeps a crew lifted when its ceiling comes down for a growing app meanwhile, its lift $lift",
+    async ({ answers }) => {
+      const { host, files, calls, applyLate } = await started(answers, {
+        "/proc/meminfo": `MemTotal:       ${16 * 1024 * 1024} kB\n`,
+      });
+      files[appStat] = `anon ${2.5 * GIB}\n`;
+      if ("late" in answers) {
+        await liftCrew(HEAVY, 8 * GIB, host);
+        applyLate();
+        await refreshCrewCeiling(host);
+      } else {
+        // Together, as one look of the watch asks for both.
+        await Promise.all([liftCrew(HEAVY, 8 * GIB, host), refreshCrewCeiling(host)]);
+      }
+      // 16 GiB less the app's 2.5 GiB and 1 GiB beside it, with the slowing point at the ceiling.
+      expect(calls.at(-1)).toEqual(
+        expect.arrayContaining([`MemoryHigh=${12.5 * GIB}`, `MemoryMax=${12.5 * GIB}`]),
+      );
+    },
+  );
+
+  // A late refresh can put the new hard ceiling below the old slowing point.
+  it("uses a lower ceiling applied after timeout for admission, relief and restoration", async () => {
+    const { host, calls, files, applyLate } = await started(
+      { late: `MemoryMax=${10 * GIB}` },
+      {
+        "/proc/meminfo": `MemTotal:       ${16 * 1024 * 1024} kB\nSwapTotal:      ${4 * 1024 * 1024} kB\n`,
+      },
+    );
+    await liftCrew(HEAVY, 8 * GIB, host);
+    files[appStat] = `anon ${5 * GIB}\n`;
+    await refreshCrewCeiling(host);
+    expect(crewCeilingBytes()).toBe(13_743_895_347);
+    applyLate();
+    expect(crewLineBytes()).toBe(9 * GIB);
+    const groups = crewGroups();
+    if (groups.kind !== "on") throw new Error("Expected the crew slice");
+    expect(groups.ceilingBytes).toBe(10 * GIB);
+    // Half of the computer's swap, which is under a third of the lower ceiling.
+    expect(groups.swapMaxBytes).toBe(2 * GIB);
+    expect(crewLifted(groups, host.read)).toBe(true);
+    calls.length = 0;
+    await liftCrew(HEAVY, 7 * GIB, host);
+    await endLift([HEAVY], host);
+    expect(calls).toEqual([
+      set(RELIEF, `MemoryMax=${7 * GIB}`),
+      crewSlowedFrom(10 * GIB),
+      crewSlowedFrom(9 * GIB),
+      set(RELIEF, "MemoryMax=infinity"),
+    ]);
+  });
+});
+
 describe("a task's programs in its group", () => {
   it("starts a program through systemd-run in a scope of its task's slice", async () => {
     await startCrewGroups(ubuntuVm().host);
@@ -358,7 +547,7 @@ describe("a task's programs in its group", () => {
         "--scope",
         "--quiet",
         "--collect",
-        "--slice=infinitary-crew-795ec4ec.slice",
+        "--slice=infinitary-crew-795ec4ec-relief.slice",
         `--unit=${unit}`,
         "--property=OOMPolicy=continue",
         "--",

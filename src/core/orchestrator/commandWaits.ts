@@ -7,6 +7,7 @@ import { COMMAND_WAIT_MS, STILL_RUNNING_DETAILS } from "../session/stillRunning"
 import type { BoundTool, ToolOutput } from "../session/tools";
 import { FIRSTMATE_RECIPIENT, type InboxStore } from "../storage/inboxStore";
 import type { SettingsStore } from "../storage/settingsStore";
+import { holdOf } from "./commandHolds";
 import {
   COMMAND_ANSWERED_REF,
   type CommandAnsweredFacts,
@@ -29,6 +30,8 @@ type Outcome = { output: ToolOutput } | { error: unknown };
 type Call<Turn> = LeftCommand & {
   /** What its turn held when it left; set once it has. */
   turn?: Turn;
+  /** The signal it runs with, which names what holds it (`commandHolds.ts`). */
+  signal?: AbortSignal;
 };
 
 /** Where a late command and its answer are saved. */
@@ -253,6 +256,7 @@ export class CommandWaits<Turn> {
   ): Promise<ToolOutput> {
     // The turn's own signal would stop a command its turn no longer waits on.
     const stop = new AbortController();
+    call.signal = stop.signal;
     const run = this.scope.run(call, async () => tool.run(params, stop.signal));
     return new Promise((resolve, reject) => {
       const leave = () => {
@@ -334,9 +338,10 @@ export class CommandWaits<Turn> {
     const lead = again
       ? `Nothing was run: this same command has been running for ${since} seconds.`
       : `Still running after ${since} seconds: ${call.command} has not answered yet, and it goes on by itself.`;
+    const hold = call.signal && holdOf(call.signal);
     return {
       // i18n-exempt: served to the first mate in English
-      text: `${lead} Its answer arrives as a message once it has one. Do not run it again, and do not say it worked or failed before then. Go on with anything that does not need its answer, or end your turn.`,
+      text: `${lead}${hold ? ` ${hold}` : ""} Its answer arrives as a message once it has one. Do not run it again, and do not say it worked or failed before then. Go on with anything that does not need its answer, or end your turn.`,
       details: { ...STILL_RUNNING_DETAILS },
     };
   }

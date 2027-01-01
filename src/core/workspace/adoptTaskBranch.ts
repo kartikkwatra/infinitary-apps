@@ -1,3 +1,4 @@
+import { changingCopy } from "./copyReadings";
 import {
   configValues,
   effectiveConfigValues,
@@ -28,7 +29,11 @@ import { taskCloneAt } from "./taskCloneFile";
  * mark, since a move refused before marking wrote no mark to undo; the note
  * of a task's own clone goes back either way.
  */
-export async function adoptTaskBranch(input: {
+export function adoptTaskBranch(input: AdoptedBranch): Promise<void> {
+  return changingCopy(input.taskId, () => adopt(input));
+}
+
+type AdoptedBranch = {
   repoDir: string;
   /** The task's working copy, which has `to` checked out, or `from` when restoring. */
   cwd: string;
@@ -36,7 +41,9 @@ export async function adoptTaskBranch(input: {
   from: string;
   to: string;
   restore?: boolean;
-}): Promise<void> {
+};
+
+async function adopt(input: AdoptedBranch): Promise<void> {
   const { repoDir, cwd, taskId, from, to } = input;
   if (input.restore) {
     // First, since a move can fail after the note changed and before any mark did.

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "github-reviews-read-more",
+      "reason": "Repo rule only: this repository's trial of GitHub's reviews of outside pull requests reads each change with more readers and with the results of main's own checks, starts by hand alone and still posts nothing; nothing in the app changes."
+    }
+  ]
+}

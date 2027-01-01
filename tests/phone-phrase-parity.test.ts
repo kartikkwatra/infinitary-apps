@@ -10,6 +10,7 @@ import {
   PHONE_SHORTCUTS_SWIFT,
 } from "../scripts/generate-messages.ts";
 import exceptions from "./fixtures/phone-phrase-exceptions.json" with { type: "json" };
+import { phoneFile } from "./helpers/phoneFiles";
 
 const ios = "ios/Infinitary";
 const android = ["android/app/src/main", "android/kit/src/main"];
@@ -69,7 +70,7 @@ function source(path: string): string {
 // INF-10381 part 12: each one-sided native phrase must have a current, named reason in either direction.
 it("accounts for every generated phrase used on just one phone", () => {
   const iphone = nativeUsage(
-    readFileSync(PHONE_MESSAGES_PATH, "utf8"),
+    phoneFile(PHONE_MESSAGES_PATH),
     [
       "InfinitaryApp",
       "InfinitaryKit/Sources",
@@ -79,7 +80,7 @@ it("accounts for every generated phrase used on just one phone", () => {
     "swift",
   );
   const google = nativeUsage(
-    readFileSync(kotlinMessages, "utf8"),
+    phoneFile(kotlinMessages),
     android.flatMap((root) => [...sourceFiles(root)]),
     "kt",
   );

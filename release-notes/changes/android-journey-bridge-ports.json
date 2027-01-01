@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-journey-bridge-ports",
+      "reason": "An Android journey's test home and its emulator bridge use ports no app on the emulator is given, and a bridge that cannot start says why; tests only, nothing in the app changes."
+    }
+  ]
+}

@@ -8,10 +8,11 @@ import * as m from "@shared/i18n/messages.generated";
 import { cutTextEnd } from "@shared/textCut";
 import type { UpdateChannel } from "@shared/update";
 import { onSearchPath } from "../userBin";
+import { type NixProfile, nixUpdateCommand } from "./nixProfile";
 import { type BuildDownload, isLinuxPackage, type LinuxPackage } from "./releaseBuilds";
 import { ROOT_INSTALL_MISMATCH, rootInstallScript } from "./rootInstall";
 import type { RootUpdater } from "./rootUpdater";
-import { downloadChecked, rememberUpdateChannel, UpdateInstallProblem } from "./updateDownload";
+import { downloadUpdate, rememberUpdateChannel, UpdateInstallProblem } from "./updateDownload";
 
 /**
  * How an installed Linux app updates itself (docs/alpha.md "Updates on
@@ -21,7 +22,8 @@ import { downloadChecked, rememberUpdateChannel, UpdateInstallProblem } from "./
  * rpm through the system's installer after the system asks for the
  * person's password, an AppImage in place with no password. An Arch or
  * NixOS installation updates through its own package manager, so the
- * notice names the command instead and nothing here runs for it.
+ * notice names the command instead, where it has one (./nixProfile.ts), and
+ * nothing here runs for it.
  */
 
 /**
@@ -44,6 +46,11 @@ export type LinuxInstallation = {
   appImage?: string;
   /** For an rpm, the installer on the search path: zypper on openSUSE, which has no dnf. */
   rpmInstaller?: RpmInstaller;
+  /**
+   * For a Nix package, what holds this copy, or null when nothing found does.
+   * Absent for another computer's package, whose profile this one cannot read.
+   */
+  nixProfile?: NixProfile | null;
 };
 
 /** dnf where it is, else zypper where it is, as the root install chooses. */
@@ -117,7 +124,8 @@ export function shellWord(word: string): string {
  * when installing from the app could not finish. Every command checks the
  * build's published checksum before anything installs it. An rpm names
  * zypper where this system has it and no dnf; the published rpm carries no
- * signature, which zypper refuses from a local file unless told.
+ * signature, which zypper refuses from a local file unless told. A Nix copy
+ * outside the person's profile has none (./nixProfile.ts).
  */
 export function linuxUpdateCommand(
   installation: LinuxInstallation,
@@ -142,7 +150,7 @@ export function linuxUpdateCommand(
     case "arch":
       return `cd "$(mktemp -d)" && curl -fL -o PKGBUILD ${url} && ${check("PKGBUILD")} && makepkg -si`;
     case "nix":
-      return `nix-env -iE '_: (import <nixpkgs> {}).callPackage (builtins.fetchurl { url = "${download.url}"; sha256 = "${download.sha256}"; }) {}'`;
+      return nixUpdateCommand(installation.nixProfile, download);
     default:
       return null;
   }
@@ -224,6 +232,22 @@ export type LinuxInstallerOptions = {
   rootUpdater?: RootUpdater;
 };
 
+/** Installs one build, asking its update twice on the way whether to go on. */
+export type LinuxInstaller = (
+  plan: LinuxInstallPlan,
+  /**
+   * Runs once the download is checked and before anything is replaced or
+   * handed over (docs/alpha.md, "Saving work before an update"); a throw
+   * there replaces nothing.
+   */
+  beforeReplace?: () => Promise<void>,
+  /**
+   * Runs once the copy is replaced or handed over, right before this program
+   * ends (docs/alpha.md, "Words not yet sent"); a throw there leaves it running.
+   */
+  beforeEnd?: () => Promise<void>,
+) => Promise<void>;
+
 /**
  * The installer an update notice runs. It downloads the offered build,
  * refuses bytes whose checksum is not the published one, installs them,
@@ -237,13 +261,11 @@ export type LinuxInstallerOptions = {
  * system asks nothing. With `allowPasswordFree` the password is asked once
  * to allow it first; a refused or closed prompt installs nothing.
  */
-export function createLinuxInstaller(
-  options: LinuxInstallerOptions,
-): (plan: LinuxInstallPlan, beforeReplace?: () => Promise<void>) => Promise<void> {
+export function createLinuxInstaller(options: LinuxInstallerOptions): LinuxInstaller {
   const spawnImpl = options.spawnImpl ?? spawn;
 
   const download = (plan: LinuxInstallPlan, file: string) =>
-    downloadChecked(options.fetchImpl, plan.download, file);
+    downloadUpdate(options.fetchImpl, plan.download, file);
 
   function runPrivileged(file: string, plan: LinuxInstallPlan): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -296,10 +318,7 @@ export function createLinuxInstaller(
   const rememberChannel = (plan: LinuxInstallPlan) =>
     rememberUpdateChannel(options.dataRoot, plan.channel, plan.version);
 
-  // `beforeReplace` runs once the download is checked and before anything
-  // is replaced (docs/alpha.md, "Saving work before an update"); a throw
-  // there replaces nothing.
-  return async (plan, beforeReplace) => {
+  return async (plan, beforeReplace, beforeEnd) => {
     const root = options.rootUpdater;
     if ((plan.package === "deb" || plan.package === "rpm") && root?.ships()) {
       if (plan.allowPasswordFree && !(await root.allowed())) await root.allow();
@@ -308,6 +327,7 @@ export function createLinuxInstaller(
         // Exactly the version offered and clicked, or nothing.
         await root.run(plan.channel, plan.version);
         await rememberChannel(plan);
+        await beforeEnd?.();
         options.relaunch();
         return;
       }
@@ -325,6 +345,7 @@ export function createLinuxInstaller(
         await rm(folder, { recursive: true, force: true });
       }
       await rememberChannel(plan);
+      await beforeEnd?.();
       options.relaunch();
       return;
     }
@@ -353,6 +374,7 @@ export function createLinuxInstaller(
         throw new UpdateInstallProblem(m.updateAppImageNotReplaced({ target }));
       }
       await rememberChannel(plan);
+      await beforeEnd?.();
       options.relaunch(target);
       return;
     }

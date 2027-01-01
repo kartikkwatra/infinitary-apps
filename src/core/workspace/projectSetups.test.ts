@@ -1297,7 +1297,7 @@ describe("work-first single setup card", () => {
     expect(card.body).toContain("A new project");
     expect(card.body).toContain("Started in your projects folder");
     expect(card.body).toContain("<details data-setup-settings");
-    expect(card.body).toContain("Suggested settings · Local merge · Asks first · Default");
+    expect(card.body).toContain("Suggested settings\u2003Local merge\u2003Asks first\u2003Default");
     expect(card.body).toContain(`name="${SETUP_CARD_FIELDS.delivery}"`);
     expect(card.body).toContain(`name="${SETUP_CARD_FIELDS.autonomy}"`);
     expect(card.body).toContain(`name="${SETUP_CARD_FIELDS.care}"`);
@@ -1310,7 +1310,7 @@ describe("work-first single setup card", () => {
       expect(wordedCardText(card.actions[0]?.label ?? "", card.body)).toBe("开始");
       expect(wordedCardText(card.actions[1]?.label ?? "", card.body)).toBe("暂不");
       const translatedBody = wordSaidMarks(card.body);
-      expect(translatedBody).toContain("建议设置 · 本地合并 · 先询问 · 默认");
+      expect(translatedBody).toContain("建议设置\u2003本地合并\u2003先询问\u2003默认");
       expect(translatedBody).toContain("点击“开始”会将 habit-tracker 添加到你的项目");
     });
   });
@@ -1335,7 +1335,7 @@ describe("work-first single setup card", () => {
     });
     expect(adopt.cards[0]?.title).toBe("Open the pull request for the runner fixes in meter?");
     expect(adopt.cards[0]?.body).toContain(
-      "Suggested settings · Pull requests · Merges on its own · Careful",
+      "Suggested settings\u2003Pull requests\u2003Merges on its own\u2003Careful",
     );
 
     const clone = proposer(async () => ({
@@ -1351,7 +1351,7 @@ describe("work-first single setup card", () => {
     });
     expect(clone.cards[0]?.title).toBe("Fix the login timeout in a clone of meter?");
     expect(clone.cards[0]?.body).toContain(
-      "Suggested settings · Pull requests · Asks first · Default",
+      "Suggested settings\u2003Pull requests\u2003Asks first\u2003Default",
     );
 
     const leftClone = proposer(async () => ({

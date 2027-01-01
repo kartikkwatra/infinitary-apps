@@ -81,6 +81,27 @@ Its recipe takes only nixpkgs' own names as arguments and fixes its download ins
 A package file on the computer replaces the download through `overrideAttrs`, as the recipe's header shows.
 Never edit a rendered copy by hand.
 
+### Updating a Nix copy
+
+The update notice's command depends on where the running copy is installed,
+which `readNixProfile` (`src/core/update/nixProfile.ts`) reads with each offer from the manifest of the person's own profile,
+`~/.nix-profile` or `nix/profile` in the state folder.
+
+- **A profile `nix profile` manages** (it holds `manifest.json`): the command installs the new version beside the old one, then removes the old one by its store path.
+  `nix profile` replaces nothing itself, and two packages that share a file conflict at one priority.
+  So the new one takes the first priority from 4 down that no package in the profile holds, which also works where the profile already keeps two copies.
+  The old version leaves only once the new one is installed, so a failed build or a refused checksum keeps it.
+- **A profile `nix-env` manages** (it holds `manifest.nix`): `nix-env -iE` replaces the package of the same name.
+- **A Nix configuration installs it**, the system's or Home Manager's: the notice names no command, since any would install a second copy.
+  It says to replace the recipe there and rebuild (`nixConfiguration`).
+  No manifest of the person's lists such a copy, so it is known by the `infinitary` that a profile starts.
+  That is the system's profile (`/run/current-system/sw`), the account's (`/etc/profiles/per-user`) or the person's own, where Home Manager keeps its packages inside one of its own.
+- **Neither holds it**, as for a copy already updated that is still open: the notice names the version and nothing to do.
+
+The line for another computer (`docs/devices.md`, "Updating a package over the connection") runs there, since this one cannot read that computer's profile.
+Its own `sh` looks through the same two profiles for the one whose `infinitary` its manifest lists, and makes the same choice (`UPDATE_THERE`).
+Where none holds it, the line says so and changes nothing.
+
 ## Git
 
 Linux ships no git of its own (`src/core/workspace/bundledGit.ts`): the crew works through the system's.
@@ -97,7 +118,16 @@ An AppImage cannot require it: its work draws on an X session's display while th
 The Ubuntu and Fedora packages own `app.infinitary.secrets.approve.policy` under `/usr/share/polkit-1/actions/`; the Arch recipe carries that file from the Ubuntu package, and the Nix package carries it under its own `share/polkit-1/actions/`.
 The Linux packager's `beforePack` hook (`packaging/linux/prepare-policy.mjs`) stages the policy with mode `0644` before either package reads it, so the checkout's permissions cannot grant group or other write access.
 Both packages install it as root; the installed-package check verifies that ownership and rejects group or other write access.
-Its active-session default is `auth_self`, never a retained authorization; inactive and other sessions receive `no`.
+Its active-session default is `auth_self`,
+never a retained authorization;
+inactive and other sessions receive `no`. polkit shows only the policy's own message,
+so it is one general line,
+"Confirm the request shown in Infinitary",
+right for every confirmation the app asks with it:
+a secret use,
+a move,
+Start over in Secrets and a takeover ([Devices](devices.md#taking-over));
+the app's own window says what the request is.
 Secrets reads that `no` without a dialog, so an install used from a remote desktop, over SSH or in a background session counts as unable to confirm ([Secrets](secrets.md), "On a computer that cannot confirm you").
 A local session with no polkit authentication agent, such as a console or a desktop that runs none, counts as unable to confirm too, since polkit has no way to ask there.
 The policy adds no password-free approval and changes no system lock behavior.
@@ -119,7 +149,8 @@ These libraries bring the TPM device rule on Ubuntu, not membership in `tss`, wh
 A newer systemd serves user credentials through its own socket.
 The restart card names the libraries when they are missing, including on AppImage and Nix installs.
 
-A session store is the only option without a usable TPM and keeps the recovery copy when both are available.
+A session store is the only option without a usable TPM.
+It keeps the recovery copy when both are in use; a computer with no person's screen, a usable TPM and no keyring yet uses the TPM alone and keeps no copy.
 So each package names the stores its system's package manager knows, GNOME Keyring first: the Ubuntu package recommends `gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc-full | keepassxc (<< 2.7.7)`, the Fedora package carries `(gnome-keyring or kf6-kwallet or keepassxc)` as a weak dependency and suggests `gnome-keyring`, and the Arch recipe lists `gnome-keyring`, `kwallet` and `keepassxc` as optional dependencies.
 KWallet's store is `kwallet6` on Ubuntu 26.04 and Debian 13 and `libkf5wallet-bin` on Ubuntu 24.04.
 Debian splits KeePassXC from 2.7.7 into `keepassxc-full` and `keepassxc-minimal`, whose minimal build has no Secret Service, so only the full build or an older unsplit `keepassxc`, such as Ubuntu 24.04's, counts as a store.
@@ -256,6 +287,11 @@ The newest alpha's Ubuntu and Fedora packages and the Arch recipe rendered from 
 While the files that name a package's dependencies (`electron-builder.yml`, `electron-builder.linux.yml`, `packaging/linux/` and `scripts/linux-recipes.ts`) differ between main and that alpha's commit, `check-images.yml` fills no image: the entry's key names main's files, and an image filled from the older packages lacks what the next alpha's package asks for, which fails the check.
 A run of `linux-packages.yml` whose packaging files have no entry yet fills its own image from the packages it just built, in the check job and before the check installs, so a change to a package's dependencies is resolved against today's repositories in the run that makes it.
 Only a run on main saves the image it filled: another branch or a pull request restores only its own entries and main's, and each image serves only the job that filled it, so a branch's copy would help only its own reruns while its 13 images, about 5 GB, push main's entries out of the cache (`docs/testing.md`, "The Actions cache's room").
+In an alpha cut a check that fails runs once more on a new machine (`docs/alpha.md`, "Failed alpha checks"),
+and that second try restores no saved image,
+which can be what broke the first:
+it fills a new one under a key of its own,
+which a run on main saves as the newest for the checks after it.
 An entry's key names the chip, the system, the base image and a hash of the files that decide its contents (`electron-builder.yml`, `electron-builder.linux.yml`, `packaging/linux/`, the check scripts, the recipes and the fill), so a check restores the newest entry for its packaging files, whoever filled it; the daily fill saves each day's image under its own key and deletes the older ones only after the new one is saved.
 A fill that fails saves nothing and deletes nothing, so the last good image stays and the run fails, which is the report; a check job whose own fill fails fails with it.
 Past the project's cache limit GitHub removes the least recently used entries first, so each image is a `docker save` of the filled container that the cache compresses.
@@ -321,6 +357,11 @@ Each installs only a version a person chose: the one clicked to install, or for 
 - **How the app reads it.**
   `sudo -n -k <updater> check` answers whether the account may run it with no password: the updater itself answers, so a password typed for `sudo` a moment ago never reads as the yes, nor does a rule `sudo` lists but would not run, and a read that takes over three seconds counts as no (`src/core/update/rootUpdater.ts`).
   An account whose own `sudo` needs no password reads as allowed too.
+  When the rule is gone by the time an update runs,
+  `sudo -n <updater>` says it needs the password,
+  in classic `sudo`'s "a password is required" or `sudo-rs`'s "interactive authentication is required" (`sudoAsksPassword`,
+  `src/core/devices/ubuntuPackage.ts`),
+  and the update says this computer asks for the password for updates again.
 - **Turn off.**
   Settings → General's Turn off runs `sudo -n infinitary-allow-updates off`, which the rule itself allows; `sudo /opt/infinitary/resources/updater/infinitary-allow-updates off` does the same at the computer.
   A rule file the command did not write is left as it is.

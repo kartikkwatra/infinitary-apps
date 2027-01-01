@@ -1,4 +1,4 @@
-import type { CallLive, CallStarted } from "@shared/liveVoice";
+import type { CallLive, CallNow, CallStarted } from "@shared/liveVoice";
 import { describe, expect, it } from "vitest";
 import { CallsOverLink, callsHere } from "./callsHere";
 
@@ -393,5 +393,114 @@ describe("a call whose window goes while its connection to the first mate stays"
     } finally {
       run?.link.dropped();
     }
+  });
+});
+
+// From the outside report of a microphone left open where nobody was: once the first mate's computer
+// accepted an end asked on another device, the window holding the call hears that end once and its
+// microphone is no longer allowed, even when the call's own word of it comes late or never, and nothing
+// of the call reaches the window after it, such as speech already on its way. The first mate tells
+// every device which call is on and which ended last (`inf:call:now`) beside the call's own frames, and
+// the two reach this side in any order, each in its own.
+
+type Home = "x starts" | "x opens" | "x speaks" | "x ends" | "y starts";
+const HOME: readonly Home[] = ["x starts", "x opens", "x speaks", "x ends", "y starts"];
+const COMES = ["home", "frame", "ended frame lost", "word", "dropped"] as const;
+type Comes = (typeof COMES)[number];
+
+const FRAMES: Record<Home, CallLive> = {
+  "x starts": { kind: "state", callId: "x", state: "connecting" },
+  "x opens": { kind: "state", callId: "x", state: "live" },
+  "x speaks": { kind: "audio", callId: "x", pcm: "AAAA" },
+  "x ends": { kind: "state", callId: "x", state: "ended", ended: "hung-up" },
+  "y starts": { kind: "state", callId: "y", state: "connecting" },
+};
+const WORDS: Partial<Record<Home, CallNow>> = {
+  "x starts": { call: { callId: "x" } },
+  "x ends": { call: null, ended: { callId: "x", reason: "hung-up" } },
+  "y starts": { call: { callId: "y" }, ended: { callId: "x", reason: "hung-up" } },
+};
+
+describe("a call ended on another device", () => {
+  it("ends in its window once and closes its microphone as soon as either word of the end comes, never the next call's, and says nothing after it, in every order the two words can come in", () => {
+    let orders = 0;
+    let lateFrames = 0;
+    let lateSpeech = 0;
+    const explore = (events: readonly Comes[]): void => {
+      const heard: CallLive[] = [];
+      const link = new CallsOverLink((live) => heard.push(live), noEnd);
+      const did: Home[] = [];
+      const frames: Home[] = [];
+      const words: Home[] = [];
+      const came = { frames: new Set<Home>(), words: new Set<Home>() };
+      const xOver = () =>
+        came.frames.has("x ends") || came.words.has("x ends") || came.words.has("y starts");
+      let speech = 0;
+      let dropped = false;
+      for (const event of events) {
+        if (event === "home") {
+          const next = HOME[did.length] as Home;
+          did.push(next);
+          frames.push(next);
+          if (WORDS[next]) words.push(next);
+        } else if (event === "word") {
+          const next = words.shift() as Home;
+          came.words.add(next);
+          link.heardNow(WORDS[next]);
+        } else if (event === "dropped") {
+          dropped = true;
+          link.dropped();
+        } else {
+          const next = frames.shift() as Home;
+          if (event === "frame") {
+            if (next === "x speaks" && !xOver()) speech += 1;
+            came.frames.add(next);
+            link.heard(FRAMES[next]);
+          }
+        }
+      }
+      const order = events.join(", ");
+      const named = { x: came.frames.has("x starts"), y: came.frames.has("y starts") };
+      const endCame = xOver();
+      if (endCame && !came.frames.has("x ends")) lateFrames += 1;
+      if (came.frames.has("x speaks") && speech === 0) lateSpeech += 1;
+      const ends = (callId: string) =>
+        heard.filter(
+          (live) => live.kind === "state" && live.callId === callId && live.state === "ended",
+        ).length;
+      const allowed = callsHere.live;
+      const ended = { x: ends("x"), y: ends("y") };
+      const ofX = heard.filter((live) => live.callId === "x");
+      const spoken = ofX.filter((live) => live.kind === "audio").length;
+      link.dropped();
+      if (dropped) {
+        if (allowed) expect.fail(`microphone allowed on a closed connection after ${order}`);
+        return;
+      }
+      orders += 1;
+      if (allowed !== ((named.x && !endCame) || named.y))
+        expect.fail(`microphone ${allowed ? "allowed" : "refused"} after ${order}`);
+      if (ended.x !== (named.x && endCame ? 1 : 0))
+        expect.fail(`the window heard x end ${ended.x} times after ${order}`);
+      if (ended.y !== 0) expect.fail(`the window heard y, still on, end after ${order}`);
+      if (spoken !== speech)
+        expect.fail(`the window heard x speak ${spoken} times, not ${speech}, after ${order}`);
+      const last = ofX.at(-1);
+      if (ended.x === 1 && !(last?.kind === "state" && last.state === "ended"))
+        expect.fail(`the window heard x after its end after ${order}`);
+      for (const event of COMES) {
+        if (event === "home" && did.length === HOME.length) continue;
+        if (event === "frame" && frames.length === 0) continue;
+        if (event === "ended frame lost" && frames[0] !== "x ends") continue;
+        if (event === "word" && words.length === 0) continue;
+        explore([...events, event]);
+      }
+    };
+    explore([]);
+    expect(callsHere.live).toBe(false);
+    // Counted, so a change that stops the orders the rule turns on from being tried fails here.
+    expect(orders).toBeGreaterThan(1_000);
+    expect(lateFrames).toBeGreaterThan(300);
+    expect(lateSpeech).toBeGreaterThan(300);
   });
 });

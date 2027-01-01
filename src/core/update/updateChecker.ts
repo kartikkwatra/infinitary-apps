@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { join } from "node:path";
-import type { AppFollowReason, AppFollowResult } from "@shared/appFollow";
+import type { AppFollowReason, AppFollowResult, FollowedInstallResult } from "@shared/appFollow";
 import type { DeviceChip } from "@shared/devices";
 import { settingFrom } from "@shared/envSettings";
 import * as m from "@shared/i18n/messages.generated";
@@ -27,11 +27,13 @@ import {
   createLinuxInstaller,
   INSTALLS_IN_APP,
   type LinuxInstallation,
+  type LinuxInstaller,
   type LinuxInstallPlan,
   linuxUpdateCommand,
   readLinuxInstallation,
 } from "./linuxInstall";
 import { createMacUpdateChecker, type MacUpdateDriver } from "./macUpdates";
+import { type NixProfile, readNixProfile } from "./nixProfile";
 import {
   BUILDS_URL,
   type BuildDownload,
@@ -58,12 +60,14 @@ import {
   type CrewWorkForUpdate,
   createUpdateSaving,
   type UpdateSaving,
+  type WordsForUpdate,
   withUpdateWork,
 } from "./updateWork";
 import {
   createWindowsInstaller,
   takeWindowsHandOverResult,
   type WindowsInstallation,
+  type WindowsInstaller,
   type WindowsInstallPlan,
   windowsHandOverProblem,
 } from "./windowsInstall";
@@ -100,6 +104,9 @@ const DEFAULT_INTERVAL_MS = 4 * 60 * 60 * 1000;
 /** How long a read of whether updates ask for a password stands: a rule written at a terminal shows within it. */
 const PASSWORD_FREE_EVERY_MS = 30_000;
 const REQUEST_HEADERS = { "User-Agent": "infinitary" };
+
+/** What a copy already holds about its updates: the channel it follows and a newer version offered on it. */
+export type KnownUpdate = { channel: UpdateChannel; offered: string | null };
 
 export type UpdateChecker = {
   /** Returns the cached status for the installed channel, refreshing once it goes stale. */
@@ -145,7 +152,7 @@ export type UpdateChecker = {
    * before the app quits: false keeps the app running and answers `later`,
    * with nothing staged or, past staging, staged for the next start.
    */
-  installFollowed?: (version: string, stillWanted: () => boolean) => Promise<UpdateInstallResult>;
+  installFollowed?: (version: string, stillWanted: () => boolean) => Promise<FollowedInstallResult>;
   /** Stops following a version, so the channel's own newest is the offer again. */
   unfollow?: () => void;
   /**
@@ -154,6 +161,17 @@ export type UpdateChecker = {
    * yet - calls `ready` once, when it may follow; answers its stop.
    */
   whenFollowable?: (ready: () => void) => () => void;
+};
+
+/** An installed copy's own checker, which also says what it already holds. */
+export type InstalledUpdateChecker = UpdateChecker & {
+  /**
+   * The last answer kept for the channel followed now, with no read of the
+   * release source, so the first mate's facts can carry it every turn; null
+   * for a copy that follows no release channel. `offered` is null both when
+   * nothing is newer and before a first answer.
+   */
+  known: () => KnownUpdate | null;
 };
 
 /**
@@ -194,10 +212,16 @@ export type CreateUpdateCheckerOptions = {
    * rather than the targets file installed Macs read.
    */
   linux?: LinuxInstallation;
+  /**
+   * For a Nix package, the profile or configuration holding this copy
+   * (./nixProfile.ts), read again with each offer, since an update at a
+   * terminal changes it while this copy runs.
+   */
+  nixProfile?: () => Promise<NixProfile | null>;
   /** The published builds file; the public tap's by default. */
   buildsUrl?: string;
   /** Installs an offered Linux build (`createLinuxInstaller`); absent, nothing installs. */
-  installLinux?: (plan: LinuxInstallPlan, beforeReplace?: () => Promise<void>) => Promise<void>;
+  installLinux?: LinuxInstaller;
   /**
    * A deb's or rpm's own updater (./rootUpdater.ts), the same one
    * `installLinux` runs: the status says whether this account may run it
@@ -220,10 +244,10 @@ export type CreateUpdateCheckerOptions = {
   followWindows?: {
     keepsOwnCopy: () => boolean;
     versionDownload: (version: string) => Promise<BuildDownload | null>;
-    install: (plan: WindowsInstallPlan, beforeReplace?: () => Promise<void>) => Promise<void>;
+    install: WindowsInstaller;
   };
   /** Runs an offered Windows installer (`createWindowsInstaller`); absent, nothing installs. */
-  installWindows?: (plan: WindowsInstallPlan, beforeReplace?: () => Promise<void>) => Promise<void>;
+  installWindows?: WindowsInstaller;
   /**
    * What the Windows hand-over said of the last update it did not finish
    * (`takeWindowsHandOverResult`): the Version row says it beside Try
@@ -321,7 +345,7 @@ function simulatedNext(currentVersion: string, channel: UpdateChannel): string {
   return `${nextPatch}-alpha.1`;
 }
 
-export function createUpdateChecker(options: CreateUpdateCheckerOptions): UpdateChecker {
+export function createUpdateChecker(options: CreateUpdateCheckerOptions): InstalledUpdateChecker {
   const tapNow = options.tap ?? (() => TAP);
   const targetsUrlFor = (tap: TapNames) => options.targetsUrl ?? targetsUrlOf(tap);
   const releasesUrlFor = (tap: TapNames) => options.releasesUrl ?? releasesUrlOf(tap);
@@ -390,7 +414,12 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
     lastOffer.clear();
   });
 
-  const statusFor = (channel: UpdateChannel, tap: TapNames, offer: Offer | null): UpdateStatus => {
+  const statusFor = (
+    channel: UpdateChannel,
+    tap: TapNames,
+    offer: Offer | null,
+    nixProfile: NixProfile | null = null,
+  ): UpdateStatus => {
     const updateAvailable = offer ? isNewerVersion(offer.version, options.currentVersion) : false;
     const lock = locked();
     const status: UpdateStatus = {
@@ -433,7 +462,12 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
       // A locked channel can name a version older than this copy, whose
       // command would install it: a locked Stable waits for the next one.
       upgradeCommand:
-        lock && !updateAvailable ? "" : (linuxUpdateCommand(linux, offer.download) ?? ""),
+        lock && !updateAvailable
+          ? ""
+          : (linuxUpdateCommand({ ...linux, nixProfile }, offer.download) ?? ""),
+      ...(updateAvailable && nixProfile?.tool === "configuration"
+        ? { nixConfiguration: true as const }
+        : {}),
       ...(inApp && updateAvailable && options.installLinux
         ? { install: { asksPassword: inApp.asksPassword } }
         : {}),
@@ -533,7 +567,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
     const next = (async () => {
       try {
         const offer = await readOffer(channel, tap);
-        const found = statusFor(channel, tap, offer);
+        const found = statusFor(channel, tap, offer, await options.nixProfile?.());
         const status = {
           ...found,
           ...(found.updateAvailable ? {} : { notice: nothingNewerNotice(found) }),
@@ -558,6 +592,13 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
       updateAvailable: true,
       releaseUrl: releasesPageFor(channel, tap),
     };
+  }
+
+  // A development run's made-up offer is left out: it names no real version.
+  function known(): KnownUpdate {
+    const channel = channelNow();
+    const good = lastGood.get(keyOf(channel, readsBuilds ? TAP : tapNow()));
+    return { channel, offered: good?.updateAvailable ? good.latestVersion : null };
   }
 
   async function getStatus(): Promise<UpdateStatus> {
@@ -644,7 +685,9 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
     offer: Offer | undefined | null,
     channel: UpdateChannel,
     allowPasswordFree = false,
-  ): ((beforeReplace: () => Promise<void>) => Promise<void>) | null {
+  ):
+    | ((beforeReplace: () => Promise<void>, beforeEnd: () => Promise<void>) => Promise<void>)
+    | null {
     const download = offer?.download;
     if (!offer || !download) return null;
     const { installLinux, installWindows } = options;
@@ -657,7 +700,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
         ...(linux.appImage ? { appImage: linux.appImage } : {}),
         ...(allowPasswordFree && rootUpdater ? { allowPasswordFree: true } : {}),
       };
-      return (beforeReplace) => installLinux(plan, beforeReplace);
+      return (beforeReplace, beforeEnd) => installLinux(plan, beforeReplace, beforeEnd);
     }
     if (windows && installWindows) {
       const plan: WindowsInstallPlan = {
@@ -666,7 +709,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
         download,
         page: offer.url ?? releasesPageFor(channel, TAP),
       };
-      return (beforeReplace) => installWindows(plan, beforeReplace);
+      return (beforeReplace, beforeEnd) => installWindows(plan, beforeReplace, beforeEnd);
     }
     return null;
   }
@@ -685,11 +728,18 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
     handOverProblem = undefined;
     let later = false;
     try {
-      await installer(async () => {
-        if (await saving.save()) return;
+      const letGo = () => {
         later = true;
-        throw new UpdateInstallProblem(UPDATE_LATER);
-      });
+        return new UpdateInstallProblem(UPDATE_LATER);
+      };
+      await installer(
+        async () => {
+          if (!(await saving.save())) throw letGo();
+        },
+        async () => {
+          if (!(await saving.stillSaved())) throw letGo();
+        },
+      );
       return { ok: true };
     } catch (caught) {
       if (later) return { ok: false, later: true, problem: UPDATE_LATER };
@@ -770,8 +820,14 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
     let later = false;
     let saved = false;
     const beforeReplace = async () => {
-      saved = await saving.save();
+      saved = await saving.save({ followed: true });
       if (saved && stillWanted()) return;
+      later = true;
+      throw new UpdateInstallProblem(UPDATE_LATER);
+    };
+    const beforeEnd = async () => {
+      saved = await saving.stillSaved();
+      if (saved) return;
       later = true;
       throw new UpdateInstallProblem(UPDATE_LATER);
     };
@@ -793,6 +849,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
             ...(linux.appImage ? { appImage: linux.appImage } : {}),
           },
           beforeReplace,
+          beforeEnd,
         );
       } else if (wanted.download && windows && options.followWindows) {
         const { followWindows } = options;
@@ -809,6 +866,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
             if (!followWindows.keepsOwnCopy())
               throw new UpdateInstallProblem(m.updateNotFollowed());
           },
+          beforeEnd,
         );
       } else {
         return { ok: false, problem: m.updateNotFollowed() };
@@ -866,6 +924,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
   }
 
   return {
+    known,
     getStatus: async () => withPasswordFree(withUpdateWork(await getStatus(), saving)),
     // A pressed check reads again whether updates ask for a password, as it reads the release source.
     checkNow: async () => withPasswordFree(withUpdateWork(await checkNow(), saving), true),
@@ -972,6 +1031,12 @@ export type InstalledUpdateCheckerOptions = {
    */
   work?: CrewWorkForUpdate;
   /**
+   * The words this program's windows hold and its end would lose, which an
+   * update waits for (docs/alpha.md, "Words not yet sent"); absent, a
+   * program with no window an update could take words from.
+   */
+  words?: WordsForUpdate;
+  /**
    * This computer's administrator policy, whose `updateChannel` locks the
    * channel every kind of copy reads (docs/managed-policy.md, "The update
    * channel"); absent, nothing locks it.
@@ -1001,7 +1066,7 @@ export function openedOnSwitch(argv: readonly string[]): boolean {
  */
 export function createInstalledUpdateChecker(
   options: InstalledUpdateCheckerOptions,
-): UpdateChecker {
+): InstalledUpdateChecker {
   const { app } = options;
   const env = options.env ?? process.env;
   // Dev/e2e only, like the quota endpoints: a packaged app never reads
@@ -1032,7 +1097,7 @@ export function createInstalledUpdateChecker(
       starterDir,
       session: starter,
       channel: () => policyChannel() ?? resolveUpdateChannel(app.userDataDir, currentVersion),
-      saving: createUpdateSaving(options.work),
+      saving: createUpdateSaving(options.work, Date.now, options.words),
       // The app ends and its starter starts it again.
       ...(options.endForInstaller ? { end: options.endForInstaller } : {}),
       openExternal: options.openExternal,
@@ -1041,12 +1106,13 @@ export function createInstalledUpdateChecker(
   const cannotUpdate =
     installation?.kind === "unknown" ? UPDATE_PROBLEMS.unknownInstallation : null;
   if (cannotUpdate) {
+    const channel = () => policyChannel() ?? resolveUpdateChannel(app.userDataDir, currentVersion);
     const status = async (): Promise<UpdateStatus> => {
       await policy?.ready;
       const lock = lockedChannel(policy?.current() ?? null);
       return {
         currentVersion,
-        channel: lock?.channel ?? resolveUpdateChannel(app.userDataDir, currentVersion),
+        channel: channel(),
         latestVersion: null,
         updateAvailable: false,
         releaseUrl: releaseSource.releasesUrl,
@@ -1056,6 +1122,7 @@ export function createInstalledUpdateChecker(
       };
     };
     return {
+      known: () => ({ channel: channel(), offered: null }),
       getStatus: status,
       checkNow: status,
       openReleasePage: async () => {
@@ -1066,7 +1133,7 @@ export function createInstalledUpdateChecker(
       follow: async () => cannotFollow("installation", cannotUpdate),
     };
   }
-  const saving = createUpdateSaving(options.work);
+  const saving = createUpdateSaving(options.work, Date.now, options.words);
   if (options.macDriver && installation?.kind === "direct") {
     return createMacUpdateChecker({
       currentVersion,
@@ -1205,6 +1272,7 @@ export function createInstalledUpdateChecker(
     ...(installation?.kind === "homebrew" ? { caskChannel: installation.channel } : {}),
     ...following,
     ...(linux ? { linux } : {}),
+    ...(linux?.package === "nix" ? { nixProfile: () => readNixProfile(resourcesDir, env) } : {}),
     ...(windows ? { windows } : {}),
     ...(windowsHandOver ? { windowsHandOverProblem: windowsHandOverProblem(windowsHandOver) } : {}),
     ...(overrides.buildsUrl ? { buildsUrl: overrides.buildsUrl } : {}),

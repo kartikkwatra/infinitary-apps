@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "android-run-facts",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "An Android phone's Diagnostics say how the app's last run ended",
+      "body": "With Diagnostics on, an Android phone or tablet you added now hands your computer the same few events an iPhone does: the app started, opened or joined, a message sent and a card answered. Each also says the phone's Android version and how the app's last run ended, such as normally or in a crash, so a build that crashes is found sooner. No words, names, crash details or phone model are sent. With Diagnostics off, nothing leaves. The list of what is sent, in Settings, names both facts.",
+      "noPicture": "Nothing on the phone changes; the list of what is sent, in Settings, gains one line of text.",
+      "docsSite": ["what-leaves-your-computer"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

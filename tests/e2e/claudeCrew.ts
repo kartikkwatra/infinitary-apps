@@ -11,7 +11,7 @@ import type { CatalogModelView, QuotaCreditsView } from "../../src/shared/quota"
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
 import { launchSignedInClaude } from "./claudeAccount";
-import { NO_CLAUDE_LOGIN_USER } from "./claudeSeat";
+import { CLAUDE_SEAT_MODEL, NO_CLAUDE_LOGIN_USER } from "./claudeSeat";
 import type { LaunchedApp, LaunchOptions } from "./launch";
 import { mainProcessSettled } from "./mainProcess";
 import { claudeFolderIdentity } from "./mockClaudeClient";
@@ -178,7 +178,9 @@ export function signedInAs(account: string): (homeDir: string) => void {
  * `userDataDir` yet, which a spec may have seeded with a project first -
  * seeds both accounts and a signed-in Claude store, and slots the
  * Firstmate's model; a relaunch keeps them, and `homeDir` keeps the Claude
- * store and its transcripts. `env` rides beside the allowance fixture's.
+ * store and its transcripts. `env` rides beside the allowance fixture's, and
+ * an empty `INFINITARY_QUOTA_FIXTURE_DIR` there reads the allowance from a
+ * stand-in of the spec's own (`INFINITARY_CLAUDE_USAGE_URL`).
  */
 export async function launchClaudeCrew(
   options: Pick<
@@ -189,6 +191,7 @@ export async function launchClaudeCrew(
     | "scenarios"
     | "prepareHome"
     | "claudeTurns"
+    | "entry"
     | "env"
   > & {
     /**
@@ -200,6 +203,8 @@ export async function launchClaudeCrew(
     allowance?: ClaudeAllowance;
     /** A second Claude account; crew work then starts on the first. */
     otherClaude?: OtherClaude;
+    /** Puts the first mate on Claude, on the second account, instead of OpenRouter. */
+    firstmateOnOther?: boolean;
   } = {},
 ): Promise<LaunchedApp> {
   const userDataDir = options.userDataDir ?? scratchDir("infinitary-e2e-");
@@ -214,18 +219,19 @@ export async function launchClaudeCrew(
     claudeTurns: options.claudeTurns ?? true,
     userDataDir,
     ...(options.homeDir ? { homeDir: options.homeDir } : {}),
+    ...(options.entry ? { entry: options.entry } : {}),
     prepareHome: (homeDir) => {
       options.prepareHome?.(homeDir);
     },
     env: {
       USER: NO_CLAUDE_LOGIN_USER,
-      ...options.env,
       INFINITARY_QUOTA_FIXTURE_DIR: writeQuotaFixture(
         Date.now(),
         options.catalog,
         options.allowance,
         options.otherClaude,
       ),
+      ...options.env,
     },
   });
   if (relaunch) {
@@ -256,6 +262,15 @@ export async function launchClaudeCrew(
       id: rest.join("/"),
     });
   }, FIRSTMATE_MODEL_KEY);
+  const seat = options.firstmateOnOther ? options.otherClaude?.id : undefined;
+  if (seat)
+    await page.evaluate(
+      async ({ model, accountId }) => {
+        await window.infinitary.settings.setFirstmateModel(model);
+        await window.infinitary.settings.setFirstmateAccount(accountId);
+      },
+      { model: CLAUDE_SEAT_MODEL, accountId: seat },
+    );
   // The window re-reads the first-run gate on each quota push (it follows
   // every account change); a slot change pushes none, so ask for one.
   await page.evaluate(() => window.infinitary.quota.refresh());

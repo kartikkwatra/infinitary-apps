@@ -32,6 +32,8 @@ export type BrowserViewer = {
   readonly changes?: readonly string[];
   /** A phone, by its kept pairing record, for a viewer on a connection. */
   readonly phone?: boolean;
+  /** The paired device or browser it is a window of; absent for this computer's own window. */
+  readonly device?: string | undefined;
   /** A paired browser's id, for a viewer on that browser's connection (docs/browser-door.md). */
   readonly browser?: string | undefined;
 };

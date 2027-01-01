@@ -68,15 +68,15 @@ export const ADVICE_BLOCKED = {
 export async function reviewedFinding(
   over: {
     card?: Record<string, unknown>;
-    advisors?: ReturnType<typeof fakeCrewmate>[];
+    advisers?: ReturnType<typeof fakeCrewmate>[];
     extras?: SetupExtras;
   } = {},
 ) {
   const builder = fakeCrewmate();
   const reviewer = fakeCrewmate();
-  const advisors = over.advisors ?? [fakeCrewmate(), fakeCrewmate(), fakeCrewmate()];
+  const advisers = over.advisers ?? [fakeCrewmate(), fakeCrewmate(), fakeCrewmate()];
   const h = setup(builder, {
-    crewmates: [reviewer, ...advisors],
+    crewmates: [reviewer, ...advisers],
     routedModel: { provider: "fm-mock", id: BENCH_MODEL },
     ...over.extras,
   });
@@ -139,11 +139,11 @@ export async function reviewedFinding(
     });
   const conversationOf = (adviceId: string) => {
     const spec = h.specs.findIndex((entry) => entry.taskId === adviceId);
-    const advisor = advisors[spec - 2];
-    return spec > 1 && advisor ? { spec, advisor } : undefined;
+    const adviser = advisers[spec - 2];
+    return spec > 1 && adviser ? { spec, adviser } : undefined;
   };
   /**
-   * Until the newest advisor hears its brief. Its start reads the card's file
+   * Until the newest adviser hears its brief. Its start reads the card's file
    * from disk, which the fake clock alone does not finish, so the wait is
    * bounded by the real clock (`hrtime`, which the fake timers leave alone)
    * while the fake clock moves at most 40 ticks.
@@ -151,7 +151,7 @@ export async function reviewedFinding(
   const briefed = async (): Promise<string> => {
     const brief = () => {
       const id = advices().at(-1)?.id;
-      return id ? conversationOf(id)?.advisor.promptCalls[0] : undefined;
+      return id ? conversationOf(id)?.adviser.promptCalls[0] : undefined;
     };
     const deadline = process.hrtime.bigint() + 20_000_000_000n;
     for (let round = 0, ticks = 0; brief() === undefined; round += 1) {
@@ -162,7 +162,7 @@ export async function reviewedFinding(
         await tick();
       }
     }
-    expect(brief(), "the advisor never heard its brief").toBeDefined();
+    expect(brief(), "the adviser never heard its brief").toBeDefined();
     return brief() ?? "";
   };
   /** The running advice reports this verdict. */
@@ -171,7 +171,7 @@ export async function reviewedFinding(
     const open = advice && conversationOf(advice.id);
     if (!advice || !open) throw new Error("no advice runs");
     await h.specs[open.spec]?.onReport?.("Advised on the finding.", undefined, { result });
-    await reportTurn(open.advisor, advice.id, "Advised on the finding.");
+    await reportTurn(open.adviser, advice.id, "Advised on the finding.");
     await tick();
   };
   const closeReview = async () => {

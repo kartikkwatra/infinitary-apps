@@ -545,7 +545,7 @@ describe("shared cards", () => {
       { id: cardId, title: shown.title, body: "<p>Other words.</p>", actions: [] },
       { expectedRevision: shown.offerId },
     );
-    expect(words.refusal).toContain("revise_required_action");
+    expect(words.refusal).toContain("infinitary-card-axi revise-action");
     expect(f.cards.get(cardId)).toEqual(shown);
 
     const id = noteOnT1(f.cards);

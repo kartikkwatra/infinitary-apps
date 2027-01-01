@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "saved-plan-same-task",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Save a plan for later, then pick it up where you left it",
+      "body": "Save and defer now puts the plan's own task back in your backlog, instead of adding a second task to build it. Press Reopen the plan there, or tell your first mate what you want changed, and the same card comes back with your earlier answers picked, except a permission you gave. Its crewmate checks what changed in your project since you saved it. Nothing is built until you press Approve and build, or ask your first mate to build it. Before, a saved plan could only be started. Plans you saved earlier stay as separate builds.",
+      "docsSite": [
+        "what-you-can-ask-for",
+        "glossary"
+      ],
+      "picture": {
+        "dark": "saved-plan-same-task-dark.webp",
+        "light": "saved-plan-same-task-light.webp",
+        "alt": "A saved plan's task record, its status Saved until you reopen the plan, with a Reopen the plan button at the bottom right."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

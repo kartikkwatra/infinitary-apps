@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "graphics-answer-after-a-broken-one",
+      "reason": "Internal: once the program that reads a Mac's graphics chip sends a broken line, the app ignores whatever it sent after it, where a later line could still count as one reading. Only a faulty program sends one, so nothing a person sees changes."
+    }
+  ]
+}

@@ -181,7 +181,7 @@ test("kept jobs are listed, checked and removed by keys, and a failed remove kee
       await expect(forget).toContainText(COMPUTER);
       await pressKey(forget, "Enter");
       await expect(job("task-2-s1")).toHaveCount(0);
-      expect(saved()).toEqual([]);
+      await expect.poll(() => saved()).toEqual([]);
       expect(existsSync(stuck)).toBe(true);
     });
 

@@ -1,5 +1,6 @@
 package com.getinfinitary.app.scene
 
+import com.getinfinitary.kit.PhoneProjectFocus
 import com.getinfinitary.kit.PhoneComputerPresence
 import com.getinfinitary.kit.PhoneMessages
 import kotlin.math.PI
@@ -342,7 +343,7 @@ class PhoneSceneRoster(
         }
 
         fun working(task: SceneTask): Boolean {
-            task.workPosture?.let { return it.state == "active" }
+            task.workPosture?.let { return it.state == "active" && !PhoneProjectFocus.waitsForTime(it.state, it.reason) }
             return task.activity == "running" || task.activity == "starting"
         }
 

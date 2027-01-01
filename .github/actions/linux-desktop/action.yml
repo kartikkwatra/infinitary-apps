@@ -1,5 +1,5 @@
 name: Prepare the Linux desktop for journeys
-description: Install the virtual display and desktop libraries, configure Electron's sandbox helper and fetch Playwright's FFmpeg, after the install (docs/testing.md, "The Linux source desktop").
+description: Install the virtual display and desktop libraries and configure Electron's sandbox helper, after the install (docs/testing.md, "The Linux source desktop"); a job then installs Playwright's FFmpeg with .github/actions/window-recorder.
 inputs:
   working-directory:
     description: Checkout containing the installed dependencies.
@@ -38,7 +38,3 @@ runs:
         rm "$sandbox"
         test ! -e "$sandbox"
         echo "CHROME_DEVEL_SANDBOX=$helper" >> "$GITHUB_ENV"
-    - name: Install Playwright's FFmpeg
-      shell: bash
-      working-directory: ${{ inputs.working-directory }}
-      run: pnpm exec playwright install ffmpeg

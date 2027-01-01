@@ -6,6 +6,7 @@ import { createServer, type Server } from "node:https";
 import { join, resolve, sep } from "node:path";
 import type { Duplex } from "node:stream";
 import { isPhoneSystem, PAIRING_LINK_ALSO_MAX } from "@shared/devices";
+import { STANDBY_KEPT_JOBS_CHANGE } from "@shared/standby";
 import {
   COPY_FILES_ORDER,
   COPY_FILES_PAGE,
@@ -39,7 +40,7 @@ import { type RawData, WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
 import { type DeviceKey, type DialOptions, homeSocketUrl, pinnedAny } from "../devices/dial";
 import { peerPin, writePrivate } from "../devices/identity";
-import { hashFile } from "../homeMove/record";
+import { hashFile, KEPT_JOBS_RECORD } from "../homeMove/record";
 import { CopyAccess } from "./copyAccess";
 import { readStandbyState, STANDBY_COPY, STANDBY_DIR } from "./keeper";
 import { STANDBYS_FILE, standbysSchema } from "./named";
@@ -690,7 +691,10 @@ export class StandbyPeers {
     });
     ws.on("message", (data, isBinary) => this.frame(link, data, isBinary));
     ws.once("close", () => this.closed(link));
-    this.send(link, { t: "hello", changes: [STANDBY_PEERS_CHANGE, COPY_GATHER_CHANGE] });
+    this.send(link, {
+      t: "hello",
+      changes: [STANDBY_PEERS_CHANGE, COPY_GATHER_CHANGE, STANDBY_KEPT_JOBS_CHANGE],
+    });
   }
 
   private send(link: Link, frame: CopyLinkFrame): void {
@@ -718,7 +722,7 @@ export class StandbyPeers {
         return;
       case "ask":
         if (!link.heard) return;
-        void this.answerCopy(frame.channel, frame.args).then(
+        void this.answerCopy(frame.channel, frame.args, link.changes).then(
           (value) => this.send(link, { t: "answer", id: frame.id, value }),
           (error: unknown) =>
             this.send(link, {
@@ -741,7 +745,11 @@ export class StandbyPeers {
    * What another copy may ask this one: where its copy stands and the home
    * number it heard, and, for a computer taking over, its copy's files.
    */
-  async answerCopy(channel: string, args: unknown[]): Promise<unknown> {
+  async answerCopy(
+    channel: string,
+    args: unknown[],
+    changes: readonly string[] = [],
+  ): Promise<unknown> {
     if (!isCopyOrderChannel(channel)) throw new Error(`No order ${channel} between copies.`);
     switch (channel) {
       case COPY_WHERE_ORDER:
@@ -754,7 +762,11 @@ export class StandbyPeers {
         const [{ from }] = copyOrders[channel].request.parse(args);
         const state = readStandbyState(this.options.workDir);
         const { files, next } = await this.copyFiles(state.stream, state.seq, from);
-        return { stream: state.stream, seq: state.seq, files, next };
+        // A copy from before would take the old home's kept jobs for its own on a takeover.
+        const carried = changes.includes(STANDBY_KEPT_JOBS_CHANGE)
+          ? files
+          : files.filter((file) => file.path !== KEPT_JOBS_RECORD);
+        return { stream: state.stream, seq: state.seq, files: carried, next };
       }
       case COPY_PIECE_ORDER: {
         const [{ path, offset }] = copyOrders[channel].request.parse(args);

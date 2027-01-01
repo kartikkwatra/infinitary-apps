@@ -202,7 +202,9 @@ declare module "@infinitary/contracts" {
 
   /**
    * One of the moves on a task: the task record's own buttons and the
-   * task board's. \`start-task\` starts it now; \`start-again\` replaces dropped work; \`stop-task\` drops started work,
+   * task board's. \`start-task\` starts it now; \`start-again\` replaces dropped work; \`start-anyway\`
+   * starts work that waits for a computer with room, on the one its \`queueWait.startNow\` names, so ask
+   * the person first (\`startAnywayAsk\`); \`stop-task\` drops started work,
    * keeping a copy of what it did; \`continue-task\` tells an interrupted
    * crewmate to carry on; \`drop-task\` drops work that never started;
    * \`queue-task\` lets never-started work start by itself once nothing holds
@@ -212,6 +214,7 @@ declare module "@infinitary/contracts" {
   export type PanelTaskMove =
     | "start-task"
     | "start-again"
+    | "start-anyway"
     | "stop-task"
     | "continue-task"
     | "drop-task"
@@ -294,12 +297,20 @@ declare module "@infinitary/contracts" {
      */
     waitChain?: { on: string; end?: string; until?: number; update?: true };
     /** The home’s dated start-wait line, also read by the first mate. */
-    queueWait?: { line: string; since?: number; starts?: number };
+    queueWait?: {
+      line: string;
+      since?: number;
+      starts?: number;
+      /** While it waits for a computer with room: the one \`start-anyway\` starts it on, and what that computer is short of. */
+      startNow?: { computer: string; short: "critical" | "warning" | "memory" | "processor" };
+    };
     /**
      * Started work that went back to the backlog: when it went. It waits for Start with its work
      * kept. Absent otherwise, and on an older home.
      */
     backlogSince?: number;
+    /** A plan the captain saved, in the backlog: \`start-task\` brings its card back and builds nothing. */
+    savedPlan?: true;
     /** On a backlog parent that runs no program and nothing blocks: its open parts' status. */
     partsStatus?: "waiting" | "interrupted" | "working" | "starting" | "idle" | "queued" | "backlog";
     /** Its project's tags it carries, alphabetical, with who set each; absent while none. */
@@ -563,14 +574,18 @@ declare module "@infinitary/contracts" {
 
   /**
    * The open batch's checks as the app's last pass read them, at its
-   * version: counted by state, with the failed ones' names. Kept in memory,
+   * version: counted by state, with the names \`failed\` counts. Kept in memory,
    * so it is null after a restart until the next pass reads it.
    */
   export type PanelBatchChecks = {
     head: string;
     at: number;
+    /** Checks that passed; a skipped one is counted nowhere. */
     passed: number;
+    /** Checks that failed, each name once; every one that did not pass while \`cancelled\` is absent. */
     failed: number;
+    /** Checks cancelled before they finished; absent where they are not told apart from the failed. */
+    cancelled?: number;
     /** Queued or running. */
     running: number;
     /**
@@ -644,7 +659,12 @@ declare module "@infinitary/contracts" {
       hold: {
         reason: "checks" | "merge-way" | "rules";
         at: number;
+        /** Every check that did not pass: the failed first, in the order they ended, then the cancelled. */
         checks: string[];
+        /** Of \`checks\`, the cancelled; absent where it is not known which is which. */
+        cancelled?: string[];
+        /** The check that failed before every other; absent where the host does not say. */
+        firstFailed?: string;
         detail: string | null;
         /**
          * The host never said how its merge ended, and its pull request is still open there:
@@ -2097,6 +2117,28 @@ declare module "@infinitary/contracts" {
     words?: string[];
   };
 
+  /** One action of a panel's \`server.ts\` that the crew may call (\`PersonalManifest.offers\`). */
+  export type PanelOffer = {
+    /**
+     * The name \`server.ts\` exports it under in \`actions\`: lowercase words
+     * joined by underscores, such as \`add_meal\`, at most 48 characters.
+     */
+    id: string;
+    /** One line of what it does and when to use it; the caller reads it. */
+    description: string;
+    /** \`reads\` changes nothing; \`changes\` writes the panel's store or anything else. */
+    effect: "reads" | "changes";
+    /**
+     * The JSON Schema of its input, checked before the action runs. Its root is
+     * \`"type": "object"\`, and it takes \`type\`, \`properties\`, \`required\`,
+     * \`additionalProperties\`, \`items\`, \`enum\`, \`const\`, \`minimum\`, \`maximum\`,
+     * \`exclusiveMinimum\`, \`exclusiveMaximum\`, \`minLength\`, \`maxLength\`,
+     * \`minItems\`, \`maxItems\`, \`format\` (date, date-time, email or uri), \`title\`
+     * and \`description\`; anything else is refused.
+     */
+    input: Record<string, StoreValue>;
+  };
+
   /**
    * \`manifest.json\`, every field optional: the ONE plugin manifest, whether
    * the panel is the captain's own (their personal workspace) or one they added
@@ -2170,6 +2212,15 @@ declare module "@infinitary/contracts" {
      * your projects is reached only through an integration.
      */
     integrations?: PanelIntegrationUse[];
+    /**
+     * The actions of its own \`server.ts\` it offers the first mate, the crew and
+     * the automation rules. They see the panel in the integrations list with
+     * these actions and no other, each asking the captain until
+     * Settings -> Integrations says otherwise. Only the captain's own panel may
+     * offer; a panel added from elsewhere, in a runbook or in a project's
+     * folder is refused with one.
+     */
+    offers?: PanelOffer[];
     /**
      * How much of its own store it may keep, in bytes of JSON, at most
      * 1,048,576 (the default and the cap).

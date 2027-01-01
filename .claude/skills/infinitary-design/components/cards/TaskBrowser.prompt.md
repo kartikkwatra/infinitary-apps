@@ -31,7 +31,7 @@ While the captain holds the page, a website over plain http reads `Infinitary bl
 **A page from the project.**
 A card's door may name a page from its task's project instead, such as a finished game's `Play` (the app's `docs/task-browser.md`, "A page from the project").
 Its click opens this view at the front with that page loaded and already the captain's: the address field starts with the control button and the `captain` dot, then `127.0.0.1:52011`, and the notice under the row says the crewmate cannot see this page, with no `finishing…` step when no crewmate browser was running.
-A browser the click started is the captain's own: its control button is `Close page` (primary) in place of `Return control`, with no question, and its foot line reads `temporary · the crewmate never sees this page`.
+A browser the click started is the captain's own: its control button is `Close page` (primary) in place of `Return control`, with no question, and its foot line reads `temporary the crewmate never sees this page`.
 `Close page` stops it, and the view shows the stopped panel; no crewmate is told.
 It works on a task that has closed, so a game's note can play it after its task is done.
 
@@ -41,7 +41,7 @@ Hide sits in that corner on every tab of the task's card, in every state of the 
 **One row of browser chrome** under the card's top, `--space-2` padding, a `--line-1` hairline under it:
 
 - Back, Forward and Reload, 28 px icon buttons (Lucide `chevron-left`, `chevron-right`, `rotate-cw`).
-  Navigation belongs to whoever has control, and watching is not control, so while the captain watches all three are marked off (`../core/IconButton.prompt.md`): dimmed, still Tab stops, their labels saying why (`Back · the crewmate is driving`).
+  Navigation belongs to whoever has control, and watching is not control, so while the captain watches all three are marked off (`../core/IconButton.prompt.md`): dimmed, still Tab stops, their labels saying why (`Back the crewmate is driving`).
   While the captain has control they are enabled and move the captain's page.
 - The address field takes the rest of the row, like a browser's address bar: a `--bg-1` field with a `--line-1` border and `--radius-m` corners.
   In order it holds:
@@ -50,9 +50,9 @@ Hide sits in that corner on every tab of the task's card, in every state of the 
     Its accessible name and label on rest say who holds the page (`You have control. Return control`); it is its own Tab stop, and pressing it never focuses the address;
   - on a website over plain http off the page's own computer, `Not secure` in `--text-xs` `--warn` before the host, also leading the field's description.
   - the address: the host in mono `--fg-1` (`localhost:5173`), then the rest of the address in mono `--fg-3`;
-  - what the crewmate just did in `--fg-3` after `·`, while it drives; while the browser is paused for the captain, the crewmate's reason takes that place.
+  - what the crewmate just did in `--fg-3` after the gap, while it drives; while the browser is paused for the captain, the crewmate's reason takes that place.
     It is one line and never wraps: the action gives way first with an ellipsis, then the rest of the address; the host never does.
-    While the captain watches, the field is read-only, its label on rest saying why (`Address · the crewmate is driving`), and a click selects the whole address for copying.
+    While the captain watches, the field is read-only, its label on rest saying why (`Address the crewmate is driving`), and a click selects the whole address for copying.
     While the captain holds the page, a click or ⌥⌘L focuses it with the whole address selected in mono `--fg-1`; Enter opens what it holds, Escape puts the page's address back and gives the keys back to the page.
     No suggestions or history.
     An address that does not open says why on the line under the row, in the same size and colour as a blocked page's line: `Type a web address, such as example.com or localhost:5173.` for words, or `Infinitary did not open 192.168.1.1, an address on a private network. …`, naming the host alone.
@@ -70,7 +70,7 @@ The crewmate's new browser commands refuse from that click on, and the one it is
 Then the row tints violet, the captain's own color (`--captain-dim` behind the whole row, a `captain` dot in `Return control`), and the notice under the row starts `The crewmate cannot see this page.` While the captain has control, the page takes the captain's pointer, the captain's wheel and the captain's keys: a click on it puts the keyboard there, its cursor is the pointer's own, and Escape, Tab and every other key go to the page rather than the app, while the app's own window commands stay the app's.
 A Mac's editing keys reach the page as its editing commands - select all, undo, redo, cut, copy and paste - so the captain pastes on the page itself, never in a card or the first mate's input.
 Nothing the captain types is shown, logged or kept, and the crewmate sees none of it: its tools refuse, and what the page says while the captain holds it is never reported to it.
-The foot line's caption reads `temporary · returning control shares this page`, or, in the kept profile, `what you sign in to here stays on this computer`.
+The foot line's caption reads `temporary returning control shares this page`, or, in the kept profile, `what you sign in to here stays on this computer`.
 
 **Returning control.**
 `Return control` hands back with one press, without another confirmation or Keep control button.
@@ -82,13 +82,13 @@ A browser outside the kept profile asks nothing about saved sign-ins: what the c
 A failed or unsupported save says why under the foot line even if control returned successfully.
 Return control waits for a load the captain started, hands the page back and wakes the crewmate once with its old refs gone.
 Hide and Escape never return control.
-The row then reads `the crewmate is driving · fresh look at the page` once its turn runs, `nobody is driving` until then, and the caption reads `temporary · keeps what you signed in to until it stops`, or, from the kept profile with no site listed, `what you signed in to here stays on this computer`.
+The row then reads `the crewmate is driving fresh look at the page` once its turn runs, `nobody is driving` until then, and the caption reads `temporary keeps what you signed in to until it stops`, or, from the kept profile with no site listed, `what you signed in to here stays on this computer`.
 Returning gives the task the signed-in page, never authority to spend; the crewmate asks on a card before anything that matters.
 Command search includes `Take or return browser control`, which runs the shown browser's same control.
 
 **Asking for help.**
 A crewmate that needs a person on the page - a sign-in, a code, a payment - asks on an ordinary decision card that names the site and why, with an action such as `Open browser and sign in` (`ResponseCard.prompt.md`, "A live attachment").
-From that card on, the browser is paused for the captain: the row tints ember (`--warn-dim`, a `warn` dot), reads `site · paused for your help · the crewmate's reason`, and offers `Take control` as the primary button.
+From that card on, the browser is paused for the captain: the row tints ember (`--warn-dim`, a `warn` dot), reads `site paused for your help the crewmate's reason`, and offers `Take control` as the primary button.
 The card's open-browser action opens this view with the captain taking control at once; its Browser line has no button, so that action is the card's one way in.
 Leave waiting, closing the card or Hide leave it paused, and the record's Browser line keeps saying so.
 The card does not leave at that press: it docks beside the page ("The request beside the page" below) until `Return control` takes it down, so the captain comes back to no card.
@@ -151,10 +151,10 @@ A crewmate's sign-in request opens its page there, and the captain picks the sit
 A new browser starts in an empty context of its own, signed out, and uses a site only after the captain's click on its request, or by the site's rule `Use it without asking`.
 In the kept profile a browser opens only the sites it was allowed and the sign-in pages passed through; any other site opens signed out.
 When a crewmate asks for help on a site the computer lists and its browser may not use it yet, its card's default is `Use my aurora.example sign-in`, beside `Sign in myself` and `Leave waiting` (`ResponseCard.prompt.md`).
-That click opens the page in the kept profile, signed in, hands it back to the crewmate, and opens this view, where the row reads `the crewmate is driving · fresh look at the page`; the captain never takes control and types nothing.
+That click opens the page in the kept profile, signed in, hands it back to the crewmate, and opens this view, where the row reads `the crewmate is driving fresh look at the page`; the captain never takes control and types nothing.
 `Sign in myself` is the ordinary handoff above.
 
-Settings → Secrets lists them last, under the micro label `SIGNED-IN SITES`, after Protected secrets, in every storage state and on every window (`components/secrets/SecretsTab`, "Signed-in sites"); a build without protected storage offers the tab for them alone.
+Settings → Secrets lists them last, under the micro label `Signed-in sites`, after Protected secrets, in every storage state and on every window (`components/secrets/SecretsTab`, "Signed-in sites"); a build without protected storage offers the tab for them alone.
 One `--text-sm --fg-2` line leads: "They stay in that computer's browser profile, not in protected storage."
 With other computers, each computer's list has its own `--text-xs --fg-2` heading, `On this computer` first, then `On Mac mini`; a computer that could not be asked shows one `--text-sm --fg-3` line saying so in place of its list.
 Each list uses the Protected secrets list styling, a row per site: the site in mono `--text-sm` `--fg-1`, then when the captain signed in there - `signed in today`, `signed in yesterday` or the day, `signed in Oct 4` - in `--text-xs` `--fg-3`, and the site's rule at the end; opening the row offers `Later tasks` in `--text-xs --fg-2` with a select of `Ask me each time` and `Use it without asking` (`--bg-2`, `--line-2`, `--radius-s`, `--space-1` by `--space-2`), and a small secondary Button `Remove`.
@@ -184,7 +184,7 @@ It is a live picture of the task's page, redrawn whenever the page changes, so t
 While the captain watches, the pointer and the keys do nothing to it, and its cursor stays the default; while the captain has control they are the captain's on the page ("Taking control").
 Until the first picture arrives the page's place is an empty `--bg-1` block at the page's proportions, with no spinner.
 **The tab strip** (the task card's own, shared with the record, `components/cards/TaskRecord`, "Tabs") sits under the title and above the row, 32 px, with a `--line-1` hairline under it.
-Its tabs are `Info`, `Crewmate` once a crewmate has started the task (`components/cards/TaskCrewmate`), then one `Browser · <page title>` tab per page the task's browser holds, in `--text-sm` weight 400, `--space-1` by `--space-2` padding, one line that gives way with an ellipsis at 45% of the strip, whole on hover.
+Its tabs are `Info`, `Crewmate` once a crewmate has started the task (`components/cards/TaskCrewmate`), then one `Browser <page title>` tab per page the task's browser holds, in `--text-sm` weight 400, `--space-1` by `--space-2` padding, one line that gives way with an ellipsis at 45% of the strip, whole on hover.
 A page with no title reads `Browser`, and a stopped browser's one tab reads `Browser`.
 The site is never in a tab: nearly every page is a localhost port, so it stays in the row and the foot line.
 The shown tab is `--fg-1` with a 2 px `--accent` line under it; the others are `--fg-3` on nothing.
@@ -193,8 +193,8 @@ Picking another page is navigation, so it is the captain's only while the captai
 While the captain watches, the other pages' tabs are disabled and the current page's tab is selected.
 
 **The foot line**, `--text-sm`, `--space-3` at its sides, a `--line-1` hairline above it: the task key in mono `--fg-3`, the task's title in `--fg-2` with an ellipsis, then on the right `Task record` as a link, which opens the task's record at the front, and the sign-in caption in `--fg-3`.
-The caption says what this browser holds of the captain's: `temporary · none of your sign-ins` - temporary because its site data goes when it stops.
-While it uses a signed-in site it names it instead: `signed in on aurora.example · kept on this computer` ("Signed-in sites").
+The caption says what this browser holds of the captain's: `temporary none of your sign-ins` - temporary because its site data goes when it stops.
+While it uses a signed-in site it names it instead: `signed in on aurora.example kept on this computer` ("Signed-in sites").
 
 **States.**
 
@@ -223,12 +223,12 @@ The view never takes control by a click on the page, never sends what the captai
 Watching keeps the browser from stopping for being unused: its half hour starts again when the view is put away.
 
 **Point at** holds the newest picture of the page still and marks it, while the captain watches and while the captain has control (`docs/task-browser.md`, "Pointing at a page").
-The held picture stays where the live one was, at the same size; a surface over it takes the pointer and the keys, so nothing reaches the page, and the foot line's title gives way to the hint `The page is held still · press a spot, drag a box or draw · arrows step through the page, Enter writes the note`.
+The held picture stays where the live one was, at the same size; a surface over it takes the pointer and the keys, so nothing reaches the page, and the foot line's title gives way to the hint `The page is held still press a spot, drag a box or draw arrows step through the page, Enter writes the note`.
 Marks are drawn as on a picture (`PictureViewer.prompt.md`, "Pointing at a place"): the same two-colour box, spot and line, the same numbered badge, the mark being written lit, and the queued marks of the held picture shown on it.
 The arrows step through what the page's outline names, in its order, lighting each thing's box; Shift with an arrow makes that a box of its own, which the arrows then move and Shift sizes; `Enter` opens the note popover; `Esc` ends Point at and returns focus to its control.
 The note popover is the card's own (`CardThread.prompt.md`), anchored at the mark, with `Annotate page` as its title and the page's title as its excerpt.
 Under the excerpt it shows the exact picture that will be sent, a small copy at most 220 by 160px with the mark's number, captioned `The picture that will be sent` in `--text-xs` `--fg-3`; while the captain has control a second line reads `Sending shows this picture of the page to the crewmate.` Queue or Cancel ends Point at and the live pictures resume; the folded column opens when a mark is made, so the note is written and waits where it will leave from.
-Beside a docked card the note joins that card's queued notes and leaves with its reply; with no card it waits above the Crewmate column's message box, drawn as a queued note is (`Not sent`, its small marked copy, Edit and Remove), in a list at most 13rem tall that scrolls inside, and the box's caption reads `Send 2 notes · ↩`.
+Beside a docked card the note joins that card's queued notes and leaves with its reply; with no card it waits above the Crewmate column's message box, drawn as a queued note is (`Not sent`, its small marked copy, Edit and Remove), in a list at most 13rem tall that scrolls inside, and the box's caption reads `Send 2 notes ↩`.
 In a column too short for both, the list gives up its room first, down to one note's first lines, so the message box stays whole.
 Nothing leaves before that send.
 
@@ -238,3 +238,6 @@ The line opens the same width column as a request, with the Crewmate tab's trans
 Command-backslash opens and folds it; Shift-Command-L opens it and focuses the message box.
 The browser keeps showing the page as before, including the notice that the crewmate cannot see it while the captain has control.
 A docked card takes the column instead, and a captain-owned page with no crewmate driving it does not gain a column.
+
+**On a phone.**
+The iPhone, iPad and Android apps show this view as one full screen with the same words, tints and question on return, and no Point at, zoom choice or passkey button (`../devices/PhoneView.prompt.md`, "A task's browser").

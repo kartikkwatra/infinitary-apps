@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openDatabase } from "../../src/core/storage/db";
 import { PROJECT_POLICY_WORDS } from "../../src/renderer/src/settings/projectsWords";
 import { BATCH_GAP_WORDS } from "../../src/shared/batches";
+import * as m from "../../src/shared/i18n/messages.generated";
 import { PROJECT_DELIVERY_WORDS } from "../../src/shared/vocabulary";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
@@ -89,6 +90,10 @@ test("a batched project's batch gap is set by keys in Settings → Projects and 
     await expect.poll(saved).toBe(180);
     await expect(gap.locator("option:checked")).toHaveText(BATCH_GAP_WORDS.label(180));
     await pressKey(gap, "Tab");
+    await page.keyboard.press("Tab");
+    const branchName = row.getByRole("textbox", { name: m.settingsProjectsBatchBranch() });
+    await expect(branchName).toBeFocused();
+    await pressKey(branchName, "Tab");
     await page.keyboard.press("Tab");
     await expect(row.getByRole("switch", { name: PROJECT_POLICY_WORDS.checksTitle })).toBeFocused();
 

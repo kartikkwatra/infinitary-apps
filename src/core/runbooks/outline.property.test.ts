@@ -59,6 +59,7 @@ const SELECTORS = {
   project: ["shop", "desk"],
   sideEffect: [true, false],
   reader: [true, false],
+  builder: [true, false],
   changes: ["*.css", "*.tsx"],
 } as const;
 
@@ -161,6 +162,7 @@ function task(next: Next): RunbookFacts {
     ...(place === "project" ? { project: pickFrom(next, SELECTORS.project) } : {}),
     ...(next() < 0.3 ? { sideEffect: true } : {}),
     ...(next() < 0.3 ? { reader: true } : {}),
+    ...(next() < 0.3 ? { builder: true } : {}),
     ...(next() < 0.8 ? { projectFiles: pickFrom(next, PROJECT_FILES) } : {}),
     ...(next() < 0.5 ? { changes: some(next, ["web/site.css", "web/App.tsx", "go.mod"]) } : {}),
   };
@@ -179,7 +181,7 @@ function promised({ crew, skills }: Omit<ListedOutline, "turnsOff">, facts: Runb
   const meets = ({ by, values }: { by: string; values: string[] }) => {
     if (by === "changes") return ends(facts.changes, values);
     const fact = facts[by as keyof RunbookFacts];
-    const switches = by === "sideEffect" || by === "reader";
+    const switches = by === "sideEffect" || by === "reader" || by === "builder";
     return values.includes(String(switches ? (fact ?? false) : (fact ?? "")));
   };
   return {

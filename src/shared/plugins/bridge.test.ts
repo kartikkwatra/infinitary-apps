@@ -229,3 +229,47 @@ describe("the demo message", () => {
     }
   });
 });
+
+// Intent: the captain's INF-23304, "it should be made clear" what a note marks on a page a card's script drew. The page
+// could write any of those words, so a report past its bounds is left out and never costs the captain the pick.
+describe("what a page says is around a pick", () => {
+  const around = { line: "The banner in the store now", settings: ["DEVICE: Phone"] };
+  const past = [{ line: "x".repeat(10_000) }, { settings: Array(500).fill("Phone") }, "all"];
+
+  it("rides a picked part within its bounds, and is left out past them", () => {
+    const target = {
+      start: 0,
+      kind: "text",
+      excerpt: "Live today",
+      span: { start: 160, end: 170 },
+    };
+    const pick = (drawn: unknown) => {
+      const message = frameMessageSchema.parse({
+        fm: 2,
+        type: "annotate",
+        document: "doc-1",
+        target: { ...target, drawn },
+        box: { top: 10, bottom: 24, left: 16, right: 180 },
+        focus: false,
+      });
+      return message.type === "annotate" ? message.target : undefined;
+    };
+    expect(pick(around)).toEqual({ ...target, drawn: around });
+    for (const report of past) expect(pick(report)).toEqual(target);
+  });
+
+  it("rides an opened picture within its bounds, and is left out past them", () => {
+    const picture = { src: "data:image/png;base64,iVBORw0KGgo=", alt: "", width: 240, height: 60 };
+    const open = (drawn: unknown) => {
+      const message = frameMessageSchema.parse({
+        fm: 2,
+        type: "image",
+        index: 0,
+        pictures: [{ ...picture, drawn }],
+      });
+      return message.type === "image" ? message.pictures[0] : undefined;
+    };
+    expect(open(around)).toEqual({ ...picture, drawn: around });
+    for (const report of past) expect(open(report)).toEqual(picture);
+  });
+});

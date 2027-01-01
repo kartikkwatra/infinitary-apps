@@ -41,7 +41,7 @@ export function routeWorkingBranches(
         const same = owner === askedOwner || owner.endsWith(`/${askedOwner}`);
         return same ? branches : [];
       }
-      // A GitLab route can name the project by number. That number is not the
+      // A GitLab route can use the project ID. That ID is not the
       // origin path, and this guard does not read the project, so every
       // registered GitLab working branch is protected on that write. The kind
       // comes from the saved host: forgeOf without the known hosts reads

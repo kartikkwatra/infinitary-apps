@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-card-code-only",
+      "reason": "The phone apps' card and panel pages carry only the code they run, so each page's script is about a third to a half smaller; cards and panels look and work the same."
+    }
+  ]
+}

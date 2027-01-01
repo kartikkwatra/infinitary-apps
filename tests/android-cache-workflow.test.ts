@@ -264,6 +264,7 @@ describe("the Android check's caches", () => {
       }),
       ...release("upload"),
       ...release("closed"),
+      ...release("listing"),
     ].filter((job) => steps(job).some(setsUpGradle));
     expect(jobs.map((job) => job.name)).toEqual([
       "Main push · Fill the Android Gradle cache / Main push · Android build, JVM tests and pictures (Linux)",
@@ -274,10 +275,13 @@ describe("the Android check's caches", () => {
       "Requested Play upload · Android checks / Requested Play upload · Android build, JVM tests and pictures (Linux)",
       "Requested Play upload · Android checks / Requested Play upload · Release bundle launch / Requested Play upload · Build the release bundle (Linux)",
       "Requested Play upload · Android checks / Requested Play upload · Android journeys (emulator; job 1/1)",
+      ...[29, 30, 31, 32, 33, 34, 35].map(
+        (api) =>
+          `Requested Play upload · Android checks / Requested Play upload · Join a computer on an older Android (emulator; API ${api})`,
+      ),
       "Requested Play upload · Build and sign the bundle",
       "Requested Play upload · Upload the bundle to Play's internal track",
-      "Requested Play move · Play listing pictures / Requested Play move · Build the Play picture app",
-      "Requested Play move · Publish the listing and move the build",
+      "Requested Play listing · Publish the store listing",
     ]);
     for (const job of jobs) {
       const all = steps(job);
@@ -686,16 +690,9 @@ describe("the Android check's caches", () => {
       needs: { request: dealt },
     });
     // Each runs the build job, with its setup and framework save, the release bundle's build, with its setup and
-    // Tailscale library, and one emulator job.
-    expect(release.flatMap((job) => writes(job))).toEqual([
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-    ]);
+    // Tailscale library, and one emulator job; the release also joins on seven older Android versions, each with its
+    // setup and Tailscale library.
+    expect(release.flatMap((job) => writes(job))).toEqual(new Array(7 + 7 * 2).fill(false));
     expect(request.flatMap((job) => writes(job))).toEqual([
       false,
       false,

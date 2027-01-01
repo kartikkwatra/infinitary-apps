@@ -6,6 +6,8 @@ import { FIRSTMATE_CARD_META } from "@shared/cards";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import { type DeviceView, deviceRunsWork, deviceTakesWork } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
+import { FACT_GAP } from "@shared/factGap";
+import { withoutSignIn } from "@shared/forge";
 import { cardWordsMark, englishOf, type Said, said, saidMark, saidPart } from "@shared/i18n/said";
 import { AUTOMATIC_COMPUTER, AUTOMATIC_WORD } from "@shared/placement";
 import {
@@ -40,6 +42,7 @@ import {
   runsHereOnly,
 } from "@shared/repos";
 import { type Rigor, rigorSchema } from "@shared/rigor";
+import { CLOUD } from "@shared/runsIn";
 import { signInPlace } from "@shared/signIns";
 import { AUTONOMY_WORDS, PROJECT_DELIVERY_WORDS, RIGOR_WORDS } from "@shared/vocabulary";
 import { resolveTakingWork, resolveWorkComputer } from "@shared/workComputer";
@@ -185,9 +188,12 @@ export class ProjectSetups {
    * The setup a proposal asks for: an adopt on the home reads a relative or
    * `~` path from the home folder, as the captain would say it (docs/fleet.md,
    * "A folder that is not there"); one naming another computer keeps its
-   * path as that computer reads it and names it by device id.
+   * path as that computer reads it and names it by device id. A clone's
+   * address stands on the card and in its saved offer, so it goes there
+   * without a sign-in; the clone then uses the person's own for that host.
    */
   private specOf(asked: RepoSetupSpec, home: string): RepoSetupSpec {
+    if (asked.kind === "clone") return { ...asked, origin: withoutSignIn(asked.origin) };
     if (asked.kind !== "adopt") return asked;
     const { computer: named, ...rest } = asked;
     const computer = named === undefined ? undefined : this.computerIdOf(named);
@@ -455,6 +461,11 @@ export class ProjectSetups {
     const listed = this.options.devices();
     const computers = listed.filter(deviceTakesWork);
     const resolved = runsOnAsk ? resolveTakingWork(runsOnAsk, listed) : runsOnAsk;
+    if (resolved === CLOUD)
+      // i18n-exempt: served to the first mate, whose text stays English
+      throw new Error(
+        "A new project's card offers only computers. Omit runsOn, then set the project's Runs on to cloud once it is added.",
+      );
     const runsOn = resolved === RUNS_ON_THIS_MAC ? null : resolved;
     const item: ProjectSetupBatchItemOffer = {
       token: setupRowToken(spec),
@@ -891,7 +902,7 @@ function pickAnswer(answers: readonly CardAnswer[] | undefined, name: string): s
 
 function entryLabel(entry: RepoSetupSpec): string {
   if (entry.kind === "init") return entry.name;
-  if (entry.kind === "clone") return entry.name ?? entry.origin;
+  if (entry.kind === "clone") return entry.name ?? withoutSignIn(entry.origin);
   return entry.name ?? entry.path;
 }
 
@@ -1293,7 +1304,7 @@ export function batchSetupCard(
         leading(PROJECT_DELIVERY_WORDS[item.proposed.delivery]),
         item.proposed.autonomy ? AUTONOMY_WORDS.putsInItself : AUTONOMY_WORDS.asksFirst,
         RIGOR_WORDS[item.proposed.rigor],
-      ].join(" · ");
+      ].join(FACT_GAP);
       return [
         `<div data-setup-row="${index}" data-setup-token="${item.token}" style="border-top: 1px solid var(--line-1); padding: var(--space-2) 0">`,
         `<div style="display: flex; align-items: flex-start; gap: var(--space-2)">`,

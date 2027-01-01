@@ -173,7 +173,7 @@ internal fun trailingSide() = if (LocalLayoutDirection.current == LayoutDirectio
  * line beside Done goes under it, across the whole head, for up to three lines, since a log's file name has no set length.
  */
 @Composable
-internal fun ViewerHead(title: String, onDone: () -> Unit, done: String = PhoneMessages.`phoneCommonDone`()) {
+internal fun ViewerHead(title: String, onDone: () -> Unit, done: String = PhoneMessages.`phoneCommonDone`(), doneTag: String = "viewer-done") {
     val palette = LocalPalette.current
     Layout(
         content = {
@@ -182,7 +182,7 @@ internal fun ViewerHead(title: String, onDone: () -> Unit, done: String = PhoneM
                 modifier = Modifier.testTag("viewer-title"),
             )
             Box(
-                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onDone).testTag("viewer-done"),
+                Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onDone).testTag(doneTag),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(done, style = PhoneFonts.headline, color = palette.accent, modifier = Modifier.padding(horizontal = PhoneTheme.space2))

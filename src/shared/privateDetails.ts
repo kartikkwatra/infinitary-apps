@@ -1,6 +1,19 @@
 import type { PrivateDetailKind } from "./cardLinks";
 import { KEY_FORMATS } from "./keyFormats";
 import { namedValues } from "./namedValues.ts";
+import {
+  EMAIL_NAME,
+  LETTER,
+  LOCAL_SUFFIX,
+  ON_SCREEN_HINT,
+  ON_SCREEN_PATTERNS,
+  type OnScreenKind,
+  type RunPattern,
+  runPattern,
+  SCREEN_EMAIL_RUNS,
+  V6_SHORT_RUNS,
+  WHOLE_ADDRESSES,
+} from "./screenPatterns.ts";
 import { plainQuotes } from "./searchText";
 import { AFTER_CODE, TERMINAL_CODE } from "./writtenCodes.ts";
 
@@ -17,7 +30,6 @@ import { AFTER_CODE, TERMINAL_CODE } from "./writtenCodes.ts";
  * card's page read the same patterns.
  */
 
-const LETTER = String.raw`\p{L}\p{N}`;
 const SEGMENT = `[${LETTER}_.@+%-]+`;
 /** Stands for each character of a terminal's color code while paths are read (`asPathsRead`). No name holds one. */
 const COLOR = "\\x00";
@@ -185,36 +197,13 @@ export const PUBLISHED_HOME_PATHS = {
   ],
   short: [new RegExp(`(?<![${LETTER}_.@}$~/-])~/${SEGMENT}`, "gu")],
 } as const;
-/** The characters of an email's name, before its @. */
-const EMAIL_NAME = `[${LETTER}._%+-]`;
 const EMAIL = String.raw`${EMAIL_NAME}+@[${LETTER}.-]+\.\p{L}{2,}`;
-// An octet may carry leading zeros (`192.168.01.20`), as people and some tools write it.
-const OCTET = String.raw`(?:25[0-5]|2[0-4]\d|[01]?\d?\d)`;
-// An IPv6 address stands apart from words: no letter, digit or underscore touches it, so code such as `std::fs` or a
-// style rule's `a::before` is never one. One colon after a word may lead it, as in `addr:fe80::1`; two never do.
-const V6_BEFORE = String.raw`(?:(?<![\p{L}\p{N}_:])|(?<=[\p{L}\p{N}_]:)|${AFTER_CODE})`;
-// A colon may end the sentence's clause after one ("answered on fe80::1: done"), never continue its groups.
-const V6_AFTER = String.raw`(?![\p{L}\p{N}_]|:[\p{L}\p{N}_:])`;
-/** IPv6 groups on either side of the `::` that leaves an address's zeros out. */
-const V6_GROUPS = "[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*";
-const V6_SHORT = `${V6_BEFORE}${V6_GROUPS}::(?:${V6_GROUPS})?${V6_AFTER}`;
-/** Network addresses written as numbers in full: IPv4 and IPv6 with all eight groups (IPv6 written short: `V6_SHORT`). */
-const WHOLE_ADDRESSES = [
-  // No computer has an address under 0. but `0.0.0.0`, so `0.8.21.1` is a version: a fork's build of 0.8.21.
-  new RegExp(
-    String.raw`(?<![\d.])(?!0\.(?!0\.0\.0(?!\d)))${OCTET}(?:\.${OCTET}){3}(?![\d.]*\d)`,
-    "gu",
-  ),
-  new RegExp(`${V6_BEFORE}(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}${V6_AFTER}`, "gu"),
-];
 /**
  * A computer's name on the local network, such as `studio-mac.local`: an address by name, a computer name on screen.
  * It may hold an underscore, as some computers' names and a key's form (`ghp_…`) do.
  */
 const LOCAL_LABELS = String.raw`[${LETTER}_-]+(?:\.[${LETTER}_-]+)*`;
 const LOCAL_NAMES = String.raw`\b${LOCAL_LABELS}\.(?:local|lan|internal|home\.arpa)\b`;
-// The name ends where no letter, hyphen or further label follows; a sentence's period may.
-const LOCAL_SUFFIX = String.raw`\.(?:local|lan|internal|home\.arpa)(?![${LETTER}-]|\.[${LETTER}])`;
 /**
  * A network share's path written with slashes, as in `//nas/team/notes.md`. A computer's name with any other dot is a
  * web address without its scheme (`//cdn.example.com/app.js`).
@@ -223,11 +212,6 @@ const SLASHED_SHARES = new RegExp(
   `(?<![${LETTER}_${COLONS}/.~%°×+-])//(?:[${LETTER}_.-]+@)?(?:[${LETTER}][${LETTER}_$-]+(?:${LOCAL_SUFFIX})?|(?:\\d{1,3}\\.){3}\\d{1,3})(?=/[${LETTER}_.$])${FORWARD_NAMES.rest}`,
   "gu",
 );
-/**
- * An email whose domain is no local network's name: `sam@studio-mac.local` is a user name on a computer, which the
- * screen leaves drawn (`SSH_ADDRESS`).
- */
-const SCREEN_EMAIL = String.raw`${EMAIL_NAME}+@(?![${LETTER}.-]*${LOCAL_SUFFIX})[${LETTER}.-]+\.\p{L}{2,}`;
 /**
  * A user name at a computer's local name, such as `sam@studio-mac.local`: drawn on screen, and refused by the
  * feedback guard as an email address, as every address with an @ is there.
@@ -263,21 +247,6 @@ function findAll<K extends string>(text: string, kind: K, patterns: readonly Reg
   );
 }
 
-/**
- * A pattern read the way `findAll` reads one, from each place in turn, that reads a whole run of characters, such as
- * an email's name up to its @: from `starts`, the places where `pattern` may begin, it reads as far as `reach` goes.
- * Where it finds nothing it finds nothing from any later place `reach` covers, since that place reads part of the
- * same run, so the search goes on after the run. The finds are `findAll`'s; read from every place, a run of n
- * characters with no match, such as a long word of encoded text, takes time that grows with n squared.
- */
-export type RunPattern = { pattern: RegExp; starts: RegExp; reach: RegExp };
-
-const runPattern = (pattern: string, starts: string, reach: string): RunPattern => ({
-  pattern: new RegExp(pattern, "uy"),
-  starts: new RegExp(starts, "gu"),
-  reach: new RegExp(reach, "uy"),
-});
-
 export function findRuns<K extends string>(
   text: string,
   kind: K,
@@ -303,22 +272,11 @@ export function findRuns<K extends string>(
 }
 
 const EMAIL_RUNS = /* @__PURE__ */ runPattern(EMAIL, `(?=${EMAIL_NAME})`, `${EMAIL_NAME}+`);
-const SCREEN_EMAIL_RUNS = /* @__PURE__ */ runPattern(
-  SCREEN_EMAIL,
-  `(?=${EMAIL_NAME})`,
-  `${EMAIL_NAME}+`,
-);
 /** A local network name's start is a word's edge in its run of labels, so the search reads from each one. */
 const LOCAL_NAME_RUNS = /* @__PURE__ */ runPattern(
   LOCAL_NAMES,
   String.raw`\b(?=[${LETTER}_-])`,
   LOCAL_LABELS,
-);
-/** An IPv6 address may begin after a colon that follows a word (`addr:fe80::1`), so after each of its groups too. */
-const V6_SHORT_RUNS = /* @__PURE__ */ runPattern(
-  V6_SHORT,
-  `${V6_BEFORE}(?=[0-9A-Fa-f])`,
-  V6_GROUPS,
 );
 /** The patterns read run by run, by the finder and by the screen (`ON_SCREEN_PATTERNS`). */
 export const RUN_PATTERNS = {
@@ -375,7 +333,7 @@ export function asPathsRead(text: string): { read: string; place: (at: number) =
     /(?<!\\)\//.test(word)
       ? word
       : word.replace(/\\+(?=\/)/g, (run, at: number) => {
-          leftOut.push(...Array<number>(run.length).fill(start + at - leftOut.length));
+          leftOut.push(...new Array<number>(run.length).fill(start + at - leftOut.length));
           return "";
         }),
   );
@@ -531,40 +489,7 @@ export class PrivateDetailFinder {
   }
 }
 
-/**
- * The kinds the screen hides (the captain's answer on what counts: "only information that when exposed can be used
- * to affect the user. like email, ip address, keys etc."): names, computer names, user names and folder paths stay
- * drawn, as does a network address by its local name.
- */
-export type OnScreenKind = "email" | "address" | "key";
-
 export type OnScreenDetail = { kind: OnScreenKind; start: number; end: number; text: string };
-
-/**
- * The patterns the screen hides, as `onScreenDetails` reads them, finds that overlap hidden as one; a card's page reads
- * the same sources in its bridge (`FRAME_PRIVATE_SCRIPT`). Paths are not among them,
- * so an email or a key inside a path is hidden while the rest of the path stays drawn. A pattern with `runs` is read
- * run by run (`findRuns`), as a long word of encoded text would otherwise take seconds; the others are read from every
- * place.
- */
-export const ON_SCREEN_PATTERNS: ReadonlyArray<{
-  kind: OnScreenKind;
-  pattern: RegExp;
-  runs?: RunPattern;
-}> = [
-  ...Object.values(KEY_FORMATS).map((pattern) => ({ kind: "key" as const, pattern })),
-  { kind: "email", pattern: SCREEN_EMAIL_RUNS.pattern, runs: SCREEN_EMAIL_RUNS },
-  ...WHOLE_ADDRESSES.map((pattern) => ({ kind: "address" as const, pattern })),
-  { kind: "address", pattern: V6_SHORT_RUNS.pattern, runs: V6_SHORT_RUNS },
-];
-
-/**
- * Whether `text` may hold a detail the screen hides: every on-screen pattern needs one of these, so text without
- * any is skipped unread, which keeps a long page's pass short. A test plants a sample of every `KEY_FORMATS` name
- * and every other on-screen kind to hold it to `ON_SCREEN_PATTERNS`.
- */
-export const ON_SCREEN_HINT =
-  /@|\d\.\d|[0-9A-Fa-f]:[0-9A-Fa-f:]|sk-|xai-|gh[opusr]_|github_pat_|glpat-|ATATT|-----BEGIN|AKIA|xox[abprs]-|GOCSPX-|AIza/;
 
 /**
  * The details the screen hides in `text`, in the order they appear, none overlapping. The longest of finds hidden as

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "panels-hold-only-their-words",
+      "kind": "improvement",
+      "area": "other",
+      "title": "Open panels take less memory and start with less work",
+      "body": "Each open panel, such as Tasks or Activity, held every sentence of the app in every language. Now it holds only the ones it shows, so it opens with less work and keeps less in memory, and so does the app's own window. A paired phone also downloads much less the first time it opens a panel after an update.",
+      "noPicture": "Every panel looks and reads as it did.",
+      "noDocsSite": "The docs site does not describe how much memory a panel takes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

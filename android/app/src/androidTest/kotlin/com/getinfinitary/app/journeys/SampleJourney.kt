@@ -108,8 +108,11 @@ class SampleJourney {
         compose.onNodeWithTag("viewer-done").tapWhenStill(compose)
         waitFor("the Report sheet to close") { !exists(hasTestTag("report-sheet")) }
 
-        // A message to the first mate gets the sample's one fixed reply, and stays on this phone.
+        // A message to the first mate gets the sample's one fixed reply, and stays on this phone. The box rides the soft
+        // keyboard, which a tablet brings up about half a second after the words go in: Send can hold still at rest, then
+        // jump from under a press aimed there, so the press waits for the keyboard.
         compose.onNodeWithTag("message-input").performTextInput("When is the plant swap?")
+        keyboardUp()
         compose.onNodeWithTag("send-button").tapWhenStill(compose)
         waitFor("the sample's reply to the message") {
             exists(hasTestTag("last-turn-reply") and hasText("This is a sample, so your message stayed on this phone.", substring = true))
@@ -167,6 +170,9 @@ class SampleJourney {
         assertTrue("The row says it is the sample", exists(hasAnyAncestor(hasTestTag("settings-computer")) and hasText("Sample")))
         // The sheet's window takes focus a moment after the sheet composes; a key sent before then reaches the workspace.
         waitFor("the Settings sheet to hold focus") { exists(isFocused() and hasAnyDescendant(hasTestTag("settings-computer"))) }
+        // Community's row arrives once its page is built and moves the switch above it; a press under way as it lands is
+        // dropped (INF-21809).
+        waitFor("Settings' Community row") { exists(hasTestTag("settings-community")) }
         // The sample sets up no notifications, so This phone's side has no Notifications row (INF-14041).
         compose.onNodeWithTag("settings-side-phone").tapWhenStill(compose)
         waitFor("This phone's side") { exists(hasTestTag("settings-about")) }

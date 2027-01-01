@@ -35,7 +35,7 @@ import {
   undoHandOver,
 } from "./handOverJournal";
 import { handOverAccounts, handOverForges, REGISTRY_FILE } from "./handOverSignIns";
-import { RECORD_ROOTS, removePlaced, restoreAside, setAsideRecord } from "./record";
+import { MOVED_AWAY_DIR, RECORD_ROOTS, removePlaced, restoreAside, setAsideRecord } from "./record";
 
 /**
  * INF-13042 (INF-13035's approved plan, part 1). Two rules checked across
@@ -212,6 +212,7 @@ async function handOverArriving(
       homeNumber: null,
       clones: [],
       addresses: ["192.168.1.30:47213"],
+      ...(noted === "step log" ? { guarded: true } : {}),
       handOver: { steps },
     });
   let save: HandOverSave = (steps) => {
@@ -288,6 +289,20 @@ async function startAndAskAgain(at: World, arrivingDir: string): Promise<void> {
   );
 }
 
+/**
+ * The world's files after an undo. An earlier version's arrive never said
+ * whether a first mate opened the record it placed, so what it placed is kept
+ * under `moved-away` (outside issue #2774); today's says none did.
+ */
+function afterUndo(at: World, noted: (typeof NOTED)[number]): string[] {
+  const all = listing(at.root);
+  if (noted === "step log") return all;
+  const aside = `${join("userData", MOVED_AWAY_DIR)}/`;
+  const rest = all.filter((line) => !line.startsWith(aside));
+  expect(rest.length).toBeLessThan(all.length);
+  return rest;
+}
+
 describe("a hand-over's undo run again", () => {
   it.each(WAYS.flatMap((way) => NOTED.map((noted) => ({ ...way, noted }))))(
     "leaves every file as it was, ended at any step of the undo or right after it, with a copy $copy and its steps in $noted",
@@ -321,7 +336,7 @@ describe("a hand-over's undo run again", () => {
         });
         await expect(askAgain(first)).rejects.toBe(ended);
         await startAndAskAgain(at, arrivingDir);
-        expect([end, listing(at.root)]).toEqual([end, before]);
+        expect([end, afterUndo(at, way.noted)]).toEqual([end, before]);
       }
     },
     TIMEOUT_MS,

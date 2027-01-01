@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { REOPENED_PLAN_FIRST } from "../../../src/core/orchestrator/startWakes";
 import { APPROVE_AND_BUILD, SAVE_AND_DEFER } from "../../../src/core/prompts/cardContract";
 import { GUIDE_READ } from "../../../src/core/prompts/firstmateGuides";
 import { runbookManifestSchema } from "../../../src/shared/runbooks";
@@ -130,24 +131,43 @@ export const SEQ_NOT_REPRODUCED_TITLE = "The dock flicker did not reproduce";
 export const SEQ_NOT_REPRODUCED_WAYS = ["Fix it anyway", "Stop here"] as const;
 /**
  * A plan the captain asks for on its own and saves for later (HANDOFF's
- * Save and defer): the planner offers Approve and build, Save and defer and
- * Abandon; on Save and defer the Firstmate files the build on request with
- * the plan as its basis, and starts nothing.
+ * Save and defer): the planner offers Approve and build, Save and defer,
+ * which puts its own card and task off until the captain reopens them, and
+ * Abandon. Its card declares the two parts Approve and build files, the
+ * second behind the first, and the Firstmate files them with start_plan.
  */
 export const SEQ_SAVED_ASK = "plan a calmer about page, I may build it later";
 export const SEQ_SAVED = {
   plan: "Plan: a calmer about page",
-  build: "Build the saved plan: a calmer about page",
+  build: "Build the calmer about page",
+  credits: "Move the credits list to the project page",
 } as const;
-const SEQ_SAVED_PLAN_GOAL = "Propose a calmer about page as one card";
+export const SEQ_SAVED_PLAN_GOAL = "Propose a calmer about page as one card";
 export const SEQ_SAVED_BUILD_GOAL = "Build the calmer about page the saved plan agreed";
 export const SEQ_SAVED_CARD_TITLE = "A calmer about page";
 export const SEQ_SAVED_CHOICE = SAVE_AND_DEFER;
+export const SEQ_SAVED_BUILD_CHOICE = APPROVE_AND_BUILD;
 export const SEQ_SAVED_BOTTOM_LABEL = "At the bottom";
-export const SEQ_SAVED_CARD_BODY = `<p>The about page keeps one paragraph and the version line, and the credits list goes.</p><ul><li>One paragraph says what the app is.</li><li>The credits list moves to the project page.</li></ul><fieldset><legend>Where does the version line sit?</legend><label><input type="radio" name="version_line" value="top">At the top</label><label><input type="radio" name="version_line" value="bottom" data-inf-recommended>${SEQ_SAVED_BOTTOM_LABEL}</label><label><input type="radio" name="version_line" value="other" data-inf-write-in>Something else</label></fieldset>`;
+export const SEQ_SAVED_CARD_BODY = `<p>The about page keeps one paragraph and the version line, and the credits list goes.</p><ul><li>One paragraph says what the app is.</li><li>The credits list moves to the project page.</li></ul><fieldset><legend>Where does the version line sit?</legend><label><input type="radio" name="version_line" value="top" data-inf-recommended>At the top</label><label><input type="radio" name="version_line" value="bottom">${SEQ_SAVED_BOTTOM_LABEL}</label><label><input type="radio" name="version_line" value="other" data-inf-write-in>Something else</label></fieldset>`;
 export const SEQ_SAVED_SPEC =
   "Agreed spec: the about page keeps one paragraph and the version line, and drops the credits list.";
 
+const SEQ_SAVED_PARTS = [
+  {
+    id: "about-page",
+    title: SEQ_SAVED.build,
+    goal: `${SEQ_SAVED_BUILD_GOAL}.`,
+    kind: "implement",
+    needs: [],
+  },
+  {
+    id: "credits-list",
+    title: SEQ_SAVED.credits,
+    goal: "The project page shows the credits list the about page dropped.",
+    kind: "implement",
+    needs: [{ on: "about-page" }],
+  },
+];
 /** The guide text an `app_state` guide read answered, as the tool result carries it. */
 function guideTextOf(result: string): string {
   const json = result.slice(result.indexOf("{"));
@@ -374,29 +394,17 @@ function sequencesFirstmateMove(
       ],
     };
   }
-  // Save and defer on that plan: no successor exists, so the build is filed
-  // on request, grounded on the plan, and nothing starts.
+  // Approve and build on the plan that was saved and reopened: its declared
+  // parts are filed in one write (HANDOFF).
   if (
     user.includes('"event":"answer_task_closed"') &&
     user.includes(`"title":"${SEQ_SAVED.plan}"`) &&
-    user.includes(`"label":"${SEQ_SAVED_CHOICE}"`)
+    user.includes(`"label":"${SEQ_SAVED_BUILD_CHOICE}"`)
   ) {
-    if (results.length > 0) return { text: "Saved for later." };
+    if (results.length > 0) return { text: "Started the build." };
     const plan = user.match(/"event":"answer_task_closed","task":\{"id":"([\w-]+)"/)?.[1];
     return {
-      calls: [
-        {
-          name: "create_task",
-          args: {
-            title: SEQ_SAVED.build,
-            goal: `${SEQ_SAVED_BUILD_GOAL}.`,
-            user_words: SEQ_SAVED_ASK,
-            basis: plan ?? "missing",
-            start_policy: "on-request",
-            constraints: [{ kind: "free", text: SEQ_IMPLEMENT_LINE }],
-          },
-        },
-      ],
+      calls: [{ name: "update_task", args: { task: plan ?? "missing", start_plan: {} } }],
     };
   }
   // A build and a check it waits on: the build starts, the check runs as an
@@ -478,16 +486,14 @@ function sequencesFirstmateMove(
               goal: script.now.goal,
               // A pinned model skips the classifier. Keep this reproduction
               // an answer with its real read-only constraint (FI3-793).
-              ...(onClaude
-                ? {
-                    override_model_id: CLAUDE_CREW_MODEL,
-                    constraints: [{ kind: "read-only" }],
-                  }
-                : {}),
+              ...(onClaude ? { constraints: [{ kind: "read-only" }] } : {}),
               user_words: script.ask,
               parent: parentKey,
               ...(script.now.constraints ? { constraints: script.now.constraints } : {}),
-              ...(script.now.captainAsked ? {} : { shape: { internal_step: true } }),
+              shape: {
+                ...(onClaude ? { override_model_id: CLAUDE_CREW_MODEL } : {}),
+                ...(script.now.captainAsked ? {} : { internal_step: true }),
+              },
             },
           },
         ],
@@ -611,7 +617,8 @@ function sequencesCrewmateMove(
   hasToolResults: boolean,
 ): { calls: ScriptedCall[] } | { text: string } | undefined {
   // Most specific first: a builder's brief quotes its basis, never its goal.
-  if (body.includes(SEQ_SAVED_BUILD_GOAL)) return { text: "Building the saved plan." };
+  // The saved plan's own card carries its part's goal, so only a brief's goal line tells the builder.
+  if (body.includes(`Goal: ${SEQ_SAVED_BUILD_GOAL}`)) return { text: "Building the saved plan." };
   if (body.includes(SEQ_PROTOTYPE_BUILD_GOAL)) return { text: "Building the approved dial." };
   if (body.includes(SEQ_PROTOTYPE_PLAN_GOAL)) {
     if (hasToolResults || calledTool(body, "emit_card")) return { text: "done" };
@@ -634,6 +641,8 @@ function sequencesCrewmateMove(
     };
   }
   if (body.includes(SEQ_SAVED_PLAN_GOAL)) {
+    if (body.includes(REOPENED_PLAN_FIRST))
+      return { text: "Nothing changed since the plan was saved, so its card stays as it was." };
     if (hasToolResults || calledTool(body, "emit_card")) return { text: "done" };
     return {
       calls: [
@@ -644,9 +653,14 @@ function sequencesCrewmateMove(
             body: SEQ_SAVED_CARD_BODY,
             actions: [
               { id: "abandon", label: "Abandon" },
-              { id: "save-and-defer", label: SEQ_SAVED_CHOICE },
-              { id: "approve", label: "Approve and build", default: true },
+              {
+                id: "save-and-defer",
+                label: SEQ_SAVED_CHOICE,
+                until: { kind: "word", backlog: true },
+              },
+              { id: "approve", label: SEQ_SAVED_BUILD_CHOICE, default: true },
             ],
+            parts: SEQ_SAVED_PARTS,
           },
         },
         { name: "report", args: { text: SEQ_SAVED_SPEC } },

@@ -49,23 +49,29 @@ export function asciiSourcePlugin(): Plugin {
     writeBundle: {
       order: "post",
       sequential: true,
-      handler(options) {
-        if (!options.dir) return;
-        const wide = wideScripts(options.dir);
-        if (wide.length === 0) return;
-        throw new Error(
-          [
-            "These built scripts hold a letter past ASCII, which V8 keeps at two bytes a letter (docs/architecture.md, \"Loading the main code\"):",
-            ...wide.map(({ file, letter, line }) => `  ${relative(process.cwd(), file)}: ${named(letter)} on line ${line}`),
-            "The bundle's own scripts are escaped already, so each was written outside it, such as a copy from a public folder: write its letters past ASCII as \\uXXXX escapes.",
-          ].join("\n"),
-        );
+      handler(output) {
+        if (!output.dir) return;
+        refuseWideScripts(output.dir);
       },
     },
   };
 }
 
-function ascii(code: string): string {
+/** Throws, naming each file and its first letter past ASCII, when a script under `dir` holds one. */
+export function refuseWideScripts(dir: string): void {
+  const wide = wideScripts(dir);
+  if (wide.length === 0) return;
+  throw new Error(
+    [
+      "These built scripts hold a letter past ASCII, which V8 keeps at two bytes a letter (docs/architecture.md, \"Loading the main code\"):",
+      ...wide.map(({ file, letter, line }) => `  ${relative(process.cwd(), file)}: ${named(letter)} on line ${line}`),
+      "The bundle's own scripts are escaped already, so each was written outside it, such as a copy from a public folder: write its letters past ASCII as \\uXXXX escapes.",
+    ].join("\n"),
+  );
+}
+
+/** `code` with each letter past ASCII written as a `\uXXXX` escape of the same meaning. */
+export function ascii(code: string): string {
   if (!WIDE_LETTER.test(code)) return code;
   return code.replace(WIDE, (_, slashes: string, letter: string) => {
     const unit = `\\u${letter.charCodeAt(0).toString(16).padStart(4, "0")}`;

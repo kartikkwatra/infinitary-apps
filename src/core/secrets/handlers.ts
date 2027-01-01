@@ -12,7 +12,7 @@ type SecretHandlers = {
 
 /** The core dispatcher validates requests and authority before these controller calls. */
 export function secretsHandlers(
-  services: Pick<CoreServices, "secrets" | "secretBrings">,
+  services: Pick<CoreServices, "secrets" | "secretBrings" | "supervisor">,
   windows: Pick<ViewWindows, "ask">,
 ): SecretHandlers {
   return {
@@ -42,7 +42,13 @@ export function secretsHandlers(
     "inf:secrets:approvals": ({ device }) => services.secrets.approvals(device),
     "inf:secrets:enroll": (input) => services.secrets.enroll(input),
     "inf:secrets:enroll-confirm": (input) => services.secrets.confirmEnrollment(input),
-    "inf:secrets:decide": (input) => services.secrets.decideRemotely(input),
+    "inf:secrets:decide": async (input) => {
+      const decision = await services.secrets.decideRemotely(input);
+      // As for `inf:cards:act`: the answer names the pushes it goes ahead of (`after`), so the
+      // list without the decided card is among them before the answer is sent.
+      services.supervisor.cards.flushBroadcast();
+      return decision;
+    },
     "inf:secrets:keep": (input) => services.secrets.keep(input),
     "inf:secrets:bring": (input) => services.secretBrings.bringInto(input),
   };

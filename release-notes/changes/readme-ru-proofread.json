@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "readme-ru-proofread",
+      "reason": "Only the repository's Russian README changes: its wording follows the Russian glossary and the app's own setting names, and its links to the website and docs open their Russian pages. The app works as before."
+    }
+  ]
+}

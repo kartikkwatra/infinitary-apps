@@ -105,11 +105,14 @@ export type IntegrationsServiceOptions = {
    * A request inside a job the captain allowed (INF-7339 piece 6,
    * `insideJob.ts`): the decision models, read only once a crewmate's call
    * would raise a card, and the task's timeline, which names each call a
-   * model placed inside a job. Absent, every such call raises its card.
+   * model placed inside a job, each change or send a saved yes let run, and
+   * each send held back with no click to say so. Absent, every such call
+   * raises its card. A line is bookkeeping the record folds unless it is
+   * `news`, a row of its own (docs/task-record.md, "What Activity holds").
    */
   jobs?: {
     models: () => InsideJobModels;
-    note: (taskId: string, line: string | Said) => void;
+    note: (taskId: string, line: string | Said, as?: { news: true }) => void;
   };
   /**
    * The crew's mode on the computer a task runs on, and the action gate's
@@ -118,6 +121,12 @@ export type IntegrationsServiceOptions = {
    * crewmate's call is checked as under Full access.
    */
   crew?: CrewModeReach;
+  /**
+   * What a task was filed to give back, which the one check reads: a task
+   * that only answers asks before each change or send, whatever lasting yes
+   * is saved (`onlyAnswers`). Absent, every task was meant to change things.
+   */
+  shapeOf?: (taskId: string) => { deliverable?: string; side_effect?: boolean } | null | undefined;
   /** Each open task's Allow for this task, for Settings' list (INF-7339 piece 2). */
   openAllowances?: () => readonly OpenTaskAllowances[];
   /** Where heard directions can let a write go, for Settings' list (`IntegrationPlacesView.directions`). */
@@ -135,6 +144,12 @@ export type IntegrationsServiceOptions = {
    * reads it, so its card is drawn again (`IntegrationAsks.redrawQuestions`).
    */
   ruleChanged?: () => void;
+  /**
+   * The connection references kept changed, as when a connection is removed,
+   * its command edited or it answers for another account: the asks kept for
+   * one no longer kept are withdrawn (`IntegrationAsks.withdrawReplaced`).
+   */
+  connectionsChanged?: () => void;
 };
 
 /** What the one check reads of the crew's mode for a task's write (`IntegrationsServiceOptions.crew`). */
@@ -164,6 +179,8 @@ export type TaskIntegrations = {
     input: unknown,
     signal?: AbortSignal,
     reason?: string,
+    /** The task's own waiting ask this call takes the place of. */
+    replaces?: string,
   ) => Promise<IntegrationAnswer>;
   /** Ask ahead (docs/integrations.md, "Asking ahead"); absent where the computer holding the sign-ins predates it. */
   ahead?: (rows: unknown, signal?: AbortSignal) => Promise<AheadAnswer>;
@@ -203,6 +220,8 @@ export type IntegrationListen = {
   name: string;
   event: string;
   label: string;
+  /** The connection's kind (`IntegrationBinding.kind`). */
+  kind: string;
   /** How often the app looks, in the tick's minutes. */
   every: number;
   /** `IntegrationEventSpec.shared`. */

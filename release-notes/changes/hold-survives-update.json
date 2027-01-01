@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "hold-survives-update",
+      "kind": "fix",
+      "title": "A crewmate keeps to a hold you gave after its work began",
+      "body": "If you told a crewmate not to publish its work yet, an update to Infinitary could make it forget and publish anyway. After an update, it now reads again everything you told it. Starting a task from the backlog also reminds it why the task was put there.",
+      "area": "crewmates",
+      "noPicture": "The change is in what a crewmate is told, and no screen looks different.",
+      "noDocsSite": "The docs site already says a crewmate follows what you tell it, and no step a person takes changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

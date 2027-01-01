@@ -217,4 +217,35 @@ describe("a move whose rehearsal refuses at the safe pause (real git)", { timeou
     );
     await h.supervisor.disposeAll();
   });
+
+  // docs/helper.md: an asked move is kept "in phase waiting, so a quit finds it". A quit ends the
+  // question to a container app, so what the check then reads, a missing program, is no refusal.
+  it("leaves the move waiting when the quit comes during its last check, whatever that check then reads", async () => {
+    let quit: Promise<void> | undefined;
+    let quits = false;
+    const h = await startedHere({
+      rehearsal: {
+        get current(): LandingCheck {
+          if (!quits) return {};
+          quit ??= h.supervisor.disposeAll();
+          return { refused: { kind: "placement", text: "This computer does not have Docker." } };
+        },
+      },
+    });
+    expect((await h.supervisor.moves.requestComputerMove(h.taskId, MINI, "firstmate")).ok).toBe(
+      true,
+    );
+    quits = true;
+    h.crewmate.finishPrompt();
+    await vi.waitFor(() => expect(quit).toBeDefined(), REAL_GIT_WAIT);
+    await quit;
+    expect(h.tasks.get(h.taskId)?.shape?.computer_move).toMatchObject({
+      phase: "waiting",
+      to: MINI,
+    });
+    expect(h.moveOut).not.toHaveBeenCalled();
+    expect(h.opWakes.filter(({ wake }) => wake.facts.kind === "computer-move-unfinished")).toEqual(
+      [],
+    );
+  });
 });

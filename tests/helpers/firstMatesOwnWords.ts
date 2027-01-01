@@ -16,11 +16,13 @@ import {
   deviceUpdateTitle,
 } from "@shared/deviceUpdateNudge";
 import { type FeedLine, feedLineFrom } from "@shared/feed";
+import { said } from "@shared/i18n/said";
 import {
   PLACEMENT_DEMANDS,
   type PlacementSnapshot,
   placementCandidateLines,
   placementReason,
+  placementReasonSaid,
   placementSnapshotSchema,
 } from "@shared/placement";
 import { plainProblem } from "@shared/plainProblem";
@@ -223,8 +225,10 @@ function ownRunsOn(): TaskDetail["runsOn"] {
   const choice = homeChoice();
   return {
     label: HERE.This,
+    labelSaid: said("recordRunsOnThisComputer"),
     source: "project",
     reason: placementReason(choice),
+    reasonSaid: placementReasonSaid(choice),
     candidates: placementCandidateLines(choice),
   };
 }

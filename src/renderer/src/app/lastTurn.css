@@ -446,3 +446,13 @@ button[data-last-turn-bubble] {
 [data-last-turn-pair][data-taken-back] [data-last-turn-bubble="you"] .words {
   text-decoration: line-through;
 }
+
+/* A key hint stands in the newest round's line above the box (./KeyHintBox),
+   which fades out under it: the whole line, or, while a reply shows there,
+   the captain's own words alone. */
+:where([data-last-turn-pair]) > .row.you {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+html[data-key-hint-above] [data-last-turn-pair]:not([data-older]) > .row.you {
+  opacity: 0;
+}

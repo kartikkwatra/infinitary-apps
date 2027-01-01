@@ -93,7 +93,7 @@ fun GoogleSection(session: PhoneSession, google: PhoneGoogle) {
 
     when (state.stage) {
         PhoneGoogle.Stage.Setup -> GoogleSetup(google, state.busy, state.setupProblem, state.client?.refused != null, mac.name)
-        PhoneGoogle.Stage.Notice -> GoogleNotice(google)
+        PhoneGoogle.Stage.Notice -> GoogleNotice(google, state.clientReplaceable, state.busy, state.problem)
         else -> {}
     }
 }
@@ -394,8 +394,9 @@ private fun Step(number: Int, words: String) {
 /** Google's notice, word for word as the computer's Settings shows it; nothing is asked of the computer until Accept. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GoogleNotice(google: PhoneGoogle) {
+private fun GoogleNotice(google: PhoneGoogle, replaceable: Boolean, busy: Boolean, problem: String?) {
     val palette = LocalPalette.current
+    val scope = rememberCoroutineScope()
     PhoneSheet(frosted = false, onClose = google::declineNotice, tall = true) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState().also { PhoneMotion.Scroll(it) }).padding(horizontal = PhoneTheme.space5)
@@ -419,9 +420,23 @@ private fun GoogleNotice(google: PhoneGoogle) {
                 }
             }
             Text(PhoneGoogleWords.noticeClosing, style = PhoneFonts.callout, color = palette.secondary)
+            problem?.let {
+                Text(it, style = PhoneFonts.callout, color = palette.danger, modifier = Modifier.testTag("google-notice-problem"))
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                PhoneButton(PhoneGoogleWords.accept, primary = true, tag = "google-accept") { google.accept() }
-                PhoneButton(PhoneGoogleWords.cancel, tag = "google-notice-cancel") { google.declineNotice() }
+                PhoneButton(PhoneGoogleWords.accept, primary = true, enabled = !busy, tag = "google-accept") { google.accept() }
+                PhoneButton(PhoneGoogleWords.cancel, enabled = !busy, tag = "google-notice-cancel") { google.declineNotice() }
+                if (replaceable) {
+                    PhoneButton(PhoneMessages.`integrationsGoogleClientReplace`(), enabled = !busy, tag = "google-replace-client") {
+                        google.replaceClient()
+                    }
+                }
+                if (google.clientRemovable) {
+                    PhoneButton(
+                        if (busy) PhoneMessages.`integrationsGoogleClientRemoving`() else PhoneMessages.`integrationsGoogleClientRemove`(),
+                        enabled = !busy, tag = "google-remove-client",
+                    ) { scope.launch { google.removeClient() } }
+                }
             }
         }
     }

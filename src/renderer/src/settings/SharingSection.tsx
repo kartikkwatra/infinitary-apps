@@ -90,9 +90,8 @@ export type SharingSectionViewProps = {
   view: SharingView | null;
   /** The administrator's policy, for the source a locked row names. */
   policy?: ManagedPolicy | null;
-  refusal?: { channel: SharingChannel; message: string } | null;
-  /** A change is still being saved: the switches wait for its answer. */
-  saving?: boolean;
+  /** Why a switch's last change was not saved, by its channel. */
+  refusals?: Readonly<Record<string, string>> | undefined;
   preview: SharingPreview | null;
   viewerOpen: boolean;
   termsOpen: boolean;
@@ -104,8 +103,7 @@ export type SharingSectionViewProps = {
 export function SharingSectionView({
   view,
   policy = null,
-  refusal = null,
-  saving = false,
+  refusals,
   preview,
   viewerOpen,
   termsOpen,
@@ -133,13 +131,13 @@ export function SharingSectionView({
         ) : (
           <SettingRow
             id="diagnostics"
-            error={refusal?.channel === "diagnostics" ? refusal.message : null}
+            error={refusals?.diagnostics ?? null}
             title={m.settingsSharingDiagnostics()}
             description={view ? sharingRowDescription(view, "diagnostics") : DIAGNOSTICS_SUMMARY}
             control={
               <Switch
                 checked={view?.diagnostics.enabled ?? false}
-                disabled={!view || saving}
+                disabled={!view}
                 onChange={(checked) => onSwitch("diagnostics", checked)}
               />
             }
@@ -148,13 +146,12 @@ export function SharingSectionView({
         {view?.termsPublished ? (
           <SettingRow
             id="contribution"
-            error={refusal?.channel === "contribution" ? refusal.message : null}
+            error={refusals?.contribution ?? null}
             title={m.settingsSharingContribution()}
             description={sharingRowDescription(view, "contribution")}
             control={
               <Switch
                 checked={view.contribution.enabled}
-                disabled={saving}
                 onChange={(checked) => onSwitch("contribution", checked)}
               />
             }
@@ -168,6 +165,14 @@ export function SharingSectionView({
         >
           {m.settingsSharingUpdateCheck()}
         </p>
+        {view && view.diagnosticsDestination !== null && !view.diagnosticsLocked && (
+          <p
+            data-sharing-add-count
+            style={{ margin: 0, fontSize: "var(--text-sm)", color: SETTINGS_QUIET_TEXT }}
+          >
+            {m.settingsSharingAddCount()}
+          </p>
+        )}
         <div data-sharing-privacy>
           <Button
             variant="secondary"
@@ -328,6 +333,7 @@ function EventCatalog() {
     <div data-sharing-catalog style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <div style={viewerHeading}>{m.settingsSharingCatalog()}</div>
       <div style={viewerNote}>{m.settingsSharingCatalogNote()}</div>
+      <div style={viewerNote}>{m.settingsSharingCatalogAndroidNote()}</div>
       {DIAGNOSTIC_EVENT_NAMES.map((name) => {
         const spec: DiagnosticEventSpec = DIAGNOSTIC_EVENTS[name];
         const fields = Object.entries(spec.fields);
@@ -530,12 +536,12 @@ export function SharingSection() {
   const save = useSharingSave();
   const policy = useManagedPolicy();
   const view = save.value;
-  // Which switch the last change was, so a refusal is told beside it.
-  const [changed, setChanged] = useState<SharingChannel | null>(null);
+  // The payload and its stamp follow the switch as the home has it, never one only pressed.
+  const saved = save.saved;
   const [preview, setPreview] = useState<SharingPreview | null>(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
-  const awaiting = view ? channelsAwaitingView(view) : [];
+  const awaiting = saved ? channelsAwaitingView(saved) : [];
   const awaitingKey = awaiting.join(",");
 
   // A switch turned on with the payload never seen opens the viewer itself:
@@ -547,7 +553,7 @@ export function SharingSection() {
 
   // The viewer's value, re-read on every change of the row while it is open.
   useEffect(() => {
-    if (!viewerOpen || !view) return;
+    if (!viewerOpen || !saved) return;
     let cancelled = false;
     void window.infinitary.settings.sharingPreview().then((next) => {
       if (!cancelled) setPreview(next);
@@ -555,7 +561,7 @@ export function SharingSection() {
     return () => {
       cancelled = true;
     };
-  }, [viewerOpen, view]);
+  }, [viewerOpen, saved]);
 
   // Viewed means painted: the stamp goes only once the preview is on screen,
   // and the core's first send follows it.
@@ -570,14 +576,16 @@ export function SharingSection() {
     <SharingSectionView
       view={view}
       policy={policy}
-      refusal={changed && save.error ? { channel: changed, message: save.error } : null}
-      saving={save.saving}
+      refusals={save.errors}
       preview={preview}
       viewerOpen={viewerOpen}
       termsOpen={termsOpen}
       onSwitch={(channel, enabled) => {
-        setChanged(channel);
-        void save.save(() => window.infinitary.settings.setSharing(channel, enabled));
+        void save.save(
+          () => window.infinitary.settings.setSharing(channel, enabled),
+          (now) => ({ ...now, [channel]: { ...now[channel], enabled } }),
+          channel,
+        );
       }}
       onViewer={setViewerOpen}
       onTerms={setTermsOpen}
@@ -594,15 +602,16 @@ export function SharingSection() {
  */
 export function useSharingSave(recoveryHint?: string) {
   const save = useSettingSave(() => window.infinitary.settings.getSharing(), recoveryHint);
+  const { refresh, apply } = save;
   const waits = useShellStore((s) => waitsForUpdate(s.thisMac));
   useEffect(() => {
-    if (!waits) void save.refresh();
+    if (!waits) void refresh();
     try {
-      return window.infinitary.settings.onSharing(save.apply);
+      return window.infinitary.settings.onSharing(apply);
     } catch {
       return undefined;
     }
-  }, [save.refresh, save.apply, waits]);
+  }, [refresh, apply, waits]);
   return save;
 }
 
@@ -615,12 +624,10 @@ export function useSharingSave(recoveryHint?: string) {
 export function SharingAskView({
   onAnswer,
   error = null,
-  saving = false,
 }: {
   onAnswer: (answer: SharingAskAnswer) => void;
-  /** Why the last answer was refused; the ask stays until one is saved. */
+  /** Why the last answer was refused, which brings the ask back. */
   error?: string | null;
-  saving?: boolean;
 }) {
   return (
     <div
@@ -647,15 +654,10 @@ export function SharingAskView({
         <SettingError error={error} surface="sharing-ask" />
       </div>
       <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-        <Button variant="secondary" size="sm" disabled={saving} onClick={() => onAnswer("not-now")}>
+        <Button variant="secondary" size="sm" onClick={() => onAnswer("not-now")}>
           {m.settingsSharingAskNotNow()}
         </Button>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={saving}
-          onClick={() => onAnswer("contribute")}
-        >
+        <Button variant="primary" size="sm" onClick={() => onAnswer("contribute")}>
           {m.settingsSharingAskContribute()}
         </Button>
       </div>
@@ -669,9 +671,11 @@ export function SharingAsk() {
   return (
     <SharingAskView
       error={save.error}
-      saving={save.saving}
       onAnswer={(answer) => {
-        void save.save(() => window.infinitary.settings.answerSharingAsk(answer));
+        void save.save(
+          () => window.infinitary.settings.answerSharingAsk(answer),
+          (now) => ({ ...now, askPending: false }),
+        );
       }}
     />
   );

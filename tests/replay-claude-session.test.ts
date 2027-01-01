@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { extractTurnsFromJsonl } from "../scripts/dispatch-corpus/dispatchTurns.ts";
 import { replaySession } from "../scripts/replay/engine";
 import { discoverSources, exportFixture } from "../scripts/replay-captain-session";
+import { seatCommandsNote } from "../src/core/axi/seatCommands";
 import { resetStoreLeasesForTest } from "../src/core/claude/claudeStoreLease";
 import { CrewSupervisor } from "../src/core/orchestrator/crewSupervisor";
 import { FirstmateAgent, type FirstmateTurnOutcome } from "../src/core/orchestrator/firstmateAgent";
@@ -13,6 +14,7 @@ import { firstmatePromptSha } from "../src/core/pi/piResources";
 import type { ModelRuntime } from "../src/core/pi/types";
 import { FIRSTMATE_CONTRACT_VERSION } from "../src/core/prompts/contractVersion";
 import type { ModelSession, SessionFactory } from "../src/core/session/session";
+import type { BoundTool } from "../src/core/session/tools";
 import { CardStore } from "../src/core/storage/cardStore";
 import { InboxStore } from "../src/core/storage/inboxStore";
 import { readSession } from "../src/core/storage/sessionReader";
@@ -83,15 +85,19 @@ const STATUS_CARD = {
   title: "Crewmate 1 is on the flaky sign-in test",
   body: "<p>Crewmate 1 is fixing the sign-in test that fails about one run in five.</p>",
   answering: true,
-  standalone: true,
 };
 
 const CARD = {
   title: "Release tonight or wait for the sign-in fix?",
   body: "<p>Wait for the fix, then release.</p><ul><li>The sign-in test still fails about one run in five.</li><li>Releasing tonight would put that failure in front of everyone who signs in.</li><li>Crewmate 1 is already working on the fix.</li></ul>",
   actions: [
-    { id: "release-tonight", label: "Release tonight" },
-    { id: "wait-for-fix", label: "Wait for the fix", default: true },
+    { id: "release-tonight", label: "Release tonight", follows: "Its author takes it from here." },
+    {
+      id: "wait-for-fix",
+      label: "Wait for the fix",
+      follows: "Its author takes it from here.",
+      default: true,
+    },
   ],
 };
 
@@ -164,11 +170,13 @@ function recordingApp(b: ClaudeSeatBox) {
     broadcastCards: () => {},
   });
   const sessions: ModelSession[] = [];
+  const commands: BoundTool[][] = [];
   const factory: SessionFactory = {
     backend: "claude",
     controlProfile: b.sessions.controlProfile,
     open: async (spec) => {
       const session = await b.sessions.open(spec);
+      commands.push([...(spec.appCommands ?? [])]);
       sessions.push(session);
       return session;
     },
@@ -224,6 +232,8 @@ function recordingApp(b: ClaudeSeatBox) {
         else waiters.push({ count, resolve });
       }),
     session: () => sessions[0],
+    /** The tools that session's commands run. */
+    commands: () => commands[0] ?? [],
     /** Every attached client has exited, so its transcript is whole. */
     closed: async () => {
       for (const session of sessions) {
@@ -276,6 +286,7 @@ describe("a Claude-served Firstmate session, recorded and replayed (W1 S11)", ()
           title: "Fix the flaky sign-in test",
           goal: "The sign-in test passes on every run.",
           user_words: CAPTAIN.fix,
+          shape: { kind: "fix" },
         }),
       (request, res) => answerText(request, res, "Crewmate 1 is on the flaky sign-in test."),
       (request, res) => {
@@ -287,6 +298,7 @@ describe("a Claude-served Firstmate session, recorded and replayed (W1 S11)", ()
           title: "Fix the settings page typo",
           goal: "The settings page reads correctly.",
           user_words: CAPTAIN.steer,
+          shape: { kind: "fix" },
         }),
       (request, res) =>
         answerText(
@@ -399,7 +411,7 @@ describe("a Claude-served Firstmate session, recorded and replayed (W1 S11)", ()
     for (const turn of turns) {
       expect(turn.contract).toMatchObject({
         version: FIRSTMATE_CONTRACT_VERSION,
-        prompt_sha: firstmatePromptSha("claude"),
+        prompt_sha: firstmatePromptSha("claude", seatCommandsNote(app.commands())),
       });
       expect(turn.model).toBe(`${CLAUDE_PROVIDER_ID}/mock-1`);
     }

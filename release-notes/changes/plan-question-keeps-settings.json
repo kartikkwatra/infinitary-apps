@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "plan-question-keeps-settings",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A plan that asks you a question keeps its settings menu",
+      "body": "When a plan listed its tasks and also asked you a question, its main button could lose the arrow that sets how those tasks start, and the plan its Critique button. Both now stay. Approving sends your answer and your picks together.",
+      "noPicture": "The arrow, its menu and Critique look as they did; they now show on more plans.",
+      "noDocsSite": "The cards page already says a plan that lists its tasks has the arrow and that a plan ready to approve has Critique; this fix makes both hold when the plan asks a question.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,5 +1,5 @@
 import type { LoadSnapshot } from "@shared/load";
-import { crewCeilingBytes, startCrewGroups } from "../crewGroups";
+import { crewLineBytes, startCrewGroups } from "../crewGroups";
 import { hostPlatform } from "../platform";
 import { CrewMemory } from "./crewMemory";
 import { startWindowsCrew } from "./windowsCrew";
@@ -19,6 +19,10 @@ export function startCrewWatch(options: {
   crewFile: string;
 }): {
   crew: () => LoadSnapshot["crew"];
+  /**
+   * The most the heavy-run line gives out: on Linux where the kernel starts
+   * slowing the crew, on Windows, which slows nothing, the ceiling itself.
+   */
   ceiling: () => number | undefined;
   stop: () => void;
 } {
@@ -28,5 +32,5 @@ export function startCrewWatch(options: {
   void startCrewGroups();
   const watch = new CrewMemory();
   const stop = watch.start();
-  return { crew: () => watch.reading(), ceiling: crewCeilingBytes, stop };
+  return { crew: () => watch.reading(), ceiling: crewLineBytes, stop };
 }

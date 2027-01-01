@@ -1,5 +1,7 @@
-import { formatDate, formatList, formatTime } from "@shared/i18n/format";
+import { FACT_GAP } from "@shared/factGap";
+import { formatDate, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { type NamedLine, namedLine } from "@shared/namedList";
 import { workSetupWords } from "@shared/workSetupWords";
 import type { DeviceMake } from "../../../shared/deviceArrival";
 import { aDevice, chipWords } from "../../../shared/deviceNames";
@@ -62,6 +64,9 @@ export const WAYS_WORDS = {
   },
   get internetLine() {
     return m.settingsDevicesWaysInternetLine();
+  },
+  get internetOpen() {
+    return m.settingsDevicesWaysInternetOpen();
   },
   get foot() {
     return m.settingsDevicesWaysFoot();
@@ -279,7 +284,7 @@ function seenWords(device: DeviceView, now: number): string {
  */
 function whatDevice(device: DeviceView): string {
   return device.chip && !isPhoneSystem(device.system)
-    ? `${aDevice(device)} · ${chipWords(device.chip, device.system)}`
+    ? `${aDevice(device)}${FACT_GAP}${chipWords(device.chip, device.system)}`
     : aDevice(device);
 }
 
@@ -292,22 +297,22 @@ function whatDevice(device: DeviceView): string {
  */
 export function deviceIdentity(device: DeviceView, now: number): string {
   const shared = sharedVersion(device);
-  const tail = `${ownNamePart(device)}${shared ? ` · ${m.settingsDevicesVersionMark({ version: shared })}` : ""}`;
+  const tail = `${ownNamePart(device)}${shared ? `${FACT_GAP}${m.settingsDevicesVersionMark({ version: shared })}` : ""}`;
   const startup = automaticStartupOf(device);
   if (startup === "unavailable" || startup === "unknown") {
     const where =
       device.remoteLogin ?? (device.user ? m.settingsDevicesRunningAs({ user: device.user }) : "");
-    return `${whatDevice(device)}${where ? ` · ${where}` : ""} · ${automaticStartupWords[startup]}${tail}`;
+    return `${whatDevice(device)}${where ? `${FACT_GAP}${where}` : ""}${FACT_GAP}${automaticStartupWords[startup]}${tail}`;
   }
   // Reached over this Mac's own SSH, it is named by its address.
   if (device.remoteLogin && device.ssh && device.onThisMac && device.user)
-    return `${m.settingsDevicesAnotherUserHere()} · ${device.remoteLogin}${tail}`;
+    return `${m.settingsDevicesAnotherUserHere()}${FACT_GAP}${device.remoteLogin}${tail}`;
   if (device.onThisMac && device.user) {
     const who = userDisplayName(device.user);
-    return `${m.settingsDevicesAnotherUserHere()} · ${m.settingsDevicesRunsWhileLoggedIn({ user: who })}${tail}`;
+    return `${m.settingsDevicesAnotherUserHere()}${FACT_GAP}${m.settingsDevicesRunsWhileLoggedIn({ user: who })}${tail}`;
   }
   // A Mac added by its address is named by it (components/devices/DevicesTab).
-  if (device.remoteLogin) return `${whatDevice(device)} · ${device.remoteLogin}${tail}`;
+  if (device.remoteLogin) return `${whatDevice(device)}${FACT_GAP}${device.remoteLogin}${tail}`;
   const reached = device.tailscaleCaller
     ? m.settingsDevicesReachedTailscaleAs({ name: device.tailscaleCaller })
     : device.reachedOn === "local"
@@ -316,7 +321,7 @@ export function deviceIdentity(device: DeviceView, now: number): string {
         ? WAYS_WORDS.reachedPrivate
         : null;
   const joined = m.settingsDevicesJoined({ when: joinedWhen(device.pairedAt, now) });
-  return `${whatDevice(device)} · ${joined}${reached ? ` · ${reached}` : ""}${tail}`;
+  return `${whatDevice(device)}${FACT_GAP}${joined}${reached ? `${FACT_GAP}${reached}` : ""}${tail}`;
 }
 
 /**
@@ -327,7 +332,7 @@ export function deviceIdentity(device: DeviceView, now: number): string {
  */
 function ownNamePart(device: DeviceView): string {
   if (device.ownName === undefined || (device.onThisMac && device.user)) return "";
-  return ` · ${m.settingsDevicesOwnNamePart({ name: device.ownName })}`;
+  return `${FACT_GAP}${m.settingsDevicesOwnNamePart({ name: device.ownName })}`;
 }
 
 /** What a row's ⋯ menu offers, in its order: Rename, the rarely used actions, then Remove. */
@@ -409,7 +414,7 @@ export function deviceSummary(device: DeviceView, signIns: DeviceSignIns | undef
         : m.settingsDevicesNoSignIns(),
     );
   if (device.keepsOwnCopy) parts.push(m.devicesKeepsOwnCopy());
-  return parts.join(" · ");
+  return parts.join(FACT_GAP);
 }
 
 /**
@@ -417,21 +422,25 @@ export function deviceSummary(device: DeviceView, signIns: DeviceSignIns | undef
  * "Saving work before an update"): being saved, naming the tasks it waits
  * for, or resuming once the update is over; null while it does neither.
  */
-export function updateWorkLine(device: DeviceView): string | null {
+export function updateWorkLines(device: DeviceView): NamedLine[] | null {
   const work = deviceRunsWork(device.kind) ? device.updateWork : undefined;
   if (!work) return null;
   const name = wordedDeviceLabel(device);
-  if (work.state === "resuming") return m.devicesUpdateResuming({ device: name });
+  if (work.state === "resuming") return [{ text: m.devicesUpdateResuming({ device: name }) }];
   const saving = [
-    m.devicesUpdateSaving({ device: name }),
-    work.tasks.length > 0 ? m.devicesUpdateWaitingFor({ tasks: formatList(work.tasks) }) : null,
+    { text: m.devicesUpdateSaving({ device: name }) },
+    work.tasks.length > 0
+      ? namedLine(work.tasks, (tasks) => m.devicesUpdateWaitingFor({ tasks }))
+      : null,
     work.until !== undefined
-      ? m.devicesUpdateSavingUntil({
-          time: formatTime(work.until, { hour: "numeric", minute: "2-digit" }),
-        })
+      ? {
+          text: m.devicesUpdateSavingUntil({
+            time: formatTime(work.until, { hour: "numeric", minute: "2-digit" }),
+          }),
+        }
       : null,
   ];
-  return saving.filter((line) => line !== null).join(" ");
+  return saving.filter((line) => line !== null);
 }
 
 /**

@@ -106,7 +106,7 @@ struct PhoneTaskFilesView: View {
     private func sound(_ clip: PhoneTaskFiles.Sound) -> some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             HStack(spacing: PhoneTheme.space3) {
-                Text(PhoneMessages.cardSoundWord()).textCase(.uppercase).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
+                Text(PhoneMessages.cardSoundWord()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                     .fixedSize()
                 if !clip.caption.isEmpty {
                     Text(clip.caption).font(PhoneFont.caption).foregroundStyle(PhoneTheme.text).lineLimit(2)

@@ -16,8 +16,8 @@ import java.nio.file.Files
 /**
  * INF-3830 piece 2 (done when: "each panel draws ... in the computer's order"), which INF-10380's plan carries to Android
  * as part android-panels: the phone's Panels column reads the computer's rails left top to right bottom. These replay the
- * desktop's own `arrangePanels` over the same layouts, which scripts/generate-phone-scene.ts records, and check the list
- * the column draws and the library's pins. The iPhone's `PhonePanelsTests`.
+ * desktop's own `arrangePanels` over the same layouts, and its reading of which panels a project focus leaves, which
+ * scripts/generate-phone-scene.ts records, and check the list the column draws and the library's pins. The iPhone's `PhonePanelsTests`.
  */
 class PhonePanelsTest {
     @Before fun words() = EnglishWords.use()
@@ -33,6 +33,39 @@ class PhonePanelsTest {
             val layout = PhonePanelLayout.of(PhoneJson.obj("layout" to reading["layout"]))
             val column = PhonePanelOrder.column(layout, panels).filter { it in known }
             assertEquals(reading["name"].text, reading["column"].list.map { it.text }, column)
+        }
+    }
+
+    /**
+     * INF-12223's phone piece, the captain's "only related panels would show": every case of hidden, a panel's projects
+     * (none for All projects, one, two, or an archived project's) and the focus (All projects or one of three projects)
+     * reads as the desktop's own rule reads it (`panelShowsIn`, src/shared/panelProjects.ts).
+     */
+    @Test fun aPanelShowsUnderAFocusAsOnTheComputer() {
+        val rule = iosFixture("PhonePanelProjects.generated.json")["rule"].list
+        assertEquals(40, rule.size)
+        for (reading in rule) {
+            val projects = reading["projects"].takeUnless { it.isNull }?.list?.map { it.text!! }
+            assertEquals("$reading", reading["shows"].bool, PhonePanelOrder.showsIn(reading["hidden"].bool!!, projects, reading["focus"].text))
+        }
+    }
+
+    /**
+     * One layout of the computer's, with its panels' projects, read as the column under each focus: a panel set to other
+     * projects leaves, a panel on All projects stays, a hidden panel stays out, and the rest keep the rails' order.
+     */
+    @Test fun theColumnUnderAFocusReadsAsTheComputersRails() {
+        val reading = iosFixture("PhonePanelProjects.generated.json")
+        val columns = reading["columns"].list
+        assertEquals(4, columns.size)
+        val listed = json(mapOf("extensions" to reading["panels"].list.map { entry ->
+            JsonObject((panel(entry["id"].text!!, order = entry["order"].whole!!) as JsonObject) + ("placement" to entry["preferred"]!!))
+        }))
+        val layout = PhonePanelLayout.of(PhoneJson.obj("layout" to reading["layout"]))
+        val shown = PhonePanelOrder.shown(PhonePanelList.decode(listed), layout)
+        for (column in columns) {
+            assertEquals("focus ${column["focus"].text ?: "All projects"}", column["column"].list.map { it.text },
+                PhonePanelOrder.inFocus(shown, layout, column["focus"].text).map { it.id })
         }
     }
 

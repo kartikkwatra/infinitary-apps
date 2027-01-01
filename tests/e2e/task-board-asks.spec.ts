@@ -182,7 +182,7 @@ test("Show your asks opens Your asks on its first line, and the keys walk, fold 
     env: { INFINITARY_DEV_STARTER: starter },
   });
   try {
-    await test.step("Show your asks opens the view after Done · 7d with focus on the newest ask's first line", async () => {
+    await test.step("Show your asks opens the view after Done, 7d with focus on the newest ask's first line", async () => {
       await runFromSearch(app, page, "panel:now/board-asks");
       await expect(boardEntry(page)).toBeVisible();
       await expect(boardViewTab(page, "asks")).toHaveAttribute("aria-pressed", "true");

@@ -118,7 +118,7 @@ describe("the hand-over window's page", () => {
     expect(name).not.toBeNull();
     // 132,400 entries in 40 s: the other 242,361 at that pace take 73 s more.
     expect(page.words).toContain(
-      "132,400 of 374,761 files and folders · 1 min 05 s so far · about 1 min 13 s left in this step",
+      "132,400 of 374,761 files and folders\u20031 min 05 s so far\u2003about 1 min 13 s left in this step",
     );
     expect(page.words).toContain(
       "Most of this time is your 7 working copies, which hold 287,000 of the 324,350 files.",
@@ -133,7 +133,7 @@ describe("the hand-over window's page", () => {
       progress: { phase: "verifying", done: 10, total: 100 },
       clock: { elapsedMs: 1_000, stepElapsedMs: 1_000 },
     });
-    expect(early.words).toContain("10 of 100 files and folders · 1 s so far");
+    expect(early.words).toContain("10 of 100 files and folders\u20031 s so far");
     expect(early.words).not.toContain("left");
     const finishing = parseDocument(
       handOverBody({ kind: "working", progress: { phase: "finishing", done: 0, total: 0 } }, names),

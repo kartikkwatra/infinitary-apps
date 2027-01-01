@@ -1,5 +1,6 @@
-import type { HostCapabilities } from "@core/host";
+import type { HostCapabilities, HostKeychainUnlockOutcome } from "@core/host";
 import { hostPlatform } from "@core/platform";
+import type { SecretsStillLocked, SecretsUnlock } from "@shared/secretsUnlock";
 import type { BuildFlavor } from "@shared/userDataFolders";
 import type { MacApproverHost } from "../../core/secrets/approverKey";
 import type { SecretCustody } from "../../core/secrets/custody";
@@ -12,7 +13,6 @@ import type { KeychainFile } from "./keychainProcess";
 import { createLinuxFreshAuthentication, linuxDesktop } from "./linuxFreshAuthentication";
 import { linuxSealedCustody } from "./linuxSealedCustody";
 import { createLinuxSecretCustody, loadLibsecretApi } from "./linuxSecretCustody";
-import { sessionScreen } from "./sessionScreen";
 import { createWindowsFreshAuthentication, type WindowHandle } from "./windowsFreshAuthentication";
 import { createWindowsHelloSigner, loadWindowsHelloApi } from "./windowsHelloKey";
 import { createWindowsSecretCustody, loadWindowsCustodyApi } from "./windowsSecretCustody";
@@ -74,7 +74,8 @@ export const SECRET_STANDBY_NAMES: Readonly<Record<BuildFlavor, string>> = {
 export function nativeStandbyLock(input: {
   platform: NodeJS.Platform;
   flavor: BuildFlavor | undefined;
-  screen?: () => Promise<boolean>;
+  /** Linux only: `sessionScreen`'s reading, made before the run opens a display of its own. */
+  screen: () => Promise<boolean>;
   /** The window a Windows confirmation belongs to; absent in a run with no window. */
   window?: () => WindowHandle | undefined;
 }): StandbyLockHost | undefined {
@@ -94,7 +95,7 @@ export function nativeStandbyLock(input: {
       custody: linuxSealedCustody({
         name,
         standby: true,
-        screen: input.screen ?? sessionScreen(process.env),
+        screen: input.screen,
         keyring: createLinuxSecretCustody(api, { store: name }),
       }),
       authentication,
@@ -177,9 +178,9 @@ export function approverCustodyForMoves(input: Parameters<typeof nativeApprover>
 export type DarwinSecretsHost = {
   /**
    * The custody's keychain file in fresh child processes
-   * (`createElectronKeychainFile`), whose unlock may still show macOS's unlock
-   * dialog: the app's own process touched the store silently first, so it
-   * never can (docs/architecture.md, "The latch").
+   * (`createElectronKeychainFile`), whose unlock can always show macOS's unlock
+   * dialog: in the app's own process, what touched the store first decides that
+   * (docs/architecture.md, "The latch").
    */
   keychainFile: KeychainFile;
   /** The keychain file custody opens: the account's own login keychain unless a check names another. */
@@ -224,47 +225,128 @@ export function nativeSecrets(
   return undefined;
 }
 
+const SEC_ITEM_NOT_FOUND = -25300;
+const SEC_USER_CANCELED = -128;
+const SEC_AUTH_FAILED = -25293;
+/**
+ * macOS could not show a dialog: errSecInteractionNotAllowed, outside the
+ * logged-in session, and errAuthorizationInternal, behind a locked screen.
+ */
+const SEC_NO_DIALOG = new Set([-25308, -60008]);
+
+/** What reading every slot came to. `codes` is each slot's OSStatus for the log, never a value. */
+type ItemsReading = {
+  outcome: Extract<SecretsUnlock, "opened" | "no-dialog" | "refused-asks" | "refused-silently">;
+  codes: string;
+};
+
 /**
  * The re-trust read of the macOS Unlock gesture: one read of each slot in the
- * app's own process with the Keychain's dialog allowed, so the person can
- * trust this app with an item again (that dialog is not latched). It waits
- * until they answer. Only Always Allow re-trusts the app: the dialog's default
- * Allow hands the value once and changes nothing, and Secrets opens with silent
- * reads. So it is unlocked only when every slot then reads silently too,
- * present or not.
+ * app's own process with the Keychain's dialog allowed (`mayAsk`), so the
+ * person can trust this app with an item again (that dialog is not latched).
+ * It waits until they answer. Only Always Allow re-trusts the app: the
+ * dialog's default Allow hands the value once and changes nothing, and Secrets
+ * opens with silent reads. So it is opened only when every slot then reads
+ * silently too, present or not.
+ *
+ * A refusal counts as a shown dialog only on proof of one: macOS says the
+ * person cancelled, or a value came once that a silent read is still refused.
+ * errSecAuthFailed is no proof, since macOS also answers it with no dialog.
  */
 export function interactiveUnlock(
   interactive: SecretCustody,
   silent: SecretCustody,
-): () => Promise<boolean> {
-  const answers = async (custody: SecretCustody) => {
-    let answered = true;
-    for (const slot of ["root", "authority-head", "task-uses-head"] as const) {
+): (mayAsk: boolean) => Promise<ItemsReading> {
+  const slots = [
+    "root",
+    "authority-head",
+    "task-uses-head",
+    "project-uses-head",
+    "standby-locks-head",
+  ] as const;
+  const statuses = async (custody: SecretCustody) => {
+    const found: (number | undefined)[] = [];
+    for (const slot of slots) {
       const read = await custody.read(slot);
       if (read.kind === "value") read.bytes.fill(0);
-      else if (read.kind !== "absent") answered = false;
+      found.push(
+        read.kind === "value" ? 0 : read.kind === "absent" ? SEC_ITEM_NOT_FOUND : read.status,
+      );
     }
-    return answered;
+    return found;
   };
-  return async () => (await answers(interactive)) && answers(silent);
+  const answered = (status: number | undefined) => status === 0 || status === SEC_ITEM_NOT_FOUND;
+  return async (mayAsk) => {
+    const asked = mayAsk ? await statuses(interactive) : [];
+    const quiet = await statuses(silent);
+    const showed = asked.some(
+      (status, at) => status === SEC_USER_CANCELED || (status === 0 && quiet[at] !== 0),
+    );
+    return {
+      outcome:
+        asked.every(answered) && quiet.every(answered)
+          ? "opened"
+          : showed
+            ? "refused-asks"
+            : asked.some((status) => status !== undefined && SEC_NO_DIALOG.has(status))
+              ? "no-dialog"
+              : "refused-silently",
+      codes: slots
+        .map((slot, at) => `${slot}=${mayAsk ? (asked[at] ?? "none") : "-"}/${quiet[at] ?? "none"}`)
+        .join(" "),
+    };
+  };
+}
+
+/** Why the Keychain process left the file locked. A wrong password ends as errSecAuthFailed. */
+function whyNotUnlocked(
+  failed: Extract<HostKeychainUnlockOutcome, { kind: "failed" }>,
+): SecretsStillLocked {
+  if (failed.timedOut) return "timed-out";
+  if (failed.code === SEC_USER_CANCELED || failed.code === SEC_AUTH_FAILED) return "cancelled";
+  return failed.code !== undefined && SEC_NO_DIALOG.has(failed.code)
+    ? "no-dialog"
+    : "helper-failed";
 }
 
 /**
  * The macOS Unlock gesture: a fresh Keychain process unlocks the custody's own
- * keychain file by its path, with macOS's own dialog, then the re-trust read
- * decides. A silent child reads the lock first, so an open store asks nothing
- * and a missing file is not offered a dialog. Neither child's answer is the
- * reading: the slots' answers are.
+ * keychain file by its path, with macOS's own dialog, then the slots' answers
+ * decide. A silent child reads the lock first, so an open store asks nothing
+ * and a missing file is not offered a dialog. The child's failure says why
+ * only while the slots stay unread: the person may have unlocked it elsewhere.
+ *
+ * After a failed unlock of a store read as locked, the slots are read silently
+ * only. A read with dialogs allowed can open the unlock dialog here too, inside
+ * securityd's access list request, and an answer to it, or the end of the asking
+ * process, can abort securityd and leave the login keychain locked.
  */
 export function darwinUnlock(
   keychainPath: string,
   file: KeychainFile,
-  retrust: () => Promise<boolean>,
-): () => Promise<boolean> {
+  readItems: (mayAsk: boolean) => Promise<ItemsReading>,
+  log: (line: string) => void = (line) => console.info(line),
+): () => Promise<SecretsUnlock> {
   return async () => {
     const state = await file.status(keychainPath);
-    if (state === "locked" || state === "unknown") await file.unlock(keychainPath);
-    return retrust();
+    const unlock =
+      state === "locked" || state === "unknown" ? await file.unlock(keychainPath) : undefined;
+    const failed = unlock?.kind === "failed" ? unlock : undefined;
+    const items = await readItems(!(failed && state === "locked"));
+    const outcome =
+      failed && items.outcome !== "opened" && items.outcome !== "refused-asks"
+        ? whyNotUnlocked(failed)
+        : items.outcome;
+    const child = failed
+      ? failed.timedOut
+        ? "timeout"
+        : (failed.code ?? "none")
+      : unlock
+        ? 0
+        : "-";
+    // i18n-exempt: a log line's fields, never shown
+    log(`[secrets] unlock outcome=${outcome} keychain=${state} child=${child} ${items.codes}`);
+    return outcome;
   };
 }
 
@@ -304,7 +386,7 @@ export const NATIVE_SECRETS: NativeSecretsPlatforms = {
     return {
       custody,
       ...(authentication ? { authentication } : {}),
-      unlock: () => keyring.unlock(),
+      unlock: async () => ((await keyring.unlock()) ? "opened" : "locked"),
       keyringPassword: keyring.keyringPassword,
       screen: host.screen,
       desktop: linuxDesktop(),

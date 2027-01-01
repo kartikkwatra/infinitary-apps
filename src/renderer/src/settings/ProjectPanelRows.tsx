@@ -9,6 +9,7 @@ import { shortCommit } from "./AutomationFileRule";
 import { BOX, QUIET, Side } from "./ProjectRunbookRows";
 import { PolicyLockedLine, useManagedPolicy } from "./policyLock";
 import { ROW_GAP, SECTION_GAP, SectionLabel, SettingRow } from "./settingRows";
+import { rowAt } from "./settingSave";
 import { useSettingSave } from "./useSettingSave";
 
 /**
@@ -21,17 +22,15 @@ import { useSettingSave } from "./useSettingSave";
  */
 export function ProjectPanelGroup() {
   const saved = useSettingSave(() => window.infinitary.settings.getProjectPanels());
+  const { refresh } = saved;
   const policy = useManagedPolicy();
   useEffect(() => {
-    void saved.refresh();
-  }, [saved.refresh]);
+    void refresh();
+  }, [refresh]);
   // An add, an Apply or a move changes what draws, so the list is read again with each redraw;
   // a read that only offers a panel or records a waiting change pushes nothing and shows when the tab opens again.
-  useEffect(
-    () => window.infinitary.plugins.personal.onSnapshot(() => void saved.refresh()),
-    [saved.refresh],
-  );
-  useEffect(() => followPolicyChanges(() => void saved.refresh()), [saved.refresh]);
+  useEffect(() => window.infinitary.plugins.personal.onSnapshot(() => void refresh()), [refresh]);
+  useEffect(() => followPolicyChanges(() => void refresh()), [refresh]);
   const panels = saved.value ?? [];
   if (panels.length === 0) return null;
   const projects = [...new Map(panels.map((one) => [one.project.id, one.project.name])).entries()];
@@ -77,7 +76,7 @@ export function ProjectPanelGroup() {
                   id={`project-panel-${panel.id}`}
                   title={panel.title}
                   description=""
-                  error={panel.error}
+                  error={saved.errors?.[panel.id] ?? panel.error}
                   detail={
                     <>
                       <span data-project-panel-from="">
@@ -94,16 +93,19 @@ export function ProjectPanelGroup() {
                       {panel.waiting ? (
                         <Waiting
                           panel={panel}
-                          saving={saved.saving}
+                          working={saved.working?.includes(panel.id) === true}
                           press={() =>
-                            void saved.save(async () =>
-                              bringForward(
-                                await window.infinitary.settings.applyProjectPanel(
+                            void saved.save(
+                              async () =>
+                                bringForward(
+                                  await window.infinitary.settings.applyProjectPanel(
+                                    panel.id,
+                                    panel.waiting?.commit ?? "",
+                                  ),
                                   panel.id,
-                                  panel.waiting?.commit ?? "",
                                 ),
-                                panel.id,
-                              ),
+                              undefined,
+                              rowAt(panel.id, "file"),
                             )
                           }
                         />
@@ -115,13 +117,22 @@ export function ProjectPanelGroup() {
                       <Switch
                         aria-label={panel.title}
                         checked={panel.enabled}
-                        disabled={saved.saving}
+                        pending={saved.working?.includes(panel.id) === true}
                         onChange={(enabled) =>
-                          void saved.save(async () =>
-                            bringForward(
-                              await window.infinitary.settings.setProjectPanel(panel.id, enabled),
-                              panel.id,
-                            ),
+                          void saved.save(
+                            async () =>
+                              bringForward(
+                                await window.infinitary.settings.setProjectPanel(panel.id, enabled),
+                                panel.id,
+                              ),
+                            // On may put up its add card first, which only the home can say.
+                            enabled
+                              ? undefined
+                              : (now) =>
+                                  now.map((one) =>
+                                    one.id === panel.id ? { ...one, enabled } : one,
+                                  ),
+                            rowAt(panel.id, "on"),
                           )
                         }
                       />
@@ -139,11 +150,11 @@ export function ProjectPanelGroup() {
 /** A change to an added panel's folder that waits: Apply at its commit, or Allow when it asks for more. */
 function Waiting({
   panel,
-  saving,
+  working,
   press,
 }: {
   panel: ProjectPanelView;
-  saving: boolean;
+  working: boolean;
   press: () => void;
 }) {
   const waiting = panel.waiting;
@@ -190,7 +201,7 @@ function Waiting({
         </div>
       ))}
       <div>
-        <Button type="button" variant="primary" disabled={saving} onClick={press}>
+        <Button type="button" variant="primary" pending={working} onClick={press}>
           {waiting.more ? m.panelAllow() : m.projectFilesApply()}
         </Button>
       </div>

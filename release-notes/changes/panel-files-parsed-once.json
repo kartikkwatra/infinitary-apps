@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "panel-files-parsed-once",
+      "kind": "fix",
+      "area": "other",
+      "title": "Custom panels no longer slow the app when nothing in them changed",
+      "body": "The app used to compile every file of every panel you built or added each time you saved one of those files or a project's branch moved, and the app stopped answering while it did. It now compiles only the files that changed.",
+      "noPicture": "Nothing on screen changes: the same panels show, and the app no longer pauses to compile them again.",
+      "noDocsSite": "No docs site page describes how panels are compiled.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

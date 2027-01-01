@@ -1,0 +1,8 @@
+# A terminal step's opener on Windows (docs/required-actions.md, "A step
+# that runs in your terminal"): the Windows PowerShell fallback writes
+# the wrapper's pid file from a path holding &, and a silent opener says
+# no terminal opened. It opens one terminal window and ends its
+# wrapper, writing only a throwaway folder under the runner's temporary
+# folder.
+name: Open a terminal step on Windows
+test: src/core/terminalStep/opener.integration.test.ts

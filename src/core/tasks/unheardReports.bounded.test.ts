@@ -143,19 +143,21 @@ describe("report calls that woke nobody, every order of five steps", () => {
     return undefined;
   }
 
-  // One database per first step keeps each restart's read of the record short.
-  it.each(STEPS)("every order that starts with: %s", { timeout: 120_000 }, (first) => {
+  // One database per first two steps keeps each restart's read of the record short, and its close
+  // frees the statements every app on it prepared: one per first step alone held 5.4 GB.
+  const STARTS = STEPS.flatMap((first) => STEPS.map((second) => [first, second] as const));
+  it.each(STARTS)("every order that starts with: %s, %s", { timeout: 120_000 }, (first, second) => {
     db = freshDatabase();
     const app = { current: open() };
     const wrong: string[] = [];
     let ran = 0;
-    for (const rest of orders(BOUND - 1)) {
+    for (const rest of orders(BOUND - 2)) {
       const id = `t${ran++}`;
       seedTask(app.current.tasks, { id, title: "Ask the vendor", status: "idle" });
-      const found = mismatch(app, id, [first, ...rest]);
+      const found = mismatch(app, id, [first, second, ...rest]);
       if (found) wrong.push(found);
     }
-    expect(ran).toBe(4096);
+    expect(ran).toBe(512);
     expect(wrong.slice(0, 5)).toEqual([]);
   });
 });

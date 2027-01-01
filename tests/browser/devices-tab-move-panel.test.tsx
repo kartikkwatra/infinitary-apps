@@ -76,9 +76,9 @@ test("a move shows one panel with one bar, a row per step and the time left, rea
     [...panel.querySelectorAll<HTMLElement>("li[data-step]")].map((row) => row.dataset.state),
   ).toEqual(["done", "done", "done", "now", "next", "next"]);
   expect(rowOf(panel, "tasks").textContent).toContain("3 of 3 moved");
-  expect(rowOf(panel, "projects").textContent).toContain("3 of 3 sent · 2.3 GB");
+  expect(rowOf(panel, "projects").textContent).toContain("3 of 3 sent\u20032.3 GB");
   expect(rowOf(panel, "list").textContent).toContain("1,204,311 files");
-  expect(rowOf(panel, "copy").textContent).toContain("61.2 GB of 154.6 GB · 1.1 GB a minute");
+  expect(rowOf(panel, "copy").textContent).toContain("61.2 GB of 154.6 GB\u20031.1 GB a minute");
   expect(rowOf(panel, "copy").textContent).toContain("41 min");
   expect(rowOf(panel, "last").textContent).toContain(m.devicesMoveStepLastNext());
 

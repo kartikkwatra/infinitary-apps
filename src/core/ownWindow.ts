@@ -46,6 +46,13 @@ export const SECRET_COPY_ANSWER_MS = 15_000;
  */
 export const CONFIRMATION_WINDOW_ANSWER_MS = 2_000;
 
+/**
+ * How long a change or read of start at login waits for the window: a
+ * physical limit. The window reads this computer's own login item within
+ * milliseconds, and every later setting change waits behind this one.
+ */
+export const START_AT_LOGIN_ANSWER_MS = 15_000;
+
 type Kind = OwnWindowAsk["kind"];
 type AnswerOf<K extends Kind> = Extract<OwnWindowAnswer, { kind: K }>;
 type Waiting = {
@@ -68,6 +75,9 @@ export class OwnWindow {
   /** Each Copy value waiting for the window to take it, by its single-use token. */
   private readonly secretCopies = new Map<string, Buffer>();
 
+  /** Told as each window says it is open. */
+  onHere: (() => void) | undefined;
+
   constructor(private readonly send: (asked: OwnWindowAsked) => void) {}
 
   /** The window says it is open, on the connection that asked; it is forgotten when that connection drops. */
@@ -82,6 +92,7 @@ export class OwnWindow {
         ask.reject(new Error(OWN_WINDOW_WORDS.windowLeft));
       }
     });
+    this.onHere?.();
   }
 
   open(): boolean {

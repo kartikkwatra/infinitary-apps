@@ -2,16 +2,14 @@ import { rm } from "node:fs/promises";
 import { basename, dirname, extname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { allowanceOfferOf } from "@shared/captainAllowances";
+import { mergeEffectOf, settleEffectOf } from "@shared/cardActionEffects";
 import { cardPictureFiles } from "@shared/cardPictures";
 import {
   type Card,
   type CardMutation,
   isStoryNote,
   MERGE_NOT_NOW_ID,
-  type MergeEffect,
-  mergeEffectOf,
   requestWriteEffectOf,
-  settleEffectOf,
 } from "@shared/cards";
 import { type MergeCardRequest, readyPresentation } from "@shared/changePresentation";
 import { currentCheckStatus, failedBatch } from "@shared/checkSnapshot";
@@ -19,12 +17,12 @@ import { CONTRIBUTION_MERGE_REFUSAL } from "@shared/contributions";
 import { forgePlace } from "@shared/forge";
 import { fixedHoldWords, softHoldWords } from "@shared/holds";
 import { saidMark } from "@shared/i18n/said";
+import { SHARE_COMMAND } from "@shared/listingShare";
 import { checksLeftOut, runWithCarried, type ValidationScenario } from "@shared/liveValidation";
 import { mergeActionsOf } from "@shared/mergeHeld";
 import type { MergeReview } from "@shared/mergeReview";
 import { hostedPresentation } from "@shared/presentationDestination";
 import { opensPullRequest, type RepoDelivery } from "@shared/repos";
-import type { Rigor } from "@shared/rigor";
 import type { RiskAssessment } from "@shared/risk";
 import {
   failedChecksMergeWords,
@@ -66,6 +64,7 @@ import type { MergeReceipt } from "../storage/decisionStore";
 import type { CardRefusal, CompletionOffer, TaskRecord } from "../storage/taskRecords";
 import { keptYeses } from "../tasks/alreadyAllowed";
 import { recordValidation as checkValidationTransition } from "../tasks/liveValidation";
+import type { PlanBranches } from "../tasks/planChain";
 import { TaskService } from "../tasks/taskService";
 import { followBase } from "./baseFollow";
 import { CardBrowserActions } from "./cardBrowserActions";
@@ -74,7 +73,14 @@ import { crewmateCardId, ownCardId, ownCardShown } from "./cardEmit";
 import type { CardService } from "./cardService";
 import { checkStepsNow, stepsAnswerWords } from "./cardSteps";
 import type { CardCaller } from "./cardThreads";
-import { allowsStop, standingAction, standingRefusal, standingStrip, yesStrip } from "./cardYeses";
+import {
+  allowsStop,
+  reviewYesRefusal,
+  standingAction,
+  standingRefusal,
+  standingStrip,
+  yesStrip,
+} from "./cardYeses";
 import { type CardChecksDeps, pendingCiGate } from "./crewmateCardChecks";
 import { CrewmateCardMerges, mergeOf } from "./crewmateCardMerges";
 import type { TaskRuntime } from "./crewRuntime";
@@ -88,7 +94,7 @@ import {
   mergeHold,
 } from "./mergeAuthorization";
 import { type MergeCardShown, type MergeCardWalk, mergeCardShown } from "./mergeCardSteps";
-import { mergeAnswerWords, SupersededMergeOffer } from "./mergeDirections";
+import { mergeAnswerLine, SupersededMergeOffer } from "./mergeDirections";
 import { keepPlanShown, withPlanCritique } from "./planCritiques";
 import { planCardBody } from "./planPartsStrip";
 import { checkPlanDeclaration, keepPlanSteps, type PlanEventCheck } from "./planStarts";
@@ -96,11 +102,14 @@ import { skipRulesStrip, writeAskStrip } from "./requestStrips";
 import { keepFindingShown, withReviewAdvice } from "./reviewAdvices";
 import type { MergeBehind } from "./settleCardFacts";
 import type { SettleOwners } from "./settleOwners";
-import { contributionStatusLine } from "./settleWords";
+import { contributionStatusLine, directionRevisionMark } from "./settleWords";
+import { oneBringing, shareIn } from "./shareAsks";
 import { seenBefore, sinceSeenNotice, sinceSeenSection } from "./sinceSeen";
 import { stepsMomentUnsaidWake } from "./startWakes";
+import { checkPlanBranches } from "./taskInto";
 import {
   leftOutNotice,
+  refuseDroppedRequest,
   refuseValidationBinding,
   stackAsks,
   type ValidationBinding,
@@ -607,13 +616,15 @@ export class CrewmateCards {
     checkedHead?: string,
     presentationChecked?: { revision: number; head: string },
     drawnShare?: string,
+    branches?: PlanBranches,
   ): string | Promise<string> {
     const share = drawnShare === undefined ? this.shareAsked(task.id, input.actions) : undefined;
     if (share)
       // Its files are read off the card's own turn, then the card comes back here with them drawn.
       return shareStrip(share).then((drawn) =>
-        this.addCrewmateCard(task, input, checkedHead, presentationChecked, drawn),
+        this.addCrewmateCard(task, input, checkedHead, presentationChecked, drawn, branches),
       );
+    reviewYesRefusal(input, this.options.tasks.get(task.id));
     const stopped = allowsStop(input, () => this.options.tasks.timeline(task.id));
     const asked = mergeOf(input.actions);
     // The version a card shows: its saved story's, once the story is read
@@ -751,6 +762,7 @@ export class CrewmateCards {
       );
     }
     const before = this.options.tasks.get(task.id);
+    refuseDroppedRequest(before, input.id ? crewmateCardId(task.id, input.id) : undefined, input);
     const reviewedMerge = before?.delivery?.reviewVerdict === "pass" && mergesOwn(input.actions);
     if (!checkedHead && (input.validationDecision || reviewedMerge)) {
       // INF-994: a validation question is kept at every rigor level, and a
@@ -805,7 +817,7 @@ export class CrewmateCards {
           );
         }
         this.options.tasks.delivery.recordChangeEvidence(task.id, { validationHead: head });
-        return this.addCrewmateCard(task, input, head, presentationChecked, drawnShare);
+        return this.addCrewmateCard(task, input, head, presentationChecked, drawnShare, branches);
       });
     }
     // The task's holds speak before the card's shape: a card the task
@@ -857,6 +869,21 @@ export class CrewmateCards {
       stepsAtMerge,
       !this.takesChange(task.id, STEP_MOMENT),
     );
+    const namesBranch = input.planParts?.some((part) => part.into);
+    if (namesBranch && !branches)
+      // Read where each project lives off the card's own turn, then the card comes back here with them.
+      return checkPlanBranches(this.options, task.id, input.planParts ?? []).then((checked) => {
+        if ("refused" in checked)
+          throw new CardRefusedError(`Card refused: ${checked.refused}`, "shape", checked.refused);
+        return this.addCrewmateCard(
+          task,
+          input,
+          checkedHead,
+          presentationChecked,
+          drawnShare,
+          checked,
+        );
+      });
     checkStepsNow(input.requiredActions ?? [], input.stepsNow ?? [], {
       merges: stepsAtMerge,
       parts: input.planParts ?? [],
@@ -874,16 +901,22 @@ export class CrewmateCards {
       }
     }
     // A card that asks to send a kept write asks for exactly one, and
-    // nothing else that sends (FI3-1571 piece 4); the ask must be this
-    // task's and never sent.
+    // nothing else that sends (FI3-1571 piece 4), but for a bringing beside
+    // the version that shares it; each ask must be this task's and never sent.
     const writes = (input.actions ?? []).flatMap((action) => requestWriteEffectOf(action) ?? []);
     if (writes.length > 0) {
-      if (writes.length > 1 || settles(input.actions)) {
+      const asks = writes.map(({ ask }) => this.writeAskOf(task.id, ask));
+      const lone = writes.length === 1 || oneBringing(asks);
+      if (!lone && !settles(input.actions) && asks.every((ask) => shareIn(ask) !== undefined))
+        throw new Error(
+          `Card refused: two sends on one card are the two choices of one bringing, so both come from the same bring-draft: its own ask, and the ask of a version started after it. Start the version again with ${SHARE_COMMAND} version, which builds on the newest bring-draft, draft it, and name those two asks.`,
+        );
+      if (!lone || settles(input.actions)) {
         throw new Error(
           "Card refused: a card that asks to send a write asks for exactly one, and carries no merge or discard.",
         );
       }
-      const ask = this.writeAskOf(task.id, writes[0]?.ask ?? "");
+      const [ask] = asks;
       if (ask?.kind === "integration")
         throw new Error(
           "The app already presents integration approval cards. Wait for its answer; do not emit another card.",
@@ -897,9 +930,10 @@ export class CrewmateCards {
           `Card refused: ask ${writes[0]?.ask} is not on this task. Name the id ${appTool("github_write")} or an integration's call answered with.`,
         );
       }
-      if (ask.sentAt !== undefined) {
+      const sent = asks.find((one) => one?.sentAt !== undefined);
+      if (sent) {
         throw new Error(
-          `Card refused: ask ${ask.id} was already sent once and is ${NEVER_SENT_AGAIN}. Make a new write with ${appTool("github_write")}, or call the integration again, to ask again. ${fixedHoldWords("sent-once")}`,
+          `Card refused: ask ${sent.id} was already sent once and is ${NEVER_SENT_AGAIN}. Make a new write with ${appTool("github_write")}, or call the integration again, to ask again. ${fixedHoldWords("sent-once")}`,
         );
       }
     }
@@ -1014,6 +1048,7 @@ export class CrewmateCards {
       { ...input, body: shown.body },
       merges,
       this.isAnswerTask(task.id),
+      branches,
     );
     const card =
       strip || summary || body !== shown.body
@@ -1072,21 +1107,28 @@ export class CrewmateCards {
         (decision.start
           ? decision.start.hold !== undefined
           : !decision.choice.startsWith("merge:") && decision.choice !== "unsure")
-          ? mergeAnswerWords(decision)
+          ? mergeAnswerLine(decision)
           : undefined;
+      // The card is itself the asking, so what the change is comes first and
+      // why it asks last, muted.
       const withReason = reason
-        ? { ...card, body: `<p>${saidMark(reason)}</p>${card.body}` }
+        ? {
+            ...card,
+            body: `${card.body}${saidMark(reason.words, "p", `class="inf-muted" style="margin-top: var(--space-4)"${directionRevisionMark(reason.revision)}`)}`,
+          }
         : card;
+      const cardId = input.id ? crewmateCardId(task.id, input.id) : undefined;
       const id = this.host.cards.emitCrewmateCard(
         task.id,
         withReviewAdvice(
           this.options.tasks,
           task.id,
-          input.id ? crewmateCardId(task.id, input.id) : undefined,
+          cardId,
           input,
           withPlanCritique(
             this.options.tasks,
             task.id,
+            cardId,
             input,
             risk ? { ...withReason, risk } : withReason,
           ),
@@ -1286,6 +1328,16 @@ export class CrewmateCards {
     this.merges.mergeOpenCards(taskId);
   }
 
+  /** An approval the app gave itself ended before its merge (`CrewmateCardMerges.giveBack`). */
+  giveBack(...args: Parameters<CrewmateCardMerges["giveBack"]>): void {
+    this.merges.giveBack(...args);
+  }
+
+  /** A policy edit turned merging on its own off (`CrewmateCardMerges.giveBackAfterPolicy`). */
+  giveBackAfterPolicy(...args: Parameters<CrewmateCardMerges["giveBackAfterPolicy"]>): void {
+    this.merges.giveBackAfterPolicy(...args);
+  }
+
   /**
    * The completion card as the host finishes it (contract v3.6, captain lock
    * 3 of 2026-09-19 on the visual-density audit, 4.4b row 2). Until v3.5 the
@@ -1298,10 +1350,11 @@ export class CrewmateCards {
    *
    * `confirm` is deliberately NOT host-set. It means "the body already says
    * this branch has unlanded commits or uncommitted edits", which is a claim
-   * about the body, not a fact the host holds - and setting it would discard
-   * real work without the captain choosing. Left off, a discard that would
-   * destroy something returns the structured `unlanded-work` refusal and its
-   * ways out, which is the captain's confirmation (WI-12).
+   * about the body, not a fact the host holds. It asks the captain nothing:
+   * the `unlanded-work` refusal it passes holds only the first mate's own
+   * discard, never a card's press (`taskDrop.ts`). What asks the captain is
+   * the `confirmDiscard` mark every discard gets as its card is written
+   * (`discardsAsk`).
    *
    * The crewmate declares the merge without a label, as it is told
    * (FI3-249): every action the host keeps as declared needs words of its
@@ -1350,14 +1403,17 @@ export class CrewmateCards {
     return this.options.tasks.get(taskId)?.delivery?.writeAsks?.find((ask) => ask.id === askId);
   }
 
-  /** The share a card's button would publish (docs/listing-share.md, "The card"). */
+  /**
+   * The share a card's button would publish (docs/listing-share.md, "The
+   * card"); a version that brings changes in first draws both, so it goes
+   * before the button that only brings them in.
+   */
   private shareAsked(taskId: string, actions: readonly DeclaredCardInput["actions"][number][]) {
-    for (const action of actions) {
+    const shares = actions.flatMap((action) => {
       const write = requestWriteEffectOf(action);
-      const ask = write ? this.writeAskOf(taskId, write.ask) : undefined;
-      if (ask && "share" in ask && ask.share) return ask.share;
-    }
-    return undefined;
+      return shareIn(write && this.writeAskOf(taskId, write.ask)) ?? [];
+    });
+    return shares.find(({ change }) => change !== "bring") ?? shares[0];
   }
 
   /**
@@ -1405,25 +1461,27 @@ export class CrewmateCards {
       // The host names the send, after where it goes (FI3-1571 piece 4), or
       // Submit feedback for a /feedback report; the crewmate's own Not now
       // stays beside it.
+      const both = actions.filter((action) => requestWriteEffectOf(action)).length > 1;
       const labeled = actions.map((action) => {
         const declared = requestWriteEffectOf(action);
         if (!declared) return action;
         // Only the host's own standing yes carries words to keep.
         const { standing: _words, ...effect } = declared;
         const ask = this.writeAskOf(taskId, effect.ask);
+        const only = both && shareIn(ask)?.change === "bring";
         return {
           ...action,
-          id: action.id || "send",
+          id: action.id || (only ? "bring-only" : "send"),
           label:
             ask?.kind !== "integration" &&
             ask?.kind !== "web" &&
             ask?.kind !== "build" &&
             (ask?.feedback || ask?.share)
               ? ask.share
-                ? shareWords(ask.share.change)
+                ? shareWords(ask.share, both)
                 : submitFeedbackWords()
               : sendWriteWords(ask?.place ?? "GitHub"),
-          default: true,
+          default: !only,
           effect,
         };
       });
@@ -1473,7 +1531,6 @@ export class CrewmateCards {
           {
             id: "discard",
             label: "Discard",
-            confirmDiscard: true,
             danger: true,
             effect: { kind: "settle", mode: "discard" },
           },
@@ -1483,7 +1540,7 @@ export class CrewmateCards {
         : [{ id: MERGE_NOT_NOW_ID, label: MERGE_NOT_NOW_WORDS }];
     // A Quick or Default pull request can be made Careful from its merge
     // card (INF-562): drawn between Discard and Merge, so it takes ⌘2.
-    const careful: EmittedAction[] = this.offersCareful(taskId, declaredMerge)
+    const careful: EmittedAction[] = this.offersCareful(taskId)
       ? [{ id: "review-carefully", label: REVIEW_CAREFULLY_WORDS, care: "reviewed" }]
       : [];
     return { ...input, actions: [...declared, merge, ...beside, ...careful] };
@@ -1491,19 +1548,16 @@ export class CrewmateCards {
 
   /**
    * Whether a task's merge card offers Review carefully: pull-request work
-   * the captain merges himself, below Careful. A card declaring asks_first
-   * waits for the captain's click even where autonomy is on, so it counts
-   * as theirs (INF-11293). Local merges, work that merges on its own and a
-   * Careful task get no button.
+   * whose care is known and below Careful. It never asks who merges, since
+   * that can be settled only after the buttons are written, by a direction
+   * read late or a question that failed: a merge card keeps its buttons only
+   * while the captain's own click may merge it, and `showMerging` takes them
+   * all once the app does.
    */
-  private offersCareful(taskId: string, merge: MergeEffect): boolean {
+  private offersCareful(taskId: string): boolean {
     if (this.host.mergeModeFor(taskId) !== "merge-pr") return false;
-    const policies = this.options.tasks.policiesOf(this.options.tasks.get(taskId));
-    return reviewCarefullyOffered({
-      autonomy: policies?.autonomy.value,
-      rigor: policies?.rigor.value,
-      asksFirst: Boolean(merge.asksFirst),
-    });
+    const rigor = this.options.tasks.policiesOf(this.options.tasks.get(taskId))?.rigor.value;
+    return rigor !== undefined && rigor !== "reviewed";
   }
 
   /**
@@ -1583,19 +1637,4 @@ export function captainPlaceWords(place: CaptainPlace | undefined, now: number):
         ? "1 minute ago"
         : `${minutes} minutes ago`;
   return ` The captain's latest click or words came from their window on ${place.words}, ${ago}.`;
-}
-
-/**
- * Whether a pull request's merge card offers Review carefully, from the
- * task's policies and its card (INF-562, INF-11293): below Careful, and
- * only where the captain's own click merges it - autonomy off, or a card
- * whose merge declares asks_first. Unknown policies offer nothing.
- */
-export function reviewCarefullyOffered(facts: {
-  autonomy: boolean | undefined;
-  rigor: Rigor | undefined;
-  asksFirst: boolean;
-}): boolean {
-  if (facts.autonomy === undefined || facts.rigor === undefined) return false;
-  return facts.rigor !== "reviewed" && (!facts.autonomy || facts.asksFirst);
 }

@@ -54,8 +54,17 @@ describe("premise mismatch evaluation boundary (not a model run)", () => {
         body: "<p>The goal says pull request checks run every part, but the existing chooser preserves your approved budget.</p><p>Should I leave that budget unchanged?</p>",
         asking: true,
         actions: [
-          { id: "keep-budget", label: "Keep the budget", default: true },
-          { id: "change-budget", label: "Run every part" },
+          {
+            id: "keep-budget",
+            label: "Keep the budget",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          {
+            id: "change-budget",
+            label: "Run every part",
+            follows: "Its author takes it from here.",
+          },
         ],
       };
       const shown = await card.run(question);

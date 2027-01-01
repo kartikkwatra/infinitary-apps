@@ -55,6 +55,7 @@ Directions are instructions to weigh with the work, not data to search: they nev
   - the conversation holds a set once its backend reports the input read (`request_started`, or an `input_read` of that exact input), so an unread copy goes again;
   - what a crewmate's conversation holds is kept in memory, so a restart of the app sends the set once more;
   - a crewmate's conversation on a computer that does not report its folds, one not on the home's major, carries them on every turn;
+  - a copy whose prompt came back unread is unread again, whatever requests its turn made, until a read names that prompt;
   - a brief holds no copy of its own, so a brief served again carries no stale direction;
   - rendering never truncates directions.
 - The first mate reviews directions against facts arriving on its turns, including reports and updates.
@@ -152,6 +153,12 @@ Directions are instructions to weigh with the work, not data to search: they nev
 - [`../src/core/orchestrator/crewBrief.context.test.ts`](../src/core/orchestrator/crewBrief.context.test.ts) ("serves active project directions with their authority once on the first turn") and [`../src/core/orchestrator/crewTurns.workspace.test.ts`](../src/core/orchestrator/crewTurns.workspace.test.ts) ("serves the personal workspace's directions, then again only without a retired one"): project directions on a crewmate turn.
 - [`../src/core/orchestrator/crewTurns.test.ts`](../src/core/orchestrator/crewTurns.test.ts) ("a crewmate's standing directions, as its turns carry them"): once, again on a change, a fold, an unread turn and a new conversation, and nothing on an unchanged turn.
 - [`../src/core/helper/sessionHost.test.ts`](../src/core/helper/sessionHost.test.ts) ("tells its home when its Claude conversation folds"): a fold reaches the home.
+- [`../src/core/orchestrator/crewServedFacts.bounded.test.ts`](../src/core/orchestrator/crewServedFacts.bounded.test.ts):
+  through every order of events up to a bound,
+  a copy counts as held only once its conversation read it.
+- [`../src/core/orchestrator/crewTurns.unreadPrompt.realSession.test.ts`](../src/core/orchestrator/crewTurns.unreadPrompt.realSession.test.ts):
+  a prompt that joined a turn a real Claude session's client started,
+  taken and not taken.
 - [`../src/core/personal/panelInstructions.test.ts`](../src/core/personal/panelInstructions.test.ts): the panel instructions carry, its repeat and its unreadable-Knowledge case.
 - [`../tests/e2e/personalize.spec.ts`](../tests/e2e/personalize.spec.ts) ("a panel instruction is a standing direction for the personal workspace"): the captain's words become a direction listed in the Knowledge browser.
 - [`../tests/e2e/knowledge-directions.spec.ts`](../tests/e2e/knowledge-directions.spec.ts): directions stay distinct from personal facts, forty directions arrive on an unrelated ask, carry-over and restart, forget and purge without a notes fallback.

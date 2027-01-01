@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import electronPath from "electron";
 import type { OpenedWindowRun, OpenedWindowStep } from "../fixtures/opened-window/entry";
+import { importMetaOf } from "../helpers/cjsBundle";
 import { claimedPort } from "../helpers/claimedPort";
 import { CHROMIUM_HOST_RULES } from "../helpers/closedRun";
 import { scratchDir } from "../helpers/scratchDirs";
@@ -34,10 +35,10 @@ async function answersTo(steps: OpenedWindowStep[]): Promise<Record<string, unkn
     bundle: true,
     platform: "node",
     format: "cjs",
+    define: importMetaOf(entry),
     external: ["electron"],
     tsconfig: "tsconfig.node.json",
     outfile: entry,
-    // Nothing here loads the Windows path helper that reads `import.meta`.
     logLevel: "error",
   });
   const run: OpenedWindowRun = { steps, evidence: dir, answers: join(dir, "answers.json") };

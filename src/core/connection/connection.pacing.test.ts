@@ -5,7 +5,7 @@ import { CONNECTION_CLOSE, FETCH_SOURCE_PATH } from "@shared/connection";
 import type { DeviceGrant } from "@shared/devices";
 import type { CallLive } from "@shared/liveVoice";
 import type { TaskBoard } from "@shared/tasks";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import type { WebSocket } from "ws";
 import { connectClient } from "../../../tests/helpers/connectionClient";
 import { home, standInCore } from "../../../tests/helpers/connectionHome";
@@ -34,6 +34,19 @@ function heavyCard(bytes: number) {
     offerId: "harbour-offer",
     seen: true,
   });
+}
+
+/**
+ * The card list the first mate's computer sent a window over a slow link when a click froze it: 94 cards, 2.41 MB in
+ * one push.
+ */
+function wholeCardList() {
+  return Array.from({ length: 94 }, (_, n) => ({
+    ...heavyCard(25_300),
+    id: `card-harbour-${n}`,
+    lifecycleId: `harbour-life-${n}`,
+    offerId: `harbour-offer-${n}`,
+  }));
 }
 
 type BeatEvery = NonNullable<ConnectionOptions["beatEvery"]>;
@@ -323,6 +336,152 @@ describe("pacing and liveness", () => {
     } finally {
       await link.close();
     }
+  });
+
+  // INF-23991: a window on a slow link froze for over a minute, since a click's answer waited 81 s
+  // behind the card list being sent at 36 KB/s, the rate measured then.
+  const CLICKS = [
+    { channel: "inf:cards:act", args: ["card-harbour-1", "go"], answer: {} },
+    {
+      channel: "inf:secrets:approvals",
+      args: [{ device: "macbook-air" }],
+      answer: { availability: "available", home: null, device: null, offered: false, waiting: [] },
+    },
+    {
+      channel: "inf:secrets:decide",
+      args: [
+        {
+          kind: "allow",
+          request: "use-1",
+          device: "macbook-air",
+          generation: 1,
+          nonce: "nonce-1",
+          signature: "signed",
+        },
+      ],
+      answer: { state: "executing" },
+    },
+  ] as const;
+  /** A home whose clicks are answered at once, and a device whose link slowed as its whole card list was pushed. */
+  async function clickedWhileTheListGoes(changes: string[]) {
+    const core = standInCore();
+    let instead: (() => unknown) | undefined;
+    const dispatch = (async (channel, args, actor) => {
+      const click = CLICKS.find((one) => one.channel === channel);
+      if (click && instead) return instead();
+      return click ? click.answer : core.dispatch(channel, args, actor);
+    }) as CoreDispatch;
+    const at = await home({ dispatch });
+    const link = await slowLink(at.at, 8 * 1024 * 1024);
+    onTestFinished(() => link.close());
+    // As a Mac's link pings its home.
+    const device = await connectClient(await at.join(), {
+      dial: link.dial,
+      changes,
+      pingMs: 10_000,
+    });
+    onTestFinished(() => device.close().then(() => {}));
+    // The rate its answers measure is the fast one, as on a link that slows under a window.
+    await device.invoke("inf:app:healthcheck", []);
+    link.slowTo(36_000);
+    const cards = wholeCardList();
+    expect(Buffer.byteLength(JSON.stringify(cards))).toBeGreaterThan(2_400_000);
+    at.events.emit("inf:cards", cards);
+    const arrived: string[] = [];
+    const listed = device
+      .push((push) => push.channel === "inf:cards")
+      .then((push) => {
+        arrived.push("card list");
+        return push;
+      });
+    const click = async (one: (typeof CLICKS)[number]) => {
+      const answer = await device
+        .invoke(one.channel, [...one.args])
+        .catch((error: Error) => error.message);
+      arrived.push(one.channel);
+      return answer;
+    };
+    return {
+      device,
+      arrived,
+      click,
+      cards,
+      answersInstead: (answer: () => unknown) => {
+        instead = answer;
+      },
+      /** Lets the rest of the list through at once, whole. */
+      restOfTheList: async () => {
+        link.slowTo(64 * 1024 * 1024);
+        const push = await listed;
+        expect((push.payload as { id: string }[]).map(({ id }) => id)).toEqual(
+          cards.map(({ id }) => id),
+        );
+        return push;
+      },
+    };
+  }
+
+  it("answers a click in under 2 seconds while a 2.41 MB card list goes at 36 KB/s, naming that list", async () => {
+    const at = await clickedWhileTheListGoes([FRAME_PARTS, "answers-between-parts"]);
+    for (const one of CLICKS) {
+      const asked = performance.now();
+      expect(await at.click(one)).toEqual(one.answer);
+      expect(performance.now() - asked, one.channel).toBeLessThan(2_000);
+    }
+    expect(at.arrived).toEqual(CLICKS.map(({ channel }) => channel));
+    const { seq } = await at.restOfTheList();
+    expect(at.device.passed).toEqual([seq, seq, seq]);
+  });
+
+  it.each([
+    {
+      which: "a click of a device that does not read one between parts",
+      changes: [FRAME_PARTS, "call-between-parts"],
+      click: CLICKS[0],
+      answer: () => ({}),
+    },
+    {
+      which: "a click that opens a card's browser",
+      click: CLICKS[0],
+      answer: () => ({
+        effect: {
+          kind: "open",
+          target: "browser",
+          browser: { taskId: "task-1", cardId: "card-harbour-1", session: "s", generation: 1 },
+        },
+      }),
+    },
+    // The list being sent may be the one that changed the card the refusal brings back.
+    {
+      which: "a refused choice",
+      click: CLICKS[0],
+      answer: () => ({ refusal: "Read its current card before confirming" }),
+    },
+    {
+      which: "a choice that failed",
+      click: CLICKS[0],
+      answer: () => {
+        throw new Error("That card is closed.");
+      },
+    },
+    {
+      which: "an Allow of a use that still waits",
+      click: CLICKS[2],
+      answer: () => ({ state: "waiting" }),
+    },
+    {
+      which: "an Allow whose lasting yes was not saved",
+      click: CLICKS[2],
+      answer: () => ({ state: "executing", notKept: "locked" }),
+    },
+  ])("answers $which after the card list being sent", async ({ changes, click, answer }) => {
+    const at = await clickedWhileTheListGoes(changes ?? [FRAME_PARTS, "answers-between-parts"]);
+    at.answersInstead(answer);
+    const clicked = at.click(click);
+    await at.restOfTheList();
+    await clicked;
+    expect(at.arrived).toEqual(["card list", click.channel]);
+    expect(at.device.passed).toEqual([]);
   });
 
   // INF-14289's review of #1487: a link that slowed after a fast spell still carries what the faster one sent ahead of

@@ -126,7 +126,7 @@ describe("the browser's words", () => {
     expect(
       connectionSentence({ kind: "context", from: named("Evidence"), to: named("Reuse") }),
     ).toBe("Evidence read with Reuse");
-    expect(countsOf({ concepts: 1, findings: 4 })).toBe("1 concept · 4 findings");
+    expect(countsOf({ concepts: 1, findings: 4 })).toBe("1 concept\u20034 findings");
     expect(rangeOf(1, 20, 20, 52)).toBe("21–40 of 52");
     expect(
       originLine({
@@ -137,7 +137,7 @@ describe("the browser's words", () => {
         commit: "0123456789abc",
         dirty: true,
       }),
-    ).toBe("a.ts, lines 3–9 · kept at commit 0123456789 with uncommitted changes");
+    ).toBe("a.ts, lines 3–9\u2003kept at commit 0123456789 with uncommitted changes");
   });
 
   it("asks about exactly what is shown, by its id and revision", () => {

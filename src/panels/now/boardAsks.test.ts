@@ -89,7 +89,7 @@ describe("Your asks' rows", () => {
     expect(lineIds(row?.lines ?? [])).toEqual(["hours", "clock", "lasting", "2 done"]);
     const lasting = row?.lines.find((line) => line.kind === "task" && line.task.id === "lasting");
     expect(lasting?.kind === "task" && lasting.release).toBe(
-      "Not in your app yet · you run 0.8.21-alpha.247",
+      "Not in your app yet\u2003you run 0.8.21-alpha.247",
     );
     const fold = row?.lines.at(-1);
     expect(fold?.kind === "done" && fold.keys).toBe("SETUP, PLAN");
@@ -123,7 +123,7 @@ describe("Your asks' rows", () => {
     const release = (id: string) =>
       row?.lines.find((line) => line.kind === "task" && line.task.id === id);
 
-    expect(release("a")).toMatchObject({ release: "In your app · not yet on MacBook Pro (2)" });
+    expect(release("a")).toMatchObject({ release: "In your app\u2003not yet on MacBook Pro (2)" });
     expect(release("b")).toMatchObject({ release: "In v1.4.0" });
     expect(release("c")).toMatchObject({ release: "Not in a release yet" });
     expect(release("d")).toMatchObject({ release: "In your app" });

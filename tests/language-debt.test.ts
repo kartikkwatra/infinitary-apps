@@ -12,8 +12,8 @@ import {
 // The language sweep's old findings can only shrink. Replacing one blank with another is growth too.
 it("accounts for each occurrence of two catalog blanks independently", () => {
   const sites = (count: number, records: number) => [
-    ...Array<string>(count).fill("settingsUsageRecordsOf count: String(reported)"),
-    ...Array<string>(records).fill("settingsUsageRecordsOf records: String(amount.records)"),
+    ...new Array<string>(count).fill("settingsUsageRecordsOf count: String(reported)"),
+    ...new Array<string>(records).fill("settingsUsageRecordsOf records: String(amount.records)"),
   ];
   for (let a = 0; a <= 3; a++)
     for (let b = 0; b <= 3; b++)
@@ -26,6 +26,16 @@ it("accounts for each occurrence of two catalog blanks independently", () => {
           for (const site of now.settings) check.report(site, 420, "format the blank");
           expect(check.finish()).toHaveLength(Math.abs(c - a) + Math.abs(d - b));
         }
+});
+
+// The ask: space sets facts apart in place of dots. A listed finding whose line trades its dot for
+// the space is the same finding, and a second one is still growth.
+it("knows a finding by its words, whatever sets them apart", () => {
+  const dotted = { stage: ["en-XA info: title text: Waiting for Start · wait recorded"] };
+  const spaced = "en-XA info: title text: Waiting for Start\u2003wait recorded";
+  expect(additions(dotted, { stage: [spaced] })).toEqual([]);
+  expect(additions(dotted, { stage: [spaced, spaced] })).toHaveLength(1);
+  expect(additions(dotted, { stage: ["en-XA info: title text: Waiting"] })).toHaveLength(1);
 });
 
 // The sweep measured different line widths on Linux and Mac. A finding belongs only to the platform that showed it.

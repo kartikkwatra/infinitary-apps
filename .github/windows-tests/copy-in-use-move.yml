@@ -1,0 +1,6 @@
+# The copy a task's move left here, or an unfinished move made here, while a
+# program is using it (docs/helper.md, "Moving a started task"), with a real
+# program in it, as only Windows refuses the move for one. It writes only
+# throwaway folders under the runner account's temporary folder.
+name: Keep what a program writes in a moved task's old copy on Windows
+test: src/core/orchestrator/copyInUse.move.integration.test.ts

@@ -45,6 +45,69 @@ export function under(path: string, prefixes: readonly string[], separator: stri
   });
 }
 
+/**
+ * Each task folder, folded as `under` compares it, and the tasks it is a folder
+ * of, with every length those folders have, shortest first. Built once a
+ * reading, so each path is looked up only at the lengths a task folder has,
+ * instead of being tested against every task's folders or cut at every
+ * separator; either cost about 3 microseconds an open file, 400 ms at 130,000.
+ */
+export type FolderIndex<T> = {
+  separator: string;
+  tasks: ReadonlyMap<string, readonly T[]>;
+  lengths: readonly number[];
+};
+
+export function folderIndex<T extends { prefixes: readonly string[] }>(
+  tasks: readonly T[],
+  separator: string = sep,
+): FolderIndex<T> {
+  const fold = pathFold(separator);
+  const index = new Map<string, T[]>();
+  for (const task of tasks)
+    for (const prefix of task.prefixes) {
+      const at = fold(prefix);
+      const holders = index.get(at);
+      if (!holders) index.set(at, [task]);
+      else if (!holders.includes(task)) holders.push(task);
+    }
+  const lengths = [...new Set([...index.keys()].map((folder) => folder.length))].sort(
+    (a, b) => a - b,
+  );
+  return { separator, tasks: index, lengths };
+}
+
+/**
+ * The tasks one of whose folders holds one of `files`: the file itself or the
+ * text before a separator in it, the cases where `under` finds a folder equal
+ * to the file or the file starting with the folder and a separator.
+ */
+export function tasksHoldingFiles<T>(files: readonly string[], index: FolderIndex<T>): Set<T> {
+  const held = new Set<T>();
+  if (index.tasks.size === 0) return held;
+  const { separator, lengths } = index;
+  const fold = pathFold(separator);
+  // The folder last looked up at each length: the next file most often lies in
+  // the same one, and comparing with it is cheaper than cutting and hashing it.
+  // The comparison is `lastIndexOf(folder, 0) === 0`, which measured five times
+  // faster than `startsWith(folder)` over lsof's paths in Node 24.
+  const last: (string | undefined)[] = lengths.map(() => undefined);
+  for (const file of files) {
+    const folded = fold(file);
+    for (let at = 0; at < lengths.length; at++) {
+      const length = lengths[at] as number;
+      if (length > folded.length) break;
+      if (length < folded.length && !folded.startsWith(separator, length)) continue;
+      const before = last[at];
+      if (before !== undefined && folded.lastIndexOf(before, 0) === 0) continue;
+      const folder = folded.slice(0, length);
+      last[at] = folder;
+      for (const task of index.tasks.get(folder) ?? []) held.add(task);
+    }
+  }
+  return held;
+}
+
 /** Each program's working folder from lsof's `-d cwd -F pn` listing on a Mac. */
 export function workingFoldersFromLsof(text: string): Map<number, string> {
   const folders = new Map<number, string>();
@@ -89,7 +152,10 @@ export async function readWorkingFolders(
   return new Map([...folders].filter(([pid]) => wanted.has(pid)));
 }
 
-/** Which task's folders hold each program's working folder; a program in none is left out. */
+/**
+ * Which task's folders hold each program's working folder; a program in none is
+ * left out, and one several tasks' folders hold is the first listed task's.
+ */
 export async function folderOwners(
   workingFolders: ReadonlyMap<number, string>,
   tasks: readonly TaskFolders[],
@@ -97,10 +163,25 @@ export async function folderOwners(
   const places = await Promise.all(
     tasks.map(async (task) => ({ taskId: task.taskId, prefixes: await prefixesOf(task.folders) })),
   );
+  return ownersAmong(workingFolders, places);
+}
+
+/**
+ * `folderOwners` over folders already resolved. It looks each folder up once,
+ * since testing about 900 programs against every folder of 270 open tasks held
+ * the main thread for 50 ms and more at a time (INF-23458).
+ */
+export function ownersAmong(
+  workingFolders: ReadonlyMap<number, string>,
+  places: readonly { taskId: string; prefixes: readonly string[] }[],
+  separator: string = sep,
+): Map<number, string> {
   const owners = new Map<number, string>();
-  if (places.every((place) => place.prefixes.length === 0)) return owners;
+  const index = folderIndex(places, separator);
   for (const [pid, folder] of workingFolders) {
-    const place = places.find((candidate) => under(folder, candidate.prefixes));
+    const held = tasksHoldingFiles([folder], index);
+    const [only] = held;
+    const place = held.size > 1 ? places.find((candidate) => held.has(candidate)) : only;
     if (place) owners.set(pid, place.taskId);
   }
   return owners;

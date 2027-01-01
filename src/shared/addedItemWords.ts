@@ -15,7 +15,7 @@ export function addedStateLine(added: AddedItem): string | undefined {
   if (added.withdrawn === "author") return m.settingsAddedWithdrawnAuthor();
   if (added.withdrawn === "gone") return m.settingsAddedWithdrawnGone();
   if (added.asking) return m.settingsAddedAsking();
-  return added.update === undefined
-    ? undefined
-    : m.settingsAddedUpdateListed({ version: added.update });
+  if (added.update === undefined) return undefined;
+  const listed = m.settingsAddedUpdateListed({ version: added.update });
+  return added.updateNote ? `${listed} ${added.updateNote}` : listed;
 }

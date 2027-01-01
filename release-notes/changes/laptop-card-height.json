@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "laptop-card-height",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Read much more of a long card on a laptop",
+      "body": "In a laptop-sized window, a long card takes nearly all the height between the top bar and the message box. Its title scrolls away with its words, and its name stays in the card's top line to take you back up. A long merge card's facts take one line. Key hints now stand just above the message box when there is no room below it, so they never cover what you type.",
+      "picture": {
+        "dark": "laptop-card-height-dark.webp",
+        "light": "laptop-card-height-light.webp",
+        "alt": "A long merge card filling a laptop-sized window, its title's name in the card's top line over the text being read"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

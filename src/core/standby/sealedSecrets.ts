@@ -40,7 +40,12 @@ import { writePrivate } from "../devices/identity";
  * the stream watches from the start, so each write reaches the copies at once.
  */
 export const SEALED_SECRETS_FILE = "devices/standby-secrets.json";
-/** Each computer's lock the captain confirmed there, by its id: part of the record, so a move or a takeover keeps them. */
+/**
+ * Each computer's lock the captain confirmed there, by its id, as the home's
+ * Secrets hold them (`Authority.standbyLocks`). The home seals to its
+ * Secrets' list, never to this file: it is written for versions from
+ * before, and read only while that list does not exist (`ConfirmedLocks`).
+ */
 export const STANDBY_LOCKS_FILE = "devices/standby-locks.json";
 
 const INFO = "infinitary-standby-secrets/1";
@@ -95,6 +100,12 @@ export const sealedSecretsSchema = z.object({
    * none.
    */
   approvers: base64.optional(),
+  /**
+   * The confirmed locks this file was sealed to, sealed beside the archive
+   * (`sealLocks`): what a first mate that takes the values over seals them
+   * again to. A version from before ignores it.
+   */
+  locks: base64.optional(),
 });
 export type SealedSecrets = z.infer<typeof sealedSecretsSchema>;
 

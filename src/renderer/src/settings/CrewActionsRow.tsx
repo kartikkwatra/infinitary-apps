@@ -1,11 +1,12 @@
-import { APPROVAL_MODES, type ApprovalMode, type CrewActionsView } from "@shared/approvalMode";
+import { APPROVAL_MODES, type ApprovalMode } from "@shared/approvalMode";
 import * as m from "@shared/i18n/messages.generated";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 import { approvalModeDoes, approvalModeWords } from "./crewActionsWords";
 import { FIRSTMATE_SELECT_STYLE } from "./GeneralTab";
 import { InfoMark } from "./InfoMark";
 import { PolicyLockedLine, useManagedPolicy } from "./policyLock";
 import { SETTINGS_QUIET_TEXT, SettingRow } from "./settingRows";
+import { useSettingSave } from "./useSettingSave";
 
 /**
  * Settings → General's Crew actions (docs/managed-policy.md, "Approval
@@ -18,36 +19,25 @@ import { SETTINGS_QUIET_TEXT, SettingRow } from "./settingRows";
  */
 export function CrewActionsRow() {
   const policy = useManagedPolicy();
-  const [view, setView] = useState<CrewActionsView | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const {
+    value: view,
+    error,
+    refresh,
+    save,
+  } = useSettingSave(() => window.infinitary.settings.getCrewActions());
 
   // Read again whenever the policy changes, so what it allows shows at once.
   // biome-ignore lint/correctness/useExhaustiveDependencies: policy is the trigger, not an input.
   useEffect(() => {
-    let live = true;
-    void window.infinitary.settings
-      .getCrewActions()
-      .then((read) => {
-        if (live) setView(read);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [policy]);
+    void refresh();
+  }, [policy, refresh]);
 
-  const pick = useCallback((mode: ApprovalMode) => {
-    setSaving(true);
-    setError(null);
-    void window.infinitary.settings
-      .setCrewActions(mode)
-      .then(setView)
-      .catch((caught: unknown) =>
-        setError(caught instanceof Error ? caught.message : String(caught)),
-      )
-      .finally(() => setSaving(false));
-  }, []);
+  const pick = (mode: ApprovalMode) =>
+    void save(
+      () => window.infinitary.settings.setCrewActions(mode),
+      // Only a mode the policy allows can be picked, and the crew runs in it.
+      (now) => ({ ...now, pick: mode, mode }),
+    );
 
   if (!view) return null;
   const limited = view.allowed.length < APPROVAL_MODES.length;
@@ -74,7 +64,6 @@ export function CrewActionsRow() {
         <select
           aria-label={m.settingsCrewActions()}
           value={view.pick}
-          disabled={saving}
           onChange={(event) => pick(event.target.value as ApprovalMode)}
           style={FIRSTMATE_SELECT_STYLE}
         >

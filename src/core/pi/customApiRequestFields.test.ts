@@ -9,8 +9,12 @@ import {
 } from "../../../tests/helpers/customApiDialect";
 import { checkCustomApiModel, customModelFingerprint } from "./customApiCheck";
 import { readCustomApiFile } from "./customApiFile";
-import { customStatedCapabilities } from "./customApiModels";
-import { generateCustomApi } from "./customApiProtocol";
+import {
+  customCapabilities,
+  customCapabilityProfiles,
+  customStatedCapabilities,
+} from "./customApiModels";
+import { type CustomGeneration, generateCustomApi } from "./customApiProtocol";
 import type { CustomApiTransport } from "./customApiTransport";
 
 const token = "FIRSTMATE_CUSTOM_API_OK";
@@ -230,14 +234,14 @@ describe("the import check and the request fields", () => {
   });
 });
 
-describe("prompt_cache_options in a saved connection", () => {
-  // A connection file could set it through sampling fields before the reader
-  // dropped it; such a saved model must keep loading and never send it.
-  const saved = {
-    samplingParams: { prompt_cache_options: { mode: "explicit" }, top_p: 0.5 },
-    samplingParamsByThinkingLevel: { low: { prompt_cache_options: { ttl: "24h" } } },
-  };
+// A connection file could set it through sampling fields before the reader
+// dropped it; such a saved model must keep loading and never send it.
+const saved = {
+  samplingParams: { prompt_cache_options: { mode: "explicit" }, top_p: 0.5 },
+  samplingParamsByThinkingLevel: { low: { prompt_cache_options: { ttl: "24h" } } },
+};
 
+describe("prompt_cache_options in a saved connection", () => {
   it("still loads a saved model whose sampling fields carry it", () => {
     const parsed = customModelInputSchema.safeParse({
       id: "r",
@@ -281,4 +285,184 @@ describe("prompt_cache_options in a saved connection", () => {
     expect(bodies[0]?.top_p).toBe(0.5);
     expect(bodies[0]).not.toHaveProperty("prompt_cache_options");
   });
+});
+
+describe("prompt_cache_options on a profile with explicit cache mode", () => {
+  const explicitProfile = customCapabilityProfiles().find(
+    ({ id, protocol }) =>
+      protocol === "openai-responses" &&
+      (customCapabilities(protocol, id).compat as { supportsExplicitPromptCacheMode?: boolean })
+        .supportsExplicitPromptCacheMode === true,
+  )?.id;
+  const chatProfile = customCapabilityProfiles().find(
+    ({ id, protocol }) =>
+      protocol === "openai-completions" &&
+      ["short", "long"].every((kept) =>
+        customCapabilities(protocol, id).cacheRetentions.includes(kept as "short" | "long"),
+      ),
+  )?.id;
+
+  const send = async (
+    protocol: "openai-responses" | "openai-completions",
+    cacheRetention: "none" | "short" | "long",
+    requestFields?: CustomGeneration["requestFields"],
+    capabilities = customCapabilities(
+      protocol,
+      (protocol === "openai-responses" ? explicitProfile : chatProfile) ?? "",
+    ),
+  ) => {
+    const bodies: Record<string, unknown>[] = [];
+    const transport: CustomApiTransport = {
+      async request(_sent, raw) {
+        bodies.push(JSON.parse(raw ?? "{}"));
+        return new Response(
+          protocol === "openai-responses" ? customResponsesText(token) : customChatText(token),
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      },
+      assertSafeOutput() {},
+      close() {},
+    };
+    await generateCustomApi(transport, {
+      protocol,
+      model: "r",
+      limits: { context: 32_768, output: 4_096 },
+      storage: { kind: "no-store" },
+      capabilities,
+      cacheRetention,
+      reasoning: "low",
+      sessionId: "session-1",
+      ...(requestFields ? { requestFields } : {}),
+      context: normalizeContext({
+        systemPrompt: "Synthetic instructions.",
+        messages: [{ role: "user", content: "Synthetic request.", timestamp: 0 }],
+      }),
+    });
+    return bodies[0] ?? {};
+  };
+
+  it("has bundled Responses and Chat profiles that offer long", () => {
+    expect([explicitProfile, chatProfile]).not.toContain(undefined);
+  });
+
+  // OpenAI caches for 30 minutes without asking on these models, so Long asks
+  // for 12 hours; a gateway reply to {ttl: "12h"} counted every write as 12h.
+  it("sends a 12-hour lifetime at long and nothing at short", async () => {
+    expect((await send("openai-responses", "long")).prompt_cache_options).toEqual({ ttl: "12h" });
+    expect(await send("openai-responses", "short")).not.toHaveProperty("prompt_cache_options");
+  });
+
+  it("sends no cache option for a line saved before the 12-hour lifetime", async () => {
+    const { longCacheTtl: _, ...checkedBefore } = customCapabilities(
+      "openai-responses",
+      explicitProfile ?? "",
+    );
+    const body = await send("openai-responses", "long", undefined, checkedBefore);
+    expect(body).not.toHaveProperty("prompt_cache_options");
+  });
+
+  it("strips Pi's explicit mode at none and sends no cache key", async () => {
+    const body = await send("openai-responses", "none");
+    expect(body).not.toHaveProperty("prompt_cache_options");
+    expect(body).not.toHaveProperty("prompt_cache_key");
+  });
+
+  it("never lets a file's saved sampling fields replace Pi's field at long", async () => {
+    const body = await send("openai-responses", "long", saved);
+    expect(body.prompt_cache_options).toEqual({ ttl: "12h" });
+  });
+
+  // The gateway's usage for one gpt-6.2-sol request (3,867 input tokens, 3,864
+  // of them cache writes, 5 output), and the catalog's gpt-6.2-sol prices per
+  // million tokens, with its tier above 272,000 input tokens. OpenAI bills a
+  // 12-hour cache write at 2.5 times input, a 30-minute one at cacheWrite.
+  const sol = {
+    input: 2,
+    output: 10,
+    cacheRead: 0.1,
+    cacheWrite: 2.5,
+    tiers: [{ inputTokensAbove: 272_000, input: 4, output: 15, cacheRead: 0.2, cacheWrite: 5 }],
+  };
+  it.each([
+    ["12-hour writes", sol, 3867, 3864, 3864, 0.01932, 0.019376],
+    ["30-minute writes", sol, 3867, 3864, 0, 0.00966, 0.009716],
+    ["12-hour writes above the 272,000 tier", sol, 300_003, 300_000, 300_000, 3, 3.000087],
+    [
+      "12-hour writes with no cacheWrite price",
+      { ...sol, cacheWrite: Number.NaN },
+      3867,
+      3864,
+      3864,
+      0.01932,
+      0.019376,
+    ],
+    [
+      "12-hour writes with no input price",
+      { ...sol, input: Number.NaN },
+      3864,
+      3864,
+      3864,
+      Number.NaN,
+      Number.NaN,
+    ],
+  ] as const)("prices %s", async (_, cost, inputTokens, written, long, writeCost, totalCost) => {
+    const usage = {
+      input_tokens: inputTokens,
+      input_tokens_details: {
+        cached_tokens: 0,
+        cache_write_tokens: written,
+        cache_write_tokens_details: { ttl_30m_tokens: written - long, ttl_12h_tokens: long },
+      },
+      output_tokens: 5,
+      output_tokens_details: { reasoning_tokens: 0 },
+      total_tokens: inputTokens + 5,
+    };
+    const reply = customResponsesText(token, { input: 1, output: 1 }).replace(
+      JSON.stringify({ input_tokens: 1, output_tokens: 1 }),
+      JSON.stringify(usage),
+    );
+    const transport: CustomApiTransport = {
+      async request() {
+        return new Response(reply, { headers: { "Content-Type": "text/event-stream" } });
+      },
+      assertSafeOutput() {},
+      close() {},
+    };
+    const message = await generateCustomApi(transport, {
+      protocol: "openai-responses",
+      model: "r",
+      limits: { context: 400_000, output: 4_096 },
+      storage: { kind: "no-store" },
+      capabilities: customCapabilities("openai-responses", explicitProfile ?? ""),
+      cacheRetention: "long",
+      reasoning: "low",
+      sessionId: "session-1",
+      cost,
+      context: normalizeContext({
+        systemPrompt: "Synthetic instructions.",
+        messages: [{ role: "user", content: "Synthetic request.", timestamp: 0 }],
+      }),
+    });
+    expect(message.usage.cacheWrite).toBe(written);
+    if (Number.isNaN(writeCost)) {
+      expect(message.usage.cost.cacheWrite).toBeNaN();
+      expect(message.usage.cost.total).toBeNaN();
+    } else {
+      expect(message.usage.cost.cacheWrite).toBeCloseTo(writeCost, 10);
+      expect(message.usage.cost.total).toBeCloseTo(totalCost, 10);
+    }
+  });
+
+  it.each([
+    ["openai-responses", "short"],
+    ["openai-completions", "short"],
+    ["openai-completions", "long"],
+  ] as const)(
+    "never sends a saved prompt_cache_options on %s at %s",
+    async (protocol, retention) => {
+      const body = await send(protocol, retention, saved);
+      expect(body.top_p).toBe(0.5);
+      expect(body).not.toHaveProperty("prompt_cache_options");
+    },
+  );
 });

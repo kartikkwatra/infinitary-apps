@@ -54,6 +54,20 @@ export const ownWindowChannels = {
     request: z.tuple([]),
     response: okSchema,
   },
+  /**
+   * Whether this computer's window holds words not yet sent, a dictation
+   * among them, at each change and again at each welcome
+   * (`update-waits-for-words.md`): an update of the program that holds the
+   * first mate also ends or replaces that window, so it waits for them. Kept
+   * until the window's connection drops.
+   */
+  "inf:own-window:unsent-words": {
+    effect: "change",
+    surface: "core",
+    reach: "home",
+    request: z.tuple([z.boolean()]),
+    response: okSchema,
+  },
   "inf:own-window:answer": {
     effect: "change",
     surface: "core",

@@ -1,5 +1,6 @@
 import { homedir, userInfo } from "node:os";
 import { resolve } from "node:path";
+import { carriedProxy } from "@core/helper/carriedProxy";
 import {
   type AgentRunEnd,
   type KickOutcome,
@@ -64,12 +65,14 @@ export type CommandStarter = {
    * not answer is ended rather than asked, and nothing where another runs,
    * and with `run` a stop asked through the folder is for that process alone,
    * or with `run` null for none: the agent is let go and no stop is asked.
-   * A force stop answers what it did (`AgentRunEnd`).
+   * A force stop answers what it did (`AgentRunEnd`). With `replacing`, an
+   * update is about to replace this copy (`stopRunAgent`).
    */
   stop: (options: {
     forget: boolean;
     force?: RunInstance;
     run?: RunInstance | null;
+    replacing?: true;
   }) => Promise<AgentRunEnd | undefined>;
   /**
    * Restart it: ends the run named, by its process and start, by force and
@@ -152,6 +155,7 @@ export function commandStarter(options: {
     unitsDir: userUnitsDir(process.env, homedir()),
     launcher: options.work.personLauncher,
     env: options.packaged ? {} : { ...carriedRunEnv(process.env), ...options.work.backgroundEnv },
+    proxy: carriedProxy(process.env),
     ...manager,
   };
   return {

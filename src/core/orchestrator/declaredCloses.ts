@@ -6,7 +6,7 @@ import { closeLineOf } from "../tasks/taskCloses";
 import { TaskService } from "../tasks/taskService";
 import { taskResultResponse } from "./answerTaskResponse";
 import type { AnswerTaskChosenPayload, AnswerTaskClosedPayload } from "./captainWakes";
-import { type AnswerClose, type CardStillAsking, cardHoldingAnswer } from "./keepsOpen";
+import type { AnswerClose, StillAsking } from "./keepsOpen";
 import { readerWroteCard } from "./readerData";
 import type { SettleServiceHost } from "./settleHost";
 import type { TaskClosing } from "./taskClose";
@@ -38,12 +38,14 @@ export class DeclaredCloses {
    * the crewmate's: `CardThreads.signOff` resolves as `signed-off`, an
    * ending the captain never chose, so no receipt, handoff or wake names a
    * choice of theirs (INF-5563).
-   * While another card on the task still asks (`cardHoldingAnswer`), none of
-   * these closes it (outside #1940): the choice reaches the first mate at
+   * While another card on the task still asks (outside #1940), or a newer
+   * message to its crewmate has no answer (outside #3305), none of these
+   * closes it (`CardService.holdingAnswer`): the choice reaches the first mate at
    * once (`answer-chosen`), and the close comes from the last of its answers.
    * When the last card is no answer of its crewmate's - an app approval, the
-   * first mate's own question, a `continues` card or a withdrawn one - the
-   * first mate closes the task once its crewmate has finished.
+   * first mate's own question, a `continues` or permission card or a
+   * withdrawn one - the first mate closes the task once its crewmate has
+   * finished.
    * Interrupt, cancel and `update_task drop` keep their own closes.
    */
   closeAnsweredTask(
@@ -72,7 +74,7 @@ export class DeclaredCloses {
     const stillAsks =
       choice?.effect?.kind === "settle"
         ? undefined
-        : cardHoldingAnswer(this.host.cards.values(), record.id, this.host.tasks, card.id);
+        : this.host.cards.holdingAnswer(record.id, card);
     if (stillAsks) {
       // The answer was read, so the first mate's own close passes once nothing asks.
       if (!choice || choice.effect)
@@ -118,7 +120,7 @@ export class DeclaredCloses {
     card: Card,
     choice: Card["actions"][number],
     by: "captain" | "firstmate" | "crewmate" | "host",
-    stillAsks: CardStillAsking,
+    stillAsks: StillAsking,
     settled: AnswerTaskClosedPayload["settled"],
     carried: ChoiceCarriedRecord | undefined,
   ): void {
@@ -133,7 +135,7 @@ export class DeclaredCloses {
       still_asks: stillAsks,
       ...(settled ? { settled } : {}),
     };
-    const asking = this.host.cards.get(stillAsks.id);
+    const asking = "message" in stillAsks ? undefined : this.host.cards.get(stillAsks.id);
     const queued = this.host.inbox.enqueueWake(
       FIRSTMATE_RECIPIENT,
       {

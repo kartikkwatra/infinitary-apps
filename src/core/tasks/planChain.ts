@@ -1,3 +1,4 @@
+import { BUILD_PRIORITY_NUMBERS, type PressedBuildSettings } from "@shared/buildSettings";
 import type { CardAnswer } from "@shared/cards";
 import {
   isAnswerPart,
@@ -9,12 +10,13 @@ import {
   type PlanPartKind,
   type PlanTagWait,
   planChangesSchema,
-  planPartsSchema,
+  planPartSchema,
 } from "@shared/planParts";
 import type { RepoView } from "@shared/repos";
 import type { RequiredAction } from "@shared/requiredActions";
 import { KINDS_BY_DELIVERABLE } from "@shared/routingPolicy";
 import { tagExpressionRefusal } from "@shared/tagExpression";
+import { type EffectiveTaskPolicies, effectiveTaskPolicies } from "@shared/taskPolicies";
 import { zodRefusal } from "@shared/zodRefusal";
 import type { SpawnIntent } from "../orchestrator/intentBrief";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
@@ -42,8 +44,11 @@ type Deps = {
   events?: (event: PlanEvent) => string | undefined;
 };
 
+/** A new card's parts, where a field no part has is refused; a saved chain or a newer computer's card is read by the open `planPartsSchema`. */
+const declaredPartsSchema = planPartSchema.strict().array();
+
 export function parsePlanParts(raw: unknown): PlanPart[] | { refused: string } {
-  const parsed = planPartsSchema.safeParse(raw);
+  const parsed = declaredPartsSchema.safeParse(raw);
   // i18n-exempt: served only to the model that declared or files the chain
   return parsed.success
     ? parsed.data
@@ -75,18 +80,57 @@ export function partRepoId(
   return part.repo ? resolveRepo(repos, part.repo)?.id : planRepo;
 }
 
+/** Where a part's or a needed task's change goes: its project, and the branch when it is not that project's own. */
+export type WorkPlace = { repo: string | undefined; into: string | undefined };
+
+/**
+ * The policies a part's work is filed under, none where it merges nothing:
+ * an answer, or work in the personal workspace. The plan card's strip, the
+ * approval's menu and start_plan all read whether a part merges here.
+ */
+export function partPolicies(
+  repos: Repos,
+  part: Pick<PlanPart, "repo" | "kind">,
+  planRepo: string | undefined,
+  /** The branch the part goes into, when not its project's own. */
+  into?: string,
+): EffectiveTaskPolicies | null {
+  if (isAnswerPart(part)) return null;
+  const repoId = partRepoId(repos, part, planRepo);
+  return effectiveTaskPolicies(
+    { kind: "work", status: "open", shape: into ? { into } : {} },
+    repoId ? repos.get(repoId) : undefined,
+  );
+}
+
 /**
  * Whether a part's need on a part or task waits for that work's merge: a
  * merged need, or an approved one in another project, since the part's
- * working copy cannot build on that project's unmerged branch. A need on a
- * step never does. start_plan files by it and the plan card's strip says it.
+ * working copy cannot build on that project's unmerged branch, or going into
+ * another branch, since building on it would carry its commits into the
+ * part's own. A need on a step never does. start_plan files by it and the
+ * plan card's strip says it.
  */
-export function needWaitsForMerge(
-  need: PlanNeed,
-  neededRepo: string | undefined,
-  partRepo: string | undefined,
-): boolean {
-  return need.moment === "merged" || neededRepo !== partRepo;
+export function needWaitsForMerge(need: PlanNeed, needed: WorkPlace, part: WorkPlace): boolean {
+  return need.moment === "merged" || needed.repo !== part.repo || needed.into !== part.into;
+}
+
+/**
+ * The branch a part names, as checked where its project lives
+ * (`checkPlanBranches`): `into` is absent when it is the project's own, and
+ * `newFrom` names the branch a new one is made from.
+ */
+export type PartBranch = {
+  named: string;
+  repoId: string | undefined;
+  into?: string;
+  newFrom?: string;
+};
+export type PlanBranches = ReadonlyMap<string, PartBranch>;
+
+/** The checked branch a part's change goes into, or undefined for its project's own. */
+export function partInto(branches: PlanBranches | undefined, part: { id: string }) {
+  return branches?.get(part.id)?.into;
 }
 
 /**
@@ -132,12 +176,14 @@ const KIND_WORDS = `a change kind (${KINDS_BY_DELIVERABLE.change.join(", ")}) sh
 /**
  * Why a new declaration asks of an answer part what only a change has, or
  * undefined: a careful review (`review`), since an answer has no merge
- * policy to review, or a merged need on it, since an answer never merges.
+ * policy to review, a branch (`into`), since it has no change to go into
+ * one, or a merged need on it, since an answer never merges. A part of any
+ * kind that says `into_new` names the branch.
  * `needing` names the parts whose needs are new words; `parts` gives every
  * part's kind.
  */
 export function answerPartRefusal(
-  parts: readonly Pick<PlanPart, "id" | "kind" | "review">[],
+  parts: readonly Pick<PlanPart, "id" | "kind" | "review" | "into" | "into_new">[],
   needing: readonly { id: string; needs?: readonly PlanNeed[] | undefined }[],
 ): string | undefined {
   const answers = new Set(parts.filter(isAnswerPart).map((part) => part.id));
@@ -145,6 +191,14 @@ export function answerPartRefusal(
   if (reviewed)
     // i18n-exempt: served only to the model that declares the chain
     return `part ${reviewed.id} is an answer (${reviewed.kind}) with a review reason. An answer ships nothing to review, so its row has no careful review tick: drop review, or give a change kind if the part ships a change.`;
+  const placed = parts.find((part) => answers.has(part.id) && part.into);
+  if (placed)
+    // i18n-exempt: served only to the model that declares or files the chain
+    return `part ${placed.id} is an answer (${placed.kind}) with into. An answer has no change to go into a branch: leave into out, or null in start_plan's changes, or give a change kind if the part ships a change.`;
+  const nameless = parts.find((part) => part.into_new && !part.into);
+  if (nameless)
+    // i18n-exempt: served only to the model that declares or files the chain
+    return `part ${nameless.id} says into_new and names no branch: name it in into, or leave into_new out.`;
   for (const part of needing)
     for (const need of part.needs ?? [])
       if (need.moment === "merged" && answers.has(need.on))
@@ -374,7 +428,10 @@ export function resolvePlan(
         change.goal ||
         change.repo ||
         change.kind ||
-        change.needs)
+        change.needs ||
+        change.into !== undefined ||
+        change.into_new ||
+        BUILD_CHANGES.some((setting) => change[setting] !== undefined))
     )
       // i18n-exempt: served only to the model that declared or files the chain
       return {
@@ -398,8 +455,13 @@ export function resolvePlan(
         ...(change.kind ? { kind: change.kind } : {}),
         ...(change.needs ? { needs: change.needs } : {}),
         ...(change.waits_for ? { waits_for: change.waits_for } : {}),
+        ...(change.into ? { into: change.into } : {}),
       };
       if (change.waits_for === null) delete changed.waits_for;
+      if (change.into === null) delete changed.into;
+      // A branch the change names is new only when the change says so.
+      if (change.into !== undefined) delete changed.into_new;
+      if (change.into_new) changed.into_new = true;
       // A new title without a short title of its own drops the one that named the old title.
       if (change.title && change.title !== part.title && !change.short_title)
         delete changed.short_title;
@@ -408,7 +470,7 @@ export function resolvePlan(
   }
   // A review reason is the planner's recommendation, never the approval's words, so only new needs are read.
   const merging = answerPartRefusal(
-    [...parts.values()].map(({ id, kind }) => ({ id, kind })),
+    [...parts.values()].map(({ review: _recommended, ...part }) => part),
     changes.filter((change) => parts.has(change.id)),
   );
   if (merging) return { refused: merging };
@@ -476,6 +538,85 @@ export function resolvePlan(
   };
 }
 
+/** The settings a change gives one build over what the approval's button set (`PlanChange`). */
+const BUILD_CHANGES = [
+  "runs_on",
+  "start_at",
+  "override_model_id",
+  "priority",
+  "autonomy",
+] as const satisfies readonly (keyof PlanChange)[];
+
+/** One build's settings as filed; what is absent stays as an approval with nothing picked leaves it. */
+export type FiledSettings = {
+  computer?: string;
+  startAt?: number;
+  model?: string;
+  priority?: number;
+  autonomy?: boolean;
+};
+
+/**
+ * What a part is filed with (docs/task-graph.md, "Settings picked at
+ * approval"): what the approval's button set on every build, and over it
+ * the words sent about this one. A part that merges nothing (`partPolicies`)
+ * takes no merging.
+ */
+export function settingsOfPart(
+  part: Pick<PlanPart, "id">,
+  merges: boolean,
+  pressed: PressedBuildSettings | undefined,
+  changes: readonly PlanChange[],
+): FiledSettings {
+  const said = changes.filter((change) => change.id === part.id);
+  const over = <T>(
+    words: (change: PlanChange) => T | null | undefined,
+    button: T | undefined,
+  ): T | undefined =>
+    said.reduce<T | undefined>((value, change) => {
+      const named = words(change);
+      return named === undefined ? value : (named ?? undefined);
+    }, button);
+  const settings: FiledSettings = {
+    computer: over((change) => change.runs_on, pressed?.computer),
+    startAt: over(
+      (change) => (change.start_at ? Date.parse(change.start_at) : change.start_at),
+      pressed?.startAt,
+    ) as number | undefined,
+    model: over((change) => change.override_model_id, pressed?.model),
+    priority: over(
+      (change) => change.priority,
+      pressed?.priority && BUILD_PRIORITY_NUMBERS[pressed.priority],
+    ),
+    autonomy: merges
+      ? over<boolean>(
+          (change) => change.autonomy,
+          pressed?.merging === undefined ? undefined : pressed.merging === "own",
+        )
+      : undefined,
+  };
+  return Object.fromEntries(
+    Object.entries(settings).filter(([, value]) => value !== undefined),
+  ) as FiledSettings;
+}
+
+/**
+ * Whether the approval that filed this work kept its merges for the
+ * captain's click, with nothing said since: a standing direction then never
+ * sets it to merge on its own.
+ */
+export function pressAsksFirst(
+  tasks: Pick<TaskService, "get">,
+  record: Pick<TaskRecord, "id" | "shape">,
+): boolean {
+  const { shape } = record;
+  if (shape?.autonomy_ask !== false || shape.policies?.autonomy !== undefined) return false;
+  const filed = shape.basis
+    ? tasks.get(shape.basis)?.delivery?.requiredActionOffer?.chain?.filed
+    : undefined;
+  return filed?.settings?.merging === "asks" && Object.values(filed.tasks).includes(record.id);
+}
+
 /** The parts in an order where each part's part needs come first; planChainRefusal keeps cycles out. */
 export function partsInOrder(parts: readonly PlanPart[]): PlanPart[] {
   const byId = new Map(parts.map((part) => [part.id, part]));
@@ -521,9 +662,15 @@ export type PlanPartFiling = {
   repoId?: string;
   parent?: string;
   blockedBy: string[];
-  /** A part that waits for an outside event is filed gated until the event's rule names it. */
+  /**
+   * A part that waits for an outside event is filed gated until the event's
+   * rule names it, and one with a start time until that time.
+   */
   gate?: TaskGate;
+  /** The start time of a part whose gate holds its outside event (`WorkShape.start_after`). */
+  startAfter?: number;
   startPolicy: "when-ready";
+  priority?: number;
   shape: {
     basis: string;
     kind: PlanPartKind;
@@ -532,6 +679,11 @@ export type PlanPartFiling = {
     side_effect?: true;
     side_effect_moment?: "tag";
     side_effect_tag?: string;
+    runs_on_ask?: string;
+    override_model_id?: string;
+    autonomy_ask?: boolean;
+    /** The branch the part starts from and its change goes into, when not its project's own. */
+    into?: string;
   };
 };
 
@@ -553,6 +705,8 @@ export type StartedPlan = {
    */
   unneeded: string[];
   careful: string[];
+  /** What the approval's button set on every build, absent while nothing was picked. */
+  settings?: PressedBuildSettings;
   /** Each unstarted task whose wait on the plan moved to the filed parts, in the same write. */
   carried: { waiter: TaskRecord; to: TaskRecord[] }[];
   /** True when an earlier call filed them and this one filed nothing. */
@@ -563,27 +717,46 @@ export type StartPlanDeps = {
   tasks: TaskService;
   repos: Repos;
   events?: Deps["events"];
+  /** The id of the computer a part's settings name, or why the part cannot run there. */
+  computer(
+    handle: string,
+    repoId: string | undefined,
+    named: string,
+  ): { id: string } | { refused: string };
   /** Files one part inside start_plan's write, with no feed line or sweep of its own. */
   file(input: PlanPartFiling): TaskRecord;
 };
 
+type PlannedStart = {
+  plan: TaskRecord;
+  offer: NonNullable<NonNullable<TaskRecord["delivery"]>["requiredActionOffer"]>;
+  chain: PlanChain;
+  /** Empty on a chain already filed. */
+  resolved: ResolvedPlan;
+  careful: string[];
+  /** Each part's settings and the computer they name, by part id. */
+  settings: Map<string, { settings: FiledSettings; computer?: string }>;
+};
+
+/** What one start_plan call says, with the captain's answers on the plan's card. */
+export type PlanStartInput = {
+  changes: readonly PlanChange[];
+  careful?: readonly string[];
+  answers: readonly CardAnswer[];
+  /** What the approval's press set for every build (`CardResolution.buildSettings`). */
+  settings?: PressedBuildSettings;
+};
+
 /**
- * Files an approved plan's steps and parts and every link between them in
- * one write. Each part waits on exactly what it needs: its part and task
- * needs as blocked_by (merged ones, and an approved one in another
- * project, in needs_merge), and each step it needs as a link
- * from the step's task. A refusal rolls the whole write back. The plan
- * keeps what it filed, so a second call answers the same tasks.
+ * What a start_plan call would file, with every check that needs only the
+ * record, or why it files nothing. Read before a new branch is made too, so
+ * a call the record refuses makes none.
  */
-export function startPlan(
-  deps: StartPlanDeps,
+export function plannedStart(
+  deps: Omit<StartPlanDeps, "file">,
   planId: string,
-  input: {
-    changes: readonly PlanChange[];
-    careful?: readonly string[];
-    answers: readonly CardAnswer[];
-  },
-): StartedPlan | { refused: string } {
+  input: PlanStartInput,
+): PlannedStart | { refused: string } {
   const { tasks } = deps;
   const plan = tasks.get(planId);
   const offer = plan?.delivery?.requiredActionOffer;
@@ -594,10 +767,29 @@ export function startPlan(
   )
     return { refused: "no-chain" };
   const chain: PlanChain = offer.chain ?? { parts: [], stepNeeds: {} };
-  // The write that filed the chain recorded every part and step, so a second call answers them.
-  if (chain.filed) return { ...summary(tasks, chain, chain.filed, [], [], true), carried: [] };
+  if (chain.filed)
+    return {
+      plan,
+      offer,
+      chain,
+      resolved: { parts: [], steps: [], stepNeeds: {}, left: [] },
+      careful: [],
+      settings: new Map(),
+    };
   const resolved = resolvePlan(chain, offer.actions, input.changes, input.answers);
   if ("refused" in resolved) return resolved;
+  const merges = (part: PlanPart) =>
+    partPolicies(deps.repos, part, plan.repoId ?? undefined) !== null;
+  const unmerged = resolved.parts.find(
+    (part) =>
+      !merges(part) &&
+      input.changes.some((change) => change.id === part.id && change.autonomy !== undefined),
+  );
+  if (unmerged)
+    // i18n-exempt: served only to the model that declared or files the chain
+    return {
+      refused: `changes sets autonomy on part ${unmerged.id}, which merges nothing; leave it out.`,
+    };
   const refusal = planChainRefusal(
     deps,
     planId,
@@ -621,12 +813,71 @@ export function startPlan(
     );
     if (untagged) return { refused: untagged };
   }
-  const partIds = new Set(resolved.parts.map((part) => part.id));
   const careful = input.careful ? [...input.careful] : carefulFromAnswers(chain, input.answers);
   const unknownCareful = careful.find((id) => !chain.parts.some((part) => part.id === id));
   if (unknownCareful)
     // i18n-exempt: served only to the model that declared or files the chain
     return { refused: `careful names ${unknownCareful}, which is no part on the plan card.` };
+  const settings: PlannedStart["settings"] = new Map();
+  for (const part of partsInOrder(resolved.parts)) {
+    const own = settingsOfPart(part, merges(part), input.settings, input.changes);
+    const computer =
+      own.computer === undefined
+        ? undefined
+        : deps.computer(
+            // i18n-exempt: served only to the model that declared or files the chain
+            `Part ${part.id}`,
+            partRepoId(deps.repos, part, plan.repoId ?? undefined),
+            own.computer,
+          );
+    if (computer && "refused" in computer)
+      // i18n-exempt: served only to the model that declared or files the chain
+      return {
+        refused: `${computer.refused} ${input.settings?.computer === own.computer ? "The captain picked that computer on the card's button. Ask them where this part runs, then" : "To file it,"} give changes for ${part.id} with runs_on set to a computer it can run on, or null for as usual.`,
+      };
+    settings.set(part.id, { settings: own, ...(computer ? { computer: computer.id } : {}) });
+  }
+  return { plan, offer, chain, resolved, careful, settings };
+}
+
+/**
+ * Files an approved plan's steps and parts and every link between them in
+ * one write. Each part waits on exactly what it needs: its part and task
+ * needs as blocked_by (merged ones, and an approved one in another
+ * project, in needs_merge), and each step it needs as a link
+ * from the step's task. Each part is filed with its settings already on it
+ * (`settingsOfPart`), so none can start before they are. A refusal rolls the
+ * whole write back. The plan
+ * keeps what it filed, so a second call answers the same tasks.
+ */
+export function startPlan(
+  deps: StartPlanDeps,
+  planId: string,
+  input: PlanStartInput & {
+    /** Each named branch as checked and made; a part whose branch is not here is refused. */
+    branches?: PlanBranches;
+  },
+): StartedPlan | { refused: string } {
+  const { tasks } = deps;
+  const ready = plannedStart(deps, planId, input);
+  if ("refused" in ready) return ready;
+  const { plan, offer, chain } = ready;
+  // The write that filed the chain recorded every part and step, so a second call answers them.
+  if (chain.filed) return { ...summary(tasks, chain, chain.filed, [], [], true), carried: [] };
+  const { resolved, careful } = ready;
+  for (const part of resolved.parts) {
+    if (!part.into) continue;
+    const checked = input.branches?.get(part.id);
+    if (
+      checked?.named !== part.into ||
+      checked.repoId !== partRepoId(deps.repos, part, plan.repoId ?? undefined)
+    )
+      // i18n-exempt: served only to the model that declared or files the chain
+      return {
+        refused: `part ${part.id} goes into ${part.into}, which was not checked where its project lives; the plan may have changed meanwhile. Call start_plan again.`,
+      };
+  }
+  const partIds = new Set(resolved.parts.map((part) => part.id));
   const stepIds = new Set(resolved.steps.map((step) => step.id));
   const answered = new Set(resolved.parts.filter(isAnswerPart).map((part) => part.id));
   try {
@@ -658,21 +909,27 @@ export function startPlan(
               : (tasks.resolve(need.on)?.key as string);
           const repoId = repoOf(part);
           const parent = streamParent(repoId);
+          const into = partInto(input.branches, part);
+          const placeOf = (on: string): WorkPlace => {
+            const other = resolved.parts.find((one) => one.id === on);
+            if (other) return { repo: repoOf(other), into: partInto(input.branches, other) };
+            const task = tasks.resolve(on);
+            return { repo: task?.repoId ?? undefined, into: task?.shape?.into };
+          };
           // An answer part never merges, so a need on it waits for its answer; every other
           // wait of a tag-moment part, a side-effect task, needs the merge.
           const waitsForMerge = (need: PlanNeed) =>
             !answered.has(need.on) &&
             (part.moment === "tag" ||
-              needWaitsForMerge(
-                need,
-                partIds.has(need.on)
-                  ? repoOf(resolved.parts.find((other) => other.id === need.on) as PlanPart)
-                  : (tasks.resolve(need.on)?.repoId ?? undefined),
-                repoId,
-              ));
+              needWaitsForMerge(need, placeOf(need.on), { repo: repoId, into }));
           const clears = (need: PlanNeed) =>
             waitsForMerge(need) ? "merged" : answered.has(need.on) ? "answered" : "approved";
           const merged = own.filter(waitsForMerge).map(keyOf);
+          const { settings = {}, computer } = ready.settings.get(part.id) ?? {};
+          const startAt =
+            settings.startAt !== undefined && settings.startAt > Date.now()
+              ? settings.startAt
+              : undefined;
           const named = [
             ...part.needs.map((need) =>
               // i18n-exempt: served only to the model that declared or files the chain
@@ -695,7 +952,7 @@ export function startPlan(
                 {
                   kind: "free",
                   // i18n-exempt: served only to the model that declared or files the chain
-                  text: `Part ${part.id} of ${plan.key}'s approved plan, filed as approved. It needs: ${named.length ? named.join(", ") : "nothing, so it starts at approval"}.`,
+                  text: `Part ${part.id} of ${plan.key}'s approved plan, filed as approved. It needs: ${named.length ? named.join(", ") : `nothing, so it starts at ${startAt === undefined ? "approval" : "its start time"}`}.`,
                 },
               ],
             },
@@ -704,15 +961,25 @@ export function startPlan(
             blockedBy: ids,
             // The event's rule is made once the write commits, and names itself in the gate's ref then.
             ...(part.waits_for
-              ? { gate: { kind: "at-time" as const, reason: part.waits_for.why } }
-              : {}),
+              ? {
+                  gate: { kind: "at-time" as const, reason: part.waits_for.why },
+                  ...(startAt === undefined ? {} : { startAfter: startAt }),
+                }
+              : startAt === undefined
+                ? {}
+                : { gate: { kind: "at-time" as const, until: startAt } }),
             startPolicy: "when-ready",
+            ...(settings.priority === undefined ? {} : { priority: settings.priority }),
             shape: {
               basis: planId,
               // A part saved before kinds were asked for builds.
               kind: part.kind ?? "implement",
               ...(merged.length ? { needs_merge: merged } : {}),
               ...(part.moment === "tag" ? sideEffectTagShape(part) : {}),
+              ...(into ? { into } : {}),
+              ...(computer ? { runs_on_ask: computer } : {}),
+              ...(settings.model ? { override_model_id: settings.model } : {}),
+              ...(settings.autonomy === undefined ? {} : { autonomy_ask: settings.autonomy }),
             },
           });
           filed.set(part.id, record);
@@ -730,6 +997,7 @@ export function startPlan(
           tasks: {},
           changes: [...input.changes],
           parts: resolved.parts,
+          ...(input.settings ? { settings: input.settings } : {}),
         };
         tasks.delivery.declareRequiredActions(
           planId,
@@ -858,5 +1126,12 @@ function summary(
   const unneeded = chain.parts.length
     ? filed.flatMap((entry) => (entry.kind === "step" && !needed.has(entry.id) ? [entry.id] : []))
     : [];
-  return { filed, left, unneeded, careful, again };
+  return {
+    filed,
+    left,
+    unneeded,
+    careful,
+    ...(record.settings ? { settings: record.settings } : {}),
+    again,
+  };
 }

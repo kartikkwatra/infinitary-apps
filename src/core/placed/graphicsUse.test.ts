@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { loadSnapshotSchema } from "@shared/load";
+import { panelComputerResources } from "@shared/panelResources";
 import {
   type ComputerResourcesView,
-  panelComputerResources,
   type ResourceObservation,
   resourceObservationSchema,
   taskResourceWords,
@@ -78,7 +78,7 @@ describe("a task's share of the graphics chip", () => {
     expect(read.tasks[0]?.graphicsFraction).toBeCloseTo(0.93);
     expect(read.other.graphicsFraction).toBeCloseTo(0.04);
     expect(taskResourceWords(read.tasks[0] ?? read.other)).toContain(
-      " · 93% of the graphics chip · 2 processes",
+      "\u200393% of the graphics chip\u20032 processes",
     );
   });
 

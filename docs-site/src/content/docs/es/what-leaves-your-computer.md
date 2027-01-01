@@ -17,6 +17,20 @@ Con Amazon Bedrock enviado a través de la dirección de tu organización, va a 
 
 Tus inicios de sesión se quedan en tu computadora.
 
+## Lo que Claude Code envía por su cuenta {#what-claude-code-sends-on-its-own}
+
+En el trabajo con Claude, el propio Claude Code también envía informes sobre su funcionamiento, a menos que los desactives: las métricas de uso a Anthropic y a servicios de registro de otras empresas, y los informes de errores al servicio de seguimiento de errores de otra empresa.
+Antes de leer una página web, Claude también envía a Anthropic el nombre del sitio, para comprobarlo en una lista de sitios no seguros.
+Lo que desactivaste para Claude Code sigue desactivado en Infinitary, tanto si lo dice tu archivo de ajustes, `~/.claude/settings.json`, como tu shell: `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` y los demás interruptores que enumera [la página de uso de datos de Claude Code](https://code.claude.com/docs/en/data-usage).
+Esa comprobación de sitios está desactivada cuando el archivo establece `skipWebFetchPreflight` en `true`.
+Un cambio en el archivo se aplica la próxima vez que se inicia Claude, y uno en tu shell, la próxima vez que se inicia Infinitary.
+El archivo es el lugar más seguro para un interruptor: Infinitary consulta tu shell una sola vez al iniciarse, y si tarda más de tres segundos en responder, sus interruptores pueden quedar fuera.
+Cada computadora que ejecuta trabajo sigue la elección hecha en esa computadora.
+Infinitary sigue mostrando lo que cuesta el trabajo de Claude: Claude Code se lo informa a Infinitary en la misma computadora, y a nadie más.
+Con `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` activado, Claude Code también le cuenta menos a Infinitary: un modelo que Anthropic ofrece solo a tu cuenta puede faltar entre tus modelos, y tu asignación de Claude puede quedar sin leer mientras no haya nadie frente a la Mac.
+
+Con Antigravity, tus tripulantes siguen la elección de **Enable Telemetry** guardada con tu cuenta de Google.
+
 ## Búsquedas web de tu tripulación {#web-searches-your-crew-makes}
 
 Cuando un tripulante busca en la web, salen las palabras que busca, hacia una fuente que permites en **Búsqueda web** en Configuración → **Inteligencia**, y con ellas tu clave de API cuando esa fuente es un servicio que agregaste.
@@ -40,6 +54,13 @@ Nada más de tu proyecto va con ellas.
 Desactiva **Generación de vídeos** en Ajustes → **Inteligencia** y no sale nada.
 Consulta [Generación de vídeos](/es/subscriptions-and-quota/#video-generation).
 
+## El código en un sandbox en la nube {#code-in-a-cloud-sandbox}
+
+Cuando dejas que las tareas de un proyecto, o una de ellas, se ejecuten en un sandbox en la nube, el código del proyecto, los archivos de la tarea y los comandos van al proveedor que permitiste: E2B, boat.dev o Agent37.
+Van a tu propia cuenta allí, y solo después de que lo permites para ese proyecto.
+Tus inicios de sesión se quedan en tu computadora, y un secreto entra en un sandbox solo para una ejecución que permites.
+Consulta [Sandboxes en la nube](/es/projects/#cloud-sandboxes).
+
 ## Tus proyectos van donde se alojan {#your-projects-go-where-they-live}
 
 Un tripulante trabaja en una copia de trabajo de tu proyecto en tu computadora.
@@ -52,7 +73,8 @@ Cuando un tripulante prepara una copia de trabajo o hace su tarea, puede obtener
 
 Las computadoras y los teléfonos que agregas hablan con la computadora donde vive tu primer oficial.
 Configuración → **Dispositivos** dice cómo la encuentran.
-**Por internet** dice «Nunca. Infinitary no abre esta computadora a internet».
+**Por internet** dice que Infinitary abre esta computadora a internet solo mientras **Permitir que cualquier dispositivo abra tu dirección web** está activado.
+Está desactivado hasta que lo actives; mientras está activado, los desconocidos pueden llegar a esa página, pero solo entra un navegador que conectes con un código de un solo uso.
 
 Cuando activas las notificaciones en un navegador que vinculaste, tu computadora envía el título y las primeras palabras de cada tarjeta nueva al servicio de notificaciones de ese navegador, operado por Google, Mozilla, Microsoft o Apple.
 Van cifradas de extremo a extremo, así que solo ese navegador puede leerlas: el servicio sabe que llegó una, pero nunca lo que dice.
@@ -66,6 +88,7 @@ Consulta [Tus otras computadoras](/es/your-other-computers/).
 Cuando presionas **Crear enlace** o **Actualizar enlace** en el panel para compartir de una tarjeta, esa tarjeta sale hacia nuestro servicio para compartir, sellada en tu computadora con una clave que forma parte del enlace, así que no podemos leerla.
 Solo lleva lo que el panel te mostró: lo que ocultaste sigue oculto, y el hilo, la tarea y los archivos adjuntos se quedan en tu computadora.
 Los votos y las notas de la página se sellan de la misma forma, y tu computadora los vuelve a leer para mostrarlos en la tarjeta.
+La excepción son la imagen y el título que el panel muestra en **Vista previa en publicaciones y chats**: quien vea el enlace los ve, y nuestro servicio para compartir puede leerlos mientras responde a una solicitud del enlace.
 **Terminar enlace** lo borra todo.
 Consulta [Compartir una tarjeta como enlace](/es/share-a-card/).
 
@@ -140,6 +163,7 @@ Esa búsqueda no envía ningún contenido tuyo ni ningún identificador.
 La primera búsqueda de cada día, y la primera de cada mes, también dicen que son la primera, para que Infinitary Labs pueda contar cuántas computadoras usan Infinitary.
 Esto ocurre diga lo que diga el interruptor **Diagnósticos**, y una copia instalada con Homebrew no lo envía.
 Solo descarga una versión nueva cuando eliges actualizar.
+Si esa descarga va lenta o se corta, Infinitary puede obtener el mismo archivo de GitHub, que entonces ve la dirección de internet de la que proviene la solicitud, como cualquier sitio web.
 También puedes presionar **Buscar actualizaciones** tú mismo.
 Consulta [Actualizar y quitar Infinitary](/es/update-and-remove/).
 
@@ -150,6 +174,11 @@ La solicitud indica la versión de la lista que ya tiene, así que una lista sin
 No lleva cuenta, ID ni recuento, ni nada sobre ti, tu trabajo o lo que buscas.
 GitHub ve la dirección de internet de la que proviene, como cualquier sitio web.
 Cuando abres uno en la lista o pides agregarlo, sus archivos vienen del repositorio público de su autor en GitHub.
+Otros dos archivos junto a la lista, cuántas veces se agregó cada elemento y qué contiene cada manual, se leen de la misma manera.
+En **Comunidad**, la imagen de un panel también viene del repositorio de su autor cuando te desplazas hasta él, y el segundo de esos archivos dice además cuál es la imagen correcta.
+Cuando agregas uno con **Diagnósticos** activado, se le indica a Infinitary Labs cuál fue, con su ID público y nada más, para poder mostrar su total a todos.
+No se cuenta nada mientras **Diagnósticos** está desactivado, y un recuento que no llega se descarta.
+La tarjeta desde la que lo agregas dice cuándo se contará.
 
 ## Dictado {#dictation}
 
@@ -160,7 +189,7 @@ Cada computadora tiene su propia tecla de dictado, su propio interruptor y su pr
 
 ## Una tarjeta que usa tu cámara o tu micrófono {#a-card-that-uses-your-camera-or-microphone}
 
-Lo que una tarjeta ve u oye con una cámara o un micrófono que permitiste se queda en esa computadora hasta que presionas algo en la tarjeta.
+Lo que una tarjeta ve u oye con una cámara o un micrófono que permitiste se queda en esa computadora o ese teléfono hasta que presionas algo en la tarjeta.
 Al presionar, puede enviarse un poco de eso como parte de tu respuesta, como una puntuación, un movimiento o un momento de sonido.
 Va a tu primer oficial o al tripulante que escribió la tarjeta, y por tanto al proveedor a través del que piensan.
 Consulta [Una tarjeta que usa tu cámara o tu micrófono](/es/cards-and-decisions/#a-card-that-uses-your-camera-or-microphone).
@@ -177,6 +206,7 @@ Una llamada desde tu teléfono o tableta envía tu voz a tu computadora por la m
 Infinitary guarda como texto en tu computadora las palabras oídas y dichas, y nunca guarda el sonido.
 En las versiones alfa, también guarda durante una semana una nota de los primeros 20 segundos de cada llamada, para averiguar por qué una llamada empieza cortada: qué tan fuerte fue cada décima de segundo y cuándo habló cada lado, con cuántas palabras pero nunca las palabras ni el sonido.
 Una clave de Gemini se queda en tu computadora, en [Secretos](/es/secrets/), e Infinitary solo la envía a Google, para listar sus modelos en vivo y abrir cada llamada.
+Una clave de OpenAI que agregas en Voz en vivo también se queda ahí y solo se envía a OpenAI, para comprobarla y abrir cada llamada.
 
 ## Diagnósticos, el único interruptor que nos envía algo {#diagnostics-the-one-switch-that-sends-to-us}
 
@@ -195,11 +225,12 @@ Diagnósticos envía eventos de uso anónimos:
 - que compartiste una tarjeta con **Crear enlace**, sin nada de la tarjeta ni del enlace,
 - y, desde un iPhone, iPad o teléfono Android que agregaste, que se abrió la app, que se configuró, que se envió un mensaje y que se respondió una tarjeta.
 
-Un teléfono Android también envía el nivel de calidad en el que se asentó la escena de la tripulación: completo, ligero o austero.
+Un teléfono Android también envía su versión de Android, cómo terminó la última ejecución de la app, por ejemplo con normalidad o por un fallo, y el nivel de calidad en el que se asentó la escena de la tripulación: completo, ligero o austero.
 Cada evento lleva la versión de la app y un identificador de instalación aleatorio.
 El identificador no está ligado a nada sobre ti ni sobre tu computadora, y se reemplaza cada vez que Diagnósticos se desactiva y se vuelve a activar.
 No se envía ningún texto que hayas escrito, ningún nombre ni ninguna ruta: nunca una conversación, código ni una tarjeta.
 Tu teléfono no envía nada por sí mismo; tu computadora envía sus eventos bajo el mismo interruptor.
+El mismo interruptor abarca el recuento de lo que se agrega desde **Comunidad**; consulta [Paneles y manuales compartidos](#shared-panels-and-runbooks).
 
 Para ver exactamente lo que se enviaría, abre **Lo que saldría de esta computadora** en **Compartir**.
 Muestra el identificador de instalación, lo que espera para enviarse, lo que se envió y cada evento que Diagnósticos puede enviar.

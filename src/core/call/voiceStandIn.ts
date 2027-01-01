@@ -1,3 +1,4 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { type WebSocket, WebSocketServer } from "ws";
 import {
@@ -15,6 +16,51 @@ import {
  * plays no model: every answer is fixed, so it proves the app's side of the
  * protocol, never a real voice's instruction-following.
  */
+
+/**
+ * OpenAI's own answer to a key it does not know, as it gave it on 2026-12-29
+ * for a made-up key: its model list and GPT-Live's address answer with this
+ * status, while GPT-Realtime's accepts the connection, sends the error as an
+ * event and closes it.
+ */
+export const OPENAI_UNKNOWN_KEY = {
+  status: 401,
+  close: { code: 3000, reason: "invalid_request_error.invalid_api_key" },
+  body: {
+    error: {
+      // i18n-exempt: OpenAI's own words, which the app reads and never shows
+      message:
+        "Incorrect API key provided: sk-made-****************usal. You can find your API key at https://platform.openai.com/account/api-keys.",
+      type: "invalid_request_error",
+      param: null,
+      code: "invalid_api_key",
+    },
+  },
+} as const;
+
+/**
+ * OpenAI's own error for a key whose account has no credit left, as another
+ * project read it from GPT-Realtime's address in July 2026, which then closed
+ * the connection with 1013 (github.com/BerriAI/litellm/pull/33608).
+ */
+export const OPENAI_NO_CREDIT = {
+  // i18n-exempt: OpenAI's own words, which the app reads and never shows
+  message: "You exceeded your current quota, please check your plan and billing details.",
+  type: "insufficient_quota",
+  code: "insufficient_quota",
+} as const;
+
+/**
+ * OpenAI's own error for a passing fault of its own, as a developer read it
+ * from its realtime address right after a setup in January 2025
+ * (community.openai.com/t/1082530).
+ */
+export const OPENAI_FAULT = {
+  // i18n-exempt: OpenAI's own words, which the app reads and never shows
+  message: "The server had an error while processing your request. Sorry about that!",
+  type: "server_error",
+  code: null,
+} as const;
 
 /** The stand-in's fixed speech: a short tone, as 24 kHz 16-bit PCM. */
 const SPEECH = Buffer.alloc(4_800, 1).toString("base64");
@@ -45,8 +91,14 @@ export class VoiceStandIn {
   /** The setup each session opened with, in order: a session's later `session.update` is only in `received`. */
   readonly setups: Record<string, unknown>[] = [];
   private readonly setUp = new WeakSet<WebSocket>();
+  /** The headers and address of each session whose key it took. */
   readonly headers: Record<string, string | string[] | undefined>[] = [];
   readonly urls: string[] = [];
+  /** The key, or keys, OpenAI's model list and sessions take here; while unset, they take any. */
+  takesKey: string | ReadonlySet<string> | undefined;
+  /** Each read of OpenAI's model list, which the app asks whether a key is taken. */
+  readonly keyChecks: { path: string; signIn: string | undefined }[] = [];
+  private http: Server | undefined;
   private server: WebSocketServer | undefined;
   private port = 0;
   private socket: WebSocket | undefined;
@@ -64,6 +116,12 @@ export class VoiceStandIn {
   closes = 0;
   /** Refuse the next session with this HTTP status, as xAI does a bad sign-in. */
   refuseWith: number | undefined;
+  /**
+   * Answers each session whose key it takes with this error and closes it, as
+   * OpenAI does for an account at a limit or a fault of its own. GPT-Live's
+   * own answer is unread, so its address answers as GPT-Realtime's does.
+   */
+  setupError: { type: string; code: string | null } | undefined;
   /** Closes each session at its setup with this code instead of accepting it, as xAI does at a quota limit. */
   closeAtSetup: number | undefined;
   /**
@@ -93,21 +151,37 @@ export class VoiceStandIn {
   conversationId: string | undefined;
 
   async start(): Promise<string> {
+    const http = createServer((request, response) => this.listModels(request, response));
+    this.http = http;
     const server = new WebSocketServer({
-      port: 0,
-      host: "127.0.0.1",
-      verifyClient: (_info, done) => {
+      server: http,
+      verifyClient: ({ req }, done) => {
         if (this.refuseWith) done(false, this.refuseWith);
+        else if (!this.takes(req) && !req.url?.startsWith("/v1/realtime"))
+          done(false, OPENAI_UNKNOWN_KEY.status);
         else if (this.acceptWaitMs) setTimeout(() => done(true), this.acceptWaitMs);
         else done(true);
       },
     });
     this.server = server;
-    await new Promise<void>((resolve) => server.once("listening", () => resolve()));
+    await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
     server.on("connection", (socket, request) => {
-      this.socket = socket;
+      const turnAway = (error: object, code: number, reason: string) => {
+        socket.send(JSON.stringify({ type: "error", error: { ...error, event_id: null } }));
+        socket.close(code, reason);
+      };
+      if (!this.takes(request)) {
+        const { body, close } = OPENAI_UNKNOWN_KEY;
+        turnAway(body.error, close.code, close.reason);
+        return;
+      }
       this.headers.push(request.headers);
       this.urls.push(request.url ?? "");
+      if (this.setupError) {
+        turnAway(this.setupError, 1013, this.setupError.code ?? "");
+        return;
+      }
+      this.socket = socket;
       socket.on("message", (data) => this.heard(socket, data.toString()));
       socket.on("close", () => {
         this.closes += 1;
@@ -120,13 +194,29 @@ export class VoiceStandIn {
           }),
         );
     });
-    this.port = (server.address() as AddressInfo).port;
+    this.port = (http.address() as AddressInfo).port;
     return `ws://127.0.0.1:${this.port}/v1/realtime`;
   }
 
   /** The address OpenAI's voices stand under, as `ws://…/v1`. */
   get openAi(): string {
     return `ws://127.0.0.1:${this.port}/v1`;
+  }
+
+  private takes(request: IncomingMessage): boolean {
+    if (!this.takesKey) return true;
+    const key = request.headers.authorization?.split(" ")[1] ?? "";
+    return typeof this.takesKey === "string" ? key === this.takesKey : this.takesKey.has(key);
+  }
+
+  /** OpenAI's model list, which says whether it takes a key and opens no session. */
+  private listModels(request: IncomingMessage, response: ServerResponse): void {
+    this.keyChecks.push({ path: request.url ?? "", signIn: request.headers.authorization });
+    const answer = this.takes(request)
+      ? { status: 200, body: { object: "list", data: [] } }
+      : OPENAI_UNKNOWN_KEY;
+    response.writeHead(answer.status, { "content-type": "application/json" });
+    response.end(JSON.stringify(answer.body));
   }
 
   /** The newest session's instructions, as its last `session.update` set them. */
@@ -283,6 +373,10 @@ export class VoiceStandIn {
     for (const client of this.server?.clients ?? []) client.terminate();
     await new Promise<void>((resolve) =>
       this.server ? this.server.close(() => resolve()) : resolve(),
+    );
+    this.http?.closeAllConnections();
+    await new Promise<void>((resolve) =>
+      this.http ? this.http.close(() => resolve()) : resolve(),
     );
   }
 

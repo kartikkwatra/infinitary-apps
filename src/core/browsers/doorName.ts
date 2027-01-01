@@ -31,7 +31,10 @@ export type DoorNameOptions = {
  */
 export class DoorName {
   private certificate: DoorCertificate | null = null;
-  private fetching = false;
+  /** The name being fetched: the last one asked for. */
+  private fetching: string | null = null;
+  /** Asks run one at a time, since every name's certificate is kept in the same files. */
+  private asks: Promise<void> = Promise.resolve();
   /** The name Tailscale last gave no certificate for. */
   private refused: string | null = null;
 
@@ -41,7 +44,7 @@ export class DoorName {
     if (reading.state !== "ready") return { state: reading.state };
     const { name } = reading;
     if (this.served(reading)) return { state: "ready", name };
-    if (this.fetching) return { state: "fetching", name };
+    if (this.fetching === name) return { state: "fetching", name };
     if (this.refused === name) return { state: "failed", name };
     return { state: "ask", name };
   }
@@ -72,20 +75,31 @@ export class DoorName {
   }
 
   async fetch(reading: NameReading): Promise<void> {
-    if (reading.state !== "ready" || this.fetching) return;
+    if (reading.state !== "ready" || this.fetching === reading.name) return;
     const { name } = reading;
-    this.fetching = true;
+    this.fetching = name;
     this.refused = null;
     this.options.changed();
+    // A renewal under way as the computer takes another name holds up the new name's
+    // press, never drops it.
+    const ask = () => this.ask(name);
+    this.asks = this.asks.then(ask, ask);
+    await this.asks;
+  }
+
+  private async ask(name: string): Promise<void> {
+    if (this.fetching !== name) return;
+    let given: DoorCertificate | null = null;
     try {
-      this.certificate = await this.options.ask(name);
+      given = await this.options.ask(name);
     } catch (error) {
-      this.refused = name;
       // i18n-exempt: the home's log line, which only a developer reads
       this.options.onProblem?.(`Tailscale gave no certificate: ${(error as Error).message}`);
-    } finally {
-      this.fetching = false;
-      this.options.changed();
     }
+    if (this.fetching !== name) return;
+    if (given) this.certificate = given;
+    else this.refused = name;
+    this.fetching = null;
+    this.options.changed();
   }
 }

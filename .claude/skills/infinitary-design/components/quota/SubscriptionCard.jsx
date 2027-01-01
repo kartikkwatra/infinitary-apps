@@ -9,7 +9,7 @@ export function SubscriptionCard({provider,plan,account,status="fresh",windows=[
     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
       <div style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
         <span style={{fontSize:"var(--text-md)",fontWeight:600,color:"var(--fg-1)"}}>{provider}</span>
-        <span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{plan}{account?" · "+account:""}</span>
+        <span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-xs)",color:"var(--fg-3)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{plan}{account?" "+account:""}</span>
       </div>
       <Badge tone={stateTone} dot mono>{stateLabel}</Badge>
     </div>

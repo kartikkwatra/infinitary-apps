@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { personalIdSchema } from "./manifest";
+import { personalIdSchema } from "./storeRequest";
 
 export const removablePanelSourceSchema = z.enum(["yours", "installed"]);
 export const offPanelSchema = z.object({

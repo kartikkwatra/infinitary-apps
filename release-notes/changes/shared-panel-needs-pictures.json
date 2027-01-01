@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "shared-panel-needs-pictures",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Every panel you share has its pictures",
+      "body": "A panel, or a new version of one, is now shared only with both its pictures, dark and light. When Infinitary cannot draw them, the card says why and nothing is shared. Runbooks need no picture, and you can always take a listing back.",
+      "docsSite": ["runbooks"],
+      "noPicture": "Nothing new is on screen: the refusal is words on a card people already know.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

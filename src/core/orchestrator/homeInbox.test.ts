@@ -47,6 +47,6 @@ describe("the home's inbox", () => {
       clock.now += INBOX_GRACE_MS;
       inbox = start();
     }
-    expect(inbox.crashHolds().map((hold) => hold.recipient)).toEqual(["task-1"]);
+    expect(inbox.holds.crashHolds().map((hold) => hold.recipient)).toEqual(["task-1"]);
   });
 });

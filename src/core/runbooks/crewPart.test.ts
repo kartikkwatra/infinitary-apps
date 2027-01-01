@@ -51,8 +51,10 @@ describe("the first mate's read of a runbook's crew part", () => {
     expect(value.enabled).toBe(true);
     expect(value.sections.map((section: { when: unknown }) => section.when)).toEqual([
       { care: ["quick"] },
-      { care: ["standard", "reviewed"] },
-      { care: ["reviewed"] },
+      { care: ["standard", "reviewed"], builder: [false] },
+      { care: ["standard", "reviewed"], builder: [true] },
+      { care: ["reviewed"], builder: [false] },
+      { care: ["reviewed"], builder: [true] },
       { care: ["quick", "standard", "reviewed"] },
       { kind: ["review"] },
     ]);

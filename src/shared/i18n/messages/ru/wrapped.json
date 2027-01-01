@@ -15,7 +15,7 @@
   "wrappedLabelTasks": "Задач завершено",
   "wrappedLabelTokens": "Токены",
   "wrappedModelShare": "{name} {share}",
-  "wrappedNameAndBrand": "{name} · {brand}",
+  "wrappedNameAndBrand": "{name}\u2003{brand}",
   "wrappedNoteCalls": "принято мной",
   "wrappedNoteCost": "по прейскурантным ценам",
   "wrappedNoteCourse": "моих решений",
@@ -30,7 +30,7 @@
   "wrappedOneLinePerDay": "Одна линия на день",
   "wrappedOrbitLineOne": "членов экипажа работали",
   "wrappedOrbitLineTwo": "одновременно",
-  "wrappedOrbitTitle": "{brand} · {when}",
+  "wrappedOrbitTitle": "{brand}\u2003{when}",
   "wrappedOtherModels": "Другие",
   "wrappedRunUnit": {
     "plural": "count",

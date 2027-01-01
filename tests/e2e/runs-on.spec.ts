@@ -229,9 +229,9 @@ test("asking Firstmate sets where one filed task runs, its record says so, and i
   await test.step("the record's Details says where it runs, from its project", async () => {
     await expect
       .poll(async () => (await detail(footer.id)).runsOn)
-      .toEqual({ label: HERE.This, source: "project" });
+      .toEqual({ ...RUNS_HERE, source: "project" });
     // A project with no origin can run there too, so it says where.
-    expect((await detail(tidy.id)).runsOn).toEqual({ label: HERE.This, source: "project" });
+    expect((await detail(tidy.id)).runsOn).toEqual({ ...RUNS_HERE, source: "project" });
     await expandDock(page, "now");
     await nowFrame(page)
       .locator('[data-now-group-header="backlog"]')
@@ -310,10 +310,13 @@ test("asking Firstmate sets where one filed task runs, its record says so, and i
     ]);
     await expect
       .poll(async () => (await detail(footer.id)).runsOn)
-      .toEqual({ label: HERE.This, source: "project" });
+      .toEqual({ ...RUNS_HERE, source: "project" });
     await expect(recordFact(page, "runs-on")).toContainText(RUNS_ON_SOURCE_WORDS.project);
   });
 });
+
+/** The first mate's own computer, with the fact each reader words it from (`TaskPlacement.runsOnFact`). */
+const RUNS_HERE = { label: HERE.This, labelSaid: { m: "recordRunsOnThisComputer" } };
 
 /** The words a refusing owner throws, so a journey checks its answer against them. */
 function refusalOf(refuse: () => unknown): string {

@@ -59,7 +59,24 @@ export const FSEVENTSD_AUTO_RESTART_OP = "restart-fseventsd-automatic" as const;
 /** Removes a Mac's automatic restart job once Computer cleanup is off. */
 export const FSEVENTSD_AUTO_OFF_OP = "turn-off-fseventsd-automatic" as const;
 
+/** Interrupts the first mate's turn from its quiet card (`arg` = the turn's id, so a late press ends no later one). */
+export const INTERRUPT_FIRSTMATE_OP = "interrupt-firstmate" as const;
+
+/** A person's yes to a project's code at a cloud account (`arg` = the project's id and the account's, joined by a bar). */
+export const ALLOW_CLOUD_OP = "allow-cloud" as const;
+/** Runs the tasks that card listed on a computer instead (`arg` = the project's id and each task's, joined by bars). */
+export const CLOUD_TO_COMPUTER_OP = "cloud-to-computer" as const;
+
+/** Moves a started task out of the cloud sandbox its crewmate says lacks something (`arg` = the task's id). */
+export const LEAVE_SANDBOX_OP = "leave-sandbox" as const;
+/** That card's other choice: the task goes on in its sandbox (`arg` = the task's id). */
+export const KEEP_SANDBOX_OP = "keep-sandbox" as const;
+
 export const HOST_OPS = [
+  ALLOW_CLOUD_OP,
+  CLOUD_TO_COMPUTER_OP,
+  LEAVE_SANDBOX_OP,
+  KEEP_SANDBOX_OP,
   FSEVENTSD_RESTART_OP,
   FSEVENTSD_AUTO_RESTART_OP,
   FSEVENTSD_AUTO_OFF_OP,
@@ -68,6 +85,7 @@ export const HOST_OPS = [
   "decline-move-back",
   "decline-offer",
   "retry-firstmate",
+  INTERRUPT_FIRSTMATE_OP,
   "try-again",
   "keep-going-on-credits",
   "use-saved-reset",

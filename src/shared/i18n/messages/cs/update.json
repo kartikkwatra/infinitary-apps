@@ -36,10 +36,13 @@
   "updateLinuxInstallerStopped": "Instalační program systému se zastavil, takže se nic nezměnilo. Hlášení: {said}",
   "updateLinuxInstallerStoppedSilent": "Instalační program systému se zastavil, takže se nic nezměnilo.",
   "updateLinuxNoPrompt": "Tento počítač nemá jak si vyžádat vaše heslo, takže se nic nenainstalovalo.",
+  "updateMacNoAnswer": "macOS neodpověděl včas, takže se aktualizace nenainstalovala. Na počítači, který se měl aktualizovat, ukončete aplikaci Infinitary a znovu ji otevřete, aby aktualizace mohla proběhnout.",
   "updateMacNotInApplications": "Před aktualizací zkopírujte Infinitary do složky Aplikace a otevřete tuto kopii.",
   "updateMacNotInstalled": "Aktualizaci se nepodařilo nainstalovat. Zkuste to znovu, nebo si stáhněte obraz disku ze stránky s vydáními.",
   "updateMacNotStaged": "Aktualizace se stáhla, ale nepodařilo se ji připravit k nahrazení této kopie, takže se nic nezměnilo. Zkuste to znovu, nebo si stáhněte obraz disku ze stránky s vydáními.",
   "updateMacTooOld": "Chcete-li aktualizovat přímo v aplikaci, nainstalujte Infinitary na macOS Monterey nebo novější.",
+  "updateNixConfiguration": "Tuto kopii instaluje vaše konfigurace Nix: nahraďte v ní recept a pak ji znovu sestavte.",
+  "updateNixNotInProfile": "Žádný profil Nix tohoto účtu neobsahuje Infinitary, takže se nic nezměnilo.",
   "updateNoRelease": "V tomto kanálu zatím není k dispozici žádné vydání.",
   "updateNoneToInstall": "Není tu žádná aktualizace, kterou by tato aplikace mohla nainstalovat sama.",
   "updateNotFollowed": "Tato aplikace už tuto verzi nesleduje, takže se nic nenainstalovalo.",
@@ -107,6 +110,7 @@
   "updateUpToDate": "Nejnovější verze v kanálu „{channel}“.",
   "updateUpdatingButton": "Aktualizuje se…",
   "updateViewRelease": "Zobrazit vydání",
+  "updateWaitingButton": "Čeká se…",
   "updateWindowsChannelNotPutBack": "Aplikace Infinitary nemohla obnovit kanál aktualizací, který dříve sledovala, proto kanál zkontrolujte v Nastavení → Obecné.",
   "updateWindowsInstallFailed": "Instalační program se zastavil dřív, než skončil, takže tato kopie zůstala zachována.",
   "updateWindowsNoCopy": "Aplikace Infinitary se po aktualizaci nemohla znovu otevřít. Stáhněte instalační program ze stránky {page} a spusťte ho; vaše úkoly a nastavení zůstanou zachovány.",
@@ -120,5 +124,6 @@
   },
   "updateWorkSaving": "Před aktualizací se ukládá práce. Běžící práce se nejdřív dokončí, takže se nic neztratí.",
   "updateWorkUpdating": "Aktualizuje se. Aplikace Infinitary zkontroluje novou kopii a restartuje se.",
-  "updateWorkWaitingFor": "Čeká se, až úkol „{task}“ dokončí, co v něm právě běží."
+  "updateWorkWaitingFor": "Čeká se, až úkol „{task}“ dokončí, co v něm právě běží.",
+  "updateWorkWaitingWords": "Aktualizace čeká, až zprávu nebo odpověď, kterou píšete nebo diktujete, odešlete nebo smažete."
 }

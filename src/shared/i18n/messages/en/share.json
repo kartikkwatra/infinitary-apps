@@ -51,8 +51,8 @@
   "shareNotesShow": "Show notes, {notes}",
   "shareNotesTab": {
     "plural": "count",
-    "one": "Notes · {count}",
-    "other": "Notes · {count}"
+    "one": "Notes\u2003{count}",
+    "other": "Notes\u2003{count}"
   },
   "shareOpenLink": "Open",
   "sharePausedHeading": "This page is paused",

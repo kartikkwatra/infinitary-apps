@@ -1,9 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  type AppToolWordsMode,
-  renderAppToolMentions,
-  withAppToolWords,
-} from "../axi/appToolWords";
+import { renderAppToolMentions } from "../axi/appToolWords";
 import {
   buildCrewmateSystemPrompt,
   type CrewmateBackend,
@@ -15,6 +11,8 @@ import {
   type CrewGuideName,
   crewGuideText,
   crewmateFoldersNote,
+  holdsRadarGuide,
+  withRadarMoment,
 } from "./crewGuides";
 
 // Intent: INF-16001's approved plan, answer `rules` ("Move them, with a guard against half
@@ -25,7 +23,8 @@ import {
 // 2. A guide a crewmate opens names that task's own folders.
 // 3. The pronoun, language, time and computer-name rules cover reports, replies, commits and comments too, so
 //    every prompt carries them once, whichever guides it can open.
-// 4. A radar section a person edited in their own runbook stays in the prompt as they wrote it.
+// 4. Only a builder's short prompt names the consent guide: every other carries its rules whole.
+// 5. A radar section a person edited in their own runbook stays in the prompt as they wrote it.
 
 /** Words from the start, the middle and the end of each guide's rules, typed from the text. */
 const RULES: Record<CrewGuideName, string[]> = {
@@ -34,6 +33,12 @@ const RULES: Record<CrewGuideName, string[]> = {
     "opens with four headed sections in order: Why",
     "open it with your image-reading tool and look twice",
     "name it by its absolute path in your evidence folder",
+  ],
+  consent: [
+    "Before anything sensitive or costly - the captain's sign-ins or accounts",
+    "Ask each consent for the rest of this task, saying so",
+    "When the captain's own words ask you to run a program",
+    "Your outcome note names the steps that ran under their ask.",
   ],
   demos: [
     "H.264 MP4 (yuv420p, -movflags +faststart)",
@@ -66,7 +71,6 @@ const WRITING = [
 ];
 
 const BACKENDS: (CrewmateBackend | undefined)[] = [undefined, "pi", "claude", "antigravity"];
-const WORDS: AppToolWordsMode[] = ["tools", "commands"];
 const PROCEDURES: (CrewmateProcedureFacts | undefined)[] = [
   undefined,
   ...(["direct-pr", "queue-pr", "local-only", "none"] as const).flatMap((delivery) =>
@@ -108,34 +112,32 @@ it("names a guide or carries its whole text in every setup, never both and never
   for (const backend of BACKENDS)
     for (const procedure of PROCEDURES)
       for (const cardFiles of [true, false])
-        for (const words of WORDS)
-          for (const opens of [true, false])
-            for (const runbooks of [undefined, `# A runbook\n\n${careRadarGuide.trim()}\n\nEnd.`]) {
-              cases++;
-              // The served runbooks reach the prompt with their tools already named (`Runbooks.crew`).
-              const prompt = withAppToolWords(words, () =>
-                promptOf({
-                  backend,
-                  procedure,
-                  cardFiles,
-                  opens,
-                  ...(runbooks ? { runbooks: renderAppToolMentions(runbooks) } : {}),
-                }),
-              );
-              for (const rule of WRITING)
-                expect(prompt.split(rule).length - 1, `${rule} opens=${opens}`).toBe(1);
-              for (const name of CREW_GUIDE_NAMES) {
-                // A task under no care level reads no radar section, unless a served runbook holds one.
-                if (name === "risk-radar" && procedure?.rigor === "none" && !runbooks) continue;
-                const at = `${name} ${JSON.stringify({ backend, procedure, cardFiles, words, opens, runbooks: !!runbooks })}`;
-                const named = prompt.includes(`infinitary-task-axi guide ${name}\``);
-                const carried = RULES[name].filter((rule) => prompt.includes(rule));
-                expect(named, at).toBe(opens);
-                expect(carried, at).toEqual(opens ? [] : RULES[name]);
-              }
+        for (const opens of [true, false])
+          for (const runbooks of [undefined, `# A runbook\n\n${careRadarGuide.trim()}\n\nEnd.`]) {
+            cases++;
+            // The served runbooks reach the prompt with their tools already named (`Runbooks.crew`).
+            const prompt = promptOf({
+              backend,
+              procedure,
+              cardFiles,
+              opens,
+              ...(runbooks ? { runbooks: renderAppToolMentions(runbooks) } : {}),
+            });
+            for (const rule of WRITING)
+              expect(prompt.split(rule).length - 1, `${rule} opens=${opens}`).toBe(1);
+            for (const name of CREW_GUIDE_NAMES) {
+              // A task under no care level reads no radar section, unless a served runbook holds one.
+              if (name === "risk-radar" && procedure?.rigor === "none" && !runbooks) continue;
+              const at = `${name} ${JSON.stringify({ backend, procedure, cardFiles, opens, runbooks: !!runbooks })}`;
+              const named = prompt.includes(`infinitary-task-axi guide ${name}\``);
+              const carried = RULES[name].filter((rule) => prompt.includes(rule));
+              const opened = opens && name !== "consent";
+              expect(named, at).toBe(opened);
+              expect(carried, at).toEqual(opened ? [] : RULES[name]);
             }
-  // 4 runtimes, 17 procedures, and 2 each of card files, words, guides and runbooks.
-  expect(cases).toBe(4 * 17 * 2 * 2 * 2 * 2);
+          }
+  // 4 runtimes, 17 procedures, and 2 each of card files, guides and runbooks.
+  expect(cases).toBe(4 * 17 * 2 * 2 * 2);
 });
 
 it("answers each guide with its rules and the task's own folders", () => {
@@ -176,4 +178,68 @@ it("keeps a radar section a person edited in their own runbook as they wrote it"
   });
   expect(prompt).toContain("Treat an unread dimension as high.");
   expect(prompt).toContain("One of my own: ask me before any schema change.");
+});
+
+// Intent: the captain's approved short text for builders, whose plan puts "how to ask, and what a
+// yes covers" and the card rules in guides: whatever the short prompt leaves out is one guide away.
+it("leads a builder from its short prompt to every guide and the rules only those now hold", () => {
+  const opened = new Set<CrewGuideName>();
+  const read = (text: string) => {
+    for (const name of CREW_GUIDE_NAMES)
+      if (text.includes(`infinitary-task-axi guide ${name}\``) && !opened.has(name)) {
+        opened.add(name);
+        read(crewGuideText(name, { builder: true }));
+      }
+  };
+  const runbooks = `# A runbook\n\n${renderAppToolMentions(careRadarGuide.trim())}\n\nEnd.`;
+  const prompt = promptOf({
+    backend: "claude",
+    procedure: { delivery: "queue-pr", rigor: "standard", builder: true },
+    cardFiles: true,
+    runbooks,
+    opens: true,
+  });
+  read(prompt);
+  // Its directions alone bring the radar, so they name its guide and the prompt says nothing of it.
+  expect([...opened].sort()).toEqual(["cards", "consent", "demos", "evidence", "keychain"]);
+  // Their work comes with no card to write or consent to ask, so the prompt itself names these.
+  for (const words of [
+    "infinitary-task-axi guide keychain`",
+    "infinitary-task-axi guide evidence`",
+    "never the whole disk or your home folder",
+  ])
+    expect(prompt).toContain(words);
+  expect(prompt).toContain("# A runbook\n\nEnd.");
+  expect(holdsRadarGuide(runbooks)).toBe(true);
+  expect(withRadarMoment("DIRECTIONS")).toContain("`infinitary-task-axi guide risk-radar`");
+
+  const cards = crewGuideText("cards", { builder: true });
+  for (const rule of [
+    ...WRITING,
+    "seek a way needing nothing from them",
+    "Every option must be one the captain would seriously consider",
+    "Never steer an unstarted builder or closed planner",
+  ])
+    expect(cards, rule).toContain(rule);
+  expect(crewGuideText("evidence", { builder: true })).toContain(
+    "never the whole disk or your home folder",
+  );
+});
+
+it("keeps a radar section a person edited in a builder's own prompt", () => {
+  const edited = careRadarGuide
+    .trim()
+    .replace(
+      "A dimension you did not assess never counts as low.",
+      "Treat an unread dimension as high.",
+    );
+  const prompt = promptOf({
+    backend: "pi",
+    procedure: { delivery: "direct-pr", rigor: "standard", builder: true },
+    cardFiles: true,
+    runbooks: edited,
+    opens: true,
+  });
+  expect(prompt).toContain("Treat an unread dimension as high.");
+  expect(holdsRadarGuide(edited)).toBe(false);
 });

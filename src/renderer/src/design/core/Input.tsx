@@ -8,6 +8,8 @@ export type InputProps = {
   onChange?: React.ChangeEventHandler<HTMLInputElement>;
   /** Render in JetBrains Mono - for data-shaped values (hosts, ids). */
   mono?: boolean;
+  /** The placeholder is words, not an example value: it keeps the reading font in a mono field. */
+  wordHint?: boolean;
   size?: "md" | "lg";
   style?: React.CSSProperties;
   /** The input element itself, for a field whose value is read only when it is sent. */
@@ -50,6 +52,7 @@ export function Input({
   value,
   onChange,
   mono,
+  wordHint,
   size = "md",
   style,
   onFocus,
@@ -61,6 +64,7 @@ export function Input({
   const [focus, setFocus] = useState(false);
   return (
     <input
+      data-word-hint={wordHint ? "" : undefined}
       placeholder={placeholder}
       value={value}
       onChange={onChange}

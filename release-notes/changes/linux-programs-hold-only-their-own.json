@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "linux-programs-hold-only-their-own",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "On Linux, programs Infinitary starts keep to their own files and connections",
+      "body": "A crewmate's command, an approved Secrets run and every other program Infinitary starts on a Linux computer now gets only its own input and output. The files, connections and channels Infinitary has open for itself stay with Infinitary, however long the program runs.",
+      "noPicture": "No view changes: only what a started program receives differs.",
+      "noDocsSite": "The docs site does not describe what a started program receives, and there is nothing to set or see.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

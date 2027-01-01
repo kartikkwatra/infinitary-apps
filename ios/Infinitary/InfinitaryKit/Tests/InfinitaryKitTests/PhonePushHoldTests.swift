@@ -60,14 +60,19 @@ import Testing
     /// A first mate's computer that says what the test tells it, and answers each read as the sample home does.
     private final class Computer: PhoneSocket, @unchecked Sendable {
         private let home = PhoneSampleHome(), socket: PhoneSampleSocket
-        private var seq = 0
-        init() { socket = home.connect() }
+        private var seq: Int
+        private let replays: Bool
+        /// The place its phone named as it connected.
+        private(set) var cursor: Int?
+        /// `replayFrom` is a computer that catches its phone up from that push on, rather than have it read everything.
+        init(replayFrom: Int? = nil) { socket = home.connect(); seq = replayFrom ?? 0; replays = replayFrom != nil }
 
         func send(_ message: URLSessionWebSocketTask.Message) async throws {
             guard case .string(let text) = message,
                   let frame = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] else { return }
             if frame["t"] as? String == "hello" {
-                say(["t": "welcome", "epoch": "moving", "seq": 0, "catchUp": "reload", "access": "full",
+                cursor = (frame["cursor"] as? [String: Any])?["seq"] as? Int
+                say(["t": "welcome", "epoch": "moving", "seq": seq + (replays ? 1 : 0), "catchUp": replays ? "replay" : "reload", "access": "full",
                      "protocolVersion": PhoneContract.version, "changes": [String]()])
             } else { try await socket.send(message) }
         }
@@ -121,5 +126,31 @@ import Testing
         session.cardsMove(true)
         try computer.push("inf:cards", .array(first))
         try await until("the change under a finger that never lifts") { session.cards.map(\.id) == shown }
+    }
+
+    /// Changed cards alone show as the whole list they make; ones that change a list this connection never brought end it,
+    /// uncounted, and the catch-up's whole list shows.
+    @Test func changedCardsTheSessionCannotPlaceBringTheWholeListAgain() async throws {
+        let first = Computer(), second = Computer(replayFrom: 2)
+        var dials = [first, second]
+        let session = ReadOnlySession(mac: JoinedMac(addresses: [], pin: String(repeating: "a", count: 43), deviceID: "phone-1", name: "Studio"),
+                                      phone: nil, sampleHome: nil, dialer: { dials.count > 1 ? dials.removeFirst() : dials[0] })
+        session.start()
+        defer { session.stop() }
+        try await until("the first cards") { session.contact == "in-reach" && session.cards.count > 1 }
+        let cards = session.cards.map(\.value)
+        let ids = cards.compactMap { $0["id"].text }
+        func change(from base: Int, _ ids: [String]) -> PhoneJSON {
+            .object(["baseSeq": .number(Double(base)), "ids": .array(ids.map(PhoneJSON.string)), "upserts": .array([])])
+        }
+        try first.push("inf:cards", .array(cards))
+        try first.push(PhoneContract.changedCards, change(from: 1, ids.reversed()))
+        try await until("the cards in their new order") { session.cards.map(\.id) == ids.reversed() }
+        try first.push(PhoneContract.changedCards, change(from: 1, [ids[0]]))
+        try await until("the next connection") { second.cursor != nil }
+        #expect(second.cursor == 2, "The change it could not place was counted as read")
+        #expect(session.cards.map(\.id) == ids.reversed())
+        try second.push("inf:cards", .array([cards[0]]))
+        try await until("the whole list again") { session.cards.map(\.id) == [ids[0]] }
     }
 }

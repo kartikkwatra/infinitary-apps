@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "Se canceló {name}"
+  "attachCancelled": "Se canceló {name}",
+  "attachTextGone": "La copia guardada de un texto adjunto ya no está o cambió: {files}. Vuelve a enviar el texto para que un tripulante pueda leerlo."
 }

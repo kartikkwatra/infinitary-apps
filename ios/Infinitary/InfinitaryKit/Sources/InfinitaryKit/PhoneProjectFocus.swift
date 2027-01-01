@@ -89,12 +89,15 @@ public enum PhoneProjectFocus {
     /// working count.
     public static func light(_ task: PhoneTask) -> Light? { light(task, group: task.group) }
 
+    /// The Mac's `waitsForTime`: a hold or a check-back, which reads as idle.
+    public static func waitsForTime(_ state: String?, _ reason: String?) -> Bool { state == "active" && reason == "timed-wait" }
+
     /// `light` for a task whose group is read already.
     static func light(_ task: PhoneTask, group: PhoneTaskGroup?) -> Light? {
         guard countsAsWorking(task, group: group) else { return nil }
         // Open work counts as working only while the first mate holds it.
         if task.status == "open" { return .now }
-        if let posture = task.workPosture { return posture.state == "active" && posture.reason != "checks" ? .now : .idle }
+        if let posture = task.workPosture { return posture.state == "active" && posture.reason != "checks" && !waitsForTime(posture.state, posture.reason) ? .now : .idle }
         return task.activity == "running" || task.activity == "starting" ? .now : .idle
     }
 

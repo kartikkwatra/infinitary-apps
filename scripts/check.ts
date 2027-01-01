@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { onceRewritten, rewriteStale } from "./stale-version.ts";
 
 /**
  * The full lint, `pnpm check`: every step it names runs, one after another,
@@ -54,7 +55,7 @@ export function runSteps(
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const steps = checkSteps(process.argv.slice(2));
-  const failed = runSteps(steps);
+  const failed = onceRewritten(runSteps(steps), "step", runSteps, () => rewriteStale(process.cwd()));
   if (failed.length) {
     console.error(`\npnpm check: ${failed.length} of ${steps.length} steps failed:`);
     for (const step of failed) console.error(`  ${step.join(" ")}`);

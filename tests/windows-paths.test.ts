@@ -76,6 +76,10 @@ describe("whether a combined batch runs the Windows installer check", () => {
     ["a change to the hook runner test", ["src/core/hooks/hookRunner.integration.test.ts"]],
     // What the Windows check runs, though it is a shared action or helper.
     ["a change to the pnpm action the Windows jobs use", [".github/actions/pnpm/action.yml"]],
+    [
+      "a change to the script that signs the check's standard person in",
+      [".github/windows-person/sign-in.ps1"],
+    ],
     ["a change to the installed-app launcher", ["tests/installed/installedApp.ts"]],
     [
       "test(e2e): give a card's page the window's focus before a key it offers back",

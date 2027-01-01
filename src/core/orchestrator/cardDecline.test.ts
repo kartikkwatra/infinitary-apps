@@ -77,8 +77,13 @@ describe("the app's Decline", () => {
     await h.emitCard.run({
       ...CHECKLIST_QUESTION,
       actions: [
-        { id: "full", label: "Use the full checklist", default: true },
-        { id: "short", label: "Use the short one" },
+        {
+          id: "full",
+          label: "Use the full checklist",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "short", label: "Use the short one", follows: "Its author takes it from here." },
       ],
     });
     await h.endTurn();
@@ -111,8 +116,13 @@ describe("the app's Decline", () => {
     await h.emitCard.run({
       ...CHECKLIST_QUESTION,
       actions: [
-        { id: "full", label: "Use the full checklist", default: true },
-        { id: "short", label: "Use the short one" },
+        {
+          id: "full",
+          label: "Use the full checklist",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "short", label: "Use the short one", follows: "Its author takes it from here." },
       ],
     });
     await h.endTurn();
@@ -144,8 +154,13 @@ describe("the app's Decline", () => {
     await h.emitCard.run({
       ...CHECKLIST_QUESTION,
       actions: [
-        { id: "full", label: "Use the full checklist", default: true },
-        { id: "short", label: "Use the short one" },
+        {
+          id: "full",
+          label: "Use the full checklist",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "short", label: "Use the short one", follows: "Its author takes it from here." },
       ],
     });
     await h.endTurn();
@@ -159,8 +174,18 @@ describe("the app's Decline", () => {
     await h.emitCard.run({
       ...CHECKLIST_QUESTION,
       actions: [
-        { id: "full", label: "Use the full checklist", default: true },
-        { id: "neither", label: "Neither for now", declines: true },
+        {
+          id: "full",
+          label: "Use the full checklist",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        {
+          id: "neither",
+          label: "Neither for now",
+          follows: "Its author takes it from here.",
+          declines: true,
+        },
       ],
     });
     await h.endTurn();

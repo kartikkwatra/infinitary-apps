@@ -1,5 +1,5 @@
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import type { CrewMemoryEvent } from "@shared/load";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
 import type { ComputerResourcesView, ResourceObservation } from "@shared/resources";
 import { expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
@@ -71,7 +71,7 @@ function attach(h: ReturnType<typeof home>) {
       broadcast: () => {},
     },
   );
-  const view = (events: CrewMemoryEvent[]): ComputerResourcesView => ({
+  const view = (events: CrewMemoryEvent[], scheduler?: "off"): ComputerResourcesView => ({
     computers: [
       {
         computerId: "lab-vm",
@@ -80,12 +80,16 @@ function attach(h: ReturnType<typeof home>) {
         load: {
           status: "fresh",
           runs: [],
+          ...(scheduler && { scheduler }),
           crew: { ceilingBytes: 1_421_201_408, events },
         },
       },
     ],
   });
-  return { steered, observe: (events: CrewMemoryEvent[]) => observe(view(events)) };
+  return {
+    steered,
+    observe: (events: CrewMemoryEvent[], scheduler?: "off") => observe(view(events, scheduler)),
+  };
 }
 
 it("tells a task's crewmate once, and writes one Activity line, for each thing the kernel did", () => {
@@ -195,3 +199,38 @@ it("tells a task's crewmate that Windows refused its program, in the refusal's o
     h.db.close();
   }
 });
+
+// #3556: the crewmate reads what its refused run had committed, and is told to declare more in the
+// heavy-run line only where that line is on, since with it off a declaration holds nothing back.
+it.each([
+  { scheduler: undefined, lineOff: undefined },
+  { scheduler: "off" as const, lineOff: true },
+])(
+  "tells what a refused run had committed, with the line's scheduler $scheduler",
+  ({ scheduler, lineOff }) => {
+    const h = home();
+    try {
+      const { steered, observe } = attach(h);
+      observe(
+        [
+          {
+            id: "mj9x2c-1",
+            taskId: "795ec4ec",
+            kind: "held",
+            refused: true,
+            memoryBytes: 5_462_000_000,
+            committedPeakBytes: 5_458_886_656,
+            ceilingBytes: 13_739_488_051,
+            agoMs: 0,
+          },
+        ],
+        scheduler,
+      );
+      const [told] = steered.map(({ wake }) => wake.facts);
+      expect(told).toMatchObject({ committedPeakBytes: 5_458_886_656 });
+      expect((told as { lineOff?: true }).lineOff).toBe(lineOff);
+    } finally {
+      h.db.close();
+    }
+  },
+);

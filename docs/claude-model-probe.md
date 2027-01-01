@@ -26,8 +26,8 @@ the account's own login folder named by `CLAUDE_CONFIG_DIR` (left **unset** only
 no ambient `ANTHROPIC_API_KEY` / `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_BASE_URL`,
 and `settingSources: []`,
 with only the person's own company access,
-proxy and certificate authority (`docs/claude-client.md`,
-"Access a company set up" and "A proxy and certificate authority").
+proxy, certificate authority and privacy choices (`docs/claude-client.md`,
+"Access a company set up", "A proxy and certificate authority" and "What a person turned off").
 
 ## How the two catalogs are compared
 

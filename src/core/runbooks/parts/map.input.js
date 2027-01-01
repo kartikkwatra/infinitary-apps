@@ -308,7 +308,7 @@
   });
   $("[data-keys]").textContent = touch
     ? ""
-    : `Click or arrows choose · Enter goes in · ${full ? "Backspace up · [ ] step through changes · scroll moves · ⌘-scroll zooms · Esc closes" : "Esc back · [ ] step through changes · ⌘-scroll zooms · F full screen"}`;
+    : `Click or arrows choose\u2003Enter goes in\u2003${full ? "Backspace up\u2003[ ] step through changes\u2003scroll moves\u2003⌘-scroll zooms\u2003Esc closes" : "Esc back\u2003[ ] step through changes\u2003⌘-scroll zooms\u2003F full screen"}`;
   // a comparison opens at the deepest level that still holds every change
   const where = () => {
     let P = null;

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "read-only-standby-files",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A read-only file no longer stops your first mate from starting on Windows",
+      "body": "On a Windows PC with another computer ready to take over, a large read-only file, such as one Git keeps in a project folder, left temporary copies behind that Infinitary could not delete. The next restart then failed with “Your first mate could not start”, and the other computer’s copy stayed out of date. Infinitary now deletes those copies, clears the ones already left behind at its next start, and starts even when something else holds one. Moving your first mate off a Windows PC no longer trips on such a file either.",
+      "noPicture": "Nothing on screen changes; the window that said the first mate could not start no longer appears for this reason.",
+      "noDocsSite": "No page describes the temporary copies or this failure.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

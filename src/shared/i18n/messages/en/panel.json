@@ -92,7 +92,7 @@
   "panelCommandRecording": "A recording is running",
   "panelCouldNotOpen": "This panel could not be opened. {failure}",
   "panelExpand": "Expand {title}",
-  "panelExpandFolded": "Expand {title} · folded for room",
+  "panelExpandFolded": "Expand {title}, folded for room",
   "panelFailingAsk": "Ask the first mate",
   "panelFailingAsked": "Asked",
   "panelFailingClears": "It tries again by itself, and this clears on the first read that works.",

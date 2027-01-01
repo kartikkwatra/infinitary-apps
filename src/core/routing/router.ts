@@ -5,7 +5,7 @@ import {
   type Slot,
   slotSchema,
 } from "@shared/modelSlots";
-import { providerEntersContainers, providerFencesReaders } from "@shared/providers";
+import { providerEnters, providerFencesReaders } from "@shared/providers";
 import {
   type CatalogModelView,
   type IntelligenceBucket,
@@ -17,6 +17,7 @@ import {
 import { CREW_NEAR_FLOOR_PERCENT } from "@shared/quotaSignals";
 import { isReviewAdvice } from "@shared/reviewAdvice";
 import type { RuleId, WorkShape } from "@shared/routingPolicy";
+import type { RunsIn } from "@shared/runsIn";
 import type { QuotaService } from "../quota/quotaService";
 import type { DecisionStore, RoutingCandidateFact, SelectionFacts } from "../storage/decisionStore";
 import type { SettingsStore } from "../storage/settingsStore";
@@ -34,6 +35,7 @@ import {
   isDowngrade,
   type PiModelRef,
   type PreferenceMissKind,
+  placedRuntimeModel,
   preferenceMiss,
   preferenceMissKind,
   type RoutingInput,
@@ -74,6 +76,27 @@ export type RouteResult = {
    * model no account serves leaves it unset.
    */
   useOnOnly?: true;
+  /**
+   * Set when nothing could serve because the person's own levels hold no
+   * model available where the task runs (`RoutingRung` "waiting"): the task
+   * waits for one (`levelsHold.ts`), and no model Not in use stands in, the
+   * runtime's own default included. Never beside a model the task names.
+   */
+  levelsWait?: true;
+  /**
+   * The models.json model to open on when nothing was chosen among levels the
+   * person set themselves and they placed one there (`placedRuntimeModel`).
+   * Opened by name: the runtime's own default could be one Not in use.
+   * `servedBucket` says the level it sits at when that is not the one asked.
+   */
+  runtimeModel?: PiModelRef;
+  /**
+   * Set when the levels the person set themselves leave this work no model at
+   * all, whatever emptied them, a spent allowance included: no `choice` and
+   * no `runtimeModel`, so it starts on nothing. Never beside a model the task
+   * names.
+   */
+  ownLevels?: true;
   /** The policy row that asked for this tier (S2), for the record. */
   rule: RuleId;
   /** Why a review's preferred model did not take the turn (`RoutingDecision.preferPassed`). */
@@ -235,8 +258,8 @@ export class Router {
       placedWork?: PlacedWorkScores;
       settings: SettingsStore;
       decisions: DecisionStore;
-      /** Whether the task's commands run in a container, which some providers' own programs cannot enter. */
-      contained?: (taskId: string) => boolean;
+      /** What the task's commands run in, where some providers do not work (`backendEnters`). */
+      contained?: (taskId: string) => RunsIn;
       availableModels: () => PiModelRef[];
       /** Whether this Mac's pool is read, so an empty one is known empty. */
       poolRead?: () => boolean;
@@ -457,10 +480,10 @@ export class Router {
     const reader = shape.unsafe_data_reader === true;
     // Named by the captain, such a model still answers, so that the start
     // refuses it by its name (`refuseUncontained`) and never swaps it.
-    const contained = Boolean(options.taskId && this.options.contained?.(options.taskId));
+    const contained = options.taskId ? this.options.contained?.(options.taskId) : null;
     const enters = <T extends { provider: string }>(models: T[]): T[] =>
       contained
-        ? models.filter((model) => providerEntersContainers(servedProviderOf(model.provider)))
+        ? models.filter((model) => providerEnters(servedProviderOf(model.provider)))
         : models;
     const kept = <T extends { provider: string; id: string }>(models: T[]): T[] =>
       models.filter(
@@ -511,8 +534,16 @@ export class Router {
           )
         : [];
     // The levels are read from the whole pool, so a model `only` passes over
-    // never lets the starter map stand in; `only` then narrows what they hold.
-    const levels = this.options.slots?.routable(pooled);
+    // or Use on leaves out never lets the starter map stand in; `only` then
+    // narrows what they hold.
+    const levels = this.options.slots?.routable(
+      options.pool || !forTask ? pooled : pooled.filter(forTask),
+      options.pool
+        ? (options.pool.leftOut ?? []).filter((model) => !without || model.provider !== without)
+        : forTask
+          ? pooled.filter((model) => !forTask(model))
+          : [],
+    );
     const routable =
       levels && only ? { ...levels, models: levels.models.filter((model) => only(model)) } : levels;
     const tier = tierFor(shape);
@@ -526,6 +557,14 @@ export class Router {
     const useOnOnly = modelId
       ? !askPin && findNamedOffering(modelId, leftOut) !== undefined
       : available.length === 0 && leftOut.length > 0;
+    // The levels hold models for this task, and Use on keeps every one from it.
+    const levelsLeftOut =
+      !modelId &&
+      levels !== undefined &&
+      kept(levels.models).length === 0 &&
+      levels.leftOut?.some((model) =>
+        leftOut.some((out) => offeringKey(out) === offeringKey(model)),
+      ) === true;
     // R0's tier is whichever slot the named model sits in; a model in no
     // slot (off, but still pinnable) leaves the engine's medium default.
     const bucket = tier.bucket ?? (askPin ? this.slotOf(askPin) : undefined);
@@ -577,6 +616,9 @@ export class Router {
       askPin,
       without,
       useOnOnly,
+      levelsLeftOut,
+      levelsWait: !modelId && levels?.rung === "waiting",
+      ownLevels: !modelId && levels?.own === true,
       preferMissing: Boolean(shape.review_model && !prefer),
       pooled,
     };
@@ -594,6 +636,9 @@ export class Router {
       askPin,
       without,
       useOnOnly,
+      levelsLeftOut,
+      levelsWait,
+      ownLevels,
       preferMissing,
       pooled,
     } = this.inputFor(prompt, shape, options);
@@ -602,6 +647,19 @@ export class Router {
       decision.preferPassed = "no sign-in serves it here";
       decision.reasons.push(
         `passed over the preferred ${shape.review_model}: ${decision.preferPassed}`,
+      );
+    }
+    const emptied = ownLevels && !decision.choice;
+    // A computer that runs work serves only its own subscriptions.
+    const runtime = emptied && !options.pool ? placedRuntimeModel(input) : undefined;
+    const runtimeModel = runtime?.model;
+    if (runtime) {
+      // Before the withheld cause below, which explains a drop in level.
+      decision.unserveable = undefined;
+      if (runtime.slot !== decision.bucket) decision.servedBucket = runtime.slot;
+      decision.reasons.push(
+        // i18n-exempt: a routing record's reason, read by the first mate's model, never shown as is.
+        `no signed-in model can take it; opening ${runtime.model.provider}/${runtime.model.id}, placed at ${runtime.slot} and served without an account`,
       );
     }
     // The withheld accounts where the task runs: this Mac's, or the pool's own.
@@ -677,7 +735,14 @@ export class Router {
       ...(picturesUnread ? { picturesUnread: true as const } : {}),
       ...(decision.choice ? { choice: decision.choice } : {}),
       ...(decision.preferPassed ? { preferPassed: decision.preferPassed } : {}),
-      ...(useOnOnly ? { useOnOnly: true as const } : {}),
+      // A Settings pin outside the levels may still serve it. With the person's levels holding
+      // nothing at all, allowing the account here would not bring back a placed model.
+      ...((useOnOnly && !levelsWait) || (levelsLeftOut && !decision.choice)
+        ? { useOnOnly: true as const }
+        : {}),
+      ...(levelsWait && !decision.choice ? { levelsWait: true as const } : {}),
+      ...(runtimeModel ? { runtimeModel } : {}),
+      ...(emptied && !runtimeModel ? { ownLevels: true as const } : {}),
       ...(spent ? { spent } : {}),
     };
     // A named model first, then saved pins in their order, then the existing
@@ -791,29 +856,32 @@ export class Router {
    * model that left every level"): a Settings pin names it, a level in
    * Settings → Intelligence → Models holds it, or, while the starter map or
    * the listed models stand in for placements of the person's own
-   * (`ModelSlots.routable`), those defaults include it among `available` -
-   * this Mac's models, or a computer's own pool. With no slot record every
+   * (`ModelSlots.routable`), those defaults include it among this Mac's
+   * models, or those of `pool`, a computer's own. With no slot record every
    * model counts as held; a pool known to be empty - a computer's, or this
    * Mac's once every account said what it serves - holds none but a pin or
    * level. Undefined: this Mac's pool is not read yet - empty, or with the
    * defaults leaving the model out while an account has not said what it
    * serves - so whether the defaults hold it is not known until it is.
    */
-  holdsAtALevel(ref: PiModelRef, available?: readonly PiModelRef[]): boolean | undefined {
+  holdsAtALevel(
+    ref: PiModelRef,
+    pool?: Pick<RoutingPool, "available" | "leftOut">,
+  ): boolean | undefined {
     const key = servedModelKey(ref);
     if (this.options.settings.getRoutingSettings().pins.some((pin) => servedModelKey(pin) === key))
       return true;
     const slots = this.options.slots;
     if (!slots || slots.slotsOf(ref).length > 0) return true;
-    const models = [...(available ?? this.options.availableModels())];
+    const models = pool?.available ?? this.options.availableModels();
     // Nothing read here yet: not known; a pool known to be empty holds it not.
     if (models.length === 0)
-      return available === undefined && this.options.poolRead?.() !== true ? undefined : false;
-    const routable = slots.routable(models);
+      return pool === undefined && this.options.poolRead?.() !== true ? undefined : false;
+    const routable = slots.routable(models, pool?.leftOut);
     if (routable.placed === true) return false;
     if (routable.models.some((model) => servedModelKey(model) === key)) return true;
     // Left out while an account here has not said what it serves: not known.
-    return available === undefined && this.options.poolRead?.() === false ? undefined : false;
+    return pool === undefined && this.options.poolRead?.() === false ? undefined : false;
   }
 
   /**

@@ -132,7 +132,7 @@ export function useForgeHostSignIn() {
   const signIn = useCallback((host: string) => {
     setKeyForm(null);
     setStarting(host);
-    void window.infinitary.forges
+    return window.infinitary.forges
       .signIn(host)
       .catch(() => undefined)
       .finally(() => setStarting((current) => (current === host ? null : current)));
@@ -506,7 +506,7 @@ export function ForgeSignInStep({
   githubCli = false,
 }: {
   view: ForgesView;
-  onRetry: (host: string) => void;
+  onRetry: (host: string) => unknown;
   /** Offer GitHub CLI's sign-in under the code: a GitHub host, with GitHub CLI on this computer. */
   githubCli?: boolean;
 }) {
@@ -523,7 +523,7 @@ export function ForgeSignInStep({
       providerName={name(host)}
       page={name(host)}
       onAnswer={() => {}}
-      onCancel={() => void window.infinitary.forges.cancel()}
+      onCancel={() => window.infinitary.forges.cancel()}
       onNewCode={() => onRetry(host)}
       onRetry={() => onRetry(host)}
     >

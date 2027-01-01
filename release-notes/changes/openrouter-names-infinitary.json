@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "openrouter-names-infinitary",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "OpenRouter counts your Infinitary work as Infinitary's",
+      "body": "OpenRouter ranks apps by the usage people make through them, and work you did through Infinitary was counted under another app's name or under none. Your first mate, your crew, small decisions, live voice calls and a custom API at OpenRouter now all name Infinitary. If you gave a custom API app headers of your own, OpenRouter still gets yours alone.",
+      "noPicture": "Nothing on screen changes; the difference is in the headers OpenRouter receives.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

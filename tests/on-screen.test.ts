@@ -4,11 +4,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hostEnv } from "../src/core/hostEnv";
 import { scratchDir } from "./helpers/scratchDirs";
+import { provideSetsid } from "./helpers/stepShell";
 
 // The Linux journeys run on a fresh virtual screen with the pointer parked on
 // its last pixel, and stop before any journey unless it is there
 // (docs/testing.md, "The Linux source desktop"). The park itself is
-// tests/park-pointer.test.ts's.
+// tests/park-pointer.test.ts's, and its session of its own
+// tests/own-session-steps.test.ts's.
 
 describe("scripts/on-screen.sh", () => {
   /**
@@ -32,6 +34,7 @@ describe("scripts/on-screen.sh", () => {
       `#!/bin/sh\nprintf "node %s\\n" "$*" >> "$LOG"\nexit ${park}\n`,
       { mode: 0o755 },
     );
+    provideSetsid(bin);
     const result = spawnSync(
       "scripts/on-screen.sh",
       ["sh", "-c", 'printf "command %s\\n" "$*" >> "$LOG"', "command", "one", "two words"],

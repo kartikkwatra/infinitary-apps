@@ -1,24 +1,22 @@
 /**
- * The phone's generated files, which git never holds: every build writes them
- * (docs/testing/phone-files.md).
+ * The phone's generated files, which git never holds: whatever needs them
+ * writes them first (docs/testing/phone-files.md).
  *
  *   node scripts/phone-files.ts             writes them all
- *   node scripts/phone-files.ts --if-none   writes them only when none is written yet
- *   node scripts/phone-files.ts --install   writes them for `pnpm install`, warning instead of failing
+ *   node scripts/phone-files.ts --if-none   writes them all unless a whole set is written
  *   node scripts/phone-files.ts --list      names the written ones, NUL-separated, to pack for another computer
  *
- * `pnpm install` runs it, as it compiles the desktop's messages; set
- * INFINITARY_PHONE_FILES=skip for an install whose files arrive another way,
- * such as the phone check's Macs, which take the ones its Linux job wrote.
- * A generator that fails never fails an install, which the desktop needs; a
- * phone build and the code checks run this command itself, which does fail.
+ * `pnpm install` leaves them alone: writing them takes minutes on a busy
+ * computer, and most working copies never build or check a phone app.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { withLockSync } from "./bench/lock.ts";
 import { cloneOrCopy } from "./clone-or-copy.ts";
+import { withCommandScratch } from "./command-scratch.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -88,12 +86,46 @@ export function writtenPhoneFiles(root: string): string[] {
 }
 
 /**
+ * The paths of a whole written set, one on each line, at the root of the
+ * working copy. A writing removes it first and writes it last, so one stopped
+ * partway leaves files and no record: they pass for a whole set nowhere. The
+ * phone apps' own builds look for it too (android/build.gradle.kts and the
+ * iPhone package's shim.c). It is never kept in node_modules, which a reused
+ * working copy brings from another version.
+ */
+export const PHONE_FILES_RECORD = ".phone-files";
+
+/** Whether the last writing in `root` ended and every file it wrote is still there. */
+export function phoneFilesWhole(root: string = ROOT): boolean {
+  const record = join(root, PHONE_FILES_RECORD);
+  if (!existsSync(record)) return false;
+  return readFileSync(record, "utf8")
+    .split("\n")
+    .every((path) => existsSync(join(root, path)));
+}
+
+/**
  * Writes every phone file in `root`, first removing the ones already there:
  * git would not show a file whose source has gone, and a build would still
  * read it. A generator that fails leaves none, so no build reads half a set.
+ * One process writes at a time, since another's removal would take files from
+ * under it; with `unlessWhole`, one that waited keeps the set it finds.
  */
-export function writePhoneFiles(root: string = ROOT, stdio: "inherit" | "pipe" = "inherit"): void {
+export function writePhoneFiles(
+  root: string = ROOT,
+  stdio: "inherit" | "pipe" = "inherit",
+  { unlessWhole = false } = {},
+): void {
+  if (unlessWhole && phoneFilesWhole(root)) return;
+  withLockSync(join(root, `${PHONE_FILES_RECORD}.lock`), () => {
+    if (!unlessWhole || !phoneFilesWhole(root)) writeSet(root, stdio);
+  });
+}
+
+function writeSet(root: string, stdio: "inherit" | "pipe"): void {
+  const record = join(root, PHONE_FILES_RECORD);
   const clear = () => {
+    rmSync(record, { force: true });
     for (const path of writtenPhoneFiles(root)) rmSync(join(root, path));
   };
   clear();
@@ -105,6 +137,7 @@ export function writePhoneFiles(root: string = ROOT, stdio: "inherit" | "pipe" =
         stdio: stdio === "inherit" ? "inherit" : ["ignore", "pipe", "pipe"],
         maxBuffer: 64 * 1024 * 1024,
       });
+    writeFileSync(record, writtenPhoneFiles(root).join("\n"));
   } catch (error) {
     clear();
     throw error;
@@ -150,6 +183,7 @@ function install(root: string, checkout: string, commit: string): void {
   else
     execFileSync("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], {
       cwd: checkout,
+      // The versions of Dec 28, 2026 wrote the phone's files in their own install unless told to skip them.
       env: { ...process.env, INFINITARY_PHONE_FILES: "skip" },
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 64 * 1024 * 1024,
@@ -193,22 +227,22 @@ function versionTree(root: string, commit: string, inPlace: boolean): string {
     writePhoneFiles(root, "pipe");
     return withWritten(root, commit, root);
   }
-  const folder = mkdtempSync(join(tmpdir(), "phone-files-"));
-  const checkout = join(folder, "checkout");
-  try {
-    git(root, ["worktree", "add", "--quiet", "--detach", checkout, commit]);
-    install(root, checkout, commit);
-    // Its own command, so its own list of generators.
-    execFileSync(process.execPath, ["scripts/phone-files.ts"], {
-      cwd: checkout,
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    return withWritten(root, commit, checkout);
-  } finally {
-    if (existsSync(checkout)) git(root, ["worktree", "remove", "--force", checkout]);
-    rmSync(folder, { recursive: true, force: true });
-  }
+  return withCommandScratch("phonefiles", (folder) => {
+    const checkout = join(folder, "checkout");
+    try {
+      git(root, ["worktree", "add", "--quiet", "--detach", checkout, commit]);
+      install(root, checkout, commit);
+      // Its own command, so its own list of generators.
+      execFileSync(process.execPath, ["scripts/phone-files.ts"], {
+        cwd: checkout,
+        stdio: ["ignore", "pipe", "pipe"],
+        maxBuffer: 64 * 1024 * 1024,
+      });
+      return withWritten(root, commit, checkout);
+    } finally {
+      if (existsSync(checkout)) git(root, ["worktree", "remove", "--force", checkout]);
+    }
+  });
 }
 
 /**
@@ -246,16 +280,8 @@ export function phoneChange(root: string, from: string): { before: string; after
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes("--list")) process.stdout.write(writtenPhoneFiles(ROOT).map((path) => `${path}\0`).join(""));
-  else if (process.env.INFINITARY_PHONE_FILES === "skip")
-    console.log("INFINITARY_PHONE_FILES=skip: the phone's generated files are left as they are.");
-  else if (process.argv.includes("--install")) {
-    try {
-      writePhoneFiles();
-    } catch (error) {
-      // A failed generator has said why above; a failed git command says it only here.
-      console.warn(error instanceof Error ? error.message : String(error));
-      console.warn("The phone's generated files were not written. Run node scripts/phone-files.ts to write them before building a phone app.");
-    }
-  } else if (!process.argv.includes("--if-none") || !writtenPhoneFiles(ROOT).length) writePhoneFiles();
+  if (process.argv.includes("--list")) {
+    const record = phoneFilesWhole() ? [PHONE_FILES_RECORD] : [];
+    process.stdout.write([...writtenPhoneFiles(ROOT), ...record].map((path) => `${path}\0`).join(""));
+  } else writePhoneFiles(ROOT, "inherit", { unlessWhole: process.argv.includes("--if-none") });
 }

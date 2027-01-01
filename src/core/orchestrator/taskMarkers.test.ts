@@ -164,6 +164,7 @@ describe("a task's markers", () => {
       title: "Count the meter's long presses",
       goal: "A long press counts once.",
       markers: ["item:2065", "sweep:2026-12"],
+      kind: "fix",
     } as never);
     const first = tasks.list().find((row) => row.title === "Count the meter's long presses");
     expect(first, created.text).toBeDefined();
@@ -180,6 +181,7 @@ describe("a task's markers", () => {
     await tool("create_task").run({
       title: "Count every press on the meter once",
       goal: "Every press counts once.",
+      kind: "fix",
     } as never);
     const second = tasks.list().find((row) => row.title === "Count every press on the meter once");
     const secondKey = (second?.key || second?.id) as string;
@@ -213,6 +215,7 @@ describe("a task's markers", () => {
     await tool?.run({
       title: "Count the meter's long presses",
       goal: "A long press counts once.",
+      kind: "fix",
     } as never);
     const first = tasks.list().find((row) => row.title === "Count the meter's long presses");
     const update = tools.find((candidate) => candidate.name === "update_task");

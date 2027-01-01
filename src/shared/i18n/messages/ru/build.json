@@ -1,0 +1,23 @@
+{
+  "buildMenuAsProject": "Как в этом проекте",
+  "buildMenuAsSoonAsItCan": "Как только сможет",
+  "buildMenuAsksFirstDetail": "Даже если ваше правило разрешает слияние",
+  "buildMenuAt": "В",
+  "buildMenuAutomatic": "Автоматически",
+  "buildMenuChevron": "Выбрать настройки для «{button}»",
+  "buildMenuChevronPicked": "Выбрать настройки для «{button}», сейчас {picks}. Delete сбрасывает",
+  "buildMenuComputer": "Компьютер",
+  "buildMenuHead": "Настройки для «{button}»",
+  "buildMenuHighPriority": "Высокий приоритет",
+  "buildMenuLowPriority": "Низкий приоритет",
+  "buildMenuMergesOnItsOwnDetail": "Когда пройдут проверки, при любом риске",
+  "buildMenuMerging": "Слияние",
+  "buildMenuNone": "У этой кнопки сейчас нет настроек",
+  "buildMenuReading": "Чтение настроек",
+  "buildMenuSet": "Задать",
+  "buildMenuStart": "Запуск",
+  "buildMenuStartTime": "Время запуска",
+  "buildMenuStartsAt": "Запуск в {time}",
+  "buildMenuUnread": "Не удалось прочитать настройки",
+  "buildMenuUsual": "Обычные настройки"
+}

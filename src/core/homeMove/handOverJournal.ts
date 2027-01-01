@@ -16,7 +16,9 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
+import { removeTreeSync } from "../removeWhole";
 import { writeOver } from "../workspace/linkFiles";
+import { inside } from "../workspace/projectReads";
 
 /**
  * One change the hand-over of a computer's work made (docs/devices.md,
@@ -164,11 +166,8 @@ export class HandOverJournal {
     this.folder(dirname(copy));
     // Noted before the copy is made: an undo of a copy cut short finds it
     // part-made, so the step is taken back only once the copy is whole.
-    const partial = `${copy}.partial`;
     this.note({ kind: "kept", path, copy });
-    if (statSync(path).isDirectory()) cpSync(path, partial, { recursive: true });
-    else copyFileSync(path, partial, constants.COPYFILE_FICLONE);
-    renameSync(partial, copy);
+    copyWhole(path, copy);
   }
 
   /** Notes a folder or file about to be made at `path`, which the undo removes whole. */
@@ -183,9 +182,15 @@ export class HandOverJournal {
  * happened. One whose `from` was made again since goes back all the same:
  * what was made there moves into `aside` first, under the step's number, so
  * nothing is written over or left where the undo removes the placed record.
+ * A step that could not be taken back keeps every older one that meets it
+ * waiting (`meets`): taken back past it, a sign-in would land in the folder
+ * the newer step still has to put there, and go aside with it. A `folder`
+ * step needs no wait, since it only ever removes an empty folder.
  * `first` is the number of the first of `steps` in its journal. Answers the
  * steps it could not take back, in journal order, for the next undo to try:
  * while any is left, what the record holds may be all that is left of it.
+ * With `keepMade`, for an undo after a first mate may have written there,
+ * what a step would remove or write over goes to `aside` first.
  */
 export function undoHandOver(
   steps: readonly HandOverStep[],
@@ -197,14 +202,24 @@ export function undoHandOver(
     before?: (step: HandOverStep) => void;
     /** Each step once it is back, or found as it was, so an undo cut short never takes it back twice. */
     undone?: (step: HandOverStep) => void;
+    /** Why a step could not be taken back. */
+    failed?: (caught: unknown) => void;
+    keepMade?: boolean;
   } = {},
 ): HandOverStep[] {
   const left: HandOverStep[] = [];
   for (const [index, step] of [...steps.entries()].reverse()) {
+    if (step.kind !== "folder" && left.some((newer) => meets(step, newer))) {
+      left.unshift(step);
+      continue;
+    }
     hooks.before?.(step);
     try {
-      takeBackStep(step, join(aside, `${first + index}-${basename(stepPath(step))}`), aside);
+      const made = join(aside, `${first + index}-${basename(stepPath(step))}`);
+      if (hooks.keepMade) keepMade(step, made);
+      takeBackStep(step, made);
     } catch (caught) {
+      hooks.failed?.(caught);
       // i18n-exempt: a line of the work log, not shown
       log(`could not take back a step of the hand-over: ${String(caught)}`);
       left.unshift(step);
@@ -215,16 +230,16 @@ export function undoHandOver(
   return left;
 }
 
-/**
- * `path`, or the first of `path-2`, `path-3` and on that is not there: an
- * undo run again numbers the steps left by their place among those, so its
- * name for what it keeps aside can be one an earlier run used, and a rename
- * onto a file there would remove it.
- */
-function unused(path: string): string {
-  let at = path;
-  for (let n = 2; existsSync(at); n++) at = `${path}-${n}`;
-  return at;
+/** Every path a step changes or reads back from. */
+function pathsOf(step: HandOverStep): string[] {
+  if (step.kind === "rename") return [step.from, step.to];
+  if (step.kind === "kept" && step.copy !== null) return [step.path, step.copy];
+  return [step.path];
+}
+
+/** Whether two steps name one path, or a path in the other's folder. */
+function meets(one: HandOverStep, other: HandOverStep): boolean {
+  return pathsOf(one).some((a) => pathsOf(other).some((b) => inside(a, b) || inside(b, a)));
 }
 
 function stepPath(step: HandOverStep): string {
@@ -241,29 +256,81 @@ function writeAt(path: string, bytes: Uint8Array, mode = 0o600): void {
   }
 }
 
-/** Puts back one step; what was made again at a rename's `from` meanwhile goes to `made`, under `aside`. */
-function takeBackStep(step: HandOverStep, made: string, aside: string): void {
+/**
+ * `path`, or the first of `path-2`, `path-3` and on that is not there: an
+ * undo run again numbers the steps left by their place among those, so its
+ * name for what it keeps aside can be one an earlier run used, and a rename
+ * onto a file there would remove it.
+ */
+export function unused(path: string): string {
+  let at = path;
+  for (let n = 2; existsSync(at); n++) at = `${path}-${n}`;
+  return at;
+}
+
+function folderOf(path: string): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+}
+
+/**
+ * Copies what `path` holds to `copy`, which is there only once it is whole; a
+ * file is cloned where the disk can. `links` keeps each relative link as it
+ * is, for a folder that goes; a copy to put back names its targets whole.
+ */
+function copyWhole(path: string, copy: string, links = false): void {
+  const partial = `${copy}.partial`;
+  if (statSync(path).isDirectory())
+    cpSync(path, partial, { recursive: true, verbatimSymlinks: links });
+  else copyFileSync(path, partial, constants.COPYFILE_FICLONE);
+  renameSync(partial, copy);
+}
+
+/** Moves what stands at `path` to `made` or the next name free there: a project it is part of may be on another disk. */
+function moveAside(path: string, made: string): void {
+  const to = unused(made);
+  folderOf(to);
+  try {
+    renameSync(path, to);
+  } catch (caught) {
+    if ((caught as NodeJS.ErrnoException).code !== "EXDEV") throw caught;
+    copyWhole(path, to, true);
+    removeTreeSync(path);
+  }
+}
+
+/** Keeps at `made` what taking `step` back would remove or write over. */
+function keepMade(step: HandOverStep, made: string): void {
+  if ((step.kind !== "made" && step.kind !== "write") || !existsSync(step.path)) return;
+  if (step.kind === "made") {
+    moveAside(step.path, made);
+    return;
+  }
+  // Copied, not moved: Windows lets a file another program has open be read and written, not moved.
+  const to = unused(made);
+  folderOf(to);
+  copyWhole(step.path, to);
+}
+
+/** Puts back one step; what was made again at a rename's `from` meanwhile goes to `made`. */
+function takeBackStep(step: HandOverStep, made: string): void {
   if (step.kind === "rename") {
     if (!existsSync(step.to)) return;
-    if (existsSync(step.from)) {
-      mkdirSync(aside, { recursive: true, mode: 0o700 });
-      renameSync(step.from, unused(made));
-    }
-    mkdirSync(dirname(step.from), { recursive: true, mode: 0o700 });
+    if (existsSync(step.from)) moveAside(step.from, made);
+    folderOf(step.from);
     renameSync(step.to, step.from);
   } else if (step.kind === "write") {
     if (step.before === null) rmSync(step.path, { force: true });
     else {
-      mkdirSync(dirname(step.path), { recursive: true, mode: 0o700 });
+      folderOf(step.path);
       writeAt(step.path, Buffer.from(step.before, "base64"), step.mode);
     }
-  } else if (step.kind === "made") rmSync(step.path, { recursive: true, force: true });
+  } else if (step.kind === "made") removeTreeSync(step.path);
   else if (step.kind === "kept") {
-    if (step.copy === null) rmSync(step.path, { recursive: true, force: true });
+    if (step.copy === null) removeTreeSync(step.path);
     // A copy cut short before it was whole changed nothing yet: what is at the path is as it was.
     else if (existsSync(step.copy)) {
-      rmSync(step.path, { recursive: true, force: true });
-      mkdirSync(dirname(step.path), { recursive: true, mode: 0o700 });
+      removeTreeSync(step.path);
+      folderOf(step.path);
       if (statSync(step.copy).isDirectory()) cpSync(step.copy, step.path, { recursive: true });
       else copyFileSync(step.copy, step.path, constants.COPYFILE_FICLONE);
     }

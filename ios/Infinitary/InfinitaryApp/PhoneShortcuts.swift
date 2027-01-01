@@ -113,7 +113,7 @@ struct WaitingCardEntity: AppEntity {
         guard let glance, let computer = glance.computer else { return [] }
         return glance.cards.map { card in
             WaitingCardEntity(id: card.id, computer: computer.pin, title: card.title,
-                              subtitle: [card.key, card.project].compactMap { $0 }.joined(separator: " · ").nilIfEmpty)
+                              subtitle: [card.key, card.project].compactMap { $0 }.joined(separator: PhoneWords.factGap).nilIfEmpty)
         }
     }
 }

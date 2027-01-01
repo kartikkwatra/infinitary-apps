@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "id": "lighter-center-animation",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "The center animation asks less of your computer’s graphics",
+      "body": "Your first mate and crew now draw at most 60 times a second, also on a 120 Hz display, and only the part of the window they fill is redrawn. Dragging and zooming the crew stay as smooth as your display allows.",
+      "noPicture": "The animation looks the same; it only draws less often and over less of the window.",
+      "noDocsSite": "No page describes how often or how large the center animation draws.",
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "meteor-storm-whole",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The meteor storm is no longer cut off at the top",
+      "body": "When your first mate plays its meteor storm, the light that falls from high above it is now drawn whole. Before, its top ended in a straight edge in most windows.",
+      "noPicture": "The missing part was a faint strip at the top of a storm lasting a few seconds.",
+      "noDocsSite": "No page describes the meteor storm.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

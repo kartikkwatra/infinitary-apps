@@ -228,8 +228,8 @@ describe("settings from a repository's own files", () => {
     await read(repo);
     const cleared = repo.head().slice(0, 7);
     expect(lines).toEqual([
-      `Project harbour · now uses the settings in its .infinitary/settings.json at ${set}.`,
-      `Project harbour · its .infinitary/settings.json at ${cleared} sets nothing now, so the project's own saved settings apply again.`,
+      `Project harbour: now uses the settings in its .infinitary/settings.json at ${set}.`,
+      `Project harbour: its .infinitary/settings.json at ${cleared} sets nothing now, so the project's own saved settings apply again.`,
     ]);
   });
 
@@ -319,7 +319,7 @@ describe("settings from a repository's own files", () => {
     repo.push({ rigor: "reviewed" });
     await read(repo);
     expect(lines).toEqual([
-      `Project harbour · its .infinitary/settings.json changed at ${changed} in a change you did not merge. Apply it in Settings → Projects.`,
+      `Project harbour: its .infinitary/settings.json changed at ${changed} in a change you did not merge. Apply it in Settings → Projects.`,
     ]);
     expect(view(repo).fileSettings?.pending?.commit).toBe(repo.head());
     await reader.applySettings(repo.id, repo.head());

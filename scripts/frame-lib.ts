@@ -4,13 +4,15 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { build, type Plugin, type Rollup, runnerImport } from "vite";
+import { ascii, asciiSourcePlugin, refuseWideScripts } from "./ascii-source";
+import { bundleCatalogFencePlugin } from "./bundle-catalog-fence";
 import { inlineCatalogPlugin } from "./generate-messages";
 import {
   BUILTIN_FRAME_PANELS,
   builtinPanelDir,
   builtinPanelSource,
+  FILE_VIEWER_LIB_DIR,
 } from "../src/shared/plugins/frameLib";
-import { FILE_VIEWER_LIB_DIR } from "../src/shared/fileViewer";
 
 /**
  * The frame realm's library, built with the app (one plugin vehicle, Phase A
@@ -70,7 +72,12 @@ export async function buildFrameLib(root: string, outDir: string): Promise<Recor
     // A frame's document speaks its language from its first draw, so the lib
     // keeps every language of the few messages it words, with nothing to load
     // (docs/i18n.md, "The catalog").
-    plugins: [react(), inlineCatalogPlugin(root)],
+    plugins: [
+      react(),
+      inlineCatalogPlugin(root),
+      asciiSourcePlugin(),
+      bundleCatalogFencePlugin(root),
+    ],
     // electron-vite dev sets NODE_ENV=development before this build, and
     // Vite then compiles JSX to React's development-only `jsxDEV`, which the
     // production React below leaves undefined: every panel threw. The lib's
@@ -116,13 +123,17 @@ export async function buildFrameLib(root: string, outDir: string): Promise<Recor
     }
     pins[file.fileName] = sha256(file.code);
   }
-  for (const [file, bytes] of await compileAppPanels(root)) {
+  for (const [file, compiled] of await compileAppPanels(root)) {
     const target = join(outDir, file);
+    const bytes = /\.[cm]?js$/.test(file)
+      ? new TextEncoder().encode(ascii(new TextDecoder().decode(compiled)))
+      : compiled;
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, bytes);
     pins[file] = sha256(bytes);
   }
   Object.assign(pins, await buildFileViewer(root, join(outDir, FILE_VIEWER_LIB_DIR)));
+  refuseWideScripts(outDir);
   return pins;
 }
 
@@ -141,6 +152,7 @@ async function buildFileViewer(root: string, outDir: string): Promise<Record<str
     mode: "production",
     logLevel: "warn",
     publicDir: false,
+    plugins: [asciiSourcePlugin(), bundleCatalogFencePlugin(root)],
     resolve: { alias: { "@shared": resolve(root, "src/shared") } },
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
     build: {

@@ -24,7 +24,8 @@ const fixIds = (review: Pick<ValidationReview, "findings">) =>
  * The auto-fix finding ids of a reviewer's new typed review that already
  * went to the builder as fixes at the version this review reads (#2120):
  * the same commit, evidence revision and validation state, since the
- * captain's last answer or reply under the reviewer's own card. A sent fix counts only
+ * captain's last answer or reply under the reviewer's own card, except one
+ * about a permission the reviewer asked for itself. A sent fix counts only
  * when its verdict's fix handoff was queued (`sent`), so a verdict whose
  * fixes never left, such as one the reviewer handed the first mate, keeps
  * its ids free (docs/delivery-rigor.md, "The review", step 5).
@@ -36,7 +37,7 @@ export function repeatedFixes(input: {
   revision: number;
   stateRevision: number;
   review: Pick<ValidationReview, "findings">;
-  /** When the captain last answered or replied under the reviewer's own card, if ever. */
+  /** When the captain last answered or replied under the reviewer's own card, its own permissions aside, if ever. */
   answeredAt: number | undefined;
   sent(once: string): boolean;
 }): string[] {

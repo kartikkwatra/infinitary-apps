@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { FolderHoldsMount } from "../folderMounts";
 import { removeUnlocking } from "../removePastRefusals";
 import type { SettingsStore } from "../storage/settingsStore";
 
@@ -51,7 +52,8 @@ export class PurgedFolderHolds {
  * still closing then has its folder removed as it stands and again once it
  * closes. Every other folder is tried, so one refusal never leaves the rest;
  * the answer is the refusals, in order. Each folder with a session stays in
- * `holds` until a removal after that session's close.
+ * `holds` until a removal after that session's close, and each something is
+ * mounted in until a start that finds nothing mounted there.
  */
 export async function removePurgedFolders(
   folders: readonly PurgedFolder[],
@@ -95,6 +97,8 @@ export async function removePurgedFolders(
       () => true,
       (caught: unknown) => {
         refusals.push(caught);
+        // No record names it any more, so only a hold has the next start try again.
+        if (caught instanceof FolderHoldsMount) holds?.hold([folder.taskId]);
         return false;
       },
     );

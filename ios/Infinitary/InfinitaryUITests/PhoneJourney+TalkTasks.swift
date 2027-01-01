@@ -139,6 +139,68 @@ extension PhoneJourney {
         XCTAssertTrue(notice.waitForAbsence(timeout: 10), app.debugDescription)
     }
 
+    /// INF-18586: a queued task that waits for room offers Start now from its long press and from its record; each asks
+    /// once, naming the computer and what it is short of, Cancel sends nothing, and the confirm sends the Mac's
+    /// `start-anyway`. The home refuses each start, so the row still waits for the next step.
+    private func startAnyway() async throws {
+        let seeded = try await home("room-wait-fixture")
+        let id = try XCTUnwrap(seeded["id"] as? String)
+        let question = try XCTUnwrap(seeded["ask"] as? String)
+        let refusal = "This task changed on your computer. Look at it again."
+        let refuse = #"{"channel":"inf:task:run","words":"\#(refusal)"}"#
+        func sent() async throws -> Int {
+            let state = try await home("talk-state", method: "GET")
+            let writes = try XCTUnwrap(state["writes"] as? [[String: Any]])
+            return writes.filter { ($0["args"] as? [String]) == [id, "start-anyway"] }.count
+        }
+        let row = app.buttons["task-\(id)"]
+        XCTAssertTrue(row.waitForPresence(timeout: 10), app.debugDescription)
+        pressRow(row)
+        let start = moveEntry("Start now")
+        XCTAssertTrue(start.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(start.isEnabled, "Start now runs on a task that waits for room")
+        picture("task-moves-start-anyway")
+        tapOnPhone(start)
+        let ask = app.alerts.firstMatch
+        XCTAssertTrue(ask.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(ask.label, question, "The ask names the computer and what it is short of")
+        picture("task-start-anyway-ask")
+        _ = try await home("refuse-next-change", body: refuse)
+        tapOnPhone(ask.buttons["Start now"])
+        let notice = app.buttons["change-notice"]
+        XCTAssertTrue(notice.waitForPresence(timeout: 10), app.debugDescription)
+        let fromRow = try await sent()
+        XCTAssertEqual(fromRow, 1, "The row's Start now is the Mac's start-anyway")
+        tapOnPhone(notice)
+        XCTAssertTrue(notice.waitForAbsence(timeout: 10))
+        tapOnPhone(row)
+        let next = app.buttons["start-anyway"]
+        XCTAssertTrue(next.waitForPresence(timeout: 10), app.debugDescription)
+        let pressed = next.frame
+        tapOnPhone(next)
+        let asked = app.staticTexts["start-anyway-question"]
+        XCTAssertTrue(asked.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["start-anyway-cancel"].frame.intersects(pressed), "Cancel takes the pressed spot")
+        XCTAssertFalse(app.buttons["start-anyway-confirm"].frame.intersects(pressed), "A second tap there never starts the task")
+        XCTAssertEqual(asked.label, question, "The record asks in the same words")
+        picture("task-record-start-anyway")
+        tapOnPhone(app.buttons["start-anyway-cancel"])
+        XCTAssertTrue(asked.waitForAbsence(timeout: 10), app.debugDescription)
+        let afterCancel = try await sent()
+        XCTAssertEqual(afterCancel, 1, "Cancel sends nothing")
+        tapOnPhone(next)
+        XCTAssertTrue(asked.waitForPresence(timeout: 10), app.debugDescription)
+        _ = try await home("refuse-next-change", body: refuse)
+        tapOnPhone(app.buttons["start-anyway-confirm"])
+        XCTAssertTrue(app.staticTexts[refusal].waitForPresence(timeout: 10), app.debugDescription)
+        let fromRecord = try await sent()
+        XCTAssertEqual(fromRecord, 2, "The record's Start now is the Mac's start-anyway")
+        tapOnPhone(app.buttons["close-record"])
+        _ = try await home("room-wait-gone")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "group-queued").firstMatch.waitForAbsence(timeout: 10),
+                      "The queued group goes with its one task")
+    }
+
     /// One chip of the search's tag row, by the tag's name its label starts with.
     private func tagChip(_ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@", "tag-chip-", name)).firstMatch
@@ -274,6 +336,7 @@ extension PhoneJourney {
         picture("tasks-backlog")
         let seeded = try await rowMoves()
         try await failedStartRecord(seeded)
+        try await startAnyway()
         pinRow("phone-work")
         pinDoneRow(try XCTUnwrap(seeded["done"] as? String))
         // INF-589 item 9: search waits above the list until it is pulled down, and Find a task opens it by key, as on the Mac.

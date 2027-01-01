@@ -7,6 +7,9 @@
 
 import { decode } from "@toon-format/toon";
 import { basename } from "node:path";
+import { lineCalls } from "../../src/core/axi/lineCalls.ts";
+import { APP_COMMAND_TOOL_NAME } from "../../src/core/axi/names.ts";
+import { seatToolOf } from "../../src/core/axi/seatRegistry.ts";
 import { parseServedInput, userTextOf, withoutWordsMarks } from "../../src/shared/servedFrame.ts";
 import { cardWordOf } from "./cards.ts";
 
@@ -239,7 +242,8 @@ export function extractTurnsFromJsonl(
   let model: string | null = null;
   let contract: DispatchTurn["contract"] = null;
   let current: DispatchTurn | undefined;
-  const pendingCalls = new Map<string, ToolCallRecord>();
+  /** The calls a result answers, by its call's id: several for a line of several commands. */
+  const pendingCalls = new Map<string, ToolCallRecord[]>();
 
   for (const line of raw.split("\n")) {
     const trimmed = line.trim();
@@ -319,7 +323,7 @@ export function extractTurnsFromJsonl(
         const record: ToolCallRecord = { name: call.name, args: call.args };
         current.names.push(call.name);
         current.calls.push(record);
-        if (call.id) pendingCalls.set(call.id, record);
+        if (call.id) pendingCalls.set(call.id, [...(pendingCalls.get(call.id) ?? []), record]);
         if (call.name === CARD_TOOL) {
           current.cardKinds.push(stringArg(call.args, "kind") ?? cardWordOf(call.args));
           current.cardTitles.push(stringArg(call.args, "title") ?? "");
@@ -333,13 +337,13 @@ export function extractTurnsFromJsonl(
     }
     if (role === "toolResult") {
       const callId = typeof msg.toolCallId === "string" ? msg.toolCallId : "";
-      const record = pendingCalls.get(callId);
+      const records = pendingCalls.get(callId) ?? [];
       const result = {
         text: textFromContent(msg.content),
         isError: Boolean(msg.isError),
         at: observedAt ?? null,
       };
-      if (record) record.result = result;
+      for (const record of records) record.result = result;
       continue;
     }
   }
@@ -737,6 +741,11 @@ function textFromContent(content: unknown): string {
     .join("\n");
 }
 
+/**
+ * The calls an assistant message made, by tool. The first mate runs its tools
+ * as command lines through one command tool, so such a line reads as the
+ * calls it runs; a session recorded before holds the tools' own calls.
+ */
 function toolCallsFromContent(
   content: unknown,
 ): { id: string; name: string; args: JsonRecord }[] {
@@ -749,7 +758,14 @@ function toolCallsFromContent(
       typed.arguments && typeof typed.arguments === "object"
         ? (typed.arguments as JsonRecord)
         : {};
-    return [{ id: typeof typed.id === "string" ? typed.id : "", name: typed.name, args }];
+    const id = typeof typed.id === "string" ? typed.id : "";
+    const calls =
+      typed.name === APP_COMMAND_TOOL_NAME && typeof args.command === "string"
+        ? lineCalls(args.command, seatToolOf).calls
+        : [];
+    return calls.length > 0
+      ? calls.map((call) => ({ id, name: call.tool, args: call.args }))
+      : [{ id, name: typed.name, args }];
   });
 }
 

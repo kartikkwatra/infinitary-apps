@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "standard-windows-user-task-move",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Started tasks can move to a Windows PC without Developer Mode",
+      "body": "Moving a started Claude task to a PC used to stop with a permission error unless Developer Mode was on or Infinitary ran as administrator. The move now finishes for a standard Windows account, and links in the task’s files come along.",
+      "noPicture": "No screen changes: a move that stopped partway now finishes.",
+      "noDocsSite": "The guide says a started task can move to another computer and never named this limit.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

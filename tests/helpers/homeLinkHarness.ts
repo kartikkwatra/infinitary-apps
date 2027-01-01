@@ -17,6 +17,7 @@ import { CoreEventBus } from "../../src/core/events";
 import type { ViewWindows } from "../../src/core/viewWindows";
 import { claimedPort } from "./claimedPort";
 import { scratchDir } from "./scratchDirs";
+import { onSentFrame } from "./sentFrames";
 
 /**
  * The device's side of a home link against the real connection and pairing
@@ -45,6 +46,7 @@ export function standInCore() {
         capabilities: [...HOME_CAPABILITIES],
       };
     if (channel === "inf:cards:close") return { ok: true };
+    if (channel === "inf:cards:act") return {};
     if (channel === "inf:home-move:start-here")
       return { ok: true, text: "Your first mate starts here again." };
     // A change the home reads against its real contract, as its dispatcher does.
@@ -230,6 +232,8 @@ export function follow(
 ) {
   const states: HomeLinkState[] = [];
   const pushes: { channel: string; payload: unknown }[] = [];
+  /** Each time the link said it is behind, or caught up again, and how many pushes had been handed on by then. */
+  const behinds: { behind: boolean; pushes: number }[] = [];
   /** Each push's place: sent again by a welcome, or new. */
   const replays: boolean[] = [];
   /** Each `live` frame, for this connection alone and never numbered. */
@@ -259,17 +263,7 @@ export function follow(
     dial: async (dialing, _reached, signal) => {
       const socket = await dialHome(dialing, { signal });
       sockets.push(socket);
-      const send = socket.send.bind(socket) as (...args: unknown[]) => void;
-      // A long frame goes as the fragments of one message, `fin` on its last.
-      let fragments: Buffer[] = [];
-      socket.send = ((data: string | Buffer, sending?: { fin?: boolean }, ...rest: unknown[]) => {
-        fragments.push(Buffer.from(data as Buffer));
-        if (sending?.fin !== false) {
-          wire.sent.push(JSON.parse(Buffer.concat(fragments).toString("utf8")));
-          fragments = [];
-        }
-        return send(data, sending, ...rest);
-      }) as typeof socket.send;
+      onSentFrame(socket, (frame) => wire.sent.push(frame));
       // Each frame reaches the link whole, all its parts together, or not at all.
       const emit = socket.emit.bind(socket) as (
         event: string | symbol,
@@ -315,7 +309,12 @@ export function follow(
     },
     onDropped: () => drops.push(catchUps.length),
     onReplayed: () => replayed.push(pushes.length),
-    onState: (state) => states.push(state),
+    onState: (state) => {
+      const behind = state.behind === true;
+      if (behind !== (states.at(-1)?.behind === true))
+        behinds.push({ behind, pushes: pushes.length });
+      states.push(state);
+    },
     ...(options.onInvoke ? { onInvoke: options.onInvoke } : {}),
     ...(options.homeNumber ? { homeNumber: options.homeNumber } : {}),
     ...(options.onHomeNumber ? { onHomeNumber: options.onHomeNumber } : {}),
@@ -335,6 +334,7 @@ export function follow(
   return {
     link,
     states,
+    behinds,
     pushes,
     replays,
     lives,

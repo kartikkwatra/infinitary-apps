@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { QuotaCreditsView, QuotaSavedResetsView, QuotaWindowView } from "@shared/quota";
 import type { ManagedAuth } from "../auth";
 import { type QuotaHttp, requestHeaders } from "../http";
@@ -18,16 +19,36 @@ import {
 const USAGE_URL = "https://chatgpt.com/backend-api/wham/usage";
 const JWT_CLAIM = "https://api.openai.com/auth";
 
-export function chatgptAccountId(token: string): string | undefined {
+function authClaim(token: string): Record<string, unknown> | undefined {
   const parts = token.split(".");
   if (parts.length !== 3 || !parts[1]) return undefined;
   try {
     const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as unknown;
-    const claim = asRecord(asRecord(payload)?.[JWT_CLAIM]);
-    return asString(claim?.chatgpt_account_id);
+    return asRecord(asRecord(payload)?.[JWT_CLAIM]);
   } catch {
     return undefined;
   }
+}
+
+export function chatgptAccountId(token: string): string | undefined {
+  return asString(authClaim(token)?.chatgpt_account_id);
+}
+
+/**
+ * A hash of the ChatGPT account and user a Codex token was issued for, read
+ * from the token's own claims with nothing sent: the login an allowance read
+ * saves on the account's row (`AccountVault.noteCredentialRead`), so a join
+ * can tell two sign-ins to one account apart from two accounts
+ * (`handOverAccounts`) without reading either. The user is part of it since
+ * a ChatGPT workspace's members share one account id, and each member's
+ * sign-in is a pool of its own. The plain ids are never kept.
+ */
+export function codexLoginHash(token: string): string | undefined {
+  const claim = authClaim(token);
+  const account = asString(claim?.chatgpt_account_id);
+  if (!account) return undefined;
+  const user = asString(claim?.chatgpt_user_id) ?? asString(claim?.user_id) ?? "";
+  return createHash("sha256").update(`${account}\n${user}`).digest("hex").slice(0, 16);
 }
 
 export function parseCodexUsage(

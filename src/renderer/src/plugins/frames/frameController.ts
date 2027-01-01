@@ -1,19 +1,22 @@
 import { windowFrameMessage } from "@shared/browserFrames";
+import { type CardAnswer, questionAnswers } from "@shared/cardAnswers";
 import type { CardSection } from "@shared/cardSectionName";
-import type { CardAnswer, CardWidth } from "@shared/cards";
+import type { CardWidth } from "@shared/cardWidth";
 import type { MoveKey } from "@shared/keyboard";
 import {
   PERSONAL_STORE_VALUE_MAX_BYTES,
   personalStoreRequestSchema,
-} from "@shared/personal/manifest";
+} from "@shared/personal/storeRequest";
 import type { FrameAnnotationTarget } from "@shared/plugins/bridge";
 import {
   ACTION_VALUE_MAX_BYTES,
+  type FilledAnswer,
   FRAME_BRIDGE_VERSION,
   FRAME_MAX_IN_FLIGHT,
   type FrameAnswers,
   type FrameBox,
   type FrameDemo,
+  type FrameEntryPoint,
   type FrameEntryRef,
   type FrameError,
   type FrameLog,
@@ -30,7 +33,7 @@ import {
 } from "@shared/plugins/bridge";
 import type { CaptureAsk, CapturePermissions } from "@shared/plugins/capture";
 import { type FrameTheme, PANEL_SERVER_ACTION } from "@shared/plugins/frameDocument";
-import type { ReadGrant } from "@shared/reads";
+import type { ReadGrant } from "@shared/plugins/frameReads";
 import type { FrameBirthSpec } from "./frameBirth";
 import {
   captureAnswer,
@@ -47,6 +50,7 @@ import { questionsOf } from "./frameQuestions";
 import { type FrameReadRefusal, FrameSubscriptions, type LiveRead } from "./frameSubscriptions";
 import { byteLength, plainAnswer, widthMessage } from "./frameValues";
 import { type CardFileRequest, namedCardFile } from "./namedCardFile";
+import type { FramePage } from "./pageSettling";
 import { StoreSeen } from "./storeSeen";
 
 export type { FrameStoreDeps } from "./frameControllerDeps";
@@ -85,6 +89,16 @@ export type FrameInset = { width: number; height: number };
 
 type DocumentSpec = FrameBirthSpec & FrameCaptureSpec;
 
+/** What starts cursor or visual mode in a document; `top` and `page` are what of it is in view. */
+export type VisualStart = {
+  mode?: "cursor" | "visual";
+  vim: boolean;
+  top: number;
+  page: number;
+  initialMove?: string;
+  atWordsEnd?: boolean;
+};
+
 export type FrameMountSpec = DocumentSpec & {
   pluginId: string;
   onAnnotation?: (
@@ -96,6 +110,8 @@ export type FrameMountSpec = DocumentSpec & {
   onPointExit?: () => void;
   /** Visual mode ended in the frame (docs/keyboard.md, "Selecting words by keys"). */
   onVisualExit?: () => void;
+  /** The document visual or cursor mode could be on is gone, and no start waits for the next one. */
+  onVisualGone?: () => void;
   /** Visual or cursor mode moved to this box, in the document. */
   onVisualMoved?: (box: {
     top: number;
@@ -106,6 +122,11 @@ export type FrameMountSpec = DocumentSpec & {
     focus?: "frame" | "buttons" | "card";
     carry?: boolean;
   }) => void;
+  /**
+   * The mount already holds the document that replaces the one drawn, as a
+   * card body does whose markup changed before its first load was in.
+   */
+  superseded?: boolean;
   /** The selection a Copy and Annotate offer was shown for is gone. */
   onSelectionCleared?: () => void;
   /** The captain pressed inside the frame's annotated document. */
@@ -125,11 +146,17 @@ export type FrameMountSpec = DocumentSpec & {
    * coordinates into window ones.
    *
    * Its answer, when it is plain data, goes back to the frame as the
-   * action's result (a panel's `cards.emit` answers the card's id).
+   * action's result (a panel's `cards.emit` answers the card's id). A mount
+   * (`FrameMount`) adds the page that made it, for an answer that depends on
+   * whether that page holds focus (`../panelActions.ts`) or has drawn what it
+   * asked for (`../panelRail.ts`).
    */
-  onAction: (actionId: string, value: unknown, frame?: DOMRect) => unknown;
-  /** The page's height, measured at a width: a reading at width 0 is never passed on. */
-  onResize?: (height: number) => void;
+  onAction: (actionId: string, value: unknown, frame?: DOMRect, page?: FramePage) => unknown;
+  /**
+   * The page's height, measured at a width: a reading at width 0 is never passed on. Until
+   * `initialized`, a page can report the height of only the part it has read so far.
+   */
+  onResize?: (height: number, initialized: boolean) => void;
   /** Beside each `onResize`: the width a card's facts take on one line, or none when they need more lines. */
   onFactsLine?: (width: number | undefined) => void;
   /** Whether the page scrolls a list of its own, with each reading of its height. */
@@ -138,9 +165,10 @@ export type FrameMountSpec = DocumentSpec & {
   /**
    * A press began in the frame, by pointer or key, as its bridge says.
    * The frame's own script could say it too: whether it was the captain's
-   * is the caller's call (`whenFrameHeld`).
+   * is the caller's call (`whenFrameHeld`). A mount (`FrameMount`) adds the
+   * frame it began in.
    */
-  onPressed?: () => void;
+  onPressed?: (frame?: HTMLIFrameElement | null) => void;
   onLiveChange?: () => void;
   onLink?: (href: string) => void;
   /**
@@ -219,10 +247,11 @@ export type FrameMountSpec = DocumentSpec & {
    */
   entryRefs?: readonly FrameEntryRef[];
   /**
-   * A click or Enter on a linked reference. Only for an entry this mount's
-   * document was told, so a frame can open no entry its body does not name.
+   * A gesture on a linked reference (`FrameEntryPoint`). Only for an entry,
+   * and a direction's revision, this mount's document was told, so a frame can
+   * open and rest on nothing its body does not name.
    */
-  onEntry?: (id: string) => void;
+  onEntry?: (point: FrameEntryPoint) => void;
   /**
    * An Escape nothing in a card body used (docs/keyboard.md, "Cards and
    * frames"): the document asks to be left for its card. Only a mount that
@@ -292,6 +321,12 @@ export type FrameMountSpec = DocumentSpec & {
    * every change, the way the width is.
    */
   inset?: FrameInset;
+  /**
+   * Whether the window cuts off the card a fact strip stands on: the bridge
+   * then keeps the strip on one line (docs/card-authoring.md, "The fact
+   * strip"). Pushed the way the inset is.
+   */
+  factsCut?: boolean;
   /**
    * The document's markup, refreshed in place (FI3-1093): pushed after every
    * `ready` and on every change, and the bridge rewrites only what differs,
@@ -426,6 +461,12 @@ export class FrameController {
   private retiredDocuments = new Set<string>();
   /** Counts the documents the mount was pointed at, so an answer finds the one that asked. */
   private births = 0;
+  /** Whether the document has read its form: one not started yet, such as a held page's, posts no reading. */
+  private formRead = false;
+  /** Whether the document has laid out its words: a cursor placed sooner finds none. */
+  private laidOut = false;
+  /** A start of cursor or visual mode asked before the document that takes it was laid out. */
+  private waitingVisual: (() => VisualStart) | null = null;
   private disposed = false;
   private inFlight = 0;
   private readonly subscriptions: FrameSubscriptions;
@@ -442,7 +483,7 @@ export class FrameController {
   /** Presses the frame said began in its window (`pressed`), counted from its birth. */
   private pressed = 0;
   /** Each `heard` waiting on the pong to its own ping, by that ping's number. */
-  private readonly hearing = new Map<number, () => void>();
+  private readonly hearing = new Map<number, (answered: boolean) => void>();
   private missed = 0;
   /** Pings this document answered in a row, until it is steady (`onSteady`). */
   private kept = 0;
@@ -574,6 +615,13 @@ export class FrameController {
     if (this.ready && inset) this.port.post({ fm: V, type: "inset", ...inset });
   }
 
+  /** Pushes whether the strip's card is cut off; a document not yet born gets it on its `ready`. */
+  setFactsCut(cut: boolean | undefined): void {
+    if (Boolean(this.spec.factsCut) === Boolean(cut)) return;
+    this.spec = { ...this.spec, factsCut: Boolean(cut) };
+    if (this.ready) this.port.post({ fm: V, type: "facts-cut", cut: Boolean(cut) });
+  }
+
   /** Pushes the document's markup; a document not yet born gets it on its `ready`. */
   setMarkup(markup: string | undefined): void {
     if (markup === this.spec.markup) return;
@@ -681,6 +729,8 @@ export class FrameController {
         this.dropSubscriptions();
         this.storeSeen.forget();
         this.births += 1;
+        this.formRead = false;
+        this.laidOut = false;
         this.ready = true;
         this.reuseReads = message.reuseReads === true;
         this.documentId = message.document;
@@ -699,6 +749,7 @@ export class FrameController {
         }
         if (this.spec.width) this.port.post(widthMessage(this.spec.width, this.spec.maximized));
         if (this.spec.inset) this.port.post({ fm: V, type: "inset", ...this.spec.inset });
+        if (this.spec.factsCut) this.port.post({ fm: V, type: "facts-cut", cut: true });
         if (this.spec.markup !== undefined)
           this.port.post({ fm: V, type: "markup", html: this.spec.markup });
         // The keys the host hears from this document: a picture's, for a
@@ -760,7 +811,8 @@ export class FrameController {
         this.spec.onPointExit?.();
         return;
       case "visual-exit":
-        this.spec.onVisualExit?.();
+        // A start still waiting is newer than the mode a document about to go has ended.
+        if (!this.waitingVisual) this.spec.onVisualExit?.();
         return;
       case "visual-moved":
         this.spec.onVisualMoved?.({
@@ -827,7 +879,7 @@ export class FrameController {
       }
       case "pong":
         if (message.seq > this.answeredSeq) this.answeredSeq = message.seq;
-        for (const [seq, heard] of this.hearing) if (seq <= message.seq) heard();
+        for (const [seq, heard] of this.hearing) if (seq <= message.seq) heard(true);
         return;
       case "resize":
         if (message.document !== this.documentId) return;
@@ -839,7 +891,7 @@ export class FrameController {
         // every frame's width under its drawing (INF-4619). The page
         // reports again once it has its width.
         if (message.width !== 0) {
-          this.spec.onResize?.(message.height);
+          this.spec.onResize?.(message.height, message.initialized === true);
           this.spec.onFactsLine?.(message.line);
         }
         this.spec.onScrollsItself?.(message.scrolls === true);
@@ -850,6 +902,10 @@ export class FrameController {
           message.width > 0
         ) {
           this.spec.onDrawn?.(message.height, message.width, message.held === true);
+        }
+        if (message.initialized && message.width !== 0) {
+          this.laidOut = true;
+          this.startWaitingVisual();
         }
         return;
       case "interaction":
@@ -909,11 +965,22 @@ export class FrameController {
           ...(message.box ? { box: message.box } : {}),
         });
         return;
-      case "entry":
+      case "entry": {
         if (message.document !== this.documentId) return;
-        if (!this.spec.entryRefs?.some((ref) => ref.id === message.id)) return;
-        this.spec.onEntry?.(message.id);
+        const { id, revision, box, gesture = "open" } = message;
+        const told = this.spec.entryRefs?.find(
+          (ref) => ref.id === id && ref.direction?.revision === revision,
+        );
+        if (!told || (gesture !== "open" && !told.direction)) return;
+        if (gesture === "rest" && !box) return;
+        this.spec.onEntry?.({
+          gesture,
+          id,
+          ...(revision ? { revision } : {}),
+          ...(box ? { box } : {}),
+        });
         return;
+      }
       case "image":
         if (message.index < message.pictures.length) {
           this.spec.onImage?.(message.index, message.pictures, undefined, message.asked === true);
@@ -943,8 +1010,9 @@ export class FrameController {
       }
       case "answers": {
         if (!this.spec.form) return;
-        const { answered, of, changed, picked, defaults, steps, answers, seq } = message;
-        if (answered > of || changed > of || picked > of || answers.length !== of) return;
+        const { answered, of, changed, picked, defaults, steps, answers, pageSet, seq } = message;
+        if (answered > of || changed > of || picked > of) return;
+        if (questionAnswers(answers).length !== of) return;
         if (steps !== undefined && steps > of) return;
         if (defaults !== undefined && defaults > of) return;
         const reading = {
@@ -955,7 +1023,9 @@ export class FrameController {
           ...(defaults ? { defaults } : {}),
           ...(steps !== undefined ? { steps } : {}),
           answers,
+          ...(pageSet?.length ? { pageSet } : {}),
         };
+        this.formRead = true;
         this.spec.form.onAnswers(reading);
         if (seq !== undefined) {
           this.collecting.get(seq)?.({ ...reading, ...questionsOf(message) });
@@ -1117,13 +1187,16 @@ export class FrameController {
   /**
    * Another window's change to the card's draft (docs/card-authoring.md,
    * "Unsent picks follow you"): the bridge applies the answers by name to the
-   * body on screen. False for a mount that watches no form, a read-only
-   * body, or a document not yet born, which takes the draft at its birth.
+   * body on screen, and to a page whose form has not started, such as one
+   * prepared off screen, as it starts. True once this document has read its
+   * form, whose next reading then says what it made of them. False for a
+   * mount that watches no form, a read-only body, or a document not yet
+   * born, which takes the draft at its birth.
    */
-  fill(answers: CardAnswer[]): boolean {
+  fill(answers: FilledAnswer[]): boolean {
     if (this.disposed || !this.ready || !this.spec.form || this.spec.form.readOnly) return false;
     this.port.post({ fm: V, type: "fill", answers });
-    return true;
+    return this.formRead;
   }
 
   /**
@@ -1139,39 +1212,52 @@ export class FrameController {
   /**
    * Starts visual or cursor mode in the body, leaves visual to cursor, or
    * ends it with its selection cleared (docs/keyboard.md, "Selecting words by keys").
-   * Only the host starts it.
+   * Only the host starts it. A start asked while the body still loads waits
+   * for the document that stays, and is read as it is sent: that document may
+   * lay out at another size.
    */
-  visual(
-    start:
-      | {
-          mode?: "cursor" | "visual";
-          vim: boolean;
-          top: number;
-          page: number;
-          initialMove?: string;
-          atWordsEnd?: boolean;
-        }
-      | { leaveToCursor: true }
-      | null,
-  ): void {
-    if (this.disposed || !this.ready || !this.documentId) return;
-    if (start && "leaveToCursor" in start) {
-      this.port.post({
-        fm: V,
-        type: "visual",
-        document: this.documentId,
-        on: false,
-        leaveToCursor: true,
-      });
+  visual(start: (() => VisualStart) | { leaveToCursor: true } | null): void {
+    if (this.disposed) return;
+    this.waitingVisual = typeof start === "function" ? start : null;
+    if (typeof start === "function") {
+      this.startWaitingVisual();
       return;
     }
+    if (!this.ready || !this.documentId) return;
     this.port.post({
       fm: V,
       type: "visual",
       document: this.documentId,
-      on: start !== null,
+      on: false,
       ...(start ?? {}),
     });
+  }
+
+  /** Whether a start still waits for the body to load: no document has its cursor or words yet. */
+  visualWaits(): boolean {
+    return this.waitingVisual !== null;
+  }
+
+  private startWaitingVisual(): void {
+    const start = this.waitingVisual;
+    if (!start || !this.documentId || !this.laidOut || this.spec.superseded) return;
+    this.waitingVisual = null;
+    this.port.post({
+      fm: V,
+      type: "visual",
+      document: this.documentId,
+      on: true,
+      ...start(),
+    });
+  }
+
+  /**
+   * Told after `expectDocument` where both change at once, or a waiting
+   * start would go to the document being replaced.
+   */
+  setSuperseded(superseded: boolean): void {
+    this.spec = { ...this.spec, superseded };
+    this.startWaitingVisual();
   }
 
   /** Sends a cursor key from the window to the body's bridge while focus stays on the card. */
@@ -1211,20 +1297,20 @@ export class FrameController {
    * press that began in the frame before the ping reached it (`pressed`,
    * app/presses.ts). A document not yet born has begun none; one that is
    * gone, or silent for FRAME_COLLECT_TIMEOUT_MS (a wedged frame), resolves
-   * it too.
+   * it too. Resolves with whether the frame itself answered.
    */
-  heard(): Promise<void> {
-    if (this.disposed || !this.ready) return Promise.resolve();
+  heard(): Promise<boolean> {
+    if (this.disposed || !this.ready) return Promise.resolve(false);
     this.pingSeq += 1;
     const seq = this.pingSeq;
     return new Promise((resolve) => {
-      const timer = globalThis.setTimeout(() => answered(), FRAME_COLLECT_TIMEOUT_MS);
-      const answered = () => {
+      const timer = globalThis.setTimeout(() => settle(false), FRAME_COLLECT_TIMEOUT_MS);
+      const settle = (answered: boolean) => {
         globalThis.clearTimeout(timer);
         this.hearing.delete(seq);
-        resolve();
+        resolve(answered);
       };
-      this.hearing.set(seq, answered);
+      this.hearing.set(seq, settle);
       this.port.post({ fm: V, type: "ping", seq });
     });
   }
@@ -1243,12 +1329,14 @@ export class FrameController {
       this.spec.onAsking?.(undefined);
       this.spec.onPrivateShown?.(this.documentId, false);
     }
+    this.waitingVisual = null;
+    this.spec.onVisualGone?.();
     this.revealing?.resolve(undefined);
     this.questioning?.resolve(undefined);
     this.find.stop();
     for (const resolve of this.collecting.values()) resolve(undefined);
     this.collecting.clear();
-    for (const heard of this.hearing.values()) heard();
+    for (const heard of this.hearing.values()) heard(false);
     this.disarmWatchdog();
     this.dropSubscriptions();
     this.stopStoreNotices?.();
@@ -1328,6 +1416,8 @@ export class FrameController {
     this.documentId = undefined;
     this.spec.form?.onDocumentChange?.();
     this.births += 1;
+    this.formRead = false;
+    this.laidOut = false;
     this.ready = false;
     this.spec.capture?.documentGone();
     this.dropSubscriptions();
@@ -1339,6 +1429,7 @@ export class FrameController {
     if (!this.documentId) return;
     this.spec.onTyping?.(undefined);
     this.spec.onAsking?.(undefined);
+    if (!this.waitingVisual) this.spec.onVisualGone?.();
     this.retiredDocuments.add(this.documentId);
     // A bounded birth history rejects queued notices without retaining an
     // unbounded amount of agent-authored message data.
@@ -1473,7 +1564,7 @@ export class FrameController {
     this.disarmWatchdog();
     this.ready = false;
     this.spec.capture?.documentGone();
-    for (const heard of this.hearing.values()) heard();
+    for (const heard of this.hearing.values()) heard(false);
     this.dropSubscriptions();
     this.spec.onUnresponsive?.();
   }

@@ -1,14 +1,14 @@
 import { HERE } from "@shared/deviceNames";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { loadRunUnavailableWords, loadRunWords } from "@shared/load";
-import {
-  type ComputerResourcesView,
-  RESOURCE_DEMAND_RENEW_MS,
-  taskResourceWords,
-} from "@shared/resources";
+import { RESOURCE_DEMAND_RENEW_MS } from "@shared/panelResources";
+import { type ComputerResourcesView, taskResourceWords } from "@shared/resources";
 import { Fragment, useEffect, useState } from "react";
+import { windowSeen } from "../../ambient/windowSeen";
 import { useHereAs } from "../../devices/useFirstMatePlace";
 import { resourcePushes } from "../../plugins/reads/appExecutor";
+import { renewWhileSeen } from "../../plugins/reads/renewWhileSeen";
 import { RecordCell } from "./TaskFacts";
 
 /**
@@ -40,12 +40,12 @@ export function TaskResourceUse({ taskId }: { taskId: string }) {
           if (live && generation === requested) setView(undefined);
         });
     };
-    read();
-    const timer = window.setInterval(read, RESOURCE_DEMAND_RENEW_MS);
+    if (windowSeen.now()) read();
+    const stopRenewing = renewWhileSeen(windowSeen, read, RESOURCE_DEMAND_RENEW_MS);
     return () => {
       live = false;
       stop();
-      window.clearInterval(timer);
+      stopRenewing();
     };
   }, []);
   const shares =
@@ -58,7 +58,9 @@ export function TaskResourceUse({ taskId }: { taskId: string }) {
         ? [
             <Fragment key={computer.computerId ?? "home"}>
               {/* Isolated, or a Latin name pulls the figure after it out of place in Arabic. */}
-              <bdi>{computer.label}</bdi> · {taskResourceWords(share)}
+              <bdi>{computer.label}</bdi>
+              {FACT_GAP}
+              {taskResourceWords(share)}
             </Fragment>,
           ]
         : [];

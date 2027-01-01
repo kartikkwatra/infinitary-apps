@@ -64,6 +64,8 @@ Neben jeder nennt es, für wen die Vorgabe gilt, etwa den Namen eines Projekts o
 Neben einer Vorgabe für **Überall** steht kein Name, da alle sie lesen.
 Klick auf eine Vorgabe, um sie zu lesen, oder auf den Link, der sie zählt, etwa **Alle 6 Vorgaben**, um alle zu sehen.
 
+Eine Karte, die eine Vorgabe nennt, zeigt deren Kennung, etwa `d:release-review`, als Link: Geh mit dem Mauszeiger oder der Tastatur darauf, um die Vorgabe zu lesen, oder klick darauf, um sie in **Wissen** zu öffnen.
+
 Um eine Vorgabe zu ändern oder zurückzuziehen, sag es deinem ersten Offizier, etwa „Frag mich nicht mehr vor dem Zusammenführen in Website“.
 Wissen hat keine Schaltfläche, die eine Vorgabe selbst ändert.
 Wenn dein erster Offizier erfährt, dass eine Vorgabe vielleicht nicht mehr gilt, kann er auf einer Karte anbieten, sie zurückzuziehen, und du entscheidest.

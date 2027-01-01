@@ -869,6 +869,23 @@ describe("the one-time move of a data folder", () => {
     expect(isProfileRetired(newer.from)).toBe(false);
   });
 
+  // INF-19546 point 2, for outside issue #2897: older work that could not be checked is not newer work.
+  it.runIf(process.getuid?.() !== 0)(
+    "names the file it could not check, and moves nothing",
+    async () => {
+      const world = olderFolder();
+      const record = join(world.from, "firstmate.db");
+      chmodSync(record, 0o000);
+      const result = await runMove(world.move, world.deps);
+      chmodSync(record, 0o600);
+      expect(result).toMatchObject({
+        kind: "refused",
+        refusal: { reason: "failed", detail: expect.stringContaining(record), committed: false },
+      });
+      expect(isProfileRetired(world.from)).toBe(false);
+    },
+  );
+
   /**
    * INF-5226: an app started from the copy kept inside its own folder (the
    * work's `work/app`) froze once Bring set that folder aside, since its

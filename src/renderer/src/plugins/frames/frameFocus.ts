@@ -351,6 +351,16 @@ export function whenFrameHeld(
   void frameHoldsFocus(frame).then((held) => (held ? then() : otherwise?.()));
 }
 
+/**
+ * Whether the window's focus is in `frame` this moment, for a move that would
+ * take it from where it is. The page can go on naming a frame it once put
+ * focus on while the captain's click has it in another (`frameHoldsFocus`), so
+ * in the app only Chromium is asked.
+ */
+export async function focusIsIn(frame: HTMLIFrameElement | null): Promise<boolean> {
+  return provesFocus() ? holdsAdmittedFocus(frame) : chromiumFocusIn(frame).catch(() => false);
+}
+
 /** A frame's word of a press comes by another way than its messages: a gesture can overtake its own proof. */
 async function provedFocusIn(frame: HTMLIFrameElement | null): Promise<boolean> {
   if (frame) await askPresses(frame, ANSWER_LIMIT_MS).soon;

@@ -1,6 +1,7 @@
 import { formatNumber } from "@shared/i18n/format";
 import { textDirection } from "@shared/i18n/languages";
 import * as m from "@shared/i18n/messages.generated";
+import { sentenceCase } from "@shared/sentenceCase";
 import type { UsageWrapped } from "@shared/usageWrapped";
 import {
   drawnDays,
@@ -130,7 +131,7 @@ class Painter {
   private font(size: number, style: TextStyle): void {
     const family = style.mono ? this.scene.fonts.mono : this.scene.fonts.ui;
     this.c.font = `${style.weight ?? 500} ${size}px ${family}`;
-    // Mono labels are tracked open, display words a little tight, as in the preview.
+    // Mono words are tracked open, display words a little tight, as in the preview.
     this.c.letterSpacing = `${(style.mono ? 0.06 : -0.02) * size}px`;
   }
 
@@ -153,15 +154,9 @@ class Painter {
     return this.c.measureText(words).width;
   }
 
-  /** A mono micro label, upper-cased in the language. */
+  /** A small label, in sentence case. */
   label(words: string, x: number, y: number, color: string, fit: number, align?: CanvasTextAlign) {
-    return this.text(words.toLocaleUpperCase(this.scene.lang), x, y, {
-      size: 34,
-      fit,
-      color,
-      mono: true,
-      align,
-    });
+    return this.text(sentenceCase(words), x, y, { size: 34, fit, color, align });
   }
 
   /**
@@ -425,26 +420,45 @@ function models(paint: Painter) {
     x += width;
   });
   paint.c.restore();
-  let lx = 60;
-  let ly = 1036;
-  for (const [i, model] of named.entries()) {
-    const words = m.wrappedModelShare({ name: model.name, share: formatShare(model.share) });
-    const size = paint.fitted(words, { size: 30, fit: 860, color: p.fg, mono: true });
-    paint.c.letterSpacing = `${0.06 * size}px`;
-    const width = paint.c.measureText(words).width + 60;
-    if (lx + width > 1040) {
-      lx = 60;
-      ly += 46;
-      // Two lines of legend at most: the bar above still shows every share.
-      if (ly > 1082) break;
-    }
+  const words = named.map((model) =>
+    m.wrappedModelShare({ name: model.name, share: formatShare(model.share) }),
+  );
+  // Every part of the bar keeps its name: the legend shrinks until its last line clears
+  // the day bars, which reach up to 1124. At 14 px even a line for each of the five fits.
+  let size = 30;
+  let legend = legendAt(paint, words, size);
+  while (size > 14 && legend.some((entry) => entry.y > 1110)) {
+    size -= 1;
+    legend = legendAt(paint, words, size);
+  }
+  for (const [i, { entry, x: left, y }] of legend.entries()) {
     paint.c.fillStyle = colors[i] ?? p.muted;
     paint.c.beginPath();
-    paint.c.roundRect(lx, ly - 24, 24, 24, 6);
+    paint.c.roundRect(left, y - 0.8 * size, 0.8 * size, 0.8 * size, 0.2 * size);
     paint.c.fill();
-    paint.text(words, lx + 36, ly, { size, color: p.fg, mono: true });
-    lx += width;
+    paint.text(entry, left + 1.2 * size, y, { size, fit: LEGEND_FIT, color: p.fg, mono: true });
   }
+}
+
+/** The widest one legend entry draws; a longer one shrinks alone. */
+const LEGEND_FIT = 860;
+
+/** Where each legend entry goes at `size`: its square's left edge and its baseline. */
+function legendAt(paint: Painter, words: readonly string[], size: number) {
+  let left = 60;
+  let y = 1012 + 0.8 * size;
+  return words.map((entry) => {
+    // `fitted` leaves the font at the size asked, so a shrunk entry measures past its fit.
+    paint.fitted(entry, { size, fit: LEGEND_FIT, color: paint.p.fg, mono: true });
+    const width = 1.2 * size + Math.min(LEGEND_FIT, paint.c.measureText(entry).width);
+    if (left + width > 1016) {
+      left = 60;
+      y += (46 * size) / 30;
+    }
+    const x = left;
+    left += width + 0.8 * size;
+    return { entry, x, y };
+  });
 }
 
 function formatShare(share: number): string {
@@ -530,11 +544,10 @@ function ring(paint: Painter) {
     paint.text(lead.label, cx, cy + 100, { size: 40, fit: 380, color: p.muted, align: "center" });
     paint.place(0, lead.number, cx - 200, cy - 116, 400, 244);
   }
-  paint.text(m.wrappedOneLinePerDay().toLocaleUpperCase(scene.lang), cx, 1062, {
+  paint.text(sentenceCase(m.wrappedOneLinePerDay()), cx, 1062, {
     size: 28,
     fit: 900,
     color: p.muted,
-    mono: true,
     align: "center",
   });
   paint.three(rest, 1, 1176, true);

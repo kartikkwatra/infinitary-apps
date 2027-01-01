@@ -12,8 +12,9 @@ import { openSize, openWindow } from "./window";
 /**
  * A refused Settings save keeps what is saved and says why beside the
  * choice (docs/subscriptions-tab.md, "Action failures"): each saved view has
- * one ordered writer, a control shows the confirmed value until the core's
- * answer, and a refusal re-reads the saved view; Your panels, the sharing
+ * one ordered writer, a control shows the pressed value until the core's
+ * answer (INF-20467: "almost every action i take has a delay"), and a refusal
+ * re-reads the saved view and puts it back; Your panels, the sharing
  * switches, the first mate model and account edits each use that boundary.
  * The same choice made again saves, and reopening Settings reads what is
  * saved. The refusals are the story's own: the window hears each as Electron
@@ -224,7 +225,7 @@ test("a refused Settings save keeps what is saved, says why, and saves when trie
     await expect.poll(() => checked("your-panels")).toBe("true");
     refuse.refuseNext("inf:settings:panels:set", REFUSAL, true);
     await userEvent.click(switchOf("your-panels") as HTMLElement);
-    await expect.poll(() => switchOf("your-panels")?.disabled).toBe(true);
+    await expect.poll(() => checked("your-panels")).toBe("false");
     refuse.release();
     await expectRefusal(() => alertOf("your-panels"));
     expect(checked("your-panels")).toBe("true");
@@ -271,7 +272,7 @@ test("a refused Settings save keeps what is saved, says why, and saves when trie
     expect(picker()?.value).toBe("");
     refuse.refuseNext("inf:settings:firstmate-model:set", REFUSAL, true);
     await userEvent.selectOptions(picker() as HTMLSelectElement, pick);
-    await expect.poll(() => picker()?.disabled).toBe(true);
+    await expect.poll(() => picker()?.value).toBe(pick);
     refuse.release();
     await expectRefusal(() => alertOf("firstmate-model"));
     await expect.poll(() => picker()?.value).toBe("");
@@ -362,6 +363,13 @@ test("a refused Settings save keeps what is saved, says why, and saves when trie
       await edit.act();
       await expectRefusal(feedback);
       await edit.unchanged();
+      if (edit.channel === "inf:accounts:rename") {
+        // The same account's Paused is made meanwhile, and the name still says why it was not.
+        await choose(m.settingsMenuPaused(), "menuitemcheckbox");
+        await expect.poll(() => bridge.requests("inf:accounts:set-enabled").length).toBe(3);
+        await expect.poll(() => accountRow()?.hasAttribute("data-paused")).toBe(false);
+        await expectRefusal(feedback);
+      }
       await edit.act();
       await expect.poll(feedback).toBeNull();
       await edit.changed();

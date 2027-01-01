@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "buttons-say-what-follows",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Rest on a card's button to read what it starts",
+      "body": "Every choice on a card from the first mate or a crewmate now has a line of its own: what the press starts, what stays as it is and what waits. Rest the pointer on the button, or move to it with the keyboard. The buttons look as they did, and cards now open with the project's name and how the thing they ask about works today. On a phone, VoiceOver and TalkBack read the line.",
+      "picture": {
+        "dark": "buttons-say-what-follows-dark.webp",
+        "light": "buttons-say-what-follows-light.webp",
+        "alt": "A decision card with the pointer resting on one button and a line below it saying what that button starts and what waits"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

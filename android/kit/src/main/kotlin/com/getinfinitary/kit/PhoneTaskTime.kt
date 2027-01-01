@@ -68,9 +68,9 @@ class PhoneTaskTime private constructor(
     /** The clock's right end: Now while the task is open. */
     fun end(zone: ZoneId = ZoneId.systemDefault()): String = if (open) PhoneMessages.taskTimeNow() else moment(to, zone)
 
-    /** A lane's stretches, as the Mac lists them under the clock: `9:00 AM to 9:25 AM, 25m · …`. */
+    /** A lane's stretches, as the Mac lists them under the clock: `9:00 AM to 9:25 AM, 25m`, a gap, the next. */
     fun stretches(lane: LaneRead, zone: ZoneId = ZoneId.systemDefault()): String =
-        lane.spans.joinToString(" · ") { span ->
+        lane.spans.joinToString(FACT_GAP) { span ->
             PhoneMessages.taskTimeSpanRead(
                 duration = length(span.to - span.from), from = moment(span.from, zone),
                 to = if (open && span.to == to) PhoneMessages.taskTimeNow() else moment(span.to, zone),

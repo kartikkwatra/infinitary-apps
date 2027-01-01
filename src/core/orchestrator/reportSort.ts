@@ -23,7 +23,7 @@ import type { CarefulReviewOwed, UnstartedReview } from "./carefulReview";
  *     the captain's reply is answered first; before every row that would
  *     otherwise hold the report quiet.
  *  0b. Started work waits on this task through a recorded wait, whoever
- *     recorded it (INF-735, INF-3167; `IdleLadder.heldOn`): wake, on any
+ *     recorded it (INF-735, INF-3167; `TaskWaits.heldOn`): wake, on any
  *     backend and whatever card is up or still moves. The report may carry
  *     what that work waits for - a finding, an answer - and only the
  *     Firstmate can judge it and pass it on, while the task's close, which
@@ -248,7 +248,7 @@ export type Witnesses = {
    * Its crewmate's last report asked the Firstmate to act (`needs_firstmate`,
    * FI3-710), or declared its work finished with no card of its own up
    * (INF-1428), and the Firstmate has not acted on the task since
-   * (`IdleLadder.firstmateActedSince`; FI3-714). The idle ladder alone reads
+   * (`IdleRungs.firstmateActedSince`; FI3-714). The idle ladder alone reads
    * it: the report's sort reads the report's own declaration.
    */
   askedFirstmate?: boolean;
@@ -296,9 +296,10 @@ export type Witnesses = {
    */
   mergeInLine?: boolean;
   /**
-   * A typed cut-off stands on the task's account (the cut-off contract):
-   * its lane waits on the account, which speaks for it, and goes on when
-   * the cut-off ends (`IdleLadder.cutOffHolds`).
+   * The task's account holds its work: a typed cut-off stands on it, or it
+   * is paused or used up (docs/quota.md, "An account that takes no turn").
+   * Its lane waits on the account, which speaks for it, and goes on when
+   * the hold ends (`IdleLadder.cutOffHolds`).
    */
   accountHeld: boolean;
   /**
@@ -311,13 +312,13 @@ export type Witnesses = {
   /**
    * The task waits on work only a start begins (FI3-671): a task its
    * standing baseline wait names, or a blocker holding its close
-   * (`IdleLadder.unstartedWaits`). The report's sort alone reads it; the
+   * (`TaskWaits.unstartedWaits`). The report's sort alone reads it; the
    * idle ladder's turn does not.
    */
   waitsOnUnstarted: boolean;
   /**
    * The task waits on work underway or queued to start by itself, and on
-   * nothing nobody has started (FI3-250; `IdleLadder.underwayWaits`): it
+   * nothing nobody has started (FI3-250; `TaskWaits.underwayWaits`): it
    * moves again when that work closes, whose close the ready sweep turns
    * into one steer on its lane.
    */
@@ -407,7 +408,7 @@ export type ReportSortFacts = Witnesses & {
   needsFirstmate?: boolean;
   /**
    * Started work waits on this task through a wait the Firstmate recorded
-   * (`IdleLadder.heldOn`, INF-735): its report may carry what that work
+   * (`TaskWaits.heldOn`, INF-735): its report may carry what that work
    * waits for.
    */
   waitedOn?: boolean;

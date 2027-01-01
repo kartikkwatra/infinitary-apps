@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "アプリを再び開いた後、続行していません。{reason}"
+  "restartCarriedOn": "アプリを再び開いた後、自動で続行しました。",
+  "restartNotCarriedOn": "アプリを再び開いた後、続行していません。{reason}",
+  "restartStopped": "アプリを再び開いた後に停止しました：{reason}。",
+  "restartWaiting": "アプリを再び開いた後、続行していません：{reason}。",
+  "restartWhyComputerReopened": "実行先のコンピューターが再び開き、まだ新しいリクエストを確認していません",
+  "restartWhyComputerUpdate": "実行先のコンピューターを先に更新する必要があります",
+  "restartWhyMustUpdateOn": "{computer} の Infinitary を先に更新する必要があります",
+  "restartWhyNewGuidance": "自動復旧が確認される前に新しい指示が届きました",
+  "restartWhyNoConversation": "保存された会話を利用できません",
+  "restartWhyNoRequestYet": "自動復旧はまだリクエストを始めていません",
+  "restartWhyNotResumable": "このタスクは再開できません",
+  "restartWhyOutOfReach": "実行先のコンピューターに接続できないか、まだ追いついていません",
+  "restartWhyRestartingOn": "{computer} の Infinitary を再起動しています",
+  "restartWhySignIn": "サブスクリプションがサインインか利用枠を待っています",
+  "restartWhySubscriptionGone": "Infinitary が現在提供していないサブスクリプションで実行されていました",
+  "restartWhyUpdating": "Infinitary を更新しています",
+  "restartWhyUpdatingOn": "{computer} の Infinitary を更新しています"
 }

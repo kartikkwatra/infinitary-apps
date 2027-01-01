@@ -59,13 +59,14 @@ vi.mock("./farBuilds", async (importOriginal) => {
   return { ...real, sendCopy: vi.fn(real.sendCopy) };
 });
 
+// What the case opened closes before the real runners come back.
 afterEach(async () => {
+  await closeEach();
   const ssh = await vi.importActual<typeof import("./ssh")>("./ssh");
   const builds = await vi.importActual<typeof import("./farBuilds")>("./farBuilds");
   vi.mocked(runSsh).mockImplementation(ssh.runSsh);
   vi.mocked(sendCopy).mockImplementation(builds.sendCopy);
 });
-afterEach(closeEach);
 
 describe.runIf(SSH_SERVER_AVAILABLE)("adding a Mac by its address over Remote Login", () => {
   it("updates Firstmate on a Mac added by its address, and removes what it set up there", async () => {

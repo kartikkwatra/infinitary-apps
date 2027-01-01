@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "hook-bare-script",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A hook's script named without a folder now runs from its kept copy",
+      "body": "A hook whose command runs a script by its name alone, such as python3 guard.py, now follows the same rule as one that names it with a folder. In a project's hook, Infinitary keeps a copy of the script, shows its fingerprint in Settings → General → Hooks, and runs that copy. In your own user settings such a hook is listed as Not run with the reason, so name the script by its full path there. A hook like this that you already turned on stops every call it covers until you turn it off, or press Turn on again. In your own user settings, write the script's full path in its command first.",
+      "noPicture": "The change is in what a hook runs; in Settings one line of explanation reads differently.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

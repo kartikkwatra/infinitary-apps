@@ -155,7 +155,7 @@ struct PhoneFocusRow: View {
                         // The name is what the whole phone is narrowed to, so on a narrow phone the counts give way first.
                         Text(pill.name).foregroundStyle(PhoneTheme.text).lineLimit(1).layoutPriority(1)
                         Text(counts).foregroundStyle(PhoneTheme.muted).lineLimit(1)
-                    }.font(PhoneFont.mono)
+                    }.font(PhoneFont.caption)
                         .padding(.horizontal, PhoneTheme.space3).frame(minHeight: 32)
                         .overlay(Capsule().strokeBorder(PhoneTheme.accent))
                         .frame(minHeight: 44).contentShape(Rectangle())
@@ -170,7 +170,7 @@ struct PhoneFocusRow: View {
                 }.buttonStyle(.plain).foregroundStyle(PhoneTheme.muted)
                     .accessibilityLabel(PhoneMessages.shellProjectShowAll()).accessibilityIdentifier("project-focus-clear")
                 if elsewhere > 0 {
-                    Text(PhoneMessages.phoneFilterWaitingElsewhere(count: elsewhere)).font(PhoneFont.mono)
+                    Text(PhoneMessages.phoneFilterWaitingElsewhere(count: elsewhere)).font(PhoneFont.caption)
                         .foregroundStyle(PhoneTheme.muted).lineLimit(1).minimumScaleFactor(0.75)
                         .accessibilityIdentifier("project-focus-elsewhere")
                 }

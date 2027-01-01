@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "every-panel-draws-past-sixteen",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Every panel on your rails now draws",
+      "body": "The window held sixteen panels at once, and the next one showed \"Too many panels are open\" in place of its body. The number of panels it holds now follows your computer's memory, from 32 up to 256 and 64 on a 16 GB computer, so every panel on both rails draws.",
+      "picture": {
+        "dark": "every-panel-draws-past-sixteen-dark.webp",
+        "light": "every-panel-draws-past-sixteen-light.webp",
+        "alt": "Both rails of the window with nine clock panels each, all drawn at once"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

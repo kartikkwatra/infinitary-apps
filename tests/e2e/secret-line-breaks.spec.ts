@@ -1,19 +1,16 @@
 import { execFile } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { basename, delimiter, join } from "node:path";
+import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { expect, type Locator, test } from "@playwright/test";
 import { decode } from "@toon-format/toon";
 import { hostEnv } from "../../src/core/hostEnv";
 import { SECRETS_COMMAND, type UseReceipt } from "../../src/core/secrets/requests";
 import { secretName } from "../../src/shared/secretNames";
-import {
-  SECRET_APPROVAL_CARD_WORDS,
-  SECRET_ASK_CARD_WORDS,
-  SECRETS_WORDS,
-} from "../../src/shared/secrets";
+import { SECRET_ASK_CARD_WORDS, SECRETS_WORDS } from "../../src/shared/secrets";
 import { scratchDir } from "../helpers/scratchDirs";
+import { askTitle, pressAllow } from "./allowMenu";
 import { regionShot } from "./pictures";
 import { savedText } from "./savedText";
 import { launchSecrets, type SecretsJourneyGlobal } from "./secretsHarness";
@@ -94,15 +91,11 @@ async function delivered(
   const requested = await run(args);
   expect(requested.state).toBe("waiting");
   await reveal?.();
-  // A run names the real file behind its program: on Debian and Ubuntu /bin/sh is dash.
-  const title = SECRET_APPROVAL_CARD_WORDS.titleProgram(
-    [secretName(entries, saved.ref)],
-    basename(realpathSync("/bin/sh")),
-  );
+  const title = askTitle.secret(task.title, secretName(entries, saved.ref));
   const card = shownCard(page, title);
   await expect(card).toBeVisible();
   await expect(cardMeta(page, title)).toContainText(task.title);
-  await pressKey(card.getByRole("button", { name: SECRETS_WORDS.once, exact: true }), "Enter");
+  await pressAllow(card, "once");
   await expect.poll(async () => (await run(["status", requested.request])).state).toBe("completed");
   return { received: readFileSync(join(cwd, "received"), "utf8"), outputs };
 }

@@ -631,6 +631,27 @@ describe("a started task's move", () => {
     ]);
   });
 
+  // #2386: findings go to the builder whatever else the review's report asks.
+  it("says a review with findings still has to finish, even when its report asked the first mate", async () => {
+    const h = await withComputers();
+    started(h, "t1");
+    seedTask(h.tasks, {
+      id: "r1",
+      title: "Review the meter fix",
+      parentId: "t1",
+      status: "idle",
+      shape: { kind: "review" },
+    });
+    h.tasks.turns.recordReport("r1", {
+      text: "The unit is wrong on an empty meter.",
+      declared: { needsFirstmate: "File a follow-up: the meter page still names the old unit." },
+    });
+    h.tasks.delivery.recordChangeEvidence("t1", { reviewVerdict: "findings" });
+    expect(h.supervisor.moves.eligibility.moveWouldWaitFor("t1")).toEqual([
+      "its independent review finishes",
+    ]);
+  });
+
   it("shows no move on a started task when no other computer runs work", async () => {
     const h = setup(fakeCrewmate());
     const record = seedTask(h.tasks, {

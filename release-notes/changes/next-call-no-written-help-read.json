@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "next-call-no-written-help-read",
+      "reason": "Developer-only next-call evaluation: its fork no longer writes a help read before each command's first use, since a session served call templates reads help only when a flag is missing; nothing in the app changes."
+    }
+  ]
+}

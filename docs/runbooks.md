@@ -187,9 +187,18 @@ The copy starts off, so copying alone changes no served guidance.
 Existing ids and folders are never overwritten, and a linked personal runbooks root is refused.
 
 Edit the copy's files in the personal workspace, directly or through a crewmate working there.
+A copy of Testing rules, Rigor levels or Commit and PR naming keeps the separate sections a builder is served, in the files whose names start with `builder`:
+an edit to the full section alone changes nothing for builders, so the `runbook-copy` line tells the first mate to make it in both.
 The global reader validates these plain folders through the same guidance-only boundary used for installed runbooks.
 The reads the core asks on its own main thread answer from the last walk: the offers, asked for every project list; the runbook list behind the app panels' gates and the Programs switch, asked on every feed line, every project event and every crew brief; the wakes, asked on every pull request read; and a card section ("Card sections"), asked for each open card each time the fact strip is drawn again and for each section each time a story is drawn.
-The last walk is dropped when the added runbooks differ, after an added runbook's files are replaced (`Runbooks.reread`), and when the watch of the personal folder hears a change; where that watch cannot start, nothing is kept and each of those reads walks afresh.
+The last walk is dropped when the added runbooks differ,
+after an added runbook's files are replaced (`Runbooks.reread`),
+and when the watch of the personal folder hears a change,
+outside its `node_modules` and `.git` (`watchTree`,
+`src/core/treeWatch.ts`,
+on a thread of its own on Linux);
+where that watch cannot start,
+nothing is kept and each of those reads walks afresh.
 Every other read walks them afresh and keeps its walk, so Settings → Runbooks, where a person looks right after editing a runbook by hand, shows the edit at once.
 Unlike an installer snapshot, the personal folder is the served source: edits reach the next idle boundary or new crew conversation without reinstalling.
 The app never rewrites personal copies on startup or update.
@@ -248,9 +257,12 @@ backend,
 project id,
 whether the task is a side-effect task (`sideEffect`,
 `shape.side_effect`,
-`docs/task-graph.md`) and whether it is an unsafe data reader (`reader`,
+`docs/task-graph.md`),
+whether it is an unsafe data reader (`reader`,
 `shape.unsafe_data_reader`,
-`docs/agents-reach.md`),
+`docs/agents-reach.md`) and whether its crewmate is served a builder's short text (`builder`,
+`docs/orchestrator-contract.md`,
+"What a builder is served"),
 all known at dispatch,
 and,
 for a review,
@@ -260,6 +272,9 @@ read each round.
 Each supplied selector must match; an omitted selector is unrestricted, and an empty selector matches nothing.
 The kinds selected by the testing runbook are data: plan, reproduce, implement, fix and chore on a project.
 Research, retrieval, review and the personal workspace receive none of that section.
+Testing rules, Rigor levels and Commit and PR naming hold a shorter section for a builder beside the full one, and each task is served one of the two.
+A section with no `builder` selector, such as one in a copy a person made before builders had their own, reaches both;
+a copy made since keeps the two apart ("Making a built-in yours").
 A runbook's optional projects list restricts its crew reach by project id.
 Its skills remain available on demand throughout that reach, independently of the narrower crew-section selectors.
 A manifest with several crew sections serves each one whose selector the facts match, in manifest order, so one runbook says one thing at Quick and another at Careful.
@@ -311,6 +326,7 @@ Plain skill files travel in the work session specification, so a work computer s
 Every work computer on the Secrets major supports these skills, and the existing work-major boundary refuses an older computer before it receives the task.
 Pi lists them through its existing resource loader, and Claude stages them through its existing explicit local-skill plugin door with settings sources off.
 Each session writes them in a staging folder of its own beside its record, so no session removes the files another open session of the task still reads (`src/core/session/stagingFolders.ts`, INF-2054).
+On Pi the folder is named after the conversation, so a reopened session's instructions name the same paths and Claude keeps accepting its earlier thinking (`docs/custom-api.md`).
 HTML parts stay beside their skill and can be read through the same file access.
 Only the folders a manifest lists in `panels` show as panels; panel source or parts anywhere else in a runbook show nothing.
 
@@ -405,6 +421,7 @@ Its first-mate guide holds every judgment about a beat:
 what to do with each due row,
 the one answer each takes,
 the one heartbeat card,
+the one note about running work something outside has blocked for over a day,
 and the Found line that ends each beat,
 with no tool call after the guide's read when no row needs inspection.
 Self-improvement starts off (`startsOff`) and is one switch for the whole app; the app holds no fact about reviews, and every judgment sits in its guide and skills.
@@ -439,7 +456,13 @@ Its manifest's `offers` also names `cleanup-look`, so the sheet that moves the f
 It names `fseventsd-watch` too, so the home reads no computer's file change service, and raises no notice, card or note about it, while it is off (`docs/fseventsd.md`).
 Disabling it removes both guides through the existing instruction-refresh and new-session doors; pressure facts and the unconditional no-kill instruction remain, and already running conversations keep what they received.
 Moving secrets in holds only the `bring-secrets` skill, with no first-mate or crew section, so no session is served its guidance: a crewmate opens it when its task moves secrets from another tool into Secrets, and reads only the recipe file for that tool (`docs/secrets.md`, "How a move starts").
-Moving from kunchenguid/firstmate supplies the first mate's six-sentence guide and the `from-firstmate` skill (with its layout, mapping, live-work and survey schema files) for moving projects, queued work, standing preferences and secrets files from a `kunchenguid/firstmate` folder without changing that folder (`docs/from-firstmate.md`).
+Moving from kunchenguid/firstmate supplies the first mate's guide,
+with what does the job of each old `kunchenguid/firstmate` command,
+and the `from-firstmate` skill (with its layout,
+mapping,
+live-work and survey schema files) for moving projects,
+queued work,
+standing preferences and secrets files from a `kunchenguid/firstmate` folder without changing that folder (`docs/from-firstmate.md`).
 Feedback supplies the first mate's guide for a `/feedback` request, which starts one feedback task at once with no card, and the `feedback-report` skill, the crewmate's drafting procedure (`docs/feedback.md`).
 Share supplies the first mate's guide for a request to share a panel or runbook, which starts one task at once with no card.
 It also holds the `share-item` skill, the crewmate's procedure from the check to the live listing (`docs/listing-share.md`).

@@ -51,7 +51,14 @@ A later turn whose assignment changed is served only the difference (`renderRevi
 1. A lead line saying the assignment changed since this conversation read it, and the head it read when the head moved.
 2. The goal and the sentence naming the assigned commit.
 3. When the head moved, the commits and paths since the read head, newest first, up to 50 commits and 300 paths with the counts beyond them.
-   A branch rewritten since the read, such as by bringing it up to date, is said as rewritten with the `git range-diff` that lines the two versions up; a range the host could not read is said with the `git log` and `git diff` that read it.
+   A branch rewritten since the read,
+   such as by bringing it up to date,
+   is said as rewritten with the `git range-diff` that lines the two versions up,
+   each from what it was read from,
+   which for a change built on a batch version is that version,
+   with the word that another change's work only the read version shows is out of scope,
+   and with the same command from the branch work goes into for a working copy that lacks it;
+   a range the host could not read is said with the `git log` and `git diff` that read it.
    Then the checklist's count at the new head and the paths that entered or left it.
 4. Each other part whose words changed,
    whole:
@@ -66,7 +73,10 @@ A later turn whose assignment changed is served only the difference (`renderRevi
 7. What it left out as unchanged, and the `tasks` query on the builder's record that reads its reports and earlier entries.
 
 A turn whose assignment did not change serves none.
-A handoff the conversation has not read yet is not counted as read: the next turn serves the whole assignment again.
+A handoff the conversation has not read yet, or whose prompt came back unread, is not counted as read: the next turn serves the whole assignment again.
+A reviewer that has not reported yet hears no assignment on a retry while the builder's head is still the one its brief names;
+once a turn moved it to a newer head,
+a retry serves that assignment like any later turn (`ReviewReads.refreshReview`).
 
 A Claude reviewer that waits for its builder gets a quiet look inside its prompt cache's hour (`docs/report-sort.md`, "The quiet look"),
 so the handoff that ends the wait reads this same conversation from the cache.
@@ -86,8 +96,10 @@ A computer on an older build is not asked, and the handoff names the git command
 
 `reviewHandoff.test.ts` holds that a second handoff after a read carries only the changed validation entry; that it stays under an eighth of the whole assignment a recorded review re-served when only one permission's state moved (42,580 characters); and, as a bounded check over every pair of 81 records (one scenario, one run, one permission and the newest review, each absent or in one of two versions), that the entries a conversation read with the handoff's changes applied give back the current record, reading the entries from the record itself.
 It also holds that a handoff serves the constraints and delivery note a review was started with again when they changed since the read, and names them as left out when they did not.
+It holds too that a branch rebuilt on another batch version is lined up from each head's own version.
 `reviews.startedWith.test.ts` holds, through the host's own wiring, that a review started with `review_of`, a constraint and a delivery note serves both in its reviewer's first prompt (#564).
 `reviews.version.test.ts` lists the commits and paths since the read head after the builder commits again, through the host's own wiring, and runs a reviewer through a read, two validation changes and a restart: the handoffs carry only the changes, and the restart serves the whole assignment with the builder's newest report and none of its earlier ones.
 `settleOwners.keptMergeRepairs.test.ts` holds that a repair assessment's basis keeps the builder's report.
+`reviews.onBatch.bounded.test.ts` runs the diff and range-diff a brief names, over real git, for every place a change's version may start.
 `workspaceService.test.ts` and `workingCopies.test.ts` hold the commits and paths since a read, here and on another computer.
 `workingBranchPrepare.test.ts` holds that only a computer that lists the change is sent the read version.

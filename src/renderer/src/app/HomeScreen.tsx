@@ -1,6 +1,6 @@
 import { showsStageGreeting } from "@shared/firstRun";
 import { memo, useCallback, useRef, useState } from "react";
-import { FirstRunGate } from "./FirstRunGate";
+import { FirstRunGate, useGateUp } from "./FirstRunGate";
 import { FocusColumn } from "./FocusColumn";
 import { useListening } from "./HomeMate";
 import { useCardUp } from "./LastTurn";
@@ -16,7 +16,7 @@ import { useShellStore } from "./store";
  */
 export const HomeScreen = memo(function HomeScreen() {
   const firstRun = useShellStore((s) => s.firstRun);
-  const gateOpen = firstRun?.gateOpen === true;
+  const gateUp = useGateUp();
   const showCards = useCardUp();
   const greetingShown = showsStageGreeting(firstRun, showCards);
   // The card layer outlives the stack by the last card's drop (CardLayer's `onEmptied`).
@@ -30,7 +30,7 @@ export const HomeScreen = memo(function HomeScreen() {
       data-screen-label={screenLabel}
       style={{ position: "absolute", inset: 0, pointerEvents: showCards ? "auto" : "none" }}
     >
-      {!showCards && !greetingShown && <GateLayer open={gateOpen} />}
+      {!showCards && !greetingShown && <GateLayer open={gateUp} />}
       {greetingShown && <StageGreeting />}
       {(showCards || layerUp) && <CardLayer onEmptied={emptied} />}
       <FocusColumn />

@@ -53,5 +53,5 @@ export function taskPriorityGroupWords(group: TaskPriorityGroup): string {
 /** What a row's or tile's accessible label adds for its mark: ` · Urgent`, or nothing. */
 export function taskPriorityLabelPart(task: { priority: number; status: string }): string {
   const level = taskPriorityMarkOf(task);
-  return level ? ` · ${taskPriorityLevelWords(level)}` : "";
+  return level ? `, ${taskPriorityLevelWords(level)}` : "";
 }

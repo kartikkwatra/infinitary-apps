@@ -92,7 +92,7 @@
   "panelCommandRecording": "Đang có bản ghi đang chạy",
   "panelCouldNotOpen": "Không thể mở bảng này. {failure}",
   "panelExpand": "Mở rộng {title}",
-  "panelExpandFolded": "Mở rộng {title} · thu gọn để chừa chỗ",
+  "panelExpandFolded": "Mở rộng {title}, thu gọn để chừa chỗ",
   "panelFailingAsk": "Hỏi thuyền phó",
   "panelFailingAsked": "Đã hỏi",
   "panelFailingClears": "Bảng sẽ tự thử lại, và thông báo này sẽ biến mất ngay khi đọc được trở lại.",

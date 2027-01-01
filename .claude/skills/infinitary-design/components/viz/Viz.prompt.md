@@ -57,7 +57,7 @@ In the usual card those sizes draw as declared.
 In a narrow card they shrink with the drawing, under 11px, which is accepted.
 A card refuses measurable type, including flowing text in `<foreignObject>`, that would draw under 11px in the usual card: 11px in a 720-unit drawing is 7.8px there.
 Labels in `--fg-1` or `--fg-2`, secondary text in `--fg-3`.
-A micro label above a group is uppercase at 11 in `--fg-3`.
+A micro label above a group is sentence case at 12.5 in `--fg-3`.
 
 Text does not wrap in SVG: keep labels short, cut a long one with an ellipsis to its column, or wrap it yourself across two `<text>` lines.
 Where real flowing text belongs inside the drawing, `<foreignObject>` renders it.

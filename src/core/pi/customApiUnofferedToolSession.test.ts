@@ -7,12 +7,10 @@ import {
   beginAnthropicStream,
   finishAnthropicStream,
   writeAnthropicText,
-  writeAnthropicToolUse,
 } from "../../../tests/helpers/anthropicDialect";
+import { customCallsReply } from "../../../tests/helpers/customApiCalls";
 import {
-  customChatCall,
   customChatText,
-  customResponsesCall,
   customResponsesText,
   sendCustomStream,
 } from "../../../tests/helpers/customApiDialect";
@@ -42,18 +40,14 @@ let calls = 0;
 function sendCall(
   protocol: CustomApiProtocol,
   response: ServerResponse,
-  name: string,
+  name: unknown,
   text: string,
+  id = `call_${++calls}`,
 ) {
-  const id = `call_${++calls}`;
-  if (protocol === "anthropic-messages") {
-    beginAnthropicStream(response, 9, calls);
-    writeAnthropicToolUse(response, 0, { id, name, args: { text } });
-    finishAnthropicStream(response, "tool_use", 9);
-    return;
-  }
-  const call = protocol === "openai-completions" ? customChatCall : customResponsesCall;
-  sendCustomStream(response, call(name, JSON.stringify({ text }), id));
+  sendCustomStream(
+    response,
+    customCallsReply(protocol, [{ id, name, args: JSON.stringify({ text }) }]),
+  );
 }
 function sendText(protocol: CustomApiProtocol, response: ServerResponse, text: string) {
   if (protocol === "anthropic-messages") {
@@ -67,7 +61,7 @@ function sendText(protocol: CustomApiProtocol, response: ServerResponse, text: s
 }
 
 /** What the model does next, from the whole request it was sent. */
-type Turn = (request: string) => { call: string } | { say: string };
+type Turn = (request: string) => { call: unknown; id?: string } | { say: string };
 
 /** A session with one tool, `read`, on a saved connection whose server takes its turns from `model`. */
 async function openSession(protocol: CustomApiProtocol, model: { turn: Turn }) {
@@ -88,7 +82,7 @@ async function openSession(protocol: CustomApiProtocol, model: { turn: Turn }) {
     }
     requests.push(raw);
     const next = model.turn(raw);
-    if ("call" in next) sendCall(protocol, response, next.call, "lab.txt");
+    if ("call" in next) sendCall(protocol, response, next.call, "lab.txt", next.id);
     else sendText(protocol, response, next.say);
   });
   servers.push(server);
@@ -135,6 +129,8 @@ async function openSession(protocol: CustomApiProtocol, model: { turn: Turn }) {
   return {
     requests,
     read,
+    refusals: () =>
+      events.flatMap((event) => (event.type === "turn_failed" ? [event.replyRefused] : [])),
     failures: () => events.flatMap((event) => (event.type === "turn_failed" ? [event.error] : [])),
     prompt: (text: string) => session.prompt(text),
     close: async () => {
@@ -186,6 +182,60 @@ describe.each(["openai-completions", "openai-responses", "anthropic-messages"] a
       }
       expect(lab.failures()).toEqual([words, words]);
       expect(lab.read).toEqual(["lab.txt"]);
+    });
+  },
+);
+
+/**
+ * Outside issue #1350: the turn fails by the app's own rule, and the reply
+ * never joins the conversation, so the next turn can be measured and sent. A
+ * null name once closed the whole task: Pi counts the characters of every
+ * name it kept.
+ */
+describe.each(["openai-completions", "openai-responses", "anthropic-messages"] as const)(
+  "a call the app cannot send back, on %s",
+  (protocol) => {
+    it.each([
+      ["a null name", null],
+      ["no name", undefined],
+      ["an empty name", ""],
+    ])("fails the turn by its rule for %s, and the conversation goes on", async (_name, call) => {
+      const model: { turn: Turn } = { turn: () => ({ call }) };
+      const lab = await openSession(protocol, model);
+      const words =
+        "The model called a tool without naming it, which Infinitary does not accept. Review the connection or choose another model.";
+      try {
+        await lab.prompt("Read lab.txt");
+        await lab.prompt("Try again");
+        expect(lab.failures()).toEqual([words, words]);
+        expect(lab.refusals()).toEqual([{ rule: "tool-name-empty" }, { rule: "tool-name-empty" }]);
+        model.turn = (request) =>
+          request.includes("the file's words") ? { say: "Done." } : { call: "read" };
+        await lab.prompt("Use read");
+      } finally {
+        await lab.close();
+      }
+      expect(lab.failures()).toHaveLength(2);
+      expect(lab.read).toEqual(["lab.txt"]);
+      expect(lab.requests).toHaveLength(4);
+    });
+
+    // INF-19290's lab: the second use passed, ran its tool, and blocked every later request.
+    it("refuses an id used before when it arrives, before its tool runs, and the conversation goes on", async () => {
+      let asked = 0;
+      const lab = await openSession(protocol, {
+        turn: () => (asked++ < 2 ? { call: "read", id: "call_0" } : { say: "Done." }),
+      });
+      try {
+        await lab.prompt("Read lab.txt");
+        expect(lab.refusals()).toEqual([{ rule: "call-id-reused" }]);
+        expect(lab.read).toEqual(["lab.txt"]);
+        await lab.prompt("Go on");
+      } finally {
+        await lab.close();
+      }
+      expect(lab.refusals()).toHaveLength(1);
+      expect(lab.requests).toHaveLength(3);
     });
   },
 );

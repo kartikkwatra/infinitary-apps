@@ -1,9 +1,8 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { decode } from "@toon-format/toon";
 import { describe, expect, it } from "vitest";
 import { appToolAxi, type BridgeToolSpec, type JsonSchema } from "../src/core/axi/appToolCommands";
 import {
+  APP_AXI_COMMAND,
   APP_TOOL_COMMANDS,
   type AppToolVerbDef,
   appCommandForTool,
@@ -12,14 +11,8 @@ import {
   FORGE_AXI_COMMAND,
   TASK_AXI_COMMAND,
 } from "../src/core/axi/appToolRegistry";
-import {
-  commandOnlyNote,
-  commandOnlyTools,
-  ruleSentence,
-  servedAsTools,
-} from "../src/core/axi/appToolSwitch";
 import { runTaskAxiCli } from "../src/core/axi/cli";
-import { claudeToolServer } from "../src/core/claude/claudeTaskTools";
+import { appCommandsNote, ruleSentence } from "../src/core/axi/servedAppCommands";
 import { renderRigorSection } from "../src/core/orchestrator/intentBrief";
 import { SAVED_STORY_RULE } from "../src/core/pi/cardTool";
 import { CREWMATE_TOOLS } from "../src/core/pi/crewmateTaskTools";
@@ -35,6 +28,7 @@ import {
   crewmateTimeZoneNote,
 } from "../src/core/pi/piResources";
 import { piToolsOf } from "../src/core/pi/toolSpec";
+import { builderCommandsNote } from "../src/core/prompts/builderText";
 import { CLAUDE_TOOL_DESCRIPTION_CAP } from "../src/core/prompts/cardContract";
 import { crewmateFoldersNote } from "../src/core/prompts/crewGuides";
 import {
@@ -60,6 +54,7 @@ import {
   windowTokens,
 } from "./helpers/promptBudget";
 import { intentsWithoutSentence, type ProtectedIntent } from "./helpers/protectedSentences";
+import { realTokens } from "./helpers/realTokens";
 
 /**
  * The fixed part of every crewmate request: the served prompt (including the
@@ -87,12 +82,23 @@ const KINDS: (CrewmateProcedureFacts | undefined)[] = [
   { delivery: "none", rigor: "none" },
 ];
 
-// A session on tools holds its command-only tools in its shell, told by a note, never as typed
-// tools (`crewSession.ts`), so a reading counts the note and not their schemas (INF-17052).
-const boundTools = bindTools(CREWMATE_TOOLS, crewmateToolDelegate());
-const tools = piToolsOf(servedAsTools(boundTools));
-const shellNote = commandOnlyNote(commandOnlyTools(boundTools));
-const readerTools = piToolsOf(bindTools(NON_BRIDGED_CREWMATE_TOOLS, crewmateToolDelegate()));
+/** The same kinds of work served a builder's short text (docs/orchestrator-contract.md, "What a builder is served"). */
+const BUILDER_KINDS: CrewmateProcedureFacts[] = (["direct-pr", "local-only"] as const).flatMap(
+  (delivery) =>
+    (["standard", "reviewed", "quick"] as const).map((rigor) => ({
+      delivery,
+      rigor,
+      builder: true as const,
+    })),
+);
+
+// A session holds the app's tools in its shell, told by a note, never as typed tools
+// (`crewSession.ts`), so a reading counts the note and not their schemas (INF-17052).
+const shellTools = CREWMATE_TOOLS.filter(
+  (tool) => appCommandForTool(tool.name)?.command !== APP_AXI_COMMAND,
+);
+const shellNote = appCommandsNote(shellTools);
+const tools = piToolsOf(bindTools(NON_BRIDGED_CREWMATE_TOOLS, crewmateToolDelegate()));
 const commandHelp = servedCommandHelp();
 
 function servedPrompt(systemPrompt: string): string {
@@ -107,7 +113,7 @@ function label(
   runtime: CrewmateBackend | undefined,
   kind: CrewmateProcedureFacts | undefined,
 ): string {
-  return `${runtime ?? "unplaced"} ${kind ? `${kind.delivery}/${kind.rigor}` : "unknown"}`;
+  return `${runtime ?? "unplaced"} ${kind ? `${kind.delivery}/${kind.rigor}` : "unknown"}${kind?.builder ? " builder" : ""}`;
 }
 
 /** Realistic per-task facts for the crewmate notes counted in every reading (INF-9559 piece F). */
@@ -160,6 +166,15 @@ function promptFor(
     // It opens its guides, as every session but the few `crewGuides.test.ts` names does.
     true,
   )}\n${sourceContext(TASK_SOURCE, sourceIdentity(TASK_SOURCE))}\n\n${crewmateFoldersNote(TASK_FOLDERS)}\n\n${crewmateComputersNote(TASK_COMPUTERS)}\n\n${crewmateTimeZoneNote(TASK_TIME_ZONE)}`;
+}
+
+/** A builder's fixed text as `crewSession.ts` joins it: its own commands note, and no app source facts for a project that is not the app. */
+function builderTextFor(
+  runtime: CrewmateBackend | undefined,
+  kind: CrewmateProcedureFacts,
+): string {
+  const source = `\n${sourceContext(TASK_SOURCE, sourceIdentity(TASK_SOURCE))}`;
+  return `${promptFor(runtime, kind).replace(source, "")}\n\n${builderCommandsNote(shellTools)}`;
 }
 
 type Schema = { description?: string; properties?: Record<string, Schema> };
@@ -524,8 +539,28 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
         label: label(runtime, kind),
         tokens: fixedTokens(promptFor(runtime, kind)),
       })),
+    ).concat(
+      RUNTIMES.flatMap((runtime) =>
+        BUILDER_KINDS.map((kind) => ({
+          label: label(runtime, kind),
+          tokens: countFixed({ systemPrompt: builderTextFor(runtime, kind), tools, commandHelp }),
+        })),
+      ),
     );
     expect(overLine("Crewmate", CREWMATE_BUDGET, rows)).toEqual([]);
+  });
+
+  // The captain's approved plan: "Most of the added text is always there: rules in the
+  // instructions before the work starts". A builder's own are held to three fifths of the full
+  // ones, so a rule added to both, or to the short text alone, cannot grow it back unseen.
+  it("keeps a builder's text under three fifths of the same work served whole", () => {
+    for (const runtime of RUNTIMES)
+      for (const kind of BUILDER_KINDS) {
+        const { builder: _, ...whole } = kind;
+        const short = realTokens(builderTextFor(runtime, kind));
+        const full = realTokens(servedPrompt(promptFor(runtime, whole)));
+        expect(short, label(runtime, kind)).toBeLessThan(full * 0.6);
+      }
   });
 
   it("counts the bridged command lines and stays under budget in command mode (INF-9584 part 4)", () => {
@@ -553,6 +588,7 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
     // INF-17646's approved plan, part `followup-priority`, puts followup's test for high under its
     // template, and the tool's sentence to search for an existing task first, since the prompt no
     // longer says to report under its key: rules three and four, the tool's own text too.
+    // INF-21687's plan and the captain's choice to add the line put its rule on names there: rule five.
     const verbs = CREWMATE_COMMANDS.flatMap((def) => def.verbs as readonly AppToolVerbDef[]);
     const toolOf = (verb: AppToolVerbDef) => CREWMATE_TOOLS.find((tool) => tool.name === verb.tool);
     const described = verbs
@@ -563,13 +599,13 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
       return tool ? (verb.rulesUnder ?? []).flatMap((rule) => ruleSentence(tool, rule) ?? []) : [];
     });
     const describedTokens = Math.ceil([...described, ...rules].join("\n    ").length / 4);
-    expect(rules).toHaveLength(4);
+    expect(rules).toHaveLength(5);
     expect(lineTokens).toBeLessThan(920 + describedTokens);
 
     const rows = RUNTIMES.flatMap((runtime) =>
       KINDS.map((kind) => {
         const systemPrompt = `${promptFor(runtime, kind)}\n${block}`;
-        const tokens = countFixed({ systemPrompt, tools: readerTools });
+        const tokens = countFixed({ systemPrompt, tools });
         return { label: label(runtime, kind), tokens };
       }),
     );
@@ -595,7 +631,7 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
         localInputFits(
           {
             systemPrompt: worstCommandPrompt,
-            tools: readerTools,
+            tools,
             messages: [{ role: "user", content: "x".repeat(rendered.totalChars), timestamp: 0 }],
           },
           OLLAMA_MIN_CONTEXT,
@@ -707,27 +743,14 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
     expect(standingText().split(rule).length - 1).toBe(1);
   });
 
-  it("serves the check_change judgment rule once to Pi and Claude", async () => {
+  it("serves the check_change judgment rule once in its command's whole help", async () => {
     const rule = LEDGER.find(
       ({ home }) =>
         home !== "prompt" && home.command === CHANGE_AXI_COMMAND && home.verb === "check",
     );
     if (!rule) throw new Error("Missing check_change judgment rule in the ledger");
-    const pi = tools.find(({ name }) => name === "check_change");
-    const server = claudeToolServer(bindTools(CREWMATE_TOOLS, crewmateToolDelegate()));
-    const client = new Client({ name: "fixed-context-test", version: "0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    try {
-      await server.instance.connect(serverTransport);
-      await client.connect(clientTransport);
-      const listing = await client.listTools();
-      const claude = listing.tools.find(({ name }) => name === "check_change");
-      expect(pi?.description.split(rule.says).length, "Pi").toBe(2);
-      expect(claude?.description?.split(rule.says).length, "Claude MCP").toBe(2);
-    } finally {
-      await client.close();
-      await server.instance.close();
-    }
+    const { description } = await loadVerbHelp(CHANGE_AXI_COMMAND, "check");
+    expect(description?.split(rule.says).length).toBe(2);
   });
 
   it("leaves the smallest local window room for the conversation it promises", () => {
@@ -792,6 +815,32 @@ describe("the crewmate's protected sentences (INF-6559 part 4)", () => {
     }
   });
 
+  // The captain's words: "these changes should be consistent across all crewmates not just
+  // claude", and the approved plan's: every protected sentence stays in a builder's short text.
+  // Bounded check: 4 runtimes, 3 deliveries, 4 care readings and 2 program part states.
+  it("serves a builder each one word for word, in every case", () => {
+    const missing: string[] = [];
+    let cases = 0;
+    for (const runtime of [...RUNTIMES, "antigravity"] as const)
+      for (const delivery of ["direct-pr", "queue-pr", "local-only"] as const)
+        for (const rigor of ["quick", "standard", "reviewed", "none"] as const)
+          for (const programPart of [undefined, true] as const) {
+            cases++;
+            const kind: CrewmateProcedureFacts = {
+              delivery,
+              rigor,
+              builder: true,
+              ...(programPart ? { programPart } : {}),
+            };
+            const served = builderTextFor(runtime, kind);
+            for (const { home, rule, says } of PROTECTED)
+              if (home === "prompt" && !served.includes(says))
+                missing.push(`${label(runtime, kind)}: ${rule}`);
+          }
+    expect(missing).toEqual([]);
+    expect(cases).toBe(4 * 3 * 4 * 2);
+  });
+
   // INF-12216 part 3: only branch-delivery prompts carry the repair and handoff procedure.
   it.each(["direct-pr", "queue-pr"] as const)(
     "protects the new-test handoff for %s",
@@ -801,7 +850,7 @@ describe("the crewmate's protected sentences (INF-6559 part 4)", () => {
         "Make it pass for the work you owe. If it tests work outside your change that is not built yet, take it out of your change and hand the test to the task that builds that work.",
       );
       expect(prompt).toContain(
-        "Name its key in your report; if none owns it, use file_followup for the deferred coverage. Record what you left out in the story's Not done. For a test that was there before, follow the project's rules on removal.",
+        "Name its key in your report; if none owns it, use infinitary-task-axi followup for the deferred coverage. Record what you left out in the story's Not done. For a test that was there before, follow the project's rules on removal.",
       );
     },
   );

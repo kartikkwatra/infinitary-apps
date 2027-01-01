@@ -3,7 +3,7 @@ import { claudeSessionFolders } from "../claude/claudeTranscript";
 import { kindAt } from "../files/noFollow";
 import { ClaudeFiles, sessionIdsIn, textFilesUnder } from "../integrations";
 import { PASTED_TEXT_TAG } from "../overflow";
-import { appPathsFor, crewmateSessionsDir, firstmateConversationDirs } from "../paths";
+import { appPathsFor, firstmateConversationDirs } from "../paths";
 import { PANEL_READS_FILE } from "../personal/panelOutsideData";
 import { MOVED_AWAY_DIR } from "./record";
 import { foldersIn } from "./setAsideTasks";
@@ -73,18 +73,7 @@ export function recordSessions(dir: string): string[] {
 export type ClaudeClient = {
   /** The terminal's Claude folder; each account's own is beside it. */
   terminalFolder: () => string;
-  /**
-   * The session the first mate living here is in, which its record may hold
-   * no copy of yet; absent where none lives.
-   */
-  currentSession?: () => string | null;
-  /**
-   * Whether the first mate living here cleans this task's conversation on
-   * this computer; absent where none lives. For a task that runs on another
-   * computer it asks that one, and its folder here is only a copy.
-   */
-  cleansHere?: (taskId: string) => boolean;
-  /** Whether a first mate lives here or is arriving, whose own app then cleans; absent where the pass is that app's. */
+  /** Whether the first mate owns this folder, so the work computer must not rewrite it. */
   firstMateHere?: () => boolean;
 };
 
@@ -102,8 +91,7 @@ export class LeftClaudeFiles {
     private readonly client: ClaudeClient,
   ) {}
 
-  /** The files of these sessions of a task, or of the first mate with no `taskId`. */
-  async of(sessions: readonly string[], taskId?: string): Promise<string[]> {
+  async of(sessions: readonly string[]): Promise<string[]> {
     const files: string[] = [];
     for (const session of new Set(sessions)) {
       // Listed once, when a folder first needs it: a login holds thousands of project folders.
@@ -119,13 +107,9 @@ export class LeftClaudeFiles {
     const folders =
       taskId === undefined
         ? [paths.firstmateClaudeDir]
-        : [
-            ...(this.client.cleansHere?.(taskId) ? [crewmateSessionsDir(paths, taskId)] : []),
-            join(this.homeData, "work", "tasks", taskId, "sessions"),
-          ];
+        : [join(this.homeData, "work", "tasks", taskId, "sessions")];
     const held = new Set(folders.flatMap((folder) => sessionIdsIn(folder)));
-    const current = this.client.currentSession?.();
-    return sessions.filter((session) => session === current || held.has(session));
+    return sessions.filter((session) => held.has(session));
   }
 
   /** Whether files read for these sessions may no longer be written, asked with nothing between it and the write. */

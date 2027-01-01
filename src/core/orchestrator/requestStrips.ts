@@ -1,6 +1,9 @@
+import { allowWhySaid } from "@shared/allowMenu";
+import { FACT_GAP } from "@shared/factGap";
 import type { ChangeRequestKind } from "@shared/forgeKinds";
 import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { saidMark } from "@shared/i18n/said";
 import { type MergeReview, skippedRuleWords } from "@shared/mergeReview";
 import type { FeedbackAskFacts, ForgeWriteAsk, IntegrationAsk, WriteAsk } from "@shared/writeAsk";
 import { gitlabReleaseFileCalls } from "../forge";
@@ -81,7 +84,7 @@ export function skipRulesStrip(review: MergeReview, place: string): string {
   const rows = [
     ...skips.rules.map(
       (rule) =>
-        `<li data-inf-skip="rule">${escapeCardText(skippedRuleWords(rule))} <span class="inf-muted">· ${escapeCardText(m.cardSkipStripRuleSet({ name: rule.ruleset }))}</span></li>`,
+        `<li data-inf-skip="rule">${escapeCardText(skippedRuleWords(rule))}${FACT_GAP}<span class="inf-muted">${escapeCardText(m.cardSkipStripRuleSet({ name: rule.ruleset }))}</span></li>`,
     ),
     ...skips.failedChecks.map(
       (name) =>
@@ -143,6 +146,9 @@ export function writeAskStrip(ask: WriteAsk): string {
   return [
     '<div class="inf-call" data-inf-call="write">',
     `<div class="inf-call-k">Your click sends this to ${escapeCardText(ask.place)}, once</div>`,
+    ask.onlyAnswers
+      ? saidMark(allowWhySaid({ reason: "only-answers" }), "p", "data-inf-ask-asks")
+      : "",
     callLine,
     body !== undefined ? `<pre data-inf-call-body>${escapeCardText(body)}</pre>` : file,
     `<p class="inf-muted">Nothing is sent before your click.${through ? ` ${through}` : ""}</p>`,

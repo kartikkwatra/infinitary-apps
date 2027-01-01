@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { useRef, useState } from "react";
@@ -112,7 +113,7 @@ export function TaskBrowserAddress({
       handBack();
   };
   const label = useRestLabelWith(
-    readOnlyWhy ? `${m.cardBrowserAddress()} · ${readOnlyWhy}` : undefined,
+    readOnlyWhy ? `${m.cardBrowserAddress()}${FACT_GAP}${readOnlyWhy}` : undefined,
     {},
     {
       ref: field,
@@ -196,7 +197,8 @@ export function TaskBrowserAddress({
               flexShrink: 1000,
             }}
           >
-            · {did}
+            {FACT_GAP}
+            {did}
           </span>
         )}
       </span>

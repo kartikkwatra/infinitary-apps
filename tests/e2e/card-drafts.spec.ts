@@ -187,3 +187,53 @@ test("a card's unsent picks and words follow the captain between windows and acr
   expect(kept.answers.find((answer) => answer.name === "tide")?.values).toEqual(["yes"]);
   expect(kept.drafts).toEqual([]);
 });
+
+const LAMP_ID = "harbour-lamp";
+const LAMP_TITLE = "Set the harbour lamp";
+const BRIGHTER = "Brighter";
+
+/**
+ * A press through `clickInBody` counts as the captain's own act, as a real
+ * one does: the draft keeps a preview setting only once they moved it, never
+ * one the page staged by itself (INF-21585), so a journey that presses a
+ * preview's control finds the setting in the draft (INF-23231).
+ *
+ * Promised result: the draft saved at the first mate's computer holds the
+ * setting the press staged. Data: one first mate card whose page stages a
+ * lamp level as it opens and again on each press. Completion signal: that
+ * draft's answers. Platform prerequisites: none beyond a desktop. Shared
+ * resources: none; the app has its own data folder.
+ */
+test("a setting pressed in a card's preview reaches its saved draft", async () => {
+  const userDataDir = scratchDir("infinitary-card-draft-setting-");
+  const db = openDatabase(userDataDir);
+  try {
+    new CardStore(db).upsert({
+      id: LAMP_ID,
+      author: "firstmate",
+      meta: "firstmate",
+      title: LAMP_TITLE,
+      priority: 20,
+      status: "ready",
+      createdAt: Date.now(),
+      body: `<button type="button">${BRIGHTER}</button> <output>1</output><script>const lamp = document.querySelector("output"); const show = (level) => { lamp.value = String(level); inf.stage("lamp", { level }, (saved) => show(saved.level)); }; document.querySelector("button").onclick = () => show(Number(lamp.value) + 1); show(1);</script>`,
+      actions: [{ id: "use", label: "Use this lamp", default: true }],
+    });
+  } finally {
+    db.close();
+  }
+  const { page, close } = await launchApp({ userDataDir });
+  try {
+    await showCard(page, LAMP_TITLE);
+    const body = cardBody(page, LAMP_TITLE);
+    await clickInBody(body.getByRole("button", { name: BRIGHTER, exact: true }));
+    await expect(body.locator("output")).toHaveText("2");
+    await expect
+      .poll(() =>
+        readSavedData(userDataDir, (saved) => new CardDrafts(saved, () => {}).of(LAMP_ID).answers),
+      )
+      .toMatchObject([{ name: "lamp", values: ['{"level":2}'] }]);
+  } finally {
+    await close();
+  }
+});

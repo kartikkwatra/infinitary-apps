@@ -111,7 +111,7 @@ it("lists a model only pi.dev's catalog holds, fetched with no key for the conne
   const catalog = source.models();
   expect(customCapabilityProfiles(catalog)).toContainEqual({
     id: "anthropic/claude-pi-dev-only-stand-in",
-    label: "pi.dev-only stand-in · anthropic",
+    label: "pi.dev-only stand-in\u2003anthropic",
     protocol: "anthropic-messages",
     cacheRetentions: ["none", "short", "long"],
     sizes: { context: 1000000, output: 128000 },

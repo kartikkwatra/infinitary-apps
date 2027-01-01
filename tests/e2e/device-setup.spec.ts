@@ -19,6 +19,7 @@ import { forgeSignInTitle } from "../../src/shared/forges";
 import { INTEGRATIONS_WORDS } from "../../src/shared/integrations";
 import { signInPlace } from "../../src/shared/signIns";
 import { scratchDir } from "../helpers/scratchDirs";
+import { turnDownDeviceSetup } from "./deviceSetupCard";
 import { cardBody } from "./frames";
 import { type GitHubStub, STUB_USER_CODE, startGitHubStub } from "./githubStub";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
@@ -263,6 +264,12 @@ test("an answered setup card stays closed across reconnect until a setup need ch
   if (before?.asOf === undefined) throw new Error("The computer has not reported its sign-ins");
   await shownCard(page, CARD).getByRole("button", { name: label, exact: true }).click();
   await expectNoCard(page, CARD);
+  // The card leaves on the press, but Settings opens only once the press is answered:
+  // an Escape sent before then lands on the home view, and Settings then stays open.
+  await expect(page.getByRole("tab", { name: "Intelligence", exact: true })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await page.keyboard.press("Escape");
 
   await work.stop();
@@ -279,9 +286,7 @@ test("an answered setup card stays closed across reconnect until a setup need ch
 
 test("Not now takes the setup card down for good, and a GitHub project set to run there then raises the GitHub card until the computer signs in", async () => {
   const { page, deviceId } = await homeAndComputer();
-  await expect(shownCard(page, CARD)).toBeVisible();
-  await page.getByRole("button", { name: "Not now", exact: true }).click();
-  await expectNoCard(page, CARD);
+  await turnDownDeviceSetup(page, CARD);
 
   await runProjectThere(page, deviceId);
   await expect(feedLine(page, deviceForgeWaitLine("website's next task", PLACE.who))).toBeVisible();

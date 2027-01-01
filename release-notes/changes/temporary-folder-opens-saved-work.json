@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "temporary-folder-opens-saved-work",
+      "kind": "fix",
+      "area": "other",
+      "title": "Your saved work opens when the temporary folder does not work",
+      "body": "When your computer's temporary folder is missing, full or cannot be written, Infinitary now opens your saved work using another folder. If no folder works, it names the folder and the reason, and no longer says your work is from a newer version, offers to reset it, or says Infinitary is already open.",
+      "noPicture": "The usual result is that the app opens as always; the page that names the folder is plain words.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

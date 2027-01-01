@@ -4,9 +4,10 @@ import {
   validationStateRevision,
 } from "@shared/liveValidation";
 import { isHostAssessment } from "@shared/planCritique";
-import { keepAppToolMentions, renderKeptAppToolMentions } from "../axi/appToolWords";
+import { renderSavedAppToolMentions } from "../axi/appToolWords";
 import { NotOpenThere } from "../placed/crewMachines";
 import type { TaskRecord } from "../storage/taskRecords";
+import { readsBuilder } from "../tasks/readsBuilder";
 import { TaskService } from "../tasks/taskService";
 import { currentCarefulApproval, routineRepairReviewDeferred } from "./carefulRepair";
 import type { CrewFacts } from "./crewFacts";
@@ -16,7 +17,6 @@ import { lostComputer } from "./lostStarts";
 import type { WakeOpenReview } from "./reportWakes";
 import { type ReviewBriefFacts, reviewBriefParts } from "./reviewBrief";
 import { storeFilesTree } from "./reviewCarry";
-import { readsBuilder } from "./reviewCopy";
 import { type ReviewRead, renderReviewHandoff, reviewRead } from "./reviewHandoff";
 import type { Reviews } from "./reviews";
 import { innerFactsOf } from "./wakes";
@@ -188,15 +188,24 @@ export class ReviewReads {
     // provider failure, takes the builder's newer commit like any later
     // turn (INF-3141). A head that cannot be read then keeps the prepared one.
     const firstAssignment = keepsFirstAssignment(review);
-    const facts = await this.host.reviewFacts(builder, read?.head).catch((caught: unknown) => {
-      if (firstAssignment) return undefined;
-      throw caught;
-    });
+    const facts = await this.host
+      .reviewFacts(builder, { since: read?.head, passed: review.delivery?.passedHead })
+      .catch((caught: unknown) => {
+        if (firstAssignment) return undefined;
+        throw caught;
+      });
     if (!facts) {
-      const kept = restarted ? renderKeptAppToolMentions(review.prompt) : "";
+      const kept = restarted ? renderSavedAppToolMentions(review.prompt) : "";
       return kept ? { text: kept } : undefined;
     }
-    if (firstAssignment && !restarted && facts.headSha === review.delivery?.headSha)
+    // A later turn whose prompt came back unread has moved the record's head already, so the brief
+    // told this one only when it names it.
+    if (
+      firstAssignment &&
+      !restarted &&
+      facts.headSha === review.delivery?.headSha &&
+      review.prompt.includes(facts.headSha)
+    )
       return this.briefedRead(review, builder, facts);
     const approval = currentCarefulApproval(builder);
     if (
@@ -301,12 +310,10 @@ export class ReviewReads {
     facts: ReviewBriefFacts,
   ): ReviewServed | undefined {
     if (!review.intent) return undefined;
-    const joined = () =>
-      this.briefParts(review, builder, facts)
-        .parts.flatMap((part) => part.lines)
-        .join("\n");
-    // The commission kept the brief with its tool mentions unrendered; this turn reads its own words.
-    if (keepAppToolMentions(joined) !== review.prompt) return undefined;
+    const joined = this.briefParts(review, builder, facts)
+      .parts.flatMap((part) => part.lines)
+      .join("\n");
+    if (joined !== renderSavedAppToolMentions(review.prompt)) return undefined;
     return {
       read: reviewRead(this.briefParts(review, builder, facts), this.scoped(review, facts)),
     };

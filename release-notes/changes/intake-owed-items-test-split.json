@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-owed-items-test-split",
+      "reason": "Moves the outside intake list's generated-case and prompt tests into their own files without changing app behavior."
+    }
+  ]
+}

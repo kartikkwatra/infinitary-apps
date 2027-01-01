@@ -162,6 +162,11 @@ export class ForgeSignInStore {
       });
   }
 
+  /** The logins of the accounts with a readable sign-in on a host. */
+  loginsOn(host: string): string[] {
+    return this.accounts(host).flatMap(({ key }) => this.readable(key)?.login ?? []);
+  }
+
   /** The hosts with a directory for any of their accounts, whatever state the files are in. */
   hosts(): string[] {
     return [...new Set(this.keys().map(hostOfSignInKey))].sort();

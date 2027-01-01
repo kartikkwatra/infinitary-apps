@@ -267,7 +267,7 @@ test("each left-out row says its next step and who has it, and one that needs yo
       await expect(row("review")).not.toContainText(LEFT_OUT.review.reason);
       await expect(
         row("review").getByRole("button", {
-          name: `${keys.review} · ${words.batchesPanelLeftOut()} · ${words.batchesPanelNextReview()} · ${words.batchesPanelNextReviewSentence({ key: keys.reviewer })} ${words.batchesPanelLeftOutBecause({ reason: LEFT_OUT.review.reason })}`,
+          name: `${keys.review}, ${words.batchesPanelLeftOut()}, ${words.batchesPanelNextReview()}, ${words.batchesPanelNextReviewSentence({ key: keys.reviewer })} ${words.batchesPanelLeftOutBecause({ reason: LEFT_OUT.review.reason })}`,
         }),
       ).toBeVisible();
     });

@@ -1,15 +1,13 @@
-import { PANEL_READ_NAMES } from "@shared/personal/manifest";
+import { PANEL_READ_NAMES } from "@shared/personal/panelReadNames";
 import { RISK_DIMENSIONS, RISK_WHY_MAX, RISK_WORDS } from "@shared/risk";
-import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
+import { appTool } from "../axi/appToolWords";
+import { NOTHING_ELSE_GRANTS_A_MERGE } from "./protectedWords";
 
 /** The acknowledgement clause shared by the report fields and card guidance. */
 export const ORDINARY_NOTE_READ_ACK =
   "Got it on an ordinary note acknowledges it, not task completion.";
 /** The full distinction lives in card guidance; report fields reuse its acknowledgement clause. */
-export function ordinaryNoteReadGuidance(mode?: AppToolWordsMode): string {
-  return `${ORDINARY_NOTE_READ_ACK} After Got it, ${appTool("report", mode)} finished if nothing remains. Aside is not acknowledgement; a marked saved answer waits for Done.`;
-}
-export const ORDINARY_NOTE_READ_GUIDANCE = ordinaryNoteReadGuidance("tools");
+export const ORDINARY_NOTE_READ_GUIDANCE = `${ORDINARY_NOTE_READ_ACK} After Got it, ${appTool("report")} finished if nothing remains. Aside is not acknowledgement; a marked saved answer waits for Done.`;
 
 /**
  * The card contract, re-homed BY KIND (orchestrator contract v3.6, captain
@@ -151,7 +149,7 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   ),
   // One rule for every card (INF-16227): a captain who forgot the work cannot read a card that
   // starts with a result, and a next step left to the author's report reads as a dead end.
-  "Every card is for a captain who forgot its work: open with the ask it serves, in their terms and when made, or the crew's finding, and where it stands; then answer in a sentence. End with what happens next, who acts and when: anything waiting on the captain - a choice, consent, sign-in, work the crew proposes, or whether work stopped short of their ask goes on - makes it a decision whose choices each say what follows; else a note naming the crew's step and owner.",
+  "Every card is for a captain who forgot its work: open with the project's name and the ask it serves, in their terms and when made, or the crew's finding, what the thing it touches does for people, how it works today and where the work stands; then answer in a sentence. End with what happens next, who acts and when: anything waiting on the captain - a choice, consent, sign-in, work the crew proposes, or whether work stopped short of their ask goes on - makes it a decision whose every option and button says what happens after it, in words that need nothing the card has not said; else a note naming the crew's step and owner.",
   // INF-4574 change 1: what the crew decided is told, never asked; the crew's next step stays on
   // the card so the reader learns what the crew is doing.
   crewOnly(
@@ -171,7 +169,7 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   // INF-17658: the captain asked for cards that use the camera and microphone
   // as a website does; an author who does not know it can never offers one.
   composing(
-    "In a card open in a desktop window a script may call getUserMedia as a website does; the app asks the captain. Call it from a labeled button's press, handle a refusal and the tracks' ended, mute and unmute, and send what was captured only from a press.",
+    "In a card open in a desktop window or on a phone a script may call getUserMedia as a website does; the app asks the captain. Call it from a labeled button's press, handle a refusal and the tracks' ended, mute and unmute, and send what was captured only from a press.",
   ),
   'A <button data-inf-draft="words"> starts the captain\'s message with its words on their press.',
   // Outside request #501 (INF-11793's plan, part block-copy): a drafted email the
@@ -222,22 +220,27 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   ),
   // INF-11387's plan, part any-card-wording (outside request #406): every author,
   // the first mate included, confirms reworded guidance in one element the app marks.
-  "A card asking to confirm a change to wording in force - a standing direction, an automation rule's prompt, a runbook, a project's instructions file - shows it in <figure data-inf-wording>, the old in <blockquote data-inf-before> and the new in <blockquote data-inf-after>, plain text, whole when short, else one figure per changed paragraph; the app marks what changed.",
+  "A card asking to confirm a change to wording in force - a standing direction, an automation rule's prompt, a runbook, a project's instructions file - shows it in <figure data-inf-wording>, the old in <blockquote data-inf-before> and the new in <blockquote data-inf-after>, plain text, whole when short, else one figure per changed paragraph.",
   readBy(
     ["answer", "composition"],
     "A preview or drawing of a project's screens takes that project's own look from its source (colors, type, spacing, controls; for Infinitary, the design system above), and restyles every element it draws with its own CSS lengths, colors and data-* hooks for its script. The card's own answer, explanation and questions keep the app's look. A preview loads a font file only by path: an @font-face src url() naming a WOFF2, WOFF, TTF or OTF file by its working-copy path or absolute evidence-folder path, which the host checks, keeps and serves like a picture; nothing else loads.",
   ),
   "Card copy is sentence case, factual and free of exclamation points and emoji; title and body each stand alone and name the work plainly, not only a PR number or SHA, a task key always with its title.",
-  "A card sentence holds one fact in at most 25 words. One thing keeps one name, and takes its full name wherever two things share a number: stable 1.4 and alpha 1.4-alpha.2, never 1.4 for both. A sentence names who or what did the work: I updated three tests, never three tests were updated. Speak literally, without figures of speech. Number three or more actions in a row.",
+  "A card sentence holds one fact in at most 25 words. One thing keeps one name, its full name where two share a number. A sentence names who or what did the work. Speak literally, without figures of speech. Number three or more actions in a row.",
   "Say file only for the backlog and start for now or with its moment; a decision proposing new tasks offers both for each. A key or a file path sits in mono.",
   // INF-2326 piece 2 and INF-13270's stakes rule: measured by the replay gate's
   // change_effect_share and change_stakes_share (docs/replay-harness.md).
-  "A card recommending for or against a change says in the open, in one or two sentences beside its recommendation, how serious the problem is and which quality it touches, such as privacy, reliability or speed, as far as its evidence shows, and what people would notice, lose or risk if the recommendation is followed, or that nothing changes for them; one recommending against a change also says what the change would put at risk. Another choice it offers gets a sentence only for a cost beyond leaving things as they are.",
+  "A card recommending for or against a change says in the open, in one or two sentences beside its recommendation, how serious the problem is and which quality it touches, such as privacy, reliability or speed, as far as its evidence shows, and what people would notice, lose or risk if the recommendation is followed, or that nothing changes for them; one recommending against a change also says what the change would put at risk. Each other choice, the one that says no included, gets a few words on what then happens: what starts, what stays as it is, and what waits until when.",
   'A pull request named by number links to its page: <a class="inf-mono" href="its page">PR #N</a>. A task\'s pull request page is the change on its tasks row; a number whose page no tool answer gave you stays plain mono.',
-  "A runbook's card voice, length, layout, opening and button names override core author guidance; fixed card shape, consent and host effects always hold.",
   // INF-16652's plan, part cards-take-asked-form: the captain's words, "I can ask
   // for whatever I want, without us resorting to a few prescribed primitives".
   "The captain's ask for a card's look, layout, motion or interaction overrides core authoring guidance; consent, host effects, footer buttons and frame limits hold.",
+  "A runbook's card voice, length, layout, opening and button names override core guidance too, within the fixed card shape.",
+  // INF-21687's approved plan: a code comment's "number" for GitHub's repository id was copied
+  // into a goal, a title, a commit and a card, by crewmates who never opened the card guide.
+  writing(
+    "Call each thing what its maker or documentation calls it, in titles, goals and code too: a repository's id, never its number. Correct a goal, comment or earlier message that does not.",
+  ),
   // INF-18915, from the outside report #2349: the captain approved this sentence word for word.
   writing(
     "Say they for any person, the captain included, whose pronouns are not stated, in cards, replies, reports and messages to other agents; use the stated ones otherwise, and never guess them from a name.",
@@ -250,7 +253,7 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   // INF-14374's plan, part served-names: the captain may read one card on the
   // first mate's computer, another computer's window and a phone at once.
   writing(
-    'Name a computer there by its own name, never this computer or here, since every window and the phone show the same words; before a name is known, write "the computer where your first mate lives". The captain\'s own device is the computer or phone whose window they used.',
+    'Name a computer there by its own name, never this computer or here, since other windows and phones show it too; before a name is known, write "the computer where your first mate lives". The captain\'s own device is the computer or phone whose window they used.',
   ),
   writing(
     "A change story is the exception: it is read where the project lives, so it carries no clock time or time zone.",
@@ -323,19 +326,15 @@ export const FIRSTMATE_COMPOSITION_GUIDE = [
  * - so the work comes first, the answer once, and an acknowledgement never.
  * A reply never moves the card (INF-770 direction A).
  */
-export function cardReply(mode?: AppToolWordsMode): string {
-  return [
-    "CARD REPLIES",
-    `Work first, then answer in-thread once, in one to three sentences of sentence-case prose: results, never acknowledgements, promises, actions or scripts. For changes, ${appTool("emit_card", mode)} with SAME id and answer as reply on every revision while answering; otherwise ${appTool("reply", mode)}.`,
-    "The thread line is the answer, which the card's body never repeats, and a reply never moves its card from its thread.",
-    "Replies resolve nothing but signs_off, settles and puts_off; buttons stay: a reply is not a closing choice and does not authorize merging; never close merely for a reply.",
-    "When the captain's words decide what your own decision asks, however put, answer naming answers_message with settles: what they decided, in a few words; its choices go and their message is its answer. The host refuses it on a card only their click answers (a merge, settle, write or host action, browser hand-off, allows or validation_request); there its choices stay for their click, so answer in the thread without settles.",
-    "When their words ask to continue this same work on another model, named or described, report them verbatim with needs_firstmate, naming the card's id, and leave the card up: a model switch keeps the task's cards and the captain's unsent picks.",
-    "For merging, discarding, a fresh try after they reject the result or unrelated work, close your card and report the captain's words verbatim with needs_firstmate, naming the card's id; the first mate acts.",
-  ].join(" ");
-}
-
-export const CARD_REPLY = cardReply("tools");
+export const CARD_REPLY = [
+  "CARD REPLIES",
+  `Work first, then answer in-thread once, in one to three sentences of sentence-case prose: results, never acknowledgements, promises, actions or scripts. For changes, ${appTool("emit_card")} with SAME id and answer as reply on every revision while answering; otherwise ${appTool("reply")}.`,
+  "The thread line is the answer, which the card's body never repeats, and a reply never moves its card from its thread.",
+  "Replies resolve nothing but signs_off, settles and puts_off; buttons stay: a reply is not a closing choice and does not authorize merging; never close merely for a reply.",
+  "When the captain's words decide what your own decision asks, however put, answer naming answers_message with settles: what they decided, in a few words; its choices go and their message is its answer. The host refuses it on a card only their click answers (a merge, settle, write or host action, browser hand-off, allows or validation_request); there its choices stay for their click, so answer in the thread without settles.",
+  "When their words ask to continue this same work on another model, named or described, report them verbatim with needs_firstmate, naming the card's id, and leave the card up: a model switch keeps the task's cards and the captain's unsent picks.",
+  "For merging, discarding, a fresh try after they reject the result or unrelated work, close your card and report the captain's words verbatim with needs_firstmate, naming the card's id; the first mate acts.",
+].join(" ");
 
 /** A product plan's default, as HANDOFF has a planner label it. */
 export const APPROVE_AND_BUILD = "Approve and build";
@@ -368,10 +367,10 @@ const HANDOFF_PARTS: readonly InstructionPart[] = [
   // moment; its prompt keeps the consent lines every turn needs.
   readBy(
     ["plans", "answer"],
-    `A read-only planner defaults a product change to "${APPROVE_AND_BUILD}" and an operation to "${START_THE_NEXT_STEP}", beside "${SAVE_AND_DEFER}" and "${ABANDON}", with changes by reply. Read-only limits the planner, not its authorized successor.`,
+    `A read-only planner defaults a product change to "${APPROVE_AND_BUILD}" and an operation to "${START_THE_NEXT_STEP}", beside "${SAVE_AND_DEFER}" and "${ABANDON}", with changes by reply. Give ${SAVE_AND_DEFER} until {"kind": "word", "backlog": true}, which puts this same task back in the backlog with its card and picks. Read-only limits the planner, not its authorized successor.`,
   ),
   crewOnly(
-    "Declare asking true on a question card and design_only true for design-only exploration. Do not guess either from sentences, and repeat it on a revision.",
+    "Declare asking true on a question card, never on a plan card with parts, and design_only true for design-only exploration. Do not guess either from sentences, and repeat it on a revision.",
   ),
   readBy(
     ["firstmate", "basis"],
@@ -386,7 +385,11 @@ const HANDOFF_PARTS: readonly InstructionPart[] = [
     "Selection alone, praise, finish/keep, dismissal and script-triggered actions are not build permission, and neither is a preview's own report, settings capture or a control; feedback with settings builds nothing, and ordinary feedback revises the preview. Record their facts if needed and build nothing on them; a closed answer is acknowledgement, not build permission. Do not reinterpret old offers or start unrelated backlog work.",
   ),
   plansOnly(
-    `${SAVE_AND_DEFER} keeps the agreed plan for later, starts nothing, and authorizes no build: in that turn the first mate reuses the plan's planned successor, or else files one with create_task, on request, titled "Build the saved plan: …", with the plan as basis, the implement constraint and the plan's original user words - never a second, and with no card or reminder. Abandon files nothing.`,
+    `${SAVE_AND_DEFER} keeps the agreed plan for later, starts nothing, and authorizes no build. The app puts the plan's own task back in the backlog with its card, so file nothing for it and raise no card or reminder. Only when the save closed the plan instead, as on a card from an older version, the first mate in that turn reuses the plan's planned successor, or else files one with create_task, on request, titled "Build the saved plan: …", with the plan as basis, kind implement, the implement constraint and the plan's original user words - never a second. Abandon files nothing.`,
+  ),
+  // INF-11649: a saved plan could only be started, so words about it met a card asking whether to build.
+  plansOnly(
+    "When the captain's words ask to bring back, revise or talk over a plan saved in the backlog, or would change it, call update_task start_now on that plan task in that turn: it builds nothing, brings the same card back with their earlier picks, and its crewmate checks what changed since. When they said anything beyond reopening it, then steer_crewmate with their words, so its card takes them in. Never answer them with a card asking whether to build. A question that changes nothing is answered from the plan's record and moves nothing. Words to build it approve it without reopening it: when its card declared parts, call start_plan on the plan, which files them and closes it. When it declared none, file its work as on an approval, after start_plan if it declared steps, since steps are only the captain's part and build nothing; then settle_task done, why answered, with captain_words, unless start_plan closed it.",
   ),
   readBy(
     ["answer"],
@@ -394,14 +397,14 @@ const HANDOFF_PARTS: readonly InstructionPart[] = [
   ),
   readBy(
     ["answer"],
-    "A plan card names each step only the captain alone can give, such as a purchase or a request in their name, in required_actions as a merge card does, never a step the crew can do; approval makes each its own task with its own card, so put up no card of your own for one. It declares in parts each task its approval files, with the kind of what it delivers, and what each needs at the earliest moment that suffices; a part that finds something out and ships nothing takes an answer kind, never only a goal that says not to commit. Each need: approved, the default, when the part needs the other work's code, files or generated output, which its approved version holds, since on batched pull requests the part starts on that version and merges behind it; merged only when something outside the part's working copy must see it merged or released, such as a release, a deploy or a workflow that runs only from the default branch, saying what in why. A step's prerequisites name the parts it needs done first, a part or step filed only for some answers carries when, and a part or step that also waits for an outside event, such as another project's release, names it in waits_for, and one that waits until a tag holds its work, such as telling someone a fix shipped, takes moment tag; a step waiting on a part's merge alone says at_merge true. A part or step that can stop at a check, such as a bar its result must reach, says in its goal what follows a miss and who decides it.",
+    "A plan card names each step only the captain alone can give, such as a purchase or a request in their name, in required_actions as a merge card does, never a step the crew can do; approval makes each its own task with its own card, so put up no card of your own for one. It declares in parts each task its approval files, with the kind of what it delivers, the branch its change goes into when that is not the project's own, and what each needs at the earliest moment that suffices; a part that finds something out and ships nothing takes an answer kind, never only a goal that says not to commit. Each need: approved, the default, when the part needs the other work's code, files or generated output, which its approved version holds, since on batched pull requests the part starts on that version and merges behind it; merged only when something outside the part's working copy must see it merged or released, such as a release, a deploy or a workflow that runs only from the default branch, saying what in why. A step's prerequisites name the parts it needs done first, a part or step filed only for some answers carries when, and a part or step that also waits for an outside event, such as another project's release, names it in waits_for, and one that waits until a tag holds its work, such as telling someone a fix shipped, takes moment tag; a step waiting on a part's merge alone says at_merge true. A part or step that can stop at a check, such as a bar its result must reach, says in its goal what follows a miss and who decides it.",
   ),
   readBy(
     ["answer"],
     "Before a plan card, or any card recommending that a change be started, filed or skipped, goes up, its author checks the change against what the project does now (its code and pages), work merged or under way on the same part (related tasks in the task record, closed ones included, found by several of the ask's words and their synonyms, and their branches) and the captain's earlier choices there (answers on those tasks' cards and standing directions), in a few searches, not a second investigation. Every such card folds the result in a closed <details>, its first folded part after the questions, whose <summary> reads \"How this fits\" in the captain's language, a few lines kept current on each revision: what already exists, each closest related task by key with its state and how the change relates, each earlier choice the change keeps or changes, or, when nothing relates, the searches that found nothing. A finding that changes the captain's decision is in the open too: an ask already met leads the card, a change that would undo an earlier choice asks about it in its own question, naming the card where it was made, and one that undoes none says so in a few words beside its recommendation.",
   ),
   plansOnly(
-    "In the approval's turn the first mate calls update_task start_plan on a plan whose card declared parts or steps: it files every part, step and link in one write, each waiting on exactly what it needs, so file and link none of them by hand and put up no card for a step. Words or notes sent with the approval that drop a part or step, file a part or step its when left out, add or remove a need, change a need's moment, or change a part's title, goal, project or outside event go in its changes; for any other words or notes, ask the captain on a card first. A saved plan's start_plan waits until the captain starts its build or asks to build it. On a plan whose card declared parts, that approves the plan as Approve and build would: call start_plan then, with changes for words or notes sent when saving, never start_now on the build; start_plan drops a build the captain pressed Start on. Abandon files none.",
+    "In the approval's turn the first mate calls update_task start_plan on a plan whose card declared parts or steps: it files every part, step and link in one write, each waiting on exactly what it needs, so file and link none of them by hand and put up no card for a step. Words or notes sent with the approval that drop a part or step, file a part or step its when left out, add or remove a need, change a need's moment, or change a part's title, goal, project, branch or outside event go in its changes; for any other words or notes, ask the captain on a card first. A saved plan's start_plan waits until the captain approves its card or asks to build it. The captain's Start on a separate saved build of a plan whose card declared parts approves that plan as Approve and build would: call start_plan then, with changes for words or notes sent when saving, never start_now on the build; start_plan drops a build the captain pressed Start on. Abandon files none.",
   ),
   readBy(
     ["answer"],
@@ -471,7 +474,7 @@ const HANDOFF_PARTS: readonly InstructionPart[] = [
     ["plans", "answer"],
     "A click needs nothing more; answer a reply with one thread line naming who is next, card unchanged, marked settles when it decides the card's question. Revise the same card once, naming the started builder as next owner, only when the captain expects information. Closing the planning card never starts, cancels or merges its successor.",
   ),
-  "Implementation approval, plan closure, saved answers and passing validation never grant merge permission. With autonomy off (read the task’s current fact), merging needs the captain’s merge card click or explicit merge words; checks are verification, never consent.",
+  `${NOTHING_ELSE_GRANTS_A_MERGE} With autonomy off (read the task’s current fact), merging needs the captain’s merge card click or explicit merge words; checks are verification, never consent.`,
 ];
 
 export const HANDOFF = renderInstructions(HANDOFF_PARTS);
@@ -492,17 +495,13 @@ export const BASIS_HANDOFF = renderInstructions(HANDOFF_PARTS, "basis");
  * and no app tool describes a nested parameter, so anything a Claude crewmate
  * must read lives here or in a top-level parameter, never in a nested one.
  */
-export function cardMechanics(mode?: AppToolWordsMode): string {
-  return [
-    "Show the user a card: with actions it is a decision, without them a note.",
-    "A decision gives 2 or 3 actions and marks exactly one default, the step you would take; every action closes the card, and changes come by reply, never a revise button.",
-    "An action's effect is what the host does on the click; with no effect the click returns to you as a message. merge merges a PR or local-only branch, and its after closes or continues the task; settle discard drops the worktree unmerged; confirm true only when the body already says there are unmerged commits or uncommitted edits; open settings/subscriptions navigates; danger true renders a destructive choice.",
-    "body is a raw HTML fragment: send tags, never entity-escaped markup. A footer button is the one send and carries every named field in the body; a body button may name a declared action with data-inf-action.",
-    `Optional id: namespaced kebab-case. Reuse an open card's id to revise it in place when new information augments or overlaps it; a distinct finding is a new card, and an obsolete one closes with ${appTool("close_card", mode)}.`,
-  ].join(" ");
-}
-
-export const CARD_MECHANICS = cardMechanics("tools");
+export const CARD_MECHANICS = [
+  "Show the user a card: with actions it is a decision, without them a note.",
+  "A decision gives 2 or 3 actions and marks exactly one default, the step you would take; every action closes the card, and changes come by reply, never a revise button.",
+  "An action's effect is what the host does on the click; with no effect the click returns to you as a message. merge merges a PR or local-only branch, and its after closes or continues the task; settle discard drops the worktree unmerged; confirm true only when the body already says there are unmerged commits or uncommitted edits; danger true renders a destructive choice.",
+  "body is a raw HTML fragment: send tags, never entity-escaped markup. A footer button is the one send and carries every named field in the body; a body button may name a declared action with data-inf-action.",
+  `Optional id: namespaced kebab-case. Reuse an open card's id to revise it in place when new information augments or overlaps it; a distinct finding is a new card, and an obsolete one closes with ${appTool("close_card")}.`,
+].join(" ");
 
 /**
  * What a crewmate's descriptor adds: the outcome card it emits when
@@ -545,11 +544,7 @@ export const FIRSTMATE_CARD_ADDENDUM = [
   "The host runs merge or settle effects and reports the outcome; a dismissed card does not wake you - the next context block lists it.",
 ].join(" ");
 
-export function crewmateEmitCardDescription(mode?: AppToolWordsMode): string {
-  return `${cardMechanics(mode)} ${CREWMATE_CARD_ADDENDUM}`;
-}
-
-export const CREWMATE_EMIT_CARD_DESCRIPTION = crewmateEmitCardDescription("tools");
+export const CREWMATE_EMIT_CARD_DESCRIPTION = `${CARD_MECHANICS} ${CREWMATE_CARD_ADDENDUM}`;
 
 export const FIRSTMATE_EMIT_CARD_DESCRIPTION = `${CARD_MECHANICS} ${FIRSTMATE_CARD_ADDENDUM}`;
 
@@ -590,16 +585,13 @@ const RISK_PARAM = [
  * `action`, `settle` and `open` has been carried by `actions` or by
  * `CARD_MECHANICS`; the nested copies a Pi seat also read
  * said nothing those do not, and they are gone. A row here states what the
- * description above it does not: `claudeToolSurface.test.ts` holds that no
- * app tool describes a nested parameter at all.
+ * description above it does not: `claudeToolSurface.test.ts` holds that none
+ * of the first mate's tools describes a nested parameter at all.
  */
 /** The effects every role's actions may declare, up to the open effect. */
-function actionsEffects(mode?: AppToolWordsMode): string {
-  return `Action buttons: id (stable, kebab-case), label (sentence case), default true on exactly one, optional effect, danger and declines. declines true marks your own way to say no to every choice, such as Not now or Abandon; without one the app adds Decline, reaching you as that no. effect is kind merge with after close (ends the task once nothing else is open) or continue, review (${appTool("check_change", mode)} pull's id; omit for your current change) and asks_first (why a standing direction leaves this merge to the captain); or kind settle with mode discard and confirm; proceed_with_open true settles a task with open children, keeping them planned, when a refusal names it;`;
-}
-const ACTIONS_EFFECTS = actionsEffects("tools");
+const ACTIONS_EFFECTS = `Action buttons: id (stable, kebab-case), label (sentence case, what the press does, such as Keep the old sign-in page, never Keep as is), follows (its tooltip, at most 20 words, unless effect or until: what the press starts, what stays as it is, what waits and what brings it back), optional default, effect, danger and declines. declines true marks your own way to say no to every choice; without one the app adds Decline, reaching you as that no. effect is kind merge with after close (ends the task once nothing else is open) or continue, review (${appTool("check_change")} pull's id; omit for your current change) and asks_first (why a standing direction leaves this merge to the captain); or kind settle with mode discard and confirm; proceed_with_open true settles a task with open children, keeping them planned, when a refusal names it;`;
 const ACTIONS_OPEN_TARGETS =
-  " or kind open with target settings|subscriptions|projects and sign_in naming the host whose sign-in the projects section starts, exactly as a not-signed-in refusal's way names it; section and item with target settings open one Settings row with its control ringed, such as integrations and inbox for the Infinitary command switch";
+  " or kind open with target settings|subscriptions|projects and sign_in naming the host whose sign-in the projects section starts, exactly as a not-signed-in refusal's way names it; section and item with target settings open one Settings row with its control ringed, such as integrations and inbox";
 /** A crewmate's reader for an account's allowance reader sheet (docs/quota.md, "Offering a reader"). */
 const ACTIONS_OPEN_READER = `${ACTIONS_OPEN_TARGETS}; reader_account (an account id) and reader_command with target subscriptions open that account's allowance reader sheet filled in, which only the captain's Save sets.`;
 /**
@@ -613,10 +605,10 @@ const ACTIONS_OPEN_FOLDER = `${ACTIONS_OPEN_TARGETS}; folder true with target pr
  * and raises the same card again, so its author sets no reminder of its own.
  */
 const ACTIONS_UNTIL =
-  " until on an action with no effect offers Not until: kind close with task (a task key; back when that task closes, merged or not), date with at (an ISO time), event with integration, event and filter (any event an automation rule can wait for) or word (back when the captain asks). A rule raises the same card then; set no reminder.";
+  " until on an action with no effect offers Not until: kind close with task (a task key; back when that task closes, merged or not), date with at (an ISO time), event with integration, event and filter (any event an automation rule can wait for) or word (back when the captain asks). A rule raises the same card then; set no reminder. word with backlog true, on a plan's Save and defer alone, puts its task back in the backlog, whose start brings the card back.";
 
-export function crewCardActionsDescription(mode?: AppToolWordsMode): string {
-  return `${actionsEffects(mode)} or kind request_write with ask naming the id a ${appTool("github_write", mode)} answer said it kept;${ACTIONS_OPEN_READER}${ACTIONS_UNTIL}`;
+export function crewCardActionsDescription(): string {
+  return `${ACTIONS_EFFECTS} or kind request_write with ask naming the id a ${appTool("github_write")} answer said it kept;${ACTIONS_OPEN_READER}${ACTIONS_UNTIL}`;
 }
 
 export const CARD_PARAMS = {
@@ -630,10 +622,10 @@ export const CARD_PARAMS = {
    * writes under is the about line's; the refusal names it when missing.
    * It and `firstmateTitle` each fit `templatePlaceholder` word for word
    * (`TEMPLATE_PLACEHOLDER_MAX` characters, no quote or angle bracket), so
-   * emit's call template serves them to a first mate on commands, whose
+   * emit's call template serves them to the first mate, whose
    * prompt carries no field descriptions: worded past that limit as "Leave
    * it and title out to write only reply", it showed as `--body "<body>"`,
-   * and a Claude first mate on commands sent the card's body with every
+   * and a Claude first mate sent the card's body with every
    * sign-off and settle reply (INF-16635).
    */
   firstmateBody: "Leave it out to write only reply; the card stays as it is.",
@@ -671,7 +663,7 @@ export const CARD_PARAMS = {
     "Body: short text narrow; wide 800 px; full ≤1,040 px; pass it only to require more room; it only widens.",
   actions: `${ACTIONS_EFFECTS}${ACTIONS_OPEN_FOLDER}${ACTIONS_UNTIL}`,
   risk: RISK_PARAM,
-  asking: "True on a question card, not a ready plan.",
+  asking: "True on a card that only asks, never on a plan card with parts.",
   design_only: "True only as the declared design-only fact.",
   continues: "True when its choice is not your answer.",
   answering:
@@ -697,7 +689,7 @@ export const CARD_PARAMS = {
   firstmateSql: "Published views its script may query through the sql read while open",
   firstmateFiles:
     "Files to save, by absolute path in the evidence folder of a task in task_id or related, as body pictures",
-  sql: `Optional: views of the app's record this card's script may query, v_feed_v1 or one \`${appTool("sql", "commands")} --help\` names, through inf.subscribe("sql", { sql, params }, onValue). Passed again on each revision, as reads.`,
+  sql: `Optional: views of the app's record this card's script may query, v_feed_v1 or one \`${appTool("sql")} --help\` names, through inf.subscribe("sql", { sql, params }, onValue). Passed again on each revision, as reads.`,
 } as const;
 
 function pinnableSentences(text: string): string[] {

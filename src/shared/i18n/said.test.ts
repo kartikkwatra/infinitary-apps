@@ -89,7 +89,7 @@ describe("a saved fact", () => {
   // this catalog cannot word whole keeps the English saved beside it.
   it("shows its saved English when its tally names a message this catalog cannot word, or nothing", () => {
     const tallied = (tally: ReturnType<typeof saidTally>) => ({
-      text: "Checks: 3 passed · 1 queued.",
+      text: "Checks: 3 passed\u20031 queued.",
       said: said("recordChecksRead", { tally }),
     });
     setCurrentLanguage("de");
@@ -102,8 +102,8 @@ describe("a saved fact", () => {
           ]),
         ),
       ),
-    ).toBe("Checks: 3 passed · 1 queued.");
-    expect(wordedLine(tallied(saidTally([])))).toBe("Checks: 3 passed · 1 queued.");
+    ).toBe("Checks: 3 passed\u20031 queued.");
+    expect(wordedLine(tallied(saidTally([])))).toBe("Checks: 3 passed\u20031 queued.");
     expect(wordedLine(tallied(saidTally([saidPart("taskChecksPassedCount", { count: 3 })])))).toBe(
       "Überprüfungen: 3 erfolgreich.",
     );

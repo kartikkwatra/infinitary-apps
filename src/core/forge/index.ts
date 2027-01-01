@@ -70,6 +70,7 @@ export type {
   ForgeChecks,
   ForgeComment,
   ForgeFailure,
+  ForgeJob,
   ForgeLocation,
   ForgeOverall,
   ForgeProject,
@@ -79,6 +80,7 @@ export type {
   ForgeReadiness,
   ForgeRuleset,
   ForgeSkipMerge,
+  KeptAnswers,
   MergeAnswer,
   WatchedChecks,
   WatchedRun,
@@ -146,6 +148,7 @@ export type { LocatedReleaseFile } from "./releaseFile";
 export { PLACED_RELEASE_FILE_REFUSAL, releaseFileIn } from "./releaseFile";
 export type { SignInRefusal, SignInWay } from "./signInRefusal";
 export {
+  blockedProjectError,
   renderSignInRefusal,
   SignInRequiredError,
   signInRefusal,

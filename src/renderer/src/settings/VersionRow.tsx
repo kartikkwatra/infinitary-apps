@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { formatDate } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type { ReleaseNotesView, ShownReleaseNote } from "@shared/releaseTracking";
@@ -69,7 +70,10 @@ function NoteRow({
         <span>
           {versionLabel(note.version)}
           {!note.listed && (
-            <span className="fm-version-note-quiet"> {m.settingsVersionNoNewChanges()}</span>
+            <span className="fm-version-note-quiet">
+              {FACT_GAP}
+              {m.settingsVersionNoNewChanges()}
+            </span>
           )}
         </span>
         <span className="fm-version-note-date">{shownOn(note.shownAt)}</span>

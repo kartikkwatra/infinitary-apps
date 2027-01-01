@@ -36,10 +36,13 @@
   "updateLinuxInstallerStopped": "系统的安装程序已停止，因此没有任何改变。它的信息：{said}",
   "updateLinuxInstallerStoppedSilent": "系统的安装程序已停止，因此没有任何改变。",
   "updateLinuxNoPrompt": "这台电脑没有办法请求你的密码，因此未安装任何内容。",
+  "updateMacNoAnswer": "macOS 没有及时响应，因此更新未安装。请在刚才正在更新的那台电脑上退出 Infinitary 并重新打开，更新即可完成。",
   "updateMacNotInApplications": "更新前，请把 Infinitary 复制到“应用程序”，并打开那份副本。",
   "updateMacNotInstalled": "无法安装更新。请重试，或从发布页面下载磁盘映像。",
   "updateMacNotStaged": "更新已下载，但无法准备好替换这份副本，所以没有任何变化。请重试，或从发布页面下载磁盘映像。",
   "updateMacTooOld": "要使用应用内更新，请在 macOS Monterey 或更高版本上安装 Infinitary。",
+  "updateNixConfiguration": "此副本由你的 Nix 配置安装：请在配置中替换它的配方，然后重新构建。",
+  "updateNixNotInProfile": "此账户的 Nix 配置文件（profile）中没有 Infinitary，所以没有任何更改。",
   "updateNoRelease": "此渠道还没有可用的版本。",
   "updateNoneToInstall": "没有这个应用能自行安装的更新。",
   "updateNotFollowed": "此应用不再跟随该版本，所以没有安装任何内容。",
@@ -101,6 +104,7 @@
   "updateUpToDate": "已是“{channel}”渠道的最新版本。",
   "updateUpdatingButton": "正在更新…",
   "updateViewRelease": "查看版本",
+  "updateWaitingButton": "等待中…",
   "updateWindowsChannelNotPutBack": "Infinitary 无法恢复之前所用的更新渠道，请在 设置 → 通用 中检查渠道。",
   "updateWindowsInstallFailed": "安装程序在完成前停止了，因此保留了当前这份副本。",
   "updateWindowsNoCopy": "Infinitary 更新后无法再次打开。请从 {page} 下载安装程序并运行；你的任务和设置都会保留。",
@@ -111,5 +115,6 @@
   },
   "updateWorkSaving": "更新前正在保存工作。正在运行的工作会先完成，因此不会丢失任何内容。",
   "updateWorkUpdating": "正在更新。Infinitary 会检查新副本并重启。",
-  "updateWorkWaitingFor": "正在等待“{task}”完成正在运行的内容。"
+  "updateWorkWaitingFor": "正在等待“{task}”完成正在运行的内容。",
+  "updateWorkWaitingWords": "你正在输入或听写的消息或回复发送或清除后，更新才会继续。"
 }

@@ -20,6 +20,7 @@ import { Fragment, useEffect, useId, useState } from "react";
 import { Button, Input } from "../design";
 import { useRestLabel } from "../design/core/restLabel";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
+import { pendingWhile, useWorking, WorkingButton } from "../settings/PressedButton";
 import { CustomApiDialog, CustomApiForm } from "./CustomApiForm";
 import "./connectChips.css";
 
@@ -622,8 +623,9 @@ export function AuthPromptPanel({
   prompt: AuthPromptView;
   promptValue: string;
   onPromptValue: (value: string) => void;
-  onAnswer: (value: string | null) => void;
+  onAnswer: (value: string | null) => unknown;
 }) {
+  const [sending, follow] = useWorking();
   const entry = catalogEntry(prompt.providerId);
   const keyWhere = prompt.kind === "secret" ? entry?.keySignIn : undefined;
   const ways = entry && signInWays(prompt);
@@ -643,25 +645,25 @@ export function AuthPromptPanel({
       {prompt.kind === "select" && prompt.options ? (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {prompt.options.map((option) => (
-            <Button
+            <WorkingButton
               key={option.id}
               variant={ways && option.id === "browser" ? "primary" : "secondary"}
               size="sm"
-              onClick={() => onAnswer(option.id)}
+              onPress={() => onAnswer(option.id)}
             >
               {ways?.[option.id] ?? option.label}
-            </Button>
+            </WorkingButton>
           ))}
-          <Button variant="ghost" size="sm" onClick={() => onAnswer(null)}>
+          <WorkingButton variant="ghost" size="sm" onPress={() => onAnswer(null)}>
             {m.accountsConnectCancel()}
-          </Button>
+          </WorkingButton>
         </div>
       ) : (
         <form
           style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
           onSubmit={(event: React.FormEvent) => {
             event.preventDefault();
-            onAnswer(promptValue);
+            if (!sending) follow(onAnswer(promptValue));
           }}
         >
           <div style={{ flex: 1, minWidth: 220 }}>
@@ -670,16 +672,17 @@ export function AuthPromptPanel({
               type={prompt.kind === "secret" ? "password" : "text"}
               value={promptValue}
               placeholder={prompt.placeholder ?? ""}
+              aria-label={prompt.message}
               onChange={(event) => onPromptValue(event.target.value)}
               autoFocus
             />
           </div>
-          <Button variant="primary" size="sm" type="submit">
+          <Button variant="primary" size="sm" type="submit" {...pendingWhile(sending)}>
             {m.accountsConnectSubmit()}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => onAnswer(null)}>
+          <WorkingButton variant="ghost" size="sm" onPress={() => onAnswer(null)}>
             {m.accountsConnectCancel()}
-          </Button>
+          </WorkingButton>
         </form>
       )}
     </div>

@@ -209,7 +209,7 @@ describe("a batch's Mac lane and Linux journey group", () => {
         expect(workflowValue(String(confirm.if), { inputs: contexts, steps: after }), id).toBe(
           true,
         );
-        // A call that asks for no confirm, such as an alpha's, runs none.
+        // A call that asks for no confirm, such as a branch's request, runs none.
         expect(
           workflowValue(String(confirm.if), { inputs: { suite: "full" }, steps: after }),
           id,

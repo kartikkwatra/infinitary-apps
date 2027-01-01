@@ -7,14 +7,7 @@ import {
   savedCardSectionSchema,
   stagedCardSectionSchema,
 } from "./cardSections";
-import {
-  cardPictureSchema,
-  RISK_DIMENSIONS,
-  RISK_WHY_MAX,
-  type RiskDeclaration,
-  type RiskDimension,
-  riskDeclarationSchema,
-} from "./cards";
+import { cardPictureSchema, RISK_WHY_MAX, riskDeclarationSchema } from "./cards";
 import { liveValidationSummarySchema } from "./liveValidationSummary";
 import {
   type HostedPresentationDestination,
@@ -38,7 +31,8 @@ export const presentationMediaSchema = z.strictObject({
   alt: z.string().trim().min(1).max(1000),
   /** The author inspected the exact upload copy, including any conversion. */
   inspected: z.literal(true),
-  captureHead: head,
+  /** Left out, the version its side of the comparison shows, which the app fills (`atVersions`). */
+  captureHead: head.optional(),
   /** Required when media was captured off its state's version: Before's base, After's head. */
   applicability: words.optional(),
   /** A recording names its inspected still poster here; an image has none. */
@@ -161,14 +155,20 @@ const squashText = z.strictObject({
  * Typed publication intent: the author, not a prose classifier, decides what is safe to share.
  * `publishable` is the author's declaration that it read the story once as a stranger who
  * can see the project would, and it names nothing personal or local (INF-2142).
+ *
+ * The one form every change's story takes (docs/forge.md, "The change story"):
+ * each part a card shows is required, so none goes missing in silence, and the
+ * rest is added only when a change needs it.
  */
 export const changePresentationDraftSchema = z
   .strictObject({
     title: z.string().trim().min(1).max(200),
     squash: squashText.optional(),
-    base: head,
-    head,
-    publishable: z.literal(true),
+    /** Left out, the app reads both from the working copy; a given one stands. */
+    base: head.optional(),
+    head: head.optional(),
+    /** Sending the story declares it; `false` is refused. */
+    publishable: z.literal(true).optional(),
     why: z.array(words).min(1).max(2),
     whatChanged: z.array(words).min(1).max(5),
     /**
@@ -181,7 +181,8 @@ export const changePresentationDraftSchema = z
     whatChangedPart: z.string().min(1).max(4096).optional(),
     before: z.array(words).length(1),
     after: z.array(words).length(1),
-    views: z.array(presentationViewSchema).max(30),
+    /** A story with none says why in `noPicture`. */
+    views: z.array(presentationViewSchema).max(30).optional(),
     noPicture: words.optional(),
     files: z.array(presentationFileDraftSchema).max(50).optional(),
     checked,
@@ -193,7 +194,7 @@ export const changePresentationDraftSchema = z
     // The served shape leaves every length out (`zodParameter`), so the one a writer plans around is said.
     // i18n-exempt: served to the crew in English
     risk: riskDeclarationSchema.describe(`Each why: at most ${RISK_WHY_MAX} characters.`),
-    requiredActions: newRequiredActionsSchema,
+    requiredActions: newRequiredActionsSchema.optional(),
     /** Work the crew starts once the merge goes through (INF-2796); optional, never published. */
     afterMerge: afterMergeStepsSchema.optional(),
     unfinished: z.array(words).max(20),
@@ -204,101 +205,41 @@ export const changePresentationDraftSchema = z
   .superRefine(ownFaults);
 export type ChangePresentationDraft = z.infer<typeof changePresentationDraftSchema>;
 
-/** What a short story's media leaves out: the app fills the version it shows (`fullStory`). */
-const shortMedia = <Shape extends z.ZodRawShape>(schema: z.ZodObject<Shape>) =>
-  schema.extend({ captureHead: head.optional() });
+/** A story with every version and default the app fills when its author left them out. */
+export type VersionedPresentationDraft = Omit<
+  ChangePresentationDraft,
+  "base" | "head" | "views" | "requiredActions"
+> & {
+  base: string;
+  head: string;
+  requiredActions: NonNullable<ChangePresentationDraft["requiredActions"]>;
+  views: (Omit<PresentationView, "before" | "after"> & {
+    before: VersionedMedia<PresentationView["before"][number]>[];
+    after: VersionedMedia<PresentationView["after"][number]>[];
+  })[];
+};
+type PresentationView = z.infer<typeof presentationViewSchema>;
+type VersionedMedia<Media> = Media & { captureHead: string };
 
-/**
- * One dimension of a short story's risk: `low`, or a raised level with its
- * reason. A raised level always carries one, since the card shows it.
- */
-const SHORT_RISK = /^(?:low|(low|medium|high): *(\S.*))$/s;
-const shortRiskSchema = z
-  .string()
-  .trim()
-  .refine(
-    (text) => {
-      const why = SHORT_RISK.exec(text)?.[2];
-      return SHORT_RISK.test(text) && (why === undefined || why.length <= RISK_WHY_MAX);
-    },
-    // i18n-exempt: this schema refusal goes to the agent writing the story.
-    `Give low, or medium: or high: and why in at most ${RISK_WHY_MAX} characters.`,
-  );
-
-/**
- * The six fields a builder ends an ordinary change with (docs/forge.md, "The
- * short story"). The app reads the versions itself and fills the rest of the
- * full shape. Every risk dimension is still the builder's own reading: one
- * left out is refused, since an unassessed dimension never counts as low.
- */
-export const shortStorySchema = z.strictObject({
-  title: z.string().trim().min(1).max(200),
-  why: words,
-  changed: z.array(words).min(1).max(5),
-  checked,
-  risk: z.strictObject(
-    Object.fromEntries(RISK_DIMENSIONS.map((dimension) => [dimension, shortRiskSchema])) as Record<
-      RiskDimension,
-      typeof shortRiskSchema
-    >,
-  ),
-  open: z.array(words).max(20),
-  /** Only for a changed screen; its pictures are inspected and answered for as a full story's. */
-  views: z
-    .array(
-      presentationViewSchema.extend({
-        before: z.array(shortMedia(presentationMediaSchema)).max(20),
-        after: z.array(shortMedia(afterMediaSchema)).min(1).max(20),
-      }),
-    )
-    .max(30)
-    .optional(),
-});
-export type ShortStory = z.infer<typeof shortStorySchema>;
-
-/** A story given in the short form: the one with no `whatChanged`, whatever else it misses. */
-export function isShortStory(story: object): story is ShortStory {
-  return "changed" in story && !("whatChanged" in story);
-}
-
-/** A low dimension's line, where the builder gave none. */
-// i18n-exempt: a story line, published where the project lives as its other lines are
-const RATED_LOW = "Rated low by the author.";
-// i18n-exempt: a story line, published where the project lives as its other lines are
-const NO_SCREEN = "No picture: the author names no changed screen.";
-
-/** The full shape of a short story between two versions, in the builder's own words. */
-export function fullStory(
-  short: ShortStory,
+/** An author's story between two versions; a version or picture version it names itself stands. */
+export function atVersions(
+  draft: ChangePresentationDraft,
   versions: { base: string; head: string },
-): ChangePresentationDraft {
-  const { title, why, changed, checked, risk, open, views } = short;
+): VersionedPresentationDraft {
+  const { base = versions.base, head = versions.head } = draft;
   return {
-    title,
-    ...versions,
-    publishable: true,
-    why: [why],
-    whatChanged: changed,
-    // The full shape needs one of each. A card draws neither for a short
-    // story (`brief`): Why and What changed already say them.
-    before: [why],
-    after: [changed[0] as string],
-    views: (views ?? []).map((view) => ({
+    ...draft,
+    base,
+    head,
+    requiredActions: draft.requiredActions ?? [],
+    views: (draft.views ?? []).map((view) => ({
       ...view,
-      before: view.before.map((media) => ({ captureHead: versions.base, ...media })),
-      after: view.after.map((media) => ({ captureHead: versions.head, ...media })),
+      before: view.before.map((media) => ({
+        ...media,
+        captureHead: media.captureHead ?? base,
+      })),
+      after: view.after.map((media) => ({ ...media, captureHead: media.captureHead ?? head })),
     })),
-    ...(views?.some((view) => view.map === undefined) ? {} : { noPicture: NO_SCREEN }),
-    checked,
-    verification: [],
-    risk: Object.fromEntries(
-      RISK_DIMENSIONS.map((dimension) => {
-        const [, level = "low", reason = RATED_LOW] = SHORT_RISK.exec(risk[dimension]) ?? [];
-        return [dimension, { level, why: reason }];
-      }),
-    ) as RiskDeclaration,
-    requiredActions: [],
-    unfinished: open,
   };
 }
 
@@ -327,7 +268,7 @@ export type RetainedPresentationMedia = z.infer<typeof retainedPresentationMedia
 
 const savedPresentationShape = z.strictObject({
   version: z.union([z.literal(1), z.literal(2)]),
-  /** Written in the short form (`shortStorySchema`): Before and After repeat other fields, so none is drawn. */
+  /** Written in the retired six-field form (`retiredStorySchema`): Before and After repeat other fields, so none is drawn. */
   brief: z.literal(true).optional(),
   taskId: z.string(),
   revision: z.number().int().positive(),
@@ -408,6 +349,11 @@ export const stagedChangePresentationSchema = savedPresentationShape
   })
   .extend({
     sections: z.array(stagedCardSectionSchema).max(CARD_SECTIONS_MAX).optional(),
+    /**
+     * The base was measured in the working copy, not named by the author, so
+     * the home puts a truer start in its place where it knows one.
+     */
+    baseMeasured: z.literal(true).optional(),
   })
   .superRefine(evidenceRelations)
   .superRefine(storyTiers);
@@ -561,9 +507,11 @@ export type ChangePresentationRecord = {
   published?: PresentationPublication;
   /**
    * The newest revision whose own words were the crewmate's report
-   * (`storyReport`), and what it left open: that revision itself may be pruned.
+   * (`storyReport`), and what it left open: that revision itself may be pruned,
+   * so `said` is the digest of its version and report. A record saved before
+   * `said` has none.
    */
-  reported?: { revision: number; open: string[] };
+  reported?: { revision: number; open: string[]; said?: string };
   /** A person reviewed this exact edit; it is an owned PR, not a confirmed generated story. */
   reconciled?: {
     number: number;
@@ -598,34 +546,38 @@ export function readyPresentation(
 /** The same typed evidence relationships are checked on the preparing computer and again at home. */
 function evidenceRelations(
   draft: {
-    base: string;
-    head: string;
+    base?: string;
+    head?: string;
     noPicture?: string;
     afterApplicability?: string;
-    views: {
+    liveValidation?: { approvals?: unknown };
+    views?: {
       id: string;
       kind: "changed" | "new";
       layout?: "adjacent";
       map?: string;
-      before: { captureHead: string; applicability?: string; path?: string; asset?: string }[];
-      after: { captureHead: string; applicability?: string; path?: string; asset?: string }[];
+      before: { captureHead?: string; applicability?: string; path?: string; asset?: string }[];
+      after: { captureHead?: string; applicability?: string; path?: string; asset?: string }[];
     }[];
   },
   ctx: z.RefinementCtx,
 ): void {
+  const views = draft.views ?? [];
+  // A version an author left out is compared once the app has filled it.
+  const differs = (taken: string | undefined, shown: string | undefined) =>
+    taken !== undefined && shown !== undefined && taken !== shown;
   const issue = (message: string, path: PropertyKey[]) =>
     ctx.addIssue({ code: "custom", path, message });
   // A map's change view draws the project's parts, not a screen people use,
   // so a change with nothing to see still says why beside it.
-  const screens = draft.views.filter((view) => view.map === undefined);
+  const screens = views.filter((view) => view.map === undefined);
   if (screens.length === 0 && !draft.noPicture) issue(NO_MEDIA_REFUSAL, ["views"]);
   if (screens.length > 0 && draft.noPicture)
     issue("Use views or a no-picture account, not both.", ["noPicture"]);
   // The map part draws into fixed element ids, so one card holds one map.
-  if (draft.views.length - screens.length > 1)
-    issue("A story holds at most one map view.", ["views"]);
+  if (views.length - screens.length > 1) issue("A story holds at most one map view.", ["views"]);
   const ids = new Set<string>();
-  for (const [viewIndex, view] of draft.views.entries()) {
+  for (const [viewIndex, view] of views.entries()) {
     if (ids.has(view.id))
       issue(`View ${view.id} appears more than once.`, ["views", viewIndex, "id"]);
     ids.add(view.id);
@@ -652,7 +604,7 @@ function evidenceRelations(
       ]);
     // INF-2660: an older Before keeps its own version; the base stays the comparison.
     for (const [mediaIndex, media] of view.before.entries()) {
-      if (media.captureHead !== draft.base && !media.applicability) {
+      if (differs(media.captureHead, draft.base) && !media.applicability) {
         const picture = media.path ?? media.asset ?? `before[${mediaIndex}]`;
         issue(
           `Before picture ${picture} in view ${view.id} was taken at ${media.captureHead}, and the story's base is ${draft.base}. Retake it at ${draft.base}, or set applicability explaining why it still applies.`,
@@ -661,7 +613,11 @@ function evidenceRelations(
       }
     }
     for (const [mediaIndex, media] of view.after.entries()) {
-      if (media.captureHead !== draft.head && !media.applicability && !draft.afterApplicability) {
+      if (
+        differs(media.captureHead, draft.head) &&
+        !media.applicability &&
+        !draft.afterApplicability
+      ) {
         const picture = media.path ?? media.asset ?? `after[${mediaIndex}]`;
         issue(
           `After picture ${picture} in view ${view.id} was taken at ${media.captureHead}, and the story's head is ${draft.head}. Retake it at ${draft.head}, or set applicability explaining why it still applies.`,
@@ -673,7 +629,14 @@ function evidenceRelations(
   // Keep the existing whole-story storage/publication guard, not a work-item count.
   // String.length measures serialized UTF-16 code units, including JSON punctuation.
   // The app's note on a moved story is left out, so the move never refuses an approved story.
-  if (JSON.stringify({ ...draft, afterApplicability: undefined }).length > 60000)
+  // So are the check approvals the home copies from the validation record: no author can
+  // shorten them, the pull request never shows them, and the merge card's own limit bounds them.
+  const measured = {
+    ...draft,
+    afterApplicability: undefined,
+    liveValidation: draft.liveValidation && { ...draft.liveValidation, approvals: undefined },
+  };
+  if (JSON.stringify(measured).length > 60000)
     issue(
       "The story exceeds 60,000 UTF-16 code units of JSON, including its after-merge work and any packed map. Shorten descriptions, map fewer folders, or file the work as tasks first and list their keys instead; keep every authorized task and dependency.",
       [],
@@ -687,11 +650,11 @@ function evidenceRelations(
  */
 function ownFaults(
   draft: {
-    views: { id: string; after: { path: string; faults: { fault: string; cause: string }[] }[] }[];
+    views?: { id: string; after: { path: string; faults: { fault: string; cause: string }[] }[] }[];
   },
   ctx: z.RefinementCtx,
 ): void {
-  for (const [viewIndex, view] of draft.views.entries())
+  for (const [viewIndex, view] of (draft.views ?? []).entries())
     for (const [mediaIndex, media] of view.after.entries())
       for (const [faultIndex, { fault, cause }] of media.faults.entries())
         if (cause === "change")

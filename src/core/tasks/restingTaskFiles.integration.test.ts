@@ -101,6 +101,7 @@ async function setup(options: Partial<RestingTaskFilesOptions>) {
     deleteInBackground: (dir) => rmSync(dir, { recursive: true }),
     now: () => NOW,
     holders: async () => ({ status: "checked", holders: [] }),
+    staysMounted: () => {},
     ...options,
   });
   return { work, temp, trashDir, files };
@@ -372,6 +373,7 @@ describe.runIf(process.platform === "darwin")("a resting task's files on a Mac",
       deleteInBackground: (dir) => workspace.deleteInBackground(dir),
       now: () => REST_MS,
       holders: async () => ({ status: "checked", holders: [] }),
+      staysMounted: () => {},
     });
     await files.sweep();
 

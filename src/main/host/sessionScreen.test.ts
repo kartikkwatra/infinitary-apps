@@ -1,6 +1,6 @@
 import type { Systemctl } from "@core/helper/serviceLifecycle";
 import { describe, expect, it } from "vitest";
-import { sessionScreen } from "./sessionScreen";
+import { desktopLogin, sessionScreen } from "./sessionScreen";
 
 /** `systemctl --user show-environment` as it answers in each session, trimmed to what matters. */
 const GNOME_WAYLAND = [
@@ -65,5 +65,38 @@ describe("whether the desktop session can show the store's prompt", () => {
     const own = sessionScreen(later, manager({ ok: true, output: SERVER }).systemctl);
     later.DISPLAY = ":99";
     expect(await own()).toBe(false);
+  });
+});
+
+// Intent: a computer with a person's screen and an open keyring keeps its
+// keyring (outside issue 2922; docs/secrets.md, "Linux TPM custody"), also when
+// its unit starts the work at login, before systemd holds the desktop's display.
+describe("whether logind holds a desktop session for this user", () => {
+  /** `loginctl show-user` and `show-session` as they answer with `--value`. */
+  function logind(display: string | undefined, type = "") {
+    return Object.assign(async (args: readonly string[]) => {
+      if (args[0] === "show-user" && args[1] === "1000" && args[2] === "--property=Display")
+        return display === undefined
+          ? {
+              ok: false,
+              code: 1,
+              output: "Failed to get user: User ID 1000 is not logged in or lingering",
+            }
+          : { ok: true, code: 0, output: display };
+      if (args[0] === "show-session" && args[1] === display && args[2] === "--property=Type")
+        return { ok: true, code: 0, output: type };
+      throw new Error(`logind was not asked this: ${args.join(" ")}`);
+    }) as Systemctl;
+  }
+
+  it.each([
+    { login: "a Wayland desktop", answers: logind("2", "wayland"), desktop: true },
+    { login: "an X11 desktop", answers: logind("c1", "x11"), desktop: true },
+    { login: "a console or SSH login", answers: logind("3", "tty"), desktop: false },
+    { login: "a start at boot, with nobody logged in", answers: logind(""), desktop: false },
+    { login: "a user logind does not know", answers: logind(undefined), desktop: false },
+    { login: "no logind", answers: null, desktop: false },
+  ])("$login reads $desktop", async ({ answers, desktop }) => {
+    expect(await desktopLogin(answers, 1000)).toBe(desktop);
   });
 });

@@ -6,7 +6,9 @@ import type {
 } from "@shared/customApi";
 import type { CustomFileDefinition } from "@shared/customApiFile";
 import * as m from "@shared/i18n/messages.generated";
+import { isOpenAiLiveVoice } from "@shared/liveVoice";
 import type { ReactNode, RefObject } from "react";
+import { useShellStore } from "../app/store";
 import { Button, IconButton, StatusDot, type StatusDotTone } from "../design";
 import { CustomCacheField } from "./CustomCacheField";
 import { CustomCheckedOnHome } from "./CustomCheckedOnHome";
@@ -136,6 +138,7 @@ export function CustomApiFormModels({
   removeModel: (index: number, uiId: string) => void;
   addModel: () => void;
 }) {
+  const callsShown = useShellStore((s) => s.callsShown);
   // A size the file leaves out stays open to type even when the rest of its definition is locked.
   return (
     <fieldset className="fm-custom-body">
@@ -245,6 +248,11 @@ export function CustomApiFormModels({
                         <path d="M6 6l12 12M18 6L6 18" />
                       </svg>
                     </IconButton>
+                  )}
+                  {callsShown && isOpenAiLiveVoice(model.id) && (
+                    <p className="fm-custom-hint fm-custom-row-note" data-custom-live-voice>
+                      {m.accountsCustomApiLiveVoice({ model: name })}
+                    </p>
                   )}
                   <CustomProfileSizes
                     contextId={`${id}-model-${index}-context`}

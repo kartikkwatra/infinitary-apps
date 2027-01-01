@@ -225,7 +225,7 @@
   margin-top: 10px;
 }
 .fm-project-summary .repos {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-2);
 }

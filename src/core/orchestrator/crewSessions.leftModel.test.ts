@@ -442,7 +442,8 @@ it("keeps the latest model the captain named by a move, whatever the levels hold
   expect(reroutedNotes(h, taskId)).toEqual([]);
 });
 
-it("routes again when the defaults standing in for levels leave the model out", async () => {
+// The captain: once a person set the levels themselves, a model Not in use is never picked on its own.
+it("waits rather than let the starter map stand in once the person emptied every level", async () => {
   const routing = realRouting([sol, terra, luna]);
   const crewmate = fakeCrewmate({ model: luna });
   const h = setup(crewmate, { realRouter: routing.make });
@@ -458,14 +459,16 @@ it("routes again when the defaults standing in for levels leave the model out", 
   await tick();
   await h.supervisor.disposeAll();
 
-  // Every level emptied: the starter map's Sol and Terra stand in, without Luna.
   routing.takeOffEveryLevel(luna);
   routing.takeOffEveryLevel(terra);
+  expect(await relaunchAndSteer(h, taskId, sol)).toBeUndefined();
+  expect(routedModels(h, taskId)).toEqual([luna.id]);
+  expect(waitNotes(h, taskId)).toHaveLength(1);
 
-  const reopened = await relaunchAndSteer(h, taskId, sol);
-  expect(reopened?.model).toEqual(sol);
-  expect(routedModels(h, taskId)).toEqual([luna.id, sol.id]);
-  expect(reroutedNotes(h, taskId)).toHaveLength(1);
+  // One of them back at a level takes the task.
+  routing.placeHigh(terra);
+  expect((await relaunchAndSteer(h, taskId))?.model).toEqual(terra);
+  expect(routedModels(h, taskId)).toEqual([luna.id, terra.id]);
 });
 
 it("routes a custom connection's task only among that connection's models, on its account", async () => {

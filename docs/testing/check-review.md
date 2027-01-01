@@ -6,17 +6,15 @@ Read recent audit decisions and their build tasks first to see what shipped and 
 Search the task record by the failing batch's full `head_sha`, run or test name; the repair often identifies the culprit and shows whether it fails alone.
 Development reviews can supply the owner and links, but a batch failure by itself does not prove a composition fault.
 
-List runs from `/repos/infinitary-labs/infinitary-apps/actions/workflows/<file>/runs` with a `created` date range and pages of 20 or fewer.
-The 200 forge reads per task are shared with helpers: save the filtered run lists in temporary storage and share them rather than listing them again.
-Keep the run ID,
-attempt,
-event,
-head repository,
-branch,
-SHA,
-timestamps and conclusion;
-take the actual job names and failed steps from `infinitary-forge-axi workflow --run-id <run>` and logs with `--job-id <job>`.
-The workflow reader does not spend the 200 reads.
+Run, job and log reads draw from [one GitHub hourly allowance](../forge.md#sharing-the-calls-that-are-left) shared by the whole crew, `gh` and the job placement service.
+`gh` and the job placement service stop at 5,000 calls on that count.
+Spread large reviews over several hours.
+
+List runs once from `/repos/infinitary-labs/infinitary-apps/actions/workflows/<file>/runs` with a `created` date range and pages of 20 or fewer.
+Save the filtered lists in temporary storage and share them with helpers instead of listing them again.
+Keep the run ID, attempt, event, head repository, branch, SHA, timestamps and conclusion.
+Read job lists with `infinitary-forge-axi workflow --run-id <run>` only for runs the review judges.
+Download logs with `--job-id <job>` only for jobs that failed or whose time the review needs to measure.
 A green latest attempt can hide a failed first attempt, especially on a release; look at the earlier attempt and at failed jobs in cancelled runs.
 Exclude skipped non-batches in `batch-pull-request.yml` even when an outside fork uses an `inf/` branch name.
 For the iOS release path, TestFlight precedes submission: `ios-release.yml` is `Infinitary to TestFlight`, with `Infinitary <version> — TestFlight` or `Infinitary <version> — check build <build>`.

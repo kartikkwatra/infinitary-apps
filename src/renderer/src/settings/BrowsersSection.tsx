@@ -1,70 +1,115 @@
-import type { BrowserInvite, BrowsersView, BrowserTailscale, BrowserView } from "@shared/browsers";
+import {
+  BROWSER_LINK_MS,
+  type BrowserInvite,
+  type BrowsersView,
+  type BrowserView,
+} from "@shared/browsers";
 import type { DeviceFirewall } from "@shared/devices";
 import { formatDate, formatDateTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { TAILSCALE_CONSOLE_DNS_URL } from "@shared/tailscale";
+import {
+  TAILSCALE_CONSOLE_ACCESS_URL,
+  TAILSCALE_CONSOLE_DNS_URL,
+  TAILSCALE_DOWNLOAD_URL,
+  type TailscaleStatus,
+} from "@shared/tailscale";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, focusWithRing } from "../design";
+import { Button, focusWithRing, WorkingMark } from "../design";
 import { thisDesktop } from "../design/core/desktop";
-import { FirewallLine, useCopied } from "./DevicesLinks";
-import { linkTimeLeft } from "./devicesWords";
+import { useHereAs } from "../devices/useFirstMatePlace";
+import { AnyDeviceSwitch, type AnyDeviceSwitchProps } from "./AnyDeviceSwitch";
 import { notifyWords, useNotificationsHere } from "./notificationsHere";
-import { PhoneCode } from "./PhoneCode";
+import { pendingWhile } from "./PressedButton";
 import { rowStep } from "./panelsWords";
 import { SECTION_GAP, SectionLabel, SettingError } from "./settingRows";
+import { allSaid, rowAt } from "./settingSave";
+import { useSettingSave } from "./useSettingSave";
+import { STEP_BUTTON, WebAddressPanel } from "./WebAddressPanel";
+import {
+  NO_PRESSES,
+  signedIn,
+  type WebAddressFacts,
+  type WebAddressPresses,
+  webAddressDoes,
+  webAddressStep,
+} from "./webAddress";
 
 /** Read when a press or an effect asks, so the section also draws where no window runs, as Settings' own tests render it. */
 const browsersApi = () => window.infinitary.devices.browsers;
+const openPage = (url: string) => void window.infinitary.app.openExternal(url);
 
 /**
  * Settings -> Devices' browsers (docs/browser-door.md): each browser paired
- * at this home's browser door with Remove, and the button's one-use link on
- * this computer and, at the computer's Tailscale name, with its code. A home
- * without the browser door refuses the list, and then nothing is drawn.
+ * at this home's browser door with Remove, and Control from a web browser,
+ * whose panel leads to a web address for the first mate one step at a time. A
+ * home without the browser door refuses the list, and then nothing is drawn.
  *
- * While a link that names the door's port is open, its panel holds the line
+ * While an address that names the door's port shows, its panel holds the line
  * about the home's firewall there, and `onLinkAtPort` says so, so the tab says
- * it in one place. A link at the built-in Tailscale device names no port here,
- * so no firewall on this computer stands in its way.
+ * it in one place. An address at the built-in Tailscale device names no port here,
+ * so no firewall on this computer stands in its way. `onOpenToAnyone` says the
+ * address any device can open now, which the tab's Over the internet row names.
  */
 export function BrowsersSection({
   fromAView,
   firewall,
   onLinkAtPort,
+  onOpenToAnyone,
+  tailscale: device,
+  deviceName,
 }: {
   fromAView: boolean;
   /** The home's firewall that may keep browsers on other devices out. */
   firewall: DeviceFirewall | undefined;
   onLinkAtPort: (open: boolean) => void;
+  onOpenToAnyone: (address: string | null) => void;
+  /** The home's built-in Tailscale; null until it is read. */
+  tailscale: TailscaleStatus | null;
+  /** The name the home's built-in Tailscale device takes (`tailscaleHostname`); null until it is read. */
+  deviceName: string | null;
 }) {
-  const [view, setView] = useState<BrowsersView | null>(null);
+  const here = useHereAs();
+  const {
+    value: view,
+    saved,
+    error: notMade,
+    apply,
+    refresh,
+    send,
+  } = useSettingSave<BrowsersView>(() => browsersApi().list());
+  // The panel is open while it holds a link. Until there is an address the link shows nowhere: it
+  // keeps the door open and the Tailscale app read, and it is what a browser on this computer opens.
   const [invite, setInvite] = useState<BrowserInvite | null>(null);
+  const [presses, setPresses] = useState<WebAddressPresses>(NO_PRESSES);
+  const [heldAt, setHeldAt] = useState<string | null>(null);
+  // The link a new one is on its way for, and the name that was ready as it was asked for.
+  const [renewal, setRenewal] = useState<{ of: BrowserInvite; readyName: string | null } | null>(
+    null,
+  );
+  const [pageOpened, setPageOpened] = useState(false);
+  // The address the open link was last made again for, once for each the home moves to.
+  const [movedTo, setMovedTo] = useState<string | null>(null);
+  // Cancel before signing in ended leaves built-in Tailscale as it was found.
+  const turnedOn = useRef(false);
   const [expired, setExpired] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [certifying, setCertifying] = useState(false);
+  const [turning, setTurning] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const panel = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const add = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   // The list is one Tab stop: the row focus last rested on, or else the first.
   const [stopAt, setStopAt] = useState<string | null>(null);
   // Where focus goes once a removed row leaves the list: the next row, or the button.
   const after = useRef<{ gone: string; next: string | null } | null>(null);
 
   useEffect(() => {
-    let live = true;
-    void browsersApi()
-      .list()
-      .then(
-        (read) => live && setView(read),
-        () => undefined,
-      );
-    const stop = browsersApi().onBrowsers((read) => setView(read));
-    return () => {
-      live = false;
-      stop();
-    };
-  }, []);
+    const stop = browsersApi().onBrowsers(apply);
+    void refresh();
+    return stop;
+  }, [apply, refresh]);
 
   useEffect(() => {
     if (!invite) return;
@@ -72,63 +117,116 @@ export function BrowsersSection({
     return () => clearInterval(tick);
   }, [invite]);
 
+  // Try again after a refusal is under way from its press, as Get my address is.
+  const tailscale =
+    certifying && view?.tailscale.state === "failed"
+      ? { state: "fetching" as const, name: view.tailscale.name }
+      : view?.tailscale;
+  const facts: WebAddressFacts | null =
+    invite && tailscale ? { tailscale, device, invite, heldAt, now } : null;
+  const step = facts && webAddressStep(facts, presses);
+
   // A link is used once: a browser that paired while it was open ends it.
-  const pairedCount = view?.browsers.length ?? 0;
+  const pairedCount = saved?.browsers.length ?? 0;
   const pairedAtOpen = useRef(0);
   useEffect(() => {
     if (invite && pairedCount > pairedAtOpen.current) setInvite(null);
   }, [invite, pairedCount]);
 
-  // An invite that carries no link was stopped as it was made, so nothing counts down or expires.
-  const linked = invite !== null && (invite.here !== undefined || invite.tailscale !== undefined);
-  useEffect(() => {
-    if (invite && linked && now >= invite.expiresAt) {
-      setInvite(null);
-      setExpired(true);
-    }
-  }, [invite, linked, now]);
-
-  const atPort = invite?.tailscale !== undefined && new URL(invite.tailscale).port !== "";
+  const atPort = step?.at === "address" && new URL(step.link).port !== "";
   // Before the paint, so the line never shows in both places.
   useLayoutEffect(() => onLinkAtPort(atPort), [atPort, onLinkAtPort]);
 
-  // A certificate, or built-in Tailscale, that came after the link was made: the link at the name
-  // Settings now says replaces it.
-  // The new link opens before the old one stops: with no browser paired and no link open the home
-  // drops its Tailscale reading, and the next link would again be for this computer alone.
+  const openToAnyone = (view?.anyDevice?.state === "open" && view.address) || null;
+  useLayoutEffect(() => onOpenToAnyone(openToAnyone), [openToAnyone, onOpenToAnyone]);
+
+  // A link is made again when the name turns ready, or another becomes the one to use, when letting
+  // any device open the address changes that address, and when it runs out while someone is still
+  // on the way to an address. The new one opens before the old one stops: with no browser paired
+  // and no link open the home drops its Tailscale reading, and the next link would again carry no
+  // address.
   const readyName = view?.tailscale.state === "ready" ? view.tailscale.name : null;
-  const stale =
+  const linkName = invite?.tailscale ? new URL(invite.tailscale).hostname : null;
+  const ranOut =
     invite !== null &&
-    readyName !== null &&
-    (!invite.tailscale || new URL(invite.tailscale).hostname !== readyName);
-  // Once for each name that turns ready: where another program holds the door's port at the
-  // Tailscale address, no new link has one there either.
-  const renewedFor = useRef<string | null>(null);
+    (invite.here !== undefined || invite.tailscale !== undefined) &&
+    now >= invite.expiresAt;
+  const address = view?.address ?? null;
+  const moved =
+    address !== null &&
+    address !== movedTo &&
+    invite?.tailscale !== undefined &&
+    new URL(invite.tailscale).origin !== address;
+  const addressRanOut = ranOut && readyName !== null && linkName === readyName;
+  const renewing = invite !== null && renewal?.of === invite ? renewal : null;
+  const renews =
+    invite !== null &&
+    !renewing &&
+    !addressRanOut &&
+    // Once for each name that turns ready: where another program holds the door's port at the
+    // Tailscale address, no new link has one there either.
+    ((readyName !== null && linkName !== readyName && heldAt !== readyName) || moved || ranOut);
+  if (renews) {
+    setRenewal({ of: invite, readyName });
+    setMovedTo(address);
+  }
+  // Only the panel closing takes a new link back. With no link open before it, as beside a held
+  // port, the home says the address is still being made until the new link has the door open.
   useEffect(() => {
-    if (!readyName) renewedFor.current = null;
-    if (!stale || !invite || renewedFor.current === readyName) return;
-    renewedFor.current = readyName;
-    const stop = (handle: string) =>
-      void browsersApi()
-        .stop(handle)
-        .catch(() => undefined);
+    if (!renewing) return;
     let replaces = true;
-    void browsersApi()
-      .invite()
-      .then(
-        (made) => {
-          // The panel closed while the new link was made, so that link must open nothing.
-          if (!replaces) return stop(made.handle);
-          setNow(Date.now());
-          setInvite(made);
-          stop(invite.handle);
-        },
-        () => undefined,
-      );
+    void makeLink().then(
+      (made) => {
+        // The panel closed while the new link was made, so that link must open nothing.
+        if (!replaces) return stopLink(made.handle);
+        setNow(Date.now());
+        setHeldAt(made.tailscale ? null : renewing.readyName);
+        setInvite(made);
+        stopLink(renewing.of.handle);
+      },
+      () => {
+        if (!replaces) return;
+        setInvite(null);
+        setProblem(m.devicesBrowserMakeFailed());
+      },
+    );
     return () => {
       replaces = false;
     };
-  }, [stale, readyName, invite]);
+  }, [renewing]);
+  useEffect(() => {
+    if (!addressRanOut) return;
+    setInvite(null);
+    setExpired(true);
+  }, [addressRanOut]);
+
+  const certificate = (name: string) => {
+    setCertifying(true);
+    // A computer that did not ask, or was asked too early, leaves the step to press again.
+    const unasked = () => setPresses((pressed) => ({ ...pressed, agreed: null }));
+    void browsersApi()
+      .tailscaleCertificate()
+      .then(
+        (read) => {
+          apply(read);
+          if (read.tailscale.state === "ask") unasked();
+        },
+        () => {
+          unasked();
+          setProblem(m.devicesBrowserStepRefused({ name }));
+        },
+      )
+      .finally(() => setCertifying(false));
+  };
+  const does = facts && webAddressDoes(facts, presses);
+  const doing = does && ("open" in does ? does.open : does.certificateFor);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each page or name, read by its address.
+  useEffect(() => {
+    if (!does) return;
+    if ("certificateFor" in does) return certificate(does.certificateFor);
+    openPage(does.open);
+    setPresses((pressed) => ({ ...pressed, signIn: "opened" }));
+  }, [doing]);
 
   const ids = view?.browsers.map((browser) => browser.id) ?? [];
   const stop = stopAt !== null && ids.includes(stopAt) ? stopAt : (ids[0] ?? null);
@@ -138,6 +236,11 @@ export function BrowsersSection({
     );
     if (button) focusWithRing(button);
   };
+  // The button is off while the panel is open, so focus goes to the panel's own.
+  const restsAt = () =>
+    add.current && !add.current.disabled
+      ? add.current
+      : panel.current?.querySelector<HTMLElement>(STEP_BUTTON);
   const idsKey = ids.join(" ");
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs as the list changes, read by its ids.
   useEffect(() => {
@@ -149,23 +252,9 @@ export function BrowsersSection({
       focusRow(moving.next);
       return;
     }
-    // The button is off while a link is open, so focus goes to that link's first button.
-    const target =
-      add.current && !add.current.disabled
-        ? add.current
-        : panel.current?.querySelector<HTMLElement>("[data-browser-copy-line] button");
+    const target = restsAt();
     if (target) focusWithRing(target);
   }, [idsKey]);
-
-  // A link a person asked for takes focus once its panel is drawn, never in a frame asked for
-  // beside setInvite: that frame can run before React commits the panel, and focus is then lost.
-  const focusLink = useRef(false);
-  useEffect(() => {
-    if (!invite || !focusLink.current) return;
-    focusLink.current = false;
-    const first = panel.current?.querySelector<HTMLElement>("[data-browser-copy-line] button");
-    if (first) focusWithRing(first, { preventScroll: false });
-  }, [invite]);
 
   if (!view) return null;
 
@@ -174,10 +263,14 @@ export function BrowsersSection({
     setProblem(null);
     setExpired(false);
     try {
-      pairedAtOpen.current = view.browsers.length;
-      const made = await browsersApi().invite();
+      pairedAtOpen.current = pairedCount;
+      const made = await makeLink();
       setNow(Date.now());
-      focusLink.current = true;
+      setPresses(NO_PRESSES);
+      setPageOpened(false);
+      setHeldAt(null);
+      setMovedTo(null);
+      turnedOn.current = false;
       setInvite(made);
     } catch {
       setProblem(m.devicesBrowserMakeFailed());
@@ -185,76 +278,132 @@ export function BrowsersSection({
       setBusy(false);
     }
   };
-  const stopLink = () => {
-    if (invite)
-      void browsersApi()
-        .stop(invite.handle)
-        .catch(() => undefined);
+  const turnTailscale = (on: boolean) => {
+    void window.infinitary.devices.setTailscale(on).catch(() => {
+      if (!on) return;
+      setPresses(NO_PRESSES);
+      setProblem(here(m.devicesBrowserStepStopped()));
+    });
+  };
+  const close = () => {
+    if (invite) stopLink(invite.handle);
     setInvite(null);
+    if (turnedOn.current && !signedIn(device, presses)) turnTailscale(false);
+  };
+  const openPermission = (otherwise: string) => {
+    setPageOpened(true);
+    // A first mate's computer on an older version names no page, and its settings hold the same switch.
+    void browsersApi()
+      .tailscalePermission()
+      .then(
+        ({ page }) => openPage(page),
+        () => openPage(otherwise),
+      );
+  };
+  const turnAnyDevice = (on: boolean) => {
+    if (view.tailscale.state !== "ready") return;
+    setTurning(true);
+    setProblem(null);
+    setPageOpened(false);
+    void browsersApi()
+      .anyDevice({ on, name: view.tailscale.name })
+      .then(apply, () => setProblem(m.devicesBrowserAnyDeviceNotChanged()))
+      .finally(() => setTurning(false));
+  };
+  const anyDevice: AnyDeviceSwitchProps | null = view.anyDevice
+    ? {
+        state: view.anyDevice.state,
+        turning,
+        onTurn: turnAnyDevice,
+        pageOpened,
+        onAllow: () => openPermission(TAILSCALE_CONSOLE_ACCESS_URL),
+        onLeave: restsAt,
+      }
+    : null;
+  // Beside a held port: a new link shows whether the program in the way has quit.
+  const again = () => {
+    if (invite) setRenewal({ of: invite, readyName });
+  };
+  const go = () => {
+    setProblem(null);
+    switch (step?.at) {
+      case "sign-in":
+        setPresses({ signIn: "asked", agreed: deviceName });
+        if (!device?.enabled) {
+          turnedOn.current = true;
+          turnTailscale(true);
+        }
+        return;
+      case "signing-in":
+        if (device?.authUrl) openPage(device.authUrl);
+        return;
+      case "unreachable":
+      case "stopped":
+        // A page that opened before belongs to the sign-in that stopped.
+        if (presses.signIn === "opened") setPresses({ ...presses, signIn: "asked" });
+        return turnTailscale(true);
+      case "unavailable":
+        return openPage(TAILSCALE_DOWNLOAD_URL);
+      case "allow":
+        return openPermission(TAILSCALE_CONSOLE_DNS_URL);
+      case "agree":
+        return setPresses({ ...presses, agreed: step.name.split(".")[0] ?? null });
+      case "refused":
+        return certificate(step.name);
+      case "held":
+        return again();
+    }
   };
   const remove = (id: string) => {
     const at = ids.indexOf(id);
-    after.current = { gone: id, next: ids[at + 1] ?? null };
-    void browsersApi()
-      .remove(id)
-      .catch(() => {
-        after.current = null;
-        setProblem(m.devicesBrowserRemoveFailed());
-      });
+    const moving = { gone: id, next: ids[at + 1] ?? null };
+    after.current = moving;
+    setProblem(null);
+    void send(
+      () =>
+        browsersApi()
+          .remove(id)
+          .catch(() => {
+            throw new Error(m.devicesBrowserRemoveFailed());
+          }),
+      (read) => ({ ...read, browsers: read.browsers.filter((browser) => browser.id !== id) }),
+      rowAt("", id),
+    ).then((made) => {
+      if (!made && after.current === moving) after.current = null;
+    });
   };
-  const certificate = () => {
-    void browsersApi()
-      .tailscaleCertificate()
-      .then(setView, () => undefined);
-  };
-
   return (
     <div data-browsers="" style={{ marginBottom: SECTION_GAP }}>
       <SectionLabel>{m.devicesBrowsersLabel()}</SectionLabel>
-      <div className="fm-devices-say">{m.devicesBrowsersSay()}</div>
+      <div className="fm-devices-say">{here(m.devicesBrowsersSay())}</div>
       {!view.allowed ? (
         <div className="fm-devices-say" role="status" data-browsers-not-allowed="">
           {m.devicesBrowserNotAllowed()}
         </div>
       ) : (
         <>
-          {invite && (
-            <div
-              ref={panel}
-              className="fm-devices-panel"
-              data-panel-state="open"
-              data-browser-panel=""
-            >
-              <SectionLabel>{m.devicesBrowserAdd()}</SectionLabel>
-              {/* localhost names the computer the browser runs on, so only the first mate's own computer offers it. */}
-              {!fromAView &&
-                (invite.here ? (
-                  <BrowserLink link={invite.here} say={m.devicesBrowserPanelHere()} open />
-                ) : (
-                  <div className="fm-devices-panel-say" data-tone="warn" data-browser-port-held="">
-                    {m.devicesBrowserPortHeld()}
-                  </div>
-                ))}
-              {invite.tailscale ? (
-                <>
-                  <div className="fm-devices-panel-say">{m.devicesBrowserPanelTailscale()}</div>
-                  <PhoneCode link={invite.tailscale} label={m.devicesBrowserCodeLabel()} />
-                  {atPort && <FirewallLine browsers={firewall} />}
-                  <BrowserLink link={invite.tailscale} />
-                </>
-              ) : (
-                <TailscaleLine tailscale={view.tailscale} onCertificate={certificate} />
-              )}
-              {linked && (
-                <div className="fm-devices-panel-foot">
-                  <span className="fm-devices-count">
-                    {m.settingsDevicesWorksOnce({ left: linkTimeLeft(invite.expiresAt, now) })}
-                  </span>
-                  <Button variant="ghost" size="sm" onClick={stopLink}>
-                    {m.settingsDevicesStopIt()}
-                  </Button>
-                </div>
-              )}
+          {invite && step && (
+            <div ref={panel}>
+              <WebAddressPanel
+                step={step}
+                now={now}
+                device={deviceName}
+                here={fromAView ? null : { link: invite.here ?? null }}
+                account={
+                  step.at === "address" && device?.dnsName === new URL(step.link).hostname
+                    ? device.account
+                    : undefined
+                }
+                firewall={firewall}
+                anyDevice={anyDevice}
+                pageOpened={pageOpened}
+                renewing={renewing !== null}
+                onGo={go}
+                onOpenHere={openPage}
+                onAgain={again}
+                onStop={close}
+                onLeave={() => add.current}
+              />
             </div>
           )}
           {expired && (
@@ -266,7 +415,7 @@ export function BrowsersSection({
             </div>
           )}
           <div className="fm-devices-box" data-browsers-list="" ref={list}>
-            {view.browsers.length === 0 && (
+            {view.browsers.length === 0 && !invite && (
               <div className="fm-devices-row fm-devices-none" data-browsers-none="">
                 {m.devicesBrowsersNone()}
               </div>
@@ -306,9 +455,6 @@ export function BrowsersSection({
                 </Button>
               </div>
             ))}
-            {!invite && view.tailscale.state !== "ready" && view.browsers.length > 0 && (
-              <TailscaleLine tailscale={view.tailscale} onCertificate={certificate} />
-            )}
             {thisDesktop().inBrowser && <NotificationsHereLine view={view} />}
             {view.browsers.length > 0 && (
               <div
@@ -317,6 +463,10 @@ export function BrowsersSection({
               >
                 {m.devicesBrowserNotifyHomeScreen()}
               </div>
+            )}
+            {/* On with no address in the panel, it still stands where it can be turned off. */}
+            {anyDevice && anyDevice.state !== "off" && step?.at !== "address" && (
+              <AnyDeviceSwitch {...anyDevice} />
             )}
             <div className="fm-devices-foot">
               <button
@@ -330,14 +480,30 @@ export function BrowsersSection({
               >
                 <span>{m.devicesBrowserAdd()}</span>
               </button>
+              {busy && <WorkingMark />}
             </div>
           </div>
         </>
       )}
-      {problem && <SettingError error={problem} surface="devices" />}
+      <SettingError error={allSaid(problem, notMade)} surface="devices" />
     </div>
   );
 }
+
+/**
+ * A new one-use link, its ten minutes counted here from when it was asked for:
+ * a window on another computer has a clock of its own, and against that one a
+ * new link could read as run out already.
+ */
+const makeLink = async (): Promise<BrowserInvite> => {
+  const asked = Date.now();
+  return { ...(await browsersApi().invite()), expiresAt: asked + BROWSER_LINK_MS };
+};
+
+const stopLink = (handle: string) =>
+  void browsersApi()
+    .stop(handle)
+    .catch(() => undefined);
 
 /** Whether cards notify a browser, and when one last showed there: an iPhone can stop showing them and say nothing. */
 function NotificationsLine({ browser }: { browser: BrowserView }) {
@@ -378,116 +544,10 @@ function NotificationsHereLine({ view }: { view: BrowsersView }) {
         {say}
       </div>
       <div className="fm-devices-panel-foot">
-        <Button variant="secondary" size="sm" disabled={busy} onClick={turnOn}>
+        <Button variant="secondary" size="sm" {...pendingWhile(busy)} onClick={turnOn}>
           {press}
         </Button>
       </div>
     </div>
   );
-}
-
-/** One link with its Copy, and Open for the one on this computer. */
-function BrowserLink({ link, say, open }: { link: string; say?: string; open?: boolean }) {
-  const [copied, copy] = useCopied();
-  return (
-    <>
-      {say && <div className="fm-devices-panel-say">{say}</div>}
-      <div className="fm-devices-panel-line" data-browser-copy-line="">
-        <code className="fm-devices-link" data-browser-link="">
-          {link}
-        </code>
-        <Button size="sm" onClick={() => void copy(link)}>
-          {copied === "copied" ? m.settingsDevicesCopied() : m.devicesBrowserCopy()}
-        </Button>
-        {open && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void window.infinitary.app.openExternal(link)}
-          >
-            {m.devicesBrowserOpen()}
-          </Button>
-        )}
-      </div>
-      {copied === "failed" && <SettingError error={m.settingsDevicesCopyLinkFailed()} />}
-    </>
-  );
-}
-
-/**
- * Where a browser on another device stands with Tailscale here, built in or its own app:
- * what to turn on, the public-logs notice before the first certificate, or
- * the certificate being fetched or refused.
- */
-function TailscaleLine({
-  tailscale,
-  onCertificate,
-}: {
-  tailscale: BrowserTailscale;
-  onCertificate: () => void;
-}) {
-  switch (tailscale.state) {
-    case "ready":
-      return null;
-    case "none":
-      return (
-        <div className="fm-browser-tailscale fm-devices-panel-say" data-browser-tailscale="none">
-          {m.devicesBrowserTailscaleNone()}
-        </div>
-      );
-    case "no-certificates":
-      return (
-        <div className="fm-browser-tailscale" data-browser-tailscale="no-certificates">
-          <div className="fm-devices-panel-say">{m.devicesBrowserTailscaleNoCertificates()}</div>
-          <div className="fm-devices-panel-foot">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => void window.infinitary.app.openExternal(TAILSCALE_CONSOLE_DNS_URL)}
-            >
-              {m.devicesBrowserTailscaleOpenConsole()}
-            </Button>
-          </div>
-        </div>
-      );
-    case "ask":
-      return (
-        <div className="fm-browser-tailscale" data-browser-tailscale="ask">
-          <div className="fm-devices-panel-say">
-            {m.devicesBrowserTailscaleAsk({ name: tailscale.name })}
-          </div>
-          <div className="fm-devices-panel-say" data-tone="warn" data-browser-public-logs="">
-            {m.devicesBrowserTailscalePublic({ name: tailscale.name })}
-          </div>
-          <div className="fm-devices-panel-foot">
-            <Button variant="secondary" size="sm" onClick={onCertificate}>
-              {m.devicesBrowserTailscaleGet()}
-            </Button>
-          </div>
-        </div>
-      );
-    case "fetching":
-      return (
-        <div
-          className="fm-browser-tailscale fm-devices-panel-say"
-          role="status"
-          data-browser-tailscale="fetching"
-        >
-          {m.devicesBrowserTailscaleFetching({ name: tailscale.name })}
-        </div>
-      );
-    case "failed":
-      return (
-        <div className="fm-browser-tailscale" data-browser-tailscale="failed">
-          <div className="fm-devices-panel-say" data-tone="warn">
-            {m.devicesBrowserTailscaleFailed({ name: tailscale.name })}
-          </div>
-          <div className="fm-devices-panel-foot">
-            <Button variant="secondary" size="sm" onClick={onCertificate}>
-              {m.devicesBrowserTryAgain()}
-            </Button>
-          </div>
-        </div>
-      );
-  }
 }

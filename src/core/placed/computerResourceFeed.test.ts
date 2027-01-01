@@ -1,8 +1,8 @@
 import type { ComputerLoadReading, LoadRun } from "@shared/load";
+import { RESOURCE_DEMAND_RENEW_MS } from "@shared/panelResources";
 import {
   type ComputerResourcesView,
   RESOURCE_DEMAND_LEASE_MS,
-  RESOURCE_DEMAND_RENEW_MS,
   RESOURCE_REFRESH_MS,
 } from "@shared/resources";
 import { describe, expect, it, vi } from "vitest";

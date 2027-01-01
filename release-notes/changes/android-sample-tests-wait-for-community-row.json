@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-sample-tests-wait-for-community-row",
+      "reason": "The Android tests of the sample, the stylus and the store pictures now wait for Settings' Community row before they press This phone, so the row's arrival no longer drops the press; tests and the choice of which tests run only, nothing in the app changes."
+    }
+  ]
+}

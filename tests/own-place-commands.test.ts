@@ -28,3 +28,11 @@ it("lists each self-placing check, test and journey in a settings file that sets
     ).toBe(true);
   }
 });
+
+// docs/testing/check-quick.md, the introduction: the quick check asks the load line for no place, so no kind above
+// brings it onto the list, and unlisted, a wrapped run waits in the line for a check of seconds (INF-21292 finding 1).
+it("lists the quick check, which takes no place at all", () => {
+  const text = readFileSync(new URL(`../${PROJECT_SETTINGS_PATH}`, import.meta.url), "utf8");
+
+  expect(ownPlaceCommandsOf(text)).toContain("pnpm check:quick");
+});

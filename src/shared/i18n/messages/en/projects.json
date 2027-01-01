@@ -6,6 +6,8 @@
     "one": "{count} task in {project} now builds locally, without a pull request.",
     "other": "{count} tasks in {project} now build locally, without a pull request."
   },
+  "projectsFirstCommitNotSigned": "Added {name}, but your git signs commits and could not sign the project's first commit, so the app wrote it unsigned under the name Infinitary. Unlock or fix your signing key before the next commit.",
+  "projectsFirstCommitSigningUnanswered": "Added {name}, but your git signs commits and your signing program did not answer within {seconds} seconds, so the app wrote the project's first commit unsigned under the name Infinitary. Unlock it before the next commit.",
   "projectsFolderCopyStranded": "The working copy at {copy} belongs to a project folder that is no longer at {folder}, so it was left as it is. If the folder moved, enter its new location in Settings → Projects.",
   "projectsFolderFollowed": {
     "plural": "count",
@@ -19,6 +21,7 @@
   "projectsFolderNotBundled": "{path} could not be bundled: {reason}.",
   "projectsForgeAccountUpdate": "{name} must be updated before it can work on a project that uses one of several accounts on its code host.",
   "projectsHost": "the project's host",
+  "projectsLeftCopyStays": "The working copy this task left at {copy} belongs to another repository and could not be saved and removed first, so the task did not start: {error}",
   "projectsMoveAfterNew": "A project of its own ({key})",
   "projectsMoveAfterRevive": "Its own project again ({key})",
   "projectsMoveApply": "Apply move",
@@ -123,7 +126,7 @@
   "projectsSetupWorkLead": "Start adds {name} to your projects, and a crewmate begins the work. Nothing changes until you click Start.",
   "projectsSetupWorkLeadInto": "Start adds the repository {name} to {project} (key {key}), and a crewmate begins the work. Nothing changes until you click Start.",
   "projectsSetupWorkStart": "Start",
-  "projectsSetupWorkSuggested": "Suggested settings · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Suggested settings\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{work} in a clone of {name}?",
   "projectsSetupWorkTitleFolder": "{work} in {name}?",
   "projectsSetupWorkTitleNew": "{work} in a new project?",

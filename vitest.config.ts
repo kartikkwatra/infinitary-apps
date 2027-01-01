@@ -12,6 +12,7 @@ import {
   jobMemory,
   TEST_PROCESS_MEMORY_BYTES,
 } from "./scripts/job-cores.ts";
+import { completeMigrationOrder } from "./scripts/migration-list.ts";
 import { FRAME_FOCUS_BLINK_FEATURE } from "./src/shared/plugins/containment.ts";
 import { axiProcessRunBundle } from "./tests/helpers/axiProcessRunBundle.ts";
 import { chromiumLaunchOptions } from "./tests/helpers/browserChromiumTemp.ts";
@@ -42,6 +43,8 @@ const integration = integrationTests();
 // The catalogs' compiled modules are built, never committed (docs/i18n.md,
 // "The catalog"): the tests read the ones the catalogs make now.
 writeCompiledMessages(__dirname);
+// Before a test, or a bundle one builds, reads the core (scripts/migration-list.ts).
+completeMigrationOrder(__dirname);
 
 // The probes (docs/test-cohorts.md, "Probes"): integration files that can fail
 // with no code change. They stay on the integration list, so the unit fence
@@ -68,6 +71,8 @@ const isolatedUnit = [
   "src/core/userBin.keptLookup.test.ts",
   "src/core/forge/signInStore.test.ts",
   "src/core/standby/wal.test.ts",
+  // Its watch and full-disk mocks must reach StandbyStream, which other files load unmocked.
+  "src/core/standby/letGo.bounded.test.ts",
   // Names the files a read opens on and off the main thread by autospying node:fs
   // and node:fs/promises, whose spies stay on Node's own fs objects.
   "src/core/tasks/crewTranscript.readAhead.test.ts",
@@ -76,18 +81,42 @@ const isolatedUnit = [
   "src/core/personal/personalExtensions.lostEvent.test.ts",
   // Holds one folder's read by autospying node:fs/promises, whose spies stay on Node's own fs objects.
   "src/core/workspace/heldReads.test.ts",
+  // Holds each step of the pool of working copies by mocking ./git, ./linkOut and
+  // node:fs/promises, which a shared worker may already hold through the pool's other importers.
+  "src/core/workspace/worktreePool.bounded.test.ts",
   // Holds a read, or changes a file just after its check, by autospying
   // node:fs/promises, whose spies stay on Node's own fs objects.
   "src/core/session/projectResources.test.ts",
   // Autospies node:fs, whose spies stay on Node's own fs objects for the rest
   // of a shared worker and leave its read streams unopened (tests/helpers/pureProject.ts).
   "src/core/integrations/savedOutsideData.test.ts",
-  // Reads as Windows by mocking ../platform, which a shared worker may
+  // Holds each read's deadline by mocking node:timers, which must reach diskVolumes.ts, which a
+  // shared worker may already hold through another file's import.
+  "src/core/placed/diskVolumes.test.ts",
+  // Read as Windows by mocking ../platform, which a shared worker may
   // already hold through another file's import.
   "src/core/claude/claudeCli.windowsHome.test.ts",
+  "src/core/environments/cloudSandboxes.test.ts",
+  // Stand a provider kept in memory in for the real ones by mocking the drivers' providers.ts,
+  // which a shared worker may already hold; its key would then be sent to the provider itself.
+  "src/core/environments/cloudSandboxes.bounded.test.ts",
+  "src/core/integrations/providers/cloud/cloudIntegration.test.ts",
+  // Reads as a Mac by mocking @core/platform, which a shared worker may
+  // already hold through another file's import.
+  "src/main/reset/atStart.test.ts",
+  // Each reads as a Mac by mocking the platform module, which the modules it
+  // loads first would keep for every later file of a shared worker.
+  "src/main/host/electronKeychain.test.ts",
+  "src/main/presence.test.ts",
   // Runs as Windows with its saved Path stood in for by mocking ./platform and
   // ./windowsSavedPath, which a shared worker may already hold through hostEnv.
   "src/core/hostEnv.windowsSavedPath.test.ts",
+  // Stands in for a computer something is mounted on by mocking ./platform,
+  // ./plainFs and node:child_process, which a shared worker may already hold.
+  "src/core/folderMounts.bounded.test.ts",
+  // Stands in for a computer something is mounted on by mocking ../platform and
+  // ../plainFs, which later files of a shared worker would keep.
+  "src/core/reset/finish.test.ts",
   // Counts the resolver's walks by mocking ../claude/claudeTranscript, which a
   // shared worker may already hold through the resolver's other importers.
   "src/core/observe/transcriptSource.test.ts",
@@ -121,9 +150,15 @@ const isolatedUnit = [
   "src/main/view/adminSteps.test.ts",
   // Writes half a step-log line and fails, as on a full disk, by mocking node:fs.
   "src/core/homeMove/handOverJournal.test.ts",
+  // Holds a probe's time limit by mocking node:timers, which a shared worker may
+  // already hold unmocked through diskVolumes.ts's other importers.
+  "src/core/placed/diskVolumes.test.ts",
   // Holds a memory reading's append by mocking node:fs/promises, which a
   // shared worker may already hold through the freeze recorder's importers.
   "src/core/freeze/memoryRecorder.stop.test.ts",
+  // Stands in for the graphics-use program by mocking node:child_process, which a
+  // shared worker may already hold through macGraphics's other importers.
+  "src/core/placed/macGraphics.bounded.test.ts",
   // Holds and refuses the heavy-run journal's writes by mocking node:fs/promises,
   // which a shared worker may already hold through loadLine.ts's other importers.
   "src/core/placed/loadJournal.bounded.test.ts",
@@ -139,16 +174,23 @@ const isolatedUnit = [
   // Holds each file call of a place's save by mocking node:fs/promises, which a shared
   // worker may already hold through awayFile.ts's other importers.
   "src/core/placed/placedLedger.place.bounded.test.ts",
+  // Cuts a compile short at each file by mocking node:fs/promises, which a shared
+  // worker may already hold through the compiler's other importers.
+  "src/core/personal/compiler.test.ts",
   // Builds every catalog line's request from any value by mocking ../pi/appTools,
   // which a shared worker may already hold, or would leak to panelChange.test.ts.
   "src/core/personal/panelChange.place.test.ts",
   "tests/classifier-clock.test.ts",
   "src/core/secrets/journalDeletion.test.ts",
   "src/core/axi/cli.test.ts",
+  // Reads as each system in turn by mocking ../platform, which a shared worker
+  // may already hold through another file's import.
+  "src/core/axi/loadCommands.test.ts",
   "src/core/axi/browserCommands.test.ts",
   "src/core/accounts/claudeAccounts.test.ts",
   // Each reads settings through the Claude SDK's own reader, and importing
   // the SDK writes a process environment variable.
+  "src/core/claude/claudeAccess.bounded.test.ts",
   "src/core/claude/claudeAccess.test.ts",
   "src/core/claude/claudeAuth.test.ts",
   "src/core/claude/claudeAuth.workComputer.test.ts",
@@ -157,6 +199,8 @@ const isolatedUnit = [
   "src/core/claude/claudeFirstmateSession.test.ts",
   // Importing the Claude SDK writes a process environment variable.
   "src/core/claude/claudeClientTools.test.ts",
+  // Importing the Claude SDK writes a process environment variable.
+  "src/core/claude/claudeInsideCalls.bounded.test.ts",
   // Importing the Claude SDK writes a process environment variable.
   "src/core/claude/claudeDisconnect.test.ts",
   "src/core/claude/claudeFolderMove.test.ts",
@@ -170,7 +214,7 @@ const isolatedUnit = [
   "src/core/claude/claudeSession.record.test.ts",
   "src/core/claude/claudeSession.test.ts",
   "src/core/claude/claudeStoreLease.test.ts",
-  // Reads as Windows by mocking ../platform, which a shared worker may
+  // Read as Windows by mocking ../platform, which a shared worker may
   // already hold through another file's import.
   "src/core/claude/claudeQuota.windowsHome.test.ts",
   // Importing the Claude SDK writes a process environment variable.
@@ -193,6 +237,7 @@ const isolatedUnit = [
   "src/core/helper/sessionHostJobs.test.ts",
   "src/core/helper/sessionHostPersonal.test.ts",
   "src/core/helper/sessionHostPolicy.test.ts",
+  "src/core/helper/sessionHostMissingFolder.test.ts",
   "src/core/helper/sessionHostRestarts.test.ts",
   "src/core/helper/sessionHostSkippedFiles.test.ts",
   "src/core/helper/sessionHostUnexpectedEnd.test.ts",
@@ -213,11 +258,14 @@ const isolatedUnit = [
   // The multi-account seat fixture loads the Claude SDK, which writes a process environment variable.
   "src/core/orchestrator/firstmateCardAuthor.test.ts",
   "src/core/orchestrator/firstmateAgent.lateTurn.test.ts",
+  // Importing the Claude SDK writes a process environment variable.
+  "src/core/orchestrator/crewTurns.unreadPrompt.realSession.test.ts",
   // Both mock the allowance HTTP client (`src/core/quota/http`).
   "src/core/orchestrator/firstmateSpentAttempt.test.ts",
   "src/core/quota/homeQuota.test.ts",
-  // It imports customApiAccountsFixture.ts (see the customApi files below).
+  // Both import customApiAccountsFixture.ts (see the customApi files below).
   "src/core/quota/homeQuota.budget.integration.test.ts",
+  "src/core/quota/budgetHold.bounded.test.ts",
   // It counts card bodies read through a module mock of the card words reader (INF-3909).
   "src/core/tasks/taskTimeline.test.ts",
   "src/core/pi/accountVault.test.ts",
@@ -239,6 +287,7 @@ const isolatedUnit = [
   "src/core/orchestrator/crewTurns.smallWindow.test.ts",
   "src/core/orchestrator/firstmateAgent.customSummary.test.ts",
   "src/core/pi/customApiFileAccounts.test.ts",
+  "src/core/pi/customApiGoogleSignatureSession.test.ts",
   "src/core/pi/customApiHomeAccounts.test.ts",
   "src/core/pi/customApiHomeChecks.test.ts",
   "src/core/pi/customApiKeys.test.ts",
@@ -251,6 +300,7 @@ const isolatedUnit = [
   "src/core/pi/customApiUsageFacts.test.ts",
   "src/core/pi/customApiCompactedThinking.test.ts",
   "src/core/pi/customApiPolicy.test.ts",
+  "src/core/pi/openRouterRefusal.test.ts",
   "src/core/pi/customApiProtocol.test.ts",
   "src/core/pi/customApiTransport.pin.test.ts",
   "src/core/pi/customApiTransport.test.ts",
@@ -270,12 +320,18 @@ const isolatedUnit = [
   "src/main/commandStarter.test.ts",
   // It puts its Electron stand-in in Node's module cache for the updater library.
   "src/main/host/macUpdateFeed.test.ts",
+  "src/main/host/macStagingLimit.test.ts",
   "src/main/host/macUpdates.test.ts",
   // Its electron and platform mocks must reach pageClipboard.ts, which a shared
   // worker may already hold unmocked, with no clipboard, through another file's
   // import, such as reset/screen.test.ts's through windows.ts and taskBrowser.ts.
   "src/main/host/pageClipboard.test.ts",
+  // Its electron, platform and native-call mocks must reach installedCopy.ts, which a shared
+  // worker may already hold unmocked through app code that imports it.
+  "src/main/installedCopy.test.ts",
   "src/main/voice/voiceHelper.test.ts",
+  // Runs the voice helper's entry, which reads its process's arguments and port and replaces fetch.
+  "src/main/voice/voiceHelperEntry.test.ts",
   "src/main/voice/voiceProtocol.test.ts",
   // Its electron mock must reach windows.ts, which a shared worker may already
   // hold unmocked, with no BrowserWindow, through another file's import, such
@@ -350,7 +406,7 @@ const isolatedUnit = [
   // It loads the Claude SDK through the eval runner's Claude session factory.
   "tests/before-after-pictures-eval.test.ts",
   // It loads the Claude SDK through the eval runner's Claude session factory.
-  "tests/tool-arm-eval.test.ts",
+  "tests/own-build-eval.test.ts",
   // It loads the Claude SDK through claudeAuth.ts, which reads the account folder record it seeds.
   "tests/bench-crew-login.test.ts",
   // It loads the Claude SDK through the next-call fork's live driver.
@@ -366,8 +422,9 @@ const isolatedUnit = [
   "src/core/personal/panelKeptFiles.test.ts",
   // Its hash mock must reach StandbyPeers even if another test loaded it unmocked.
   "src/core/standby/peers.test.ts",
-  // Its smaller frame must reach the modules that weigh orders, which other files load unmocked.
+  // Their smaller frame must reach the modules that weigh orders, which other files load unmocked.
   "src/core/orchestrator/crewSteer.frameEnvelope.test.ts",
+  "src/core/orchestrator/crewSteer.frameRefusal.test.ts",
   // Its utilityQos mock must reach the seat, and the first mate's harness loads the Claude SDK.
   "src/core/orchestrator/firstmateRunout.test.ts",
   // Each loads the Claude SDK through the first mate's harness.
@@ -450,6 +507,7 @@ export default defineConfig({
           include: ["src/shared/**/*.test.ts"],
           isolate: false,
           setupFiles: [
+            "./tests/helpers/fileMemory.ts",
             "./tests/helpers/everyLanguage.ts",
             "./tests/helpers/comingSoonRuns.ts",
             "./tests/helpers/antigravityMultiAccountRuns.ts",
@@ -468,6 +526,7 @@ export default defineConfig({
           exclude: ["src/shared/**/*.test.ts", "tests/browser/**", ...integration, ...isolatedUnit],
           isolate: false,
           setupFiles: [
+            "./tests/helpers/fileMemory.ts",
             "./tests/helpers/everyLanguage.ts",
             "./tests/helpers/comingSoonRuns.ts",
             "./tests/helpers/antigravityMultiAccountRuns.ts",
@@ -486,6 +545,7 @@ export default defineConfig({
           include: isolatedUnit,
           isolate: true,
           setupFiles: [
+            "./tests/helpers/fileMemory.ts",
             "./tests/helpers/everyLanguage.ts",
             "./tests/helpers/comingSoonRuns.ts",
             "./tests/helpers/antigravityMultiAccountRuns.ts",

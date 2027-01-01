@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-lists-left-open",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A merge card lists the tasks filed for what its change left open",
+      "body": "When a finished change leaves something for later, the task your first mate files for it now shows on that change's merge card under Filed while working on this, even if the card was already up. If another task already covers it, that task shows instead. None of them holds the merge, and the task's record names the change it came from.",
+      "noPicture": "The merge card gains a list it already showed for tasks a crewmate files; its look is the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

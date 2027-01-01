@@ -1,0 +1,23 @@
+{
+  "buildMenuAsProject": "Theo dự án này",
+  "buildMenuAsSoonAsItCan": "Sớm nhất có thể",
+  "buildMenuAsksFirstDetail": "Kể cả khi một quy tắc của bạn cho phép gộp",
+  "buildMenuAt": "Lúc",
+  "buildMenuAutomatic": "Tự động",
+  "buildMenuChevron": "Chọn cài đặt cho {button}",
+  "buildMenuChevronPicked": "Chọn cài đặt cho {button}, hiện là {picks}. Delete để xoá",
+  "buildMenuComputer": "Máy tính",
+  "buildMenuHead": "Cài đặt cho {button}",
+  "buildMenuHighPriority": "Ưu tiên cao",
+  "buildMenuLowPriority": "Ưu tiên thấp",
+  "buildMenuMergesOnItsOwnDetail": "Khi các kiểm tra đạt, ở mọi mức rủi ro",
+  "buildMenuMerging": "Gộp",
+  "buildMenuNone": "Nút này hiện không có cài đặt",
+  "buildMenuReading": "Đang đọc các cài đặt",
+  "buildMenuSet": "Đặt",
+  "buildMenuStart": "Bắt đầu",
+  "buildMenuStartTime": "Giờ bắt đầu",
+  "buildMenuStartsAt": "Bắt đầu lúc {time}",
+  "buildMenuUnread": "Không đọc được các cài đặt",
+  "buildMenuUsual": "Cài đặt thường dùng"
+}

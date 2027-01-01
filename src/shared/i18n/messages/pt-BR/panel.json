@@ -92,7 +92,7 @@
   "panelCommandRecording": "Há uma gravação em andamento",
   "panelCouldNotOpen": "Não foi possível abrir este painel. {failure}",
   "panelExpand": "Expandir {title}",
-  "panelExpandFolded": "Expandir {title} · recolhido por falta de espaço",
+  "panelExpandFolded": "Expandir {title}, recolhido por falta de espaço",
   "panelFailingAsk": "Perguntar ao imediato",
   "panelFailingAsked": "Perguntado",
   "panelFailingClears": "Ele tenta de novo sozinho, e isto some na primeira leitura que funcionar.",

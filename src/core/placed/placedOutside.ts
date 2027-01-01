@@ -78,10 +78,7 @@ export function computersCleaningOutputs(reach: OutsideReach): string[] {
  * an older computer that opens it by itself, lets its own go first. A file
  * that computer could not remove, or was not asked to, is in the answer's
  * `stays`. With `filesOnly` it is asked for the files alone, whatever the
- * conversation does, where it takes that (`outside-files-stay.md`). The
- * conversation a task left there as it moved off is cleared there alone:
- * nothing here opens it again, and what this Mac copied of it is part of the
- * task's own record now.
+ * conversation does, where it takes that (`outside-files-stay.md`).
  */
 export async function deleteOutside(
   reach: OutsideReach,
@@ -97,11 +94,12 @@ export async function deleteOutside(
     return reach.knowsComputers() ? "gone" : { computer: reach.nameOf(deviceId), until: "reach" };
   const alone = filesOnly && reach.listsChange(deviceId, OUTSIDE_FILES_STAY);
   const rule = dueRule(due.kinds);
-  const placed = reach.left(record) ? undefined : reach.load(record.id, deviceId);
-  const answers =
-    alone || !placed
-      ? 0
-      : await placed.ledger.rewriteCalls((file) => rewriteOutsideData(file, rule, due.legacy));
+  // A task that moved after this pass read its placement is retried at its new home.
+  if (reach.left(record)) return staying("waiting", files);
+  const placed = reach.load(record.id, deviceId);
+  const answers = alone
+    ? 0
+    : await placed.ledger.rewriteCalls((file) => rewriteOutsideData(file, rule, due.legacy));
   const computer = reach.nameOf(deviceId);
   if (!reach.devices.inReach(deviceId)) return { computer, until: "reach" };
   if (!reach.devices.takesCurrentWork(deviceId)) return { computer, until: "update" };
@@ -121,11 +119,9 @@ export async function deleteOutside(
     );
   // An older computer reopens it unchecked: never reattached to (`refusedThere`), let go first.
   const older = !reach.listsChange(deviceId, REATTACH_ONLY_OPEN);
-  if (alone || !placed) {
+  if (alone) {
     try {
-      const { status, stays } = await ask(
-        alone ? { filesOnly: true } : older ? {} : { holdReopen: true },
-      );
+      const { status, stays } = await ask({ filesOnly: true });
       return staying(status, stays);
     } catch (caught) {
       if (caught instanceof DeviceOutOfReachError) return { computer, until: "reach" };
@@ -204,6 +200,47 @@ export async function deleteOutside(
     // i18n-exempt: a line in this computer's own log, read in English like its others
     reach.log(`${placed.task}'s copy here keeps words from outside for now: ${errorText(caught)}`);
     return staying("waiting", answer.stays, storeWent);
+  }
+}
+
+/**
+ * The same order to a computer that keeps working files of a task whose
+ * record names another computer, or none, for the words due in those files.
+ * No session here holds a conversation there, so nothing here is
+ * let go of, reopened or copied. The order also reads what that computer
+ * still has of the task itself, such as a record a move left there.
+ */
+export async function deleteOutsideKept(
+  reach: OutsideReach,
+  deviceId: string,
+  taskId: string,
+  due: OutsideDue,
+): Promise<PlacedOutsideVisit> {
+  const computer = reach.nameOf(deviceId);
+  if (!reach.computers().includes(deviceId) && reach.knowsComputers()) return "gone";
+  if (!reach.devices.inReach(deviceId)) return { computer, until: "reach" };
+  if (
+    !reach.devices.takesCurrentWork(deviceId) ||
+    !reach.listsChange(deviceId, OUTSIDE_WORDS_IN_OUTPUTS)
+  )
+    return { computer, until: "update" };
+  try {
+    const { status } = workOrders["inf:session:delete-outside"].response.parse(
+      await reach.devices.ask(deviceId, "inf:session:delete-outside", [
+        {
+          orderId: `delete-outside-kept:${taskId}:${reach.now()}`,
+          task: taskId,
+          kinds: due.kinds,
+          legacy: due.legacy,
+          // It opens nothing there by itself.
+          holdReopen: true,
+        },
+      ]),
+    );
+    return status;
+  } catch (caught) {
+    if (caught instanceof DeviceOutOfReachError) return { computer, until: "reach" };
+    throw caught;
   }
 }
 

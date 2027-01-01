@@ -154,7 +154,7 @@ describe("a first mate steer's pictures past the riding count", () => {
     );
     const h = await placed({ sourceFile, takesHandover: () => false });
     const lane = h.inbox.allFor(h.taskId).length;
-    const unstick = vi.spyOn(h.inbox, "unstick");
+    const unstick = vi.spyOn(h.inbox.holds, "unstick");
     const handSource = vi.spyOn(h.supervisor.sessions, "handSource");
     seedTask(h.tasks, { id: "t-source", title: "Draw the mockups", status: "idle" });
 
@@ -278,7 +278,7 @@ describe("a first mate steer's pictures past the riding count", () => {
       receives = false;
       return { files: 1, copy: async () => "handed" };
     });
-    const unstick = vi.spyOn(h.inbox, "unstick");
+    const unstick = vi.spyOn(h.inbox.holds, "unstick");
     const lane = h.inbox.allFor(h.taskId).length;
 
     await expect(

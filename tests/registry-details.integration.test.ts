@@ -3,7 +3,7 @@
  * "The registry"). The intent is the approved discovery plan's part "list-facts" (INF-19745, built as
  * INF-19767): details.json holds each item's commit, skills, card parts and panels, and a panel's
  * picture files; "the check job works these out from the files, never from the author's words";
- * "PNG, 640 pixels wide, at most 300 KB each, no hidden details"; "a panel without them is still
+ * "PNG, 640 pixels wide, at most 300 KB each, no hidden details"; "an already-listed panel without them stays
  * listed"; "a maintainer can take down a picture alone". The files are real folders judged by the
  * app's own listing check; GitHub and the reviewer are stand-ins.
  */
@@ -135,11 +135,17 @@ describe("details.json", () => {
     expect(details(hub)).toEqual([first]);
     const second = next(listing(), "1.1.0", "a".repeat(40));
     hub.open(2, octocat, file(second));
-    expect(await run(hub, 2, { dir: panelAt("1.1.0", { "preview-dark.png": LIGHT }) })).toBe(
-      "merged",
-    );
+    expect(
+      await run(hub, 2, {
+        dir: panelAt("1.1.0", { "preview-dark.png": LIGHT, "preview-light.png": DARK }),
+      }),
+    ).toBe("merged");
     const after = [
-      { ...first, commit: "a".repeat(40), pictures: [pictured("preview-dark.png", LIGHT)] },
+      {
+        ...first,
+        commit: "a".repeat(40),
+        pictures: [pictured("preview-dark.png", LIGHT), pictured("preview-light.png", DARK)],
+      },
     ];
     expect(details(hub)).toEqual(after);
     hub.open(3, octocat, file({ ...second, withdrawn: { reason: "author" } }));
@@ -181,18 +187,29 @@ describe("details.json", () => {
 
 describe("a panel's preview", () => {
   it.each([
-    ["none", {}, []],
-    ["one theme alone", { "preview-light.png": LIGHT }, [pictured("preview-light.png", LIGHT)]],
-    [
-      "300,000 bytes, the most",
-      { "preview-dark.png": pngOfBytes(300_000) },
-      [{ ...pictured("preview-dark.png", pngOfBytes(300_000)), height: 460 }],
-    ],
-  ])("is listed with %s", async (_name, change, pictures) => {
+    ["none", [], {}],
+    ["one theme alone", [pictured("preview-light.png", LIGHT)], { "preview-light.png": LIGHT }],
+  ])("keeps a legacy listing with %s", async (_name, pictures, change) => {
+    const value = listing();
+    const hub = registry(value);
+    const gh = hub.client();
+    const checked = await checkListed({ gh, id: value.id, tools: tools(panelFolder(change, [])) });
+    if (checked.action !== "details") throw new Error(checked.action);
+    expect(await settleDetails({ gh, checked })).toBe("written");
+    expect(details(hub)[0]?.pictures).toEqual(pictures);
+    expect(index(hub)).toEqual([value]);
+  });
+
+  it("is listed with a preview at the 300,000-byte cap", async () => {
+    const dark = pngOfBytes(300_000);
     const hub = registry();
     hub.open(1, octocat, file(listing()));
-    expect(await run(hub, 1, { dir: panelFolder(change) })).toBe("merged");
-    expect(details(hub)[0]?.pictures).toEqual(pictures);
+    const dir = panelFolder({ "preview-dark.png": dark, "preview-light.png": LIGHT });
+    expect(await run(hub, 1, { dir })).toBe("merged");
+    expect(details(hub)[0]?.pictures).toEqual([
+      { ...pictured("preview-dark.png", dark), height: 460 },
+      pictured("preview-light.png", LIGHT),
+    ]);
   });
 
   it.each([
@@ -235,14 +252,15 @@ describe("a panel's preview", () => {
     expect(details(hub)).toEqual([]);
   });
 
-  it("is only the one at the top of the panel's folder", async () => {
-    const dir = panelFolder();
+  it("does not count a picture in a subfolder as a panel preview", async () => {
+    const dir = panelFolder({ "preview-light.png": LIGHT }, []);
     mkdirSync(join(dir, "old"));
-    writeFileSync(join(dir, "old/preview-dark.png"), pngOf(320, 200));
+    writeFileSync(join(dir, "old/preview-dark.png"), DARK);
     const hub = registry();
     hub.open(1, octocat, file(listing()));
-    expect(await run(hub, 1, { dir })).toBe("merged");
-    expect(details(hub)[0]?.pictures).toEqual([]);
+    expect(await run(hub, 1, { dir })).toBe("refused");
+    expect(hub.comment(1)).toContain("`preview-dark.png`");
+    expect(index(hub)).toEqual([]);
   });
 });
 
@@ -308,9 +326,12 @@ describe("a picture a maintainer looks at", () => {
 
   it("is not said to be down while the listed version is unread, or when there never was one", async () => {
     const down = { action: "pictures-down" as const, id: "tokyo-clock" };
-    const none = registry();
-    none.open(1, octocat, file(listing()));
-    await run(none, 1);
+    const value = listing();
+    const none = registry(value);
+    const gh = none.client();
+    const checked = await checkListed({ gh, id: value.id, tools: tools(panelFolder({}, [])) });
+    if (checked.action !== "details") throw new Error(checked.action);
+    expect(await settleDetails({ gh, checked })).toBe("written");
     await expect(settleDetails({ gh: none.client(), checked: down })).rejects.toThrow(
       "lists no picture",
     );

@@ -4,11 +4,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import {
-  choicesForUseOn,
-  savingUseOn,
-  UseOnPanel,
-} from "../../src/renderer/src/accounts/UseOnPanel";
+import { choicesForUseOn, UseOnPanel } from "../../src/renderer/src/accounts/UseOnPanel";
+import { SettingSave } from "../../src/renderer/src/settings/settingSave";
 
 // docs/keyboard.md, "A new feature": the account Use on picker works from
 // the keyboard alone. It opens with focus on its checked choice, All
@@ -96,22 +93,32 @@ test("the Use on picker takes focus, picks and saves by keys, and Escape gives f
 });
 
 // The captain's account Use on ask (docs/subscriptions-tab.md, "Use on"): a save this Mac's
-// account refused keeps the picker open with the refusal's words and reads no list; a save
-// that went through closes it and reads the account list again.
-test("a refused save keeps the picker open with its words, and a saved one reads the list again", async () => {
+// account refused keeps the picker open with the refusal's words and the account as it was saved;
+// a save that went through closes it with the account as chosen.
+test("a refused save keeps the picker open with its words, and a saved one closes it", async () => {
   const mount = document.createElement("div");
   document.body.append(mount);
   const root = createRoot(mount);
   let refuse = true;
-  const rereads: number[] = [];
-  const onSave = savingUseOn(
-    async () => {
-      if (refuse) throw new Error("This account is no longer connected.");
-    },
-    async () => {
-      rereads.push(1);
-    },
+  type Saved = { useOn?: string[] | undefined };
+  let saved: Saved = { useOn: ["proj-acme"] };
+  const writer = new SettingSave<Saved>(
+    async () => saved,
+    () => {},
   );
+  await writer.refresh();
+  const onSave = (projects: string[] | null) =>
+    writer.orSay(
+      writer.send(
+        async () => {
+          if (refuse) throw new Error("This account is no longer connected.");
+          saved = { useOn: projects ?? undefined };
+        },
+        () => ({ useOn: projects ?? undefined }),
+        "use-on",
+      ),
+      "use-on",
+    );
   const allChoice = () =>
     [...mount.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
       (input) => input.parentElement?.textContent === m.projectsPickerAll(),
@@ -141,12 +148,13 @@ test("a refused save keeps the picker open with its words, and a saved one reads
       .poll(() => mount.textContent?.includes("This account is no longer connected."))
       .toBe(true);
     expect(closed).toBe(false);
-    expect(rereads).toEqual([]);
+    expect(writer.state.value).toEqual({ useOn: ["proj-acme"] });
 
     refuse = false;
     save()?.click();
     await expect.poll(() => closed).toBe(true);
-    expect(rereads).toEqual([1]);
+    expect(saved).toEqual({ useOn: undefined });
+    expect(writer.state.value).toEqual({ useOn: undefined });
   } finally {
     root.unmount();
     mount.remove();

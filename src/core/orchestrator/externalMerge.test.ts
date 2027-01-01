@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { softHoldWords } from "../../shared/holds";
+import { inSeatCommands } from "../axi/appToolWords";
 import type { Forge, ForgePull } from "../forge";
 import { appPathsFor } from "../paths";
 import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
@@ -647,10 +648,15 @@ describe("external merge reconciliation", () => {
     const reading = watcher.poll(h.now());
     await watcher.poll(h.now());
     expect(h.readPull).toHaveBeenCalledOnce();
-    seedDelivery(h.tasks, "meter", { prNumber: 72 });
+    seedDelivery(h.tasks, "meter", {
+      prNumber: 72,
+      prUrl: "https://github.com/o/meter/pull/72",
+    });
     answer({ ...h.pull(), merged: true, state: "closed" });
     await reading;
     expect(h.tasks.get("meter")?.status).toBe("active");
+    expect(h.tasks.get("meter")?.delivery).toMatchObject({ prNumber: 72 });
+    expect(h.tasks.get("meter")?.delivery?.ci).not.toBe("merged");
     expect(h.retire).not.toHaveBeenCalled();
   });
 
@@ -679,7 +685,7 @@ describe("external merge reconciliation", () => {
     expect(asked.contention).toBeUndefined();
     expect(asked).toMatchObject({
       ok: false,
-      text: expect.stringContaining(softHoldWords("asks-first", "firstmate")),
+      text: expect.stringContaining(inSeatCommands(softHoldWords("asks-first", "firstmate"))),
     });
     // A settle holding the task when the read answers merged keeps it.
     const settling = h.locks.claim("meter", "merge-pr");

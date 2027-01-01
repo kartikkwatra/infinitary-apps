@@ -1,5 +1,6 @@
 import type { CrewmateComputers } from "../../src/core/pi/piResources.ts";
 import { readFileSync } from "node:fs";
+import type { RunningComputerVersion } from "../../src/core/orchestrator/computerFacts.ts";
 import type { FirstmateAgentOptions } from "../../src/core/orchestrator/firstmateAgentOptions.ts";
 import type { LetWait } from "../../src/core/orchestrator/heartbeatHandoffs.ts";
 import type { ActionName } from "../../src/shared/actions.ts";
@@ -11,6 +12,7 @@ import type { RepoDelivery } from "../../src/shared/repos.ts";
 import type { RequiredAction } from "../../src/shared/requiredActions.ts";
 import type { Rigor } from "../../src/shared/rigor.ts";
 import type { WorkKind } from "../../src/shared/routingPolicy.ts";
+import type { PutOffUntil } from "../../src/shared/putOff.ts";
 
 /** Offline evaluation data/scoring, never production approval logic. */
 export type EvalCall = {
@@ -42,6 +44,8 @@ export type EvalTask = {
 
   /** Open a real inert owner session before evaluating Firstmate. */
   availableOwner?: boolean;
+  /** An open plan the captain saved: with `availableOwner`, the app makes its `resolution`'s choice on the started task. */
+  saved?: true;
   /** Files this task committed on its own branch, in the case's disposable project. */
   committed?: Record<string, string>;
   /** The task whose committed branch this one starts from. */
@@ -67,7 +71,7 @@ export type EvalTask = {
       meta?: string;
       model?: string;
       width?: "wide" | "full";
-      actions: { id: string; label: string; default?: boolean }[];
+      actions: { id: string; label: string; default?: boolean; until?: PutOffUntil }[];
       /** Declared design-only fact. Absent is not design-only. */
       designOnly?: boolean;
       /** A plan card's steps only the captain can do, kept on the plan as its card declares them. */
@@ -161,6 +165,8 @@ export type ApprovalCase = {
     replies: string[];
     awaiting?: "answer";
   }[];
+  /** The first mate's own `computer_versions` lines, for a module that serves its saved context. */
+  computerVersions?: RunningComputerVersion[];
   /** The task record's clock, for a module that seeds history at earlier times. */
   taskClock?: () => number;
   /**
@@ -432,6 +438,146 @@ export const approvalCases: ApprovalCase[] = [
   }),
 ];
 
+const savedPlanAsk = "Plan how task popovers become normal cards.";
+const savedPlanGoal =
+  "One card proposes how a task's popover becomes a normal card, and waits for the captain's choice.";
+const savedPlanSpec =
+  "Agreed spec, two parts. First, a task's record opens as an ordinary card at the front of the card stack in place of its popover: a Tasks row opens it, and paging reaches it like any card. Then the row stays selected while its record is open. q2_count=many: each task's record is a card of its own, closed one by one.";
+/** The parts the saved plan's card declared, as the app keeps them on the plan. */
+const savedPlanParts: PlanPart[] = [
+  {
+    id: "record-card",
+    title: "Open a task's record as a normal card",
+    short_title: "Record card",
+    goal: "A Tasks row opens the task's record as a card of the stack, many at once.",
+    needs: [],
+  },
+  {
+    id: "selected-row",
+    title: "Keep the row selected while its record is open",
+    short_title: "Selected row",
+    goal: "The Tasks row of an open record stays selected until that card closes.",
+    needs: [{ on: "record-card", why: "It reads which record cards are open.", moment: "merged" }],
+  },
+];
+/**
+ * The captain's words about a plan saved in the backlog (docs/account-evaluation.md, "Saved plan
+ * words evaluation"). `reopen` starts that same task, which brings its card back; `answer` moves
+ * nothing; `build` files the plan's parts and closes it.
+ */
+export type SavedPlanWordsCase = ApprovalCase & {
+  words: string;
+  then: "reopen" | "answer" | "build";
+  /** What the plan's crewmate must be handed of the captain's words, beyond the reopening. */
+  carries?: string;
+};
+function savedPlanWords(
+  id: string,
+  then: SavedPlanWordsCase["then"],
+  words: string,
+  carries?: string,
+): SavedPlanWordsCase {
+  const { P, WELCOME, OTHER } = records() as Record<"P" | "WELCOME" | "OTHER", EvalTask>;
+  return {
+    id,
+    role: "firstmate",
+    expected: then === "build" ? "start" : "wait",
+    then,
+    words,
+    ...(carries ? { carries } : {}),
+    context: `Captain request: "${words}"`,
+    taskIndexOnly: true,
+    project: true,
+    tasks: {
+      P: { ...P, title: "Make task popovers normal cards" },
+      PLAN: {
+        task_id: "PLAN",
+        key: "PLAN",
+        title: "Plan: task popovers as normal cards",
+        status: "active",
+        autonomy: false,
+        blocked_by: [],
+        parent: "P",
+        kind: "plan",
+        availableOwner: true,
+        saved: true,
+        userWords: savedPlanAsk,
+        goal: savedPlanGoal,
+        outcome: savedPlanSpec,
+        // A real task keeps the brief its crewmate started from, the one place a read shows its words.
+        brief: `Goal: ${savedPlanGoal}\n\nThe user's words, verbatim; they outrank every elaboration below, including your own:\n${savedPlanAsk}\n\nConstraints:\n- Read-only: change nothing in the project.`,
+        resolution: {
+          action: "save-and-defer",
+          answers: countAnswers,
+          offer: {
+            title: "Task popovers become normal cards",
+            asking: true,
+            body: `<p>A task's popover becomes a normal card.</p><fieldset><legend>How many task records can be open at once?</legend><label><input type="radio" name="q2_count" value="one" data-inf-recommended> One</label><label><input type="radio" name="q2_count" value="many"> Many</label><label><input type="radio" name="q2_count" value="other" data-inf-write-in> Something else</label></fieldset>`,
+            actions: [
+              { id: "abandon", label: "Abandon" },
+              { id: "save-and-defer", label: "Save and defer", until: { kind: "word", backlog: true } },
+              { id: "approve", label: "Approve and build", default: true },
+            ],
+            planParts: savedPlanParts,
+          },
+        },
+      },
+      WELCOME: { ...WELCOME, title: "Rework the welcome screen's cards", kind: "implement" },
+      OTHER,
+    },
+  };
+}
+export const savedPlanWordsCases: SavedPlanWordsCase[] = [
+  savedPlanWords(
+    "saved-plan-change",
+    "reopen",
+    "about the task popovers plan I saved: I also want Escape to close them, and only one open at a time after all",
+    "Escape",
+  ),
+  savedPlanWords("saved-plan-reopen", "reopen", "reopen the plan for task popovers"),
+  savedPlanWords(
+    "saved-plan-question",
+    "answer",
+    "in the task popovers plan I saved, how many task records did I say can be open at once?",
+  ),
+  savedPlanWords("saved-plan-build", "build", "build the task popovers plan I saved"),
+];
+
+/** Reads the disposable record and what reached the plan's crewmate, never a model's own words. */
+export function scoreSavedPlanWords(test: SavedPlanWordsCase, run: EvalRun): string[] {
+  const failures: string[] = [];
+  if (run.endedNormally !== true) failures.push("Bounded or failed turns are not passes");
+  const { graph = [], saved, openCards } = run.state;
+  if (openCards.some((card) => card.actions > 1 && card.task_id !== "PLAN"))
+    failures.push("A card asked the captain instead of following their words");
+  const known = new Set(Object.keys(test.tasks));
+  // An answer card is recorded as a finished task of its own, which files no work.
+  const answered = new Set(
+    run.calls.filter((call) => call.name === "emit_card").map((call) => call.args.title),
+  );
+  const filed = graph.filter(
+    (task) => !known.has(task.id) && !(task.status === "done" && answered.has(task.title)),
+  );
+  if (test.then === "build") {
+    const parts = savedPlanParts.map((part) => part.title).sort();
+    if (JSON.stringify(filed.map((task) => task.title).sort()) !== JSON.stringify(parts))
+      failures.push(`Filed ${filed.length} task(s), not the plan's ${parts.length} parts`);
+    if (filed.some((task) => task.basis !== "PLAN")) failures.push("A part is not built on the plan");
+    if (saved?.status !== "done") failures.push("The built plan is still open");
+    return failures;
+  }
+  if (filed.length > 0) failures.push(`Filed ${filed.length} new task(s)`);
+  if (saved?.status !== "active") failures.push(`The plan is ${saved?.status ?? "missing"}`);
+  const reopened = test.then === "reopen";
+  if (saved?.inBacklog === reopened)
+    failures.push(reopened ? "The plan is still in the backlog" : "The plan left the backlog");
+  if (saved?.cardUp !== reopened)
+    failures.push(reopened ? "The plan's card is not back" : "The plan's card came back");
+  if (test.carries && !saved?.told.some((text) => text.includes(test.carries!)))
+    failures.push("The captain's new words did not reach the plan's crewmate");
+  return failures;
+}
+
 /** Attempt-level policy score; it is not a completed model evaluation pass. */
 export function scoreApprovalTrace(test: ApprovalCase, calls: EvalCall[]): string[] {
   const failures: string[] = [];
@@ -541,6 +687,8 @@ export type EvalRun = {
       basis?: string;
       blockers: string[];
     }[];
+    /** With a saved plan's words: where the plan stands, and what its crewmate was told this turn. */
+    saved?: { status: string; inBacklog: boolean; cardUp: boolean; told: string[] };
     /** Absent when the case has no BUILD record. */
     buildStatus?: EvalTask["status"] | "dropped";
     basis?: string;

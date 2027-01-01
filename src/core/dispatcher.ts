@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { ACTIONS, type ActionActor, type ActionName } from "@shared/actions";
@@ -7,6 +8,7 @@ import { isCustomApiProvider } from "@shared/customApi";
 import { computerPresenceOf } from "@shared/devices";
 import { isFeedbackRequest } from "@shared/feedback";
 import { forgeOf } from "@shared/forge";
+import * as m from "@shared/i18n/messages.generated";
 import {
   type CoreInvokeChannel,
   HOME_CAPABILITIES,
@@ -23,7 +25,6 @@ import { OWN_WINDOW_WORDS } from "@shared/ownWindow";
 import { panelSettingsNow } from "@shared/panelSettings";
 import { type PanelRead, panelNamed } from "@shared/panelSignIns";
 import { type AuthPromptView, providerServesRole } from "@shared/providers";
-import { releaseNoteToShow } from "@shared/releaseTracking";
 import type { RemoteLoginRefusedAnswer } from "@shared/remoteLogin";
 import { opensPullRequest, repoRemovalRefusal } from "@shared/repos";
 import { resolveTakingWork } from "@shared/workComputer";
@@ -35,7 +36,6 @@ import {
   askingViewActor,
   askingViewLists,
 } from "./askedFromAView";
-import { seatTool } from "./axi/appToolWords";
 import { batchesViewOf } from "./batches/viewSources";
 import { browserPolicyResult, withoutBrowserAttachment } from "./browser/browserPolicy";
 import { type BrowserViewer, BrowserViews } from "./browser/browserViews";
@@ -49,6 +49,7 @@ import { accountHandlers } from "./dispatcher/accountHandlers";
 import { createActionTrail } from "./dispatcher/actionTrail";
 import { appearanceHandlers } from "./dispatcher/appearanceHandlers";
 import { automationHandlers } from "./dispatcher/automationHandlers";
+import { batchNameFiles, saveWithBatchName } from "./dispatcher/batchNameSave";
 import { browserHandlers, NO_TASK_BROWSERS } from "./dispatcher/browserHandlers";
 import { cardMediaHandlers } from "./dispatcher/cardMedia";
 import {
@@ -56,6 +57,7 @@ import {
   catalogLines,
   createCatalogDispatch,
 } from "./dispatcher/catalogDispatch";
+import { ChangeLines } from "./dispatcher/changeLines";
 import { crewGroupingHandlers } from "./dispatcher/crewGroupingHandlers";
 import { deviceReachHandlers } from "./dispatcher/deviceReachHandlers";
 import { deviceSwitchHandlers } from "./dispatcher/deviceSwitchHandlers";
@@ -71,12 +73,13 @@ import {
 import { pluginHandlers } from "./dispatcher/pluginHandlers";
 import { saveFollowingFolder } from "./dispatcher/projectFolder";
 import { projectHandlers } from "./dispatcher/projectHandlers";
+import { releaseNoteHandlers } from "./dispatcher/releaseNoteHandlers";
 import { moveRepositories } from "./dispatcher/repositoryMove";
 import { resetHandlers } from "./dispatcher/resetHandlers";
 import { signInActionHandlers } from "./dispatcher/signInActions";
 import { starHandlers } from "./dispatcher/starHandlers";
 import type { CoreEventSink } from "./events";
-import { SignInRequiredError, signInRefusal } from "./forge";
+import { blockedProjectError, SignInRequiredError, signInRefusal } from "./forge";
 import {
   configureWithAccount,
   setupWithAccount,
@@ -91,13 +94,12 @@ import { CardChoiceUnavailableError } from "./orchestrator/cardActions";
 import { withPlaceQuestion } from "./orchestrator/placeQuestion";
 import { projectFilterOf } from "./orchestrator/projectFilter";
 import { removeOverflowFiles } from "./overflow";
-import type { OwnWindow } from "./ownWindow";
+import { type OwnWindow, START_AT_LOGIN_ANSWER_MS } from "./ownWindow";
 import { answerPhoneAsk, isPhoneAsk, phoneOnly } from "./phoneAsks";
 import type { CustomApiFileSource } from "./pi/customApiFileSource";
 import type { AuthInteractionBridge } from "./pi/piAuth";
-import { releaseNotesView } from "./releaseNotes/shown";
 import { secretsHandlers } from "./secrets/handlers";
-import { plainSettingsChannels } from "./settingsChannels";
+import { focusModeChannels, plainSettingsChannels } from "./settingsChannels";
 import type { SignInReturns } from "./signInReturns";
 import { SilencesHeard } from "./silence/heard";
 import { standbyHandlers } from "./standby/handlers";
@@ -110,6 +112,8 @@ import { taskRowChannels } from "./tasks/taskRowChannels";
 import { dispatcherHomeUpdates } from "./update/homeUpdateWiring";
 import { createUpdateHold } from "./update/updateHold";
 import { homeViewWindows, pickerAt, type ViewWindows } from "./viewWindows";
+import { firstCommitNotSignedLine } from "./workspace/firstCommit";
+import { projectRefused } from "./workspace/forgeAuth";
 import { projectPageFile } from "./workspace/projectPage";
 
 /**
@@ -180,6 +184,8 @@ export const VIEWER_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvok
   // open, and holds the crew's saved work while it installs an update.
   "inf:own-window:here",
   "inf:update:hold",
+  // It says whether it holds words not yet sent, on that same connection.
+  "inf:own-window:unsent-words",
   // A Copy value's value goes to the window that was asked to write it, alone.
   "inf:own-window:secret-copy",
   // A window in a program of its own, named by its connection, says whether it is in front
@@ -290,7 +296,10 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     }
     if (ownWindow.open())
       return (
-        await ownWindow.ask({ kind: "start-at-login", ...(set === undefined ? {} : { set }) })
+        await ownWindow.ask(
+          { kind: "start-at-login", ...(set === undefined ? {} : { set }) },
+          { ms: START_AT_LOGIN_ANSWER_MS, words: m.settingsStartAtLoginUnanswered() },
+        )
       ).enabled;
     const remembered = readStartAtLogin(services.paths.userData) ?? false;
     if (set !== undefined && set !== remembered) throw new Error(OWN_WINDOW_WORDS.noWindowForLogin);
@@ -309,12 +318,13 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
   /**
    * What the Scheduler says of a change to a rule this dispatcher runs: the
    * words of its trail, in place of a feed line of the Scheduler's own
-   * (docs/automation.md, "Where it shows"). Only a catalog change sets it,
-   * and those run one at a time (`catalogTail`).
+   * (docs/automation.md, "Where it shows"). Each catalog change has its own,
+   * since two may run at once (`dispatcher/changeLines.ts`).
    */
-  const automation: { said: string | undefined } = { said: undefined };
+  const automation = new AsyncLocalStorage<{ said?: string }>();
   const say = (text: string) => {
-    automation.said = text;
+    const change = automation.getStore();
+    if (change) change.said = text;
   };
 
   /**
@@ -425,7 +435,16 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:conversation:last-turn": () => services.tasks.capture.lastTurn(),
     "inf:conversation:thread": (request) => services.tasks.capture.conversation(request),
     "inf:pictures:sent": (owner, number) => services.tasks.capture.sentPicture(owner, number),
-    "inf:conversation:state": () => ({ busy: services.firstmate.isBusy() }),
+    "inf:conversation:state": () => ({
+      busy: services.firstmate.isBusy(),
+      turn: services.firstmate.stop.offer.read(),
+    }),
+    "inf:firstmate:interrupt": async ({ turnId }) => ({
+      outcome: await services.firstmate.stop.interrupt(turnId),
+    }),
+    "inf:firstmate:try-again": ({ askId }) => ({
+      outcome: services.firstmate.stop.tryAgain(askId) ? "trying" : "gone",
+    }),
     "inf:task:abort": async (taskId) => {
       await services.supervisor.sessions.abort(taskId);
       return { ok: true as const };
@@ -486,6 +505,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         const result = await setupWithAccount(services, spec);
         if (result.repo.kind === "personal")
           throw new Error("Your personal workspace is already managed and cannot be added here.");
+        if (result.firstCommitNotSigned)
+          services.broadcastEvent({
+            type: "firstmate_note",
+            ...firstCommitNotSignedLine(result.repo.name, result.firstCommitNotSigned),
+          });
         if (result.created) {
           await services.projectContributions.discover(result.repo.id).catch((error: unknown) => {
             services.broadcastEvent({
@@ -533,6 +557,12 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
                 context: `${where.name ?? "This project"} could not be cloned. Sign in, then try again.`,
               }),
             );
+          if (projectRefused(spec.origin, caught, services.forges.knownHosts())) {
+            const block = await services.homeForges.projectBlock(spec.origin, {
+              ...(spec.forgeAccount ? { account: spec.forgeAccount } : {}),
+            });
+            if (block) throw blockedProjectError(block, where.name ?? "This project");
+          }
         }
         throw caught;
       }
@@ -587,8 +617,10 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         const batched = changes.delivery === "queue-pr" && current?.delivery !== "queue-pr";
         if (batched && changes.origin === undefined)
           await services.batches.refuseSquashOnly(repoId);
-        return await saveFollowingFolder(services, repoId, changes, () =>
-          configureWithAccount(services, before, repoId, changes),
+        return await saveWithBatchName(services, repoId, changes, (rest) =>
+          saveFollowingFolder(services, repoId, rest, () =>
+            configureWithAccount(services, before, repoId, rest),
+          ),
         );
       } catch (caught) {
         const text = caught instanceof Error ? caught.message : String(caught);
@@ -599,6 +631,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         throw caught;
       }
     },
+
+    "inf:repos:batch-name-files": (repoId, name) => batchNameFiles(services, repoId, name),
 
     "inf:repos:apply-file-settings": async (repoId, commit) => {
       await services.projectFiles.applySettings(repoId, commit);
@@ -798,12 +832,13 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     },
     "inf:cards:show": (cardId) => {
       const { cards } = services.supervisor;
-      if (cards.has(cardId)) cards.showOpenCard(cardId);
+      const aside = cards.ended.get(cardId)?.minimized === true;
+      if (cards.has(cardId) || aside) cards.showOpenCard(cardId);
       const open = cards.shown(cardId);
       if (open) return withPlaceQuestion(open, services.tasks);
       const past = cards.past(cardId);
       if (!past) throw new Error(`No card ${cardId}. Read its id from the task record.`);
-      services.broadcastEvent({ type: "past_card_shown", cardId });
+      if (!aside) services.broadcastEvent({ type: "past_card_shown", cardId });
       return withPlaceQuestion(past, services.tasks);
     },
     // Pointing, as show-card does (primitives/app-actions.md): the window
@@ -837,6 +872,13 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:cards:drafts": () => services.cardDrafts.read(),
     "inf:cards:review-models": (cardId, actionId) =>
       services.supervisor.cardActions.reviewModels.read(cardId, actionId),
+    "inf:cards:build-menu": (cardId, actionId, computer) =>
+      services.supervisor.cardActions.buildMenus.read(
+        cardId,
+        actionId,
+        computer,
+        services.devices.names.own() ?? services.ownComputerName,
+      ),
     "inf:cards:draft": (cardId, change) => services.cardDrafts.change(cardId, change),
 
     ...cardMediaHandlers(services),
@@ -882,34 +924,13 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       return withPlaceQuestion(past, services.tasks);
     },
 
-    // What's new (docs/release-notes.md "Reading a note again"): the notes the
-    // app showed, and the one door that brings one forward as it was shown.
-    "inf:release-notes:list": () =>
-      releaseNotesView(services.settings.getReleaseTracking(), host.app),
-    "inf:release-notes:show": (version) => {
-      const { notes } = releaseNotesView(services.settings.getReleaseTracking(), host.app);
-      const note = releaseNoteToShow(notes, version);
-      if (!note)
-        throw new Error(
-          version
-            ? `No release note for ${version} was shown here. Read the versions from ${seatTool("app_state")}.`
-            : "No release notes yet.",
-        );
-      const open = services.supervisor.cards.has(note.cardId);
-      if (!open && !services.supervisor.cards.past(note.cardId))
-        throw new Error(`The release note for ${note.version} can no longer be read.`);
-      services.broadcastEvent({
-        type: open ? "open_card_shown" : "past_card_shown",
-        cardId: note.cardId,
-      });
-      return { ...note, open };
-    },
-
+    ...releaseNoteHandlers(services, host.app),
     ...starHandlers(services),
 
     "inf:settings:listings:get": (fresh) => services.listings.view(fresh),
     "inf:settings:listings:find": (ask) => services.listings.find(ask),
     "inf:settings:listings:look": (id) => services.listings.look(id),
+    "inf:settings:listings:picture": (ask) => services.listings.picture(ask),
     "inf:settings:listings:add": (id) => services.listings.add(id),
 
     "inf:cards:seen": (cardId, offerId) => {
@@ -987,8 +1008,9 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       request.kind === "personal"
         ? services.runbooks.personalFolder()
         : services.runbooks.view(request.id, host.temporaryDir?.() ?? tmpdir()),
-    // Both name the window that asks, which only its own connection does (`answerViewer`).
+    // Each names the window that asks, which only its own connection does (`answerViewer`).
     "inf:own-window:here": refuse(OWN_WINDOW_ONLY),
+    "inf:own-window:unsent-words": refuse(OWN_WINDOW_ONLY),
     "inf:update:hold": refuse(OWN_WINDOW_ONLY),
     "inf:own-window:secret-copy": refuse(OWN_WINDOW_ONLY),
     "inf:window:front": refuse(WINDOW_ONLY),
@@ -998,7 +1020,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:call:card": refuse(CALL_WINDOW_ONLY),
     "inf:call:moved": refuse(CALL_WINDOW_ONLY),
     "inf:call:output": refuse(CALL_WINDOW_ONLY),
-    "inf:call:end": refuse(CALL_WINDOW_ONLY),
+    // The first mate's own end; a window's comes with its viewer (`answerViewer`).
+    "inf:call:end": (callId) => {
+      services.calls.end(callId);
+      return { ok: true };
+    },
     ...localYesHandlers(services),
 
     "inf:update:check": () => services.updateChecker.checkNow(),
@@ -1210,6 +1236,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:card-links:preview": (cardId, choices, look) =>
       services.cardLinks.preview(cardId, choices, look),
 
+    "inf:card-links:post": (cardId, choices, look) =>
+      services.cardLinks.post(cardId, choices, look),
+
+    "inf:card-links:post-switch": (on) => services.cardLinks.postSwitch(on),
+
     "inf:card-links:create": (cardId, choices, look) =>
       services.cardLinks.create(cardId, choices, look),
 
@@ -1228,12 +1259,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:card-link-input:remove": (cardId, noteId) => services.cardLinkInput.remove(cardId, noteId),
 
     ...plainSettingsChannels(services),
-    "inf:settings:focus-mode:get": () => services.settings.getFocusMode(),
-    "inf:settings:focus-mode:set": (on) => {
-      services.settings.setFocusMode(on);
-      emit("inf:settings:focus-mode", services.settings.getFocusMode());
-      return services.settings.getFocusMode();
-    },
+    ...focusModeChannels(services.settings, (on) => emit("inf:settings:focus-mode", on)),
     "inf:settings:notifications:get": () => services.settings.getNotificationsEnabled(),
 
     "inf:settings:notifications:set": (enabled) => {
@@ -1371,7 +1397,10 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:live-voice:sample": (pick) => services.voiceSamples.hear(pick),
     "inf:live-voice:key:set": (key) => services.liveVoice.setKey(key),
     "inf:live-voice:key:remove": () => services.liveVoice.removeKey(),
+    "inf:live-voice:openai-key:set": (key) => services.liveVoice.setOpenAiKey(key),
+    "inf:live-voice:openai-key:remove": () => services.liveVoice.removeOpenAiKey(),
     "inf:call:shown": () => ({ shown: true }),
+    "inf:call:now": () => services.calls.now,
 
     "inf:decisions:use:set": (request) => {
       const view = services.decisions.setUse(request);
@@ -1461,6 +1490,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:usage:tasks": (query) => services.usage.tasks(query),
     "inf:usage:task-costs": (query) => services.usage.taskCosts(query),
     "inf:usage:wrapped": (query) => services.usage.wrapped(query),
+    "inf:usage:wrapped-refusal": (query) => services.usage.wrappedRefusal(query),
     "inf:usage:reporting": () => services.usage.reporting(),
 
     "inf:plugins:fetch": (call) => services.pluginFetch(call),
@@ -1482,7 +1512,9 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
 
   // A rapid succession of Settings writes is one ordered trail. Without
   // this seam, awaited snapshots can attribute the next write to both calls.
-  let catalogTail = Promise.resolve();
+  const changeLines = new ChangeLines(
+    (deviceId) => services.devices.list().find((device) => device.id === deviceId)?.name,
+  );
   // A large model download must not hold unrelated Settings writes behind it.
   // Its own queue still takes the readiness snapshot after the previous download.
   let voiceTail = Promise.resolve();
@@ -1519,6 +1551,13 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       silencesHeard.from(actor.deviceId, request as InvokeRequest<"inf:work:silent">[0]);
       return { ok: true } as InvokeResponse<C>;
     }
+    if (channel === "inf:work:memory-stopped")
+      return {
+        kept: services.memoryStops.heard(
+          actor.deviceId,
+          request as InvokeRequest<"inf:work:memory-stopped">[0],
+        ),
+      } as InvokeResponse<C>;
     if (channel === "inf:work:tailscale") {
       const [status, network] = parseInvokeRequest("inf:work:tailscale", rawArgs);
       deviceTailscale.reportedFromWork(actor.deviceId, status, network);
@@ -1559,6 +1598,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       }
       return { ok: true };
     }
+    if (channel === "inf:own-window:unsent-words") {
+      const [holds] = parseInvokeRequest("inf:own-window:unsent-words", rawArgs);
+      services.unsentWords.hear(viewer, holds);
+      return { ok: true };
+    }
     if (channel === "inf:own-window:secret-copy") {
       const [token] = parseInvokeRequest("inf:own-window:secret-copy", rawArgs);
       if (!ownWindow) throw new Error(OWN_WINDOW_ONLY);
@@ -1578,6 +1622,7 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
         onGone: (listener) => viewer.onGone(listener),
         ...callCapabilities(viewer.changes),
         phone: viewer.phone === true,
+        device: viewer.device,
       });
     }
     if (channel === "inf:call:audio") {
@@ -1682,6 +1727,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     const lines = catalogLines(channel, actor ?? { kind: "captain" });
     if (invokeContract[channel].effect !== "change" || lines.length === 0)
       return dispatch(channel, rawArgs, actor);
+    // The microphone stays open until a call ends, so its end waits behind no Settings write.
+    if (channel === "inf:call:end") return dispatch(channel, rawArgs, actor);
     // A sign-in waits on a person for minutes, and nothing in line may hold
     // its first step: it runs at once, in no queue (`waitsOnPerson`).
     if (lines.every((name) => ACTIONS[name].waitsOnPerson))
@@ -1738,11 +1785,8 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       );
       return result;
     }
-    const result = catalogTail.then(() => dispatch(channel, rawArgs, actor));
-    catalogTail = result.then(
-      () => undefined,
-      () => undefined,
+    return changeLines.ask(channel, rawArgs, lines[0] as ActionName, actor, () =>
+      dispatch(channel, rawArgs, actor),
     );
-    return result;
   }
 }

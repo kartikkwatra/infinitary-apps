@@ -1,4 +1,5 @@
-import { type Card, mergeEffectOf, settleEffectOf } from "@shared/cards";
+import { mergeEffectOf, settleEffectOf } from "@shared/cardActionEffects";
+import type { Card } from "@shared/cards";
 import type { TaskRecord } from "../storage/taskRecords";
 import { cardEmitter, FIRSTMATE_CARD_PREFIX } from "./cardEmit";
 

@@ -45,6 +45,8 @@ extension PhoneJourney {
 
         try await voiceGoesTo(first)
         try await voiceGoesTo(other)
+        try await voiceShowsASection()
+        try await voiceGoesTo(other)
 
         try await muteAndOpen()
         try await callElsewhere()
@@ -433,6 +435,59 @@ extension PhoneJourney {
         try await callReads("The voice hears that \(title) came to the front") {
             $0.pressed.contains("The card in front now: \"\(title)\"") && $0.instructions.contains(cardInFront(title))
         }
+    }
+
+    /// INF-16689's approved plan, part section-moves-phones, from the ask to "scroll more precisely to a specific section of
+    /// a card": the storage format, inside a closed fold in another closed fold far down the card, comes to the top of the
+    /// card with no touch, both folds open, and the voice hears that the words it named are lit there. The same words also
+    /// open the card, outside every section, so a card that went to the first match would still show its start.
+    private func voiceShowsASection() async throws {
+        let shown = try await home("call-plan-card")
+        let plan = try XCTUnwrap(shown["title"] as? String)
+        try await callReads("The cards list names the plan") { $0.instructions.contains("\"\(plan)\"") }
+        try await voiceGoesTo(plan)
+        waitForShownBodyRevealed()
+        let rows = app.webViews.staticTexts["One row per marker, kept beside the chapter it stands in."].firstMatch
+        XCTAssertFalse(rows.exists && rows.isHittable, "The storage format starts folded away\n\(app.debugDescription)")
+        try await callReads("The voice reads the plan by section") { $0.instructions.contains("folded section \"Storage format\"") }
+        try await storageFormatComesUp(rows)
+        try await appearances("call-section", showing: app.buttons["call-end"])
+
+        // With another tab open no card is in front: a minus puts nothing aside, and the voice goes to the card, which brings
+        // Home forward and closes a task's record over it, before it shows the section ("With another tab open on a phone",
+        // docs/live-voice/sections.md).
+        tab("Tasks")
+        try await callReads("The voice hears that no card is in front") { !$0.instructions.contains(cardInFront(plan)) }
+        _ = try await home("call-minimize")
+        try await callReads("A minus from Tasks is refused") { $0.pressed.contains("No card is in front") }
+        XCTAssertTrue(app.buttons["tab-tasks"].isSelected, "A refused move leaves Tasks open")
+        tapOnPhone(app.buttons["group-backlog"])
+        let row = app.buttons["task-phone-fixture"]
+        XCTAssertTrue(row.waitForPresence(timeout: 10), app.debugDescription)
+        tapOnPhone(row)
+        let record = app.buttons["close-record"]
+        XCTAssertTrue(record.waitForPresence(timeout: 10), app.debugDescription)
+        try await voiceGoesTo(plan)
+        XCTAssertTrue(record.waitForAbsence(timeout: 10), "The task's record still covers the card\n\(app.debugDescription)")
+        try await storageFormatComesUp(rows)
+
+        // Settings covers a card the computer still counts as in front, so the section's own move closes it.
+        tapOnPhone(settingsButton)
+        let settings = app.buttons["close-phone-settings"]
+        XCTAssertTrue(settings.waitForPresence(timeout: 10), app.debugDescription)
+        try await storageFormatComesUp(rows)
+        XCTAssertTrue(settings.waitForAbsence(timeout: 10), "Settings still covers the card\n\(app.debugDescription)")
+        XCTAssertTrue(app.buttons["tab-home"].isSelected, "Home is forward again")
+    }
+
+    private func storageFormatComesUp(_ rows: XCUIElement) async throws {
+        _ = try await home("call-show-section", body: "Storage format")
+        try await callReads("The voice hears the section is in view with its words lit") {
+            $0.pressed.contains("the section \"Storage format\" of the card in front is in view. The words you named are lit there.")
+        }
+        XCTAssertTrue(rows.waitForPresence(timeout: 10) && rows.isHittable, "The storage format never came into view\n\(app.debugDescription)")
+        let top = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Storage format")).firstMatch
+        XCTAssertLessThan(top.frame.minY, app.frame.midY, "The section stands at the top of the card, not at its foot")
     }
 
     private struct CallState {

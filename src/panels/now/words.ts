@@ -77,14 +77,14 @@ export const ROW_REACH_WORDS = {
  */
 export const ROW_CATCHING_UP = "catching up";
 
-/** What a folding group's header adds after its count: crew filings not yet opened. */
+/** What a folding group's header sets beside its count: crew filings not yet opened. */
 export function newCountWords(count: number): string {
-  return ` · ${m.nowPanelRowNewCount({ count })}`;
+  return m.nowPanelRowNewCount({ count });
 }
 
-/** What the Backlog header adds after its count: starts that failed. */
+/** What the Backlog header sets beside its count: starts that failed. */
 export function failedCountWords(count: number): string {
-  return ` · ${m.nowPanelRowFailedCount({ count })}`;
+  return m.nowPanelRowFailedCount({ count });
 }
 
 /** The search's own group of older closed work. */

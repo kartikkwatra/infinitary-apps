@@ -55,6 +55,8 @@ test("a completion card's pictures are reachable in order and its facts stay bes
   const bridge = fakeBridge(
     await seededHome({ title: TITLE, merge: MERGE, before: BEFORE, after: AFTER }),
   );
+  // Whether the page has focus differs by computer and run; a focused one reports the card seen.
+  bridge.answer("inf:cards:seen-update", { ok: true });
   await page.viewport(SMALLEST_WINDOW.width, SMALLEST_WINDOW.height);
   await openWindow(bridge);
   await expect.element(page.getByRole("region", { name: TITLE, exact: true })).toBeVisible();

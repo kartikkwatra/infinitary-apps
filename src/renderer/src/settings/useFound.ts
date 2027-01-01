@@ -1,25 +1,20 @@
-import {
-  LISTED_ROWS,
-  LISTED_WORDS_MAX,
-  type ListedAsk,
-  type ListedFound,
-  type ListedRow,
-} from "@shared/listings";
+import { LISTED_ROWS, LISTED_WORDS_MAX, type ListedAsk, type ListedFound } from "@shared/listings";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useShellStore } from "../app/store";
+import { joinedFound, type Question } from "./communityWords";
 
-/** What Find is asked: the words typed, and one kind when the person chose it. */
-export type Question = { words: string; kind?: ListedRow["kind"] };
 export type Answered = { question: Question; found: ListedFound };
 
 const OPENING: Question = { words: "" };
-const isOpening = ({ words, kind }: Question) => words.trim() === "" && kind === undefined;
+const isOpening = ({ words, kind, order }: Question) =>
+  words.trim() === "" && kind === undefined && order === undefined;
 
 /** Find's opening answer as last read, drawn at once when Find opens or a landing lands on a list. */
 let lastOpening: Answered | null = null;
 
-const asks = ({ words, kind }: Question): ListedAsk => ({
+const asks = ({ words, kind, order }: Question): ListedAsk => ({
   words: words.slice(0, LISTED_WORDS_MAX),
+  ...(order ? { order } : {}),
   ...(kind ? { kind } : { each: true }),
 });
 
@@ -34,6 +29,7 @@ export function useFound(older: boolean) {
   const [answered, setAnswered] = useState(lastOpening);
   const [asking, setAsking] = useState(!older);
   const [failed, setFailed] = useState(false);
+  const [readings, setReadings] = useState(0);
   const asked = useRef(question);
   /** How many rows the person asked to see, which a later reading brings back. */
   const depth = useRef(LISTED_ROWS);
@@ -58,7 +54,7 @@ export function useFound(older: boolean) {
       let found = await window.infinitary.listings.find(ask);
       while (found.next !== undefined && found.rows.length < depth.current) {
         const more = await window.infinitary.listings.find({ ...ask, after: found.next });
-        found = joined(found, more);
+        found = joinedFound(found, more);
       }
       if (mine < drawn.current) return;
       drawn.current = mine;
@@ -78,6 +74,7 @@ export function useFound(older: boolean) {
     // One that never answers is `look`'s to say, which asks the same computer next.
     await window.infinitary.listings.find({ ...asks(OPENING), read: "newest" }).catch(() => {});
     await look();
+    setReadings((count) => count + 1);
     if (mine === refreshing.current) setAsking(false);
   }, [older, look]);
 
@@ -102,7 +99,7 @@ export function useFound(older: boolean) {
       const page = await window.infinitary.listings.find({ ...asks(answered.question), after });
       // Another answer was drawn meanwhile, or its question changed, so these rows may not follow its last.
       if (was !== drawn.current || asked.current !== answered.question) void look();
-      else draw({ ...answered, found: joined(answered.found, page) });
+      else draw({ ...answered, found: joinedFound(answered.found, page) });
     } catch {
       setFailed(true);
     } finally {
@@ -129,16 +126,11 @@ export function useFound(older: boolean) {
     answered: landed ? lastOpening : answered,
     asking,
     failed,
+    /** How many times the public list was read again, after which a picture that could not be drawn may be. */
+    readings,
     ask,
     more,
     look,
     refresh,
   };
-}
-
-/** The rows of both, in order; an item whose own place moved between the two is drawn once. */
-function joined(before: ListedFound, { rows, ...rest }: ListedFound): ListedFound {
-  const held = new Set(before.rows.map((one) => one.id));
-  const { next: _next, ...said } = before;
-  return { ...said, ...rest, rows: [...before.rows, ...rows.filter((one) => !held.has(one.id))] };
 }

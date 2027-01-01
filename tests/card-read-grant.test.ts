@@ -5,7 +5,7 @@ import { piToolOf } from "../src/core/pi/toolSpec";
 import { FrameSubscriptions } from "../src/renderer/src/plugins/frames/frameSubscriptions";
 import type { ReadExecutor } from "../src/renderer/src/plugins/reads/executor";
 import { openCardGrant } from "../src/shared/cardReads";
-import { frameReads, type ReadGrant } from "../src/shared/reads";
+import { frameReads, type ReadGrant } from "../src/shared/plugins/frameReads";
 
 /**
  * Formal verification, bounded check (INF-16652's approved plan, part 1).

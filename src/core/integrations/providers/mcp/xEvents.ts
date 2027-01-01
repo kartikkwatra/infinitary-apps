@@ -131,9 +131,11 @@ export type XLookOptions = {
         token: () => Promise<string | undefined>;
         // Its argument is the MCP client's context, which a renewal here does not read.
         onUnauthorized?: (...context: never[]) => Promise<void>;
+        /** This key's own sign-in ended: its error, the row turned signed out unless another took its place. */
+        signedOut: () => Error;
       }
     | undefined;
-  /** The row's sign-in ended: its error, the row turned signed out. */
+  /** The row has no sign-in to ask with: its error, the row turned signed out. */
   signedOut: (id: string) => Error;
   /** X answered 402: the row's credits ran out; the words a look fails with. */
   ranOut: (id: string) => string;
@@ -162,10 +164,13 @@ export function xEventLooks(options: XLookOptions) {
   ): Promise<Record<string, unknown>> => {
     const held = waits.get(id);
     if (held !== undefined && held > options.now()) throw new XLookError(waitWords(id, held));
+    // Once for the whole call: a refusal is then its own sign-in's, and one
+    // that took its place meanwhile neither ends with it nor asks for it.
+    const auth = options.auth(id);
+    if (!auth) throw options.signedOut(id);
     for (let attempt = 0; ; attempt += 1) {
-      const auth = options.auth(id);
-      const token = auth ? await auth.token() : undefined;
-      if (!token) throw options.signedOut(id);
+      const token = await auth.token();
+      if (!token) throw auth.signedOut();
       const { fetch, base } = options.reach(id);
       const url = new URL(path, base);
       for (const [field, value] of Object.entries(params))
@@ -186,9 +191,9 @@ export function xEventLooks(options: XLookOptions) {
       }
       if (response.status === 402) throw new XLookError(options.ranOut(id));
       if (response.status === 401) {
-        if (attempt > 0) throw options.signedOut(id);
+        if (attempt > 0) throw auth.signedOut();
         me.delete(id);
-        await options.auth(id)?.onUnauthorized?.();
+        await auth.onUnauthorized?.();
         continue;
       }
       if (response.ok && answer) {

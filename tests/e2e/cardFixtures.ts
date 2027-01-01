@@ -9,6 +9,9 @@ import { scratchDir } from "../helpers/scratchDirs";
  * @journey-area src/core/pi/changePresentation.ts
  * @journey-area src/core/pi/cardImages.ts
  * @journey-area src/core/orchestrator/cardService.ts
+ * @journey-area src/core/orchestrator/cardBroadcast.ts
+ * @journey-area src/core/orchestrator/cardStageView.ts
+ * @journey-area src/core/orchestrator/cardThreadLines.ts
  * @journey-area src/core/orchestrator/cardEmit.ts
  * @journey-area src/core/orchestrator/cardEvidence.ts
  */

@@ -138,6 +138,7 @@ The card goes away, the crewmate carries on, and any words left in the card's fi
 
 When a crewmate asks you to sign in, or to create an account, what you sign in to stays in that computer's own browser profile.
 It covers the whole site, so a sign-in made on example.com's separate sign-in page also serves its other pages, such as developer.example.com.
+On a local page, such as localhost:5173, a kept sign-in works only on the exact port you kept it for, so a local app that changes its port needs a new sign-in.
 When you press **Return control**, a question above the page asks what later tasks may do, such as "Your example.com sign-in stays on this computer. Later tasks:":
 
 - **Use it without asking** leads and is picked for a new site.
@@ -154,7 +155,7 @@ A rule applies to tasks across all projects on that computer.
 A browser using a signed-in site opens only that site and the sign-in pages it passed through; any other site opens signed out.
 A task keeps the signed-in sites it may use when its browser stops on its own or the app restarts, until you press **Stop browser** or the task closes.
 When you sign in for any other reason, such as after pressing **Take control** yourself, the sign-in usually lasts only until that browser stops.
-The line under the page says which, such as "temporary · keeps what you signed in to until it stops".
+The line under the page says which, such as "temporary keeps what you signed in to until it stops".
 
 Each computer keeps its own sign-ins, and none is copied to another computer or to a file.
 They stay in that computer's browser profile, not in protected storage, so they are as safe as that computer's own login and disk.
@@ -216,3 +217,23 @@ You watch it and take control from any window, as you would a browser on the com
 That computer keeps its own signed-in sites, and the [private sites](#private-sites) list applies there too.
 A page there that asks for a file while you have control waits for the crewmate, since Infinitary's file picker cannot reach that computer.
 See [Your other computers](/your-other-computers/).
+
+## From your phone or tablet
+
+The Infinitary apps for iPhone, iPad and Android show a task's browser too, so you can sign in to a site with only your phone at hand.
+Press a request card's button, such as "Open browser and sign in", or a card's **Open browser**, or choose **Browser** in the task's record.
+
+Each time you take control, your phone asks for Face ID, your fingerprint or your passcode first.
+If you took control on another screen, your phone shows the page and asks once before you can use it there.
+The page is then laid out for your phone:
+
+- tap to press, drag with one finger to scroll, and pinch to zoom the picture;
+- tap a field to type, with your phone's own keyboard and saved passwords;
+- hold a finger on the page for copy and paste.
+
+**Return control** asks what later tasks may do, as on your computer, and the crewmate carries on.
+
+If you leave the app, you keep control, and any of your windows can return it.
+The app switcher does not show the page, and your phone does not save the page's pictures or what you type.
+To use a passkey or give the page a file, take control from a computer.
+If a site also signs in with a short code, the crewmate can offer that on its card instead.

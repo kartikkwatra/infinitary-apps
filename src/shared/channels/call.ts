@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   callAudioSchema,
   callMovedSchema,
+  callNowSchema,
   callOutputSchema,
   callStartedSchema,
   callStartSchema,
@@ -20,6 +21,7 @@ const callIdSchema = z.string().min(1).max(64);
  * As with Decisions, the Gemini key has its own write-only call and no
  * answer ever carries it. A call's channels are a window's own: its pushes
  * go back to the window or connection that started it (`inf:call:live`).
+ * Which call is on (`inf:call:now`) and ending it are every window's.
  */
 export const callChannels = {
   "inf:settings:live-voice": {
@@ -77,6 +79,24 @@ export const callChannels = {
     request: z.tuple([]),
     response: liveVoiceViewSchema,
   },
+  /**
+   * The person's own OpenAI key for Live voice, write-only as the Gemini key
+   * is (`src/shared/contract-changes/live-voice-openai-key.md`).
+   */
+  "inf:live-voice:openai-key:set": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(512)]),
+    response: liveVoiceViewSchema,
+  },
+  "inf:live-voice:openai-key:remove": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: liveVoiceViewSchema,
+  },
   /** Whether the first mate's computer offers calls: every build does but a stable build from before calls left alpha. */
   "inf:call:shown": {
     effect: "read",
@@ -84,6 +104,14 @@ export const callChannels = {
     reach: "views",
     request: z.tuple([]),
     response: z.object({ shown: z.boolean() }),
+  },
+  /** The call on now and the device it is on, whichever window started it; each change is a push of the same name. */
+  "inf:call:now": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: callNowSchema,
   },
   /** Starts a call on the picked model; its window hears it on `inf:call:live`. */
   "inf:call:start": {
@@ -128,6 +156,7 @@ export const callChannels = {
     request: z.tuple([callIdSchema, z.string().min(1).max(128), callMovedSchema]),
     response: okSchema,
   },
+  /** Ends the call, asked by any window or phone that controls the first mate or by the first mate itself. */
   "inf:call:end": {
     effect: "change",
     surface: "core",

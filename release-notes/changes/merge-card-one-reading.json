@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "merge-card-one-reading",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Merge cards from a busy work computer ask it for far less",
+      "body": "A crewmate's merge card read its working copy on the computer that runs its work about ten times, which could take over five minutes on a busy Linux computer and then be refused. It now reads it once, and once more as the card goes up.",
+      "noPicture": "The wait before a merge card is shorter; no view or control changes.",
+      "noDocsSite": "The docs site describes what a merge card shows, not how often the app reads a working copy.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

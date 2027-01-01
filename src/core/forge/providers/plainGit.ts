@@ -1,3 +1,4 @@
+import { withoutSignIn } from "@shared/forge";
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import { git } from "../../workspace/git";
 import {
@@ -46,7 +47,7 @@ export class PlainGitForge implements Forge {
   async storyDestination() {
     return {
       kind: "branch" as const,
-      origin: await this.run(["config", "--get", "remote.origin.url"]),
+      origin: withoutSignIn(await this.run(["config", "--get", "remote.origin.url"])),
     };
   }
 
@@ -127,7 +128,10 @@ export class PlainGitForge implements Forge {
     return null;
   }
 
-  /** Both Git routes must name the approved destination; pushurl can override an ordinary read URL. */
+  /**
+   * Both Git routes must name the approved destination; pushurl can override an ordinary read URL.
+   * The approved address holds no sign-in, and the checkout's own may.
+   */
   private async assertWriteRoute(): Promise<void> {
     if (!this.approvedOrigin) return;
     const checked = await Promise.all([
@@ -137,7 +141,7 @@ export class PlainGitForge implements Forge {
     ]).catch(() => undefined);
     if (
       !checked ||
-      checked[0] !== this.approvedOrigin ||
+      withoutSignIn(checked[0]) !== this.approvedOrigin ||
       checked[1].includes("\n") ||
       checked[1] !== checked[2]
     )
@@ -161,7 +165,7 @@ export class PlainGitForge implements Forge {
 
 /** Known git shapes, keyed on git's own words, never loose ones. */
 const SIGN_IN =
-  /could not read Username|Authentication failed for|Permission denied \(publickey\)/i;
+  /could not read (?:Username|Password) for|Authentication failed for|Permission denied \(publickey\)/i;
 const TRANSIENT =
   /Could not resolve host|Failed to connect|Connection timed out|Connection refused|Operation timed out|The remote end hung up unexpectedly/i;
 

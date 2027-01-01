@@ -155,7 +155,11 @@ export function createKeychainRequester(options: KeychainProcessOptions) {
       child.once("exit", (code) => {
         clearTimeout(timer);
         if (timedOut && interactive) {
-          resolve({ kind: "failed", message: "The password dialog timed out without an answer." });
+          resolve({
+            kind: "failed",
+            message: "The password dialog timed out without an answer.",
+            timedOut: true,
+          });
         } else {
           resolve(!timedOut && code === 0 && answer ? answer : incomplete());
         }

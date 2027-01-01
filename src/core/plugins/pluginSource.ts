@@ -20,7 +20,7 @@ const execFileAsync = promisify(execFile);
  *
  * Nothing a plugin ships runs here. npm is asked to pack with
  * `--ignore-scripts` (no lifecycle script, not even for a git or folder
- * dependency's `prepare`), git clones with hooks pointed at /dev/null and
+ * dependency's `prepare`), git clones with hooks off and
  * checks out no submodule, and the folder source only reads. The copy is
  * data until the frame realm draws its panel, contained (Phase A item 4).
  */

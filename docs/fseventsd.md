@@ -16,6 +16,7 @@ A healthy copy typically uses a few megabytes; brief growth can subside, so Infi
 Choose Restart file change service on the affected Mac to open the macOS administrator prompt.
 That local prompt belongs to macOS; Infinitary receives no password from it.
 If that Mac runs the first mate, Restart file change service in a paired computer's window reviews the same one-time command over SSH (`docs/required-actions.md`, "Running from another computer").
+It signs in there with a key that Mac accepts or, when it accepts none, with the account password typed in that review, which also answers `sudo`.
 The current incident must still name that Mac and process; the first mate records the pending restart before allowing the command and waits for a replacement reading afterwards.
 During the SSH run the card in every window says Running over SSH instead of asking for approval in a macOS prompt.
 The SSH choice does not install the separate automatic restart job.
@@ -58,6 +59,7 @@ The reading of force stops (`docs/run.md`, "When the command does not answer") s
 The program starts with a process's first watch, ends with its last, and ends when its input closes, so it never outlives the app; it holds about 2 MB.
 Ended early, it is started again a second later and each watch's reader is told that any name may have changed.
 A program that is missing or ends early four times in a row is given up, and the process goes on with `fs.watch`.
+Its watches then tell no change of the watched folder itself, as the program does not, though `fs.watch` names one by the folder's own name (a Mac says late that a folder just made was made).
 It takes each change from the service at once and keeps up to 4 MB the app has not read yet,
 since the service holds in its own memory whatever a slow program leaves;
 past that it lets changes go and says so.

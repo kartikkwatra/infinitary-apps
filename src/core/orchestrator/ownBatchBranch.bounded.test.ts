@@ -177,6 +177,7 @@ describe("in a project that merges in batches, a pull request of its own opens o
           expect(walked).toMatchObject({ did: [MERGE_CARD_WORDS.batchConfirmed(OWN)] });
         else
           expect(walked).toEqual({
+            branch,
             did: [],
             stop: { step: "push", missing: want.words, by: "crewmate" },
           });

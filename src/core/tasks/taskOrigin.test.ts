@@ -214,7 +214,7 @@ describe("where a card's work came from", () => {
   });
 
   it("quotes the words a report passed on, counting back to the task they were typed on", () => {
-    // INF-3202 replays INF-3192's line, which read "You asked · 1:57 PM ·
+    // INF-3202 replays INF-3192's line, which read "You asked 1:57 PM ·
     // through 2 tasks" with INF-3106's first message. The captain had typed
     // message 4280 under INF-3106's plan card at 5:53 PM; its crewmate passed
     // it on, and INF-3188 was filed from that report, INF-3192 after
@@ -266,8 +266,8 @@ describe("where a card's work came from", () => {
   });
 
   it("names the task a change the first mate marked its own came from, never quoting its message", () => {
-    // INF-3653 replays INF-3650's merge card, which read "You asked · Nov 9,
-    // 10:39 AM · through 1 task" with INF-3323's lavish-axi message, though
+    // INF-3653 replays INF-3650's merge card, which read "You asked Nov 9,
+    // 10:39 AM through 1 task" with INF-3323's lavish-axi message, though
     // the first mate started INF-3650 itself after INF-3323's report. The
     // captain's rule A: "work the first mate marked its own reads "From" its task".
     const { tasks, said } = setup();
@@ -496,7 +496,7 @@ describe("where a card's work came from", () => {
     }
   });
 
-  // INF-10811 replays INF-9444's card, which read "You asked · Dec 4, 1:52 AM ·
+  // INF-10811 replays INF-9444's card, which read "You asked Dec 4, 1:52 AM ·
   // through 1 task" with INF-8917's TestFlight message, though INF-8917's
   // crewmate filed INF-9444 as a defect it found on main (the captain's words:
   // "this "you asked" line is completely wrong").
@@ -651,6 +651,40 @@ describe("where a card's work came from", () => {
         });
       });
       expect(chains).toHaveLength(7 + 7 ** 2 + 7 ** 3);
+    } finally {
+      db.close();
+    }
+  });
+
+  // INF-21966's approved plan, part filed-list: a task filed for what a change left open says it
+  // was found there and claims none of the captain's words; a task that already had the finding
+  // keeps the line it had.
+  it("names the change a task was filed for, and leaves a task that already had the finding its own line", () => {
+    const { db, tasks, said } = setup();
+    try {
+      seedTask(tasks, { id: "change", title: "Show the true reading", status: "completed" });
+      said("ask-meter", "the meter reads high", "change", "tool:spawn_crewmate", true);
+      seedTask(tasks, { id: "log", title: "Rotate the log on time", status: "queued" });
+      said("ask-log", "the log rotates late", "log", "tool:create_task", true);
+      seedTask(tasks, { id: "plan", title: "Plan the dial", status: "completed" });
+      said("ask-dial", "plan the dial", "plan", "tool:spawn_crewmate", true);
+      // Its line comes from the report it was filed on, which a found task never quotes.
+      seedTask(tasks, { id: "dial", title: "Test the dial", status: "queued" });
+      tasks.capture.saveOrigin("dial", { kind: "report", taskId: "plan" });
+      const before = ["log", "dial"].map((id) => tasks.capture.originAbout(id));
+      expect(before).toMatchObject([{ text: "the log rotates late" }, { text: "plan the dial" }]);
+
+      seedTask(tasks, { id: "needle", title: "Free the needle", status: "queued" });
+      tasks.capture.saveOrigin("needle", { kind: "report", taskId: "change" });
+      expect(tasks.graph.linkFound("needle", "change", true)).toBe(true);
+      for (const id of ["log", "dial"])
+        expect(tasks.graph.linkFound(id, "change", false)).toBe(true);
+
+      expect(tasks.capture.originAbout("needle")).toMatchObject({
+        kind: "from",
+        title: "Show the true reading",
+      });
+      expect(["log", "dial"].map((id) => tasks.capture.originAbout(id))).toEqual(before);
     } finally {
       db.close();
     }

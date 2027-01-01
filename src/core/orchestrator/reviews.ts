@@ -22,8 +22,8 @@ import { REVIEW_VERDICT_OF_CODE, renderFinding } from "@shared/rigor";
 import { RISK_DIMENSIONS, RISK_WORDS } from "@shared/risk";
 import { shortTaskTitle } from "@shared/taskTitle";
 import type { SinceRead } from "@shared/work";
+import type { ChangeOnBatch } from "@shared/workCopies";
 import { branchWorkGoesInto } from "@shared/workingBranch";
-import { keepAppToolMentions, renderKeptAppToolMentions } from "../axi/appToolWords";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { capWithOverflow } from "../overflow";
 import { crewmateCardPicturesDir, crewmateEvidenceDir, crewmateSourceCardsDir } from "../paths";
@@ -74,12 +74,24 @@ import {
   parseRepairAssessment,
   standingAuthorization,
 } from "./mergeAuthorization";
+import { ownChangeLines } from "./ownChangeLines";
 import type { QuietLookWait } from "./quietLook";
 import { fixFindings, fixOnce } from "./repeatedFixes";
-import type { ReportFacts, ReviewReturn, ReviewVerdictFacts, WakeFiled } from "./reportWakes";
+import type {
+  ReportFacts,
+  ReviewReturn,
+  ReviewVerdictFacts,
+  WakeFiled,
+  WakeReviewed,
+} from "./reportWakes";
 import { reviewAvoids } from "./reviewAvoids";
 import { countBasesOf, readingBasesOf, reviewCoversHead, sameFilesOf } from "./reviewCarry";
-import { earlierHistory, isCaptainAnswer, reviewHistory } from "./reviewHistory";
+import {
+  besidesPermissions,
+  earlierHistory,
+  isCaptainAnswer,
+  reviewHistory,
+} from "./reviewHistory";
 import { type ReviewPick, reviewPick, reviewPickSaid } from "./reviewPick";
 import type { SettleOwners } from "./settleOwners";
 import { decideHeld } from "./spentStarts";
@@ -102,6 +114,12 @@ function roundLinesOf(count: RoundLines): RoundLines {
     ...(count.generated ? { generated: { ...count.generated } } : {}),
   };
 }
+
+/** Counts a version of a change on the computer that holds it, from the batch versions named. */
+type CountThere = (
+  head: string,
+  count: ReturnType<typeof countBasesOf>,
+) => Promise<NonNullable<Parameters<typeof ownChangeLines>[2]["there"]>>;
 
 /** Whether two lists of batch versions name the same versions. */
 function sameBases(one: readonly string[], other: readonly string[]): boolean {
@@ -186,9 +204,14 @@ export class Reviews {
    */
   async reviewFacts(
     builder: TaskRecord,
-    /** The version a reviewer conversation last read: the facts name the commits and paths since. */
-    since?: string,
+    earlier: {
+      /** The version a reviewer conversation last read: the facts name the commits and paths since. */
+      since?: string;
+      /** The version an earlier review passed: the facts name where its own change starts. */
+      passed?: string;
+    } = {},
   ): Promise<ReviewBriefFacts> {
+    const { since } = earlier;
     // Only a pull request's page: a batched branch's compare page (INF-4196)
     // is no pull request, and the brief calls this one.
     const prUrl = builder.delivery?.prNumber !== undefined ? builder.delivery.prUrl : undefined;
@@ -206,6 +229,10 @@ export class Reviews {
     let builtOnHead: string | undefined;
     // The branch read in place of origin's default branch, named only where the read used one.
     let base: string | undefined;
+    // The change where it is built on a batch or practice version, from the commit its lines count from.
+    let onBatch: ChangeOnBatch | undefined;
+    let ownBase: string | undefined;
+    let countThere: CountThere | undefined;
     // The reading measures from the batch or practice version a rebuild was built on (INF-8988).
     const readingBases = readingBasesOf(this.options.repos, builder);
     if (device) {
@@ -227,23 +254,28 @@ export class Reviews {
       ({ headSha, changedFiles, changeReading, filesTree } = read);
       sinceRead = read.since;
       lines = read.changeLines;
+      onBatch = read.onBatch;
+      countThere = async (head, count) => ({
+        machine: device,
+        reading: await machines.revision(
+          device,
+          builder.id,
+          head,
+          builtOn?.head,
+          count.bases,
+          undefined,
+          undefined,
+          undefined,
+          count.ownEarlier,
+        ),
+      });
       const count = countBasesOf(this.options.repos, builder, headSha);
-      if (count.ownEarlier.length || !sameBases(count.bases, readingBases))
-        lines = (
-          await machines
-            .revision(
-              device,
-              builder.id,
-              headSha,
-              builtOn?.head,
-              count.bases,
-              undefined,
-              undefined,
-              undefined,
-              count.ownEarlier,
-            )
-            .catch(() => undefined)
-        )?.changeLines;
+      if (count.ownEarlier.length || !sameBases(count.bases, readingBases)) {
+        const counted = await countThere(headSha, count).catch(() => undefined);
+        lines = counted?.reading.changeLines;
+        // The first read named no earlier version of the change's own, so its list may miss that work's files.
+        onBatch = counted?.reading.onBatch;
+      }
       // Named only where that computer read from it: an older one reads from the default branch.
       builtOnHead = read.builtOn;
       base = read.base;
@@ -259,11 +291,7 @@ export class Reviews {
         builtOn = this.options.tasks.graph.startedOn(this.options.tasks.get(builder.id));
       }
       // A task's own branch is read in place of the project's (docs/forge.md, "A task's own branch").
-      const ownBase = await this.options.workspace.taskReviewBase(
-        builder.repoDir,
-        builder.id,
-        true,
-      );
+      ownBase = await this.options.workspace.taskReviewBase(builder.repoDir, builder.id, true);
       // Only while the head still builds on it and took in nothing newer from the default branch.
       builtOnHead =
         headSha && builtOn
@@ -292,12 +320,13 @@ export class Reviews {
       filesTree = headSha
         ? ((await this.options.workspace.filesTree(builder.repoDir, headSha)) ?? undefined)
         : undefined;
-      // From where the checklist above starts, never another task's approved version as a merge
+      // From where the checklist starts, never another task's approved version as a merge
       // card counts (`ownChangeLines`): the reviewer reads both as one change, and an approval
       // that comes or goes between rounds must not read as the change growing.
+      const { workspace } = this.options;
       const count = countBasesOf(this.options.repos, builder, headSha ?? undefined);
-      lines = headSha
-        ? await this.options.workspace.changeLines(
+      const counted = headSha
+        ? await workspace.changeLines(
             builder.repoDir,
             headSha,
             builtOnHead,
@@ -306,6 +335,11 @@ export class Reviews {
             count.ownEarlier,
           )
         : undefined;
+      lines = counted;
+      onBatch =
+        headSha && counted && count.bases.length
+          ? await workspace.changeOnBatch(builder.repoDir, headSha, counted, builtOnHead, ownBase)
+          : undefined;
       sinceRead =
         headSha && since && since !== headSha
           ? ((await this.options.workspace.sinceRead(builder.repoDir, since, headSha)) ?? undefined)
@@ -322,6 +356,17 @@ export class Reviews {
       throw new Error(
         `${builder.key || builder.id} has no commits on its branch to review yet. Steer the crewmate to commit its work and report first.`,
       );
+    if (onBatch) changedFiles = onBatch.changedFiles;
+    // What was under a passed version is left out of it only where the checklist leaves the like
+    // out too: read one way each, another change's work would look added or removed since.
+    const passed = earlier.passed === headSha ? undefined : earlier.passed;
+    let passedFrom: string | undefined;
+    if (passed) {
+      const start = (head: string) => this.ownStart(builder, head, ownBase, countThere);
+      const under = onBatch || builtOnHead ? undefined : await start(headSha);
+      const alone = onBatch || builtOnHead || (under && !under.from);
+      if (alone) passedFrom = (await start(passed))?.from;
+    }
     const captainCard = this.captainCardFacts(builder);
     const story = storyLedgerOf(builder.delivery, builder.branch, builder.branch)?.revisions.at(-1);
     const offer = builder.delivery?.requiredActionOffer;
@@ -366,7 +411,9 @@ export class Reviews {
       branch: builder.branch,
       headSha,
       ...(base ? { base } : {}),
-      ...(builtOnHead && builtOn
+      ...(onBatch ? { onBatch: onBatch.from } : {}),
+      ...(passedFrom ? { passedFrom } : {}),
+      ...(builtOnHead && builtOn && !onBatch
         ? { builtOn: { task: builtOn.task.key || builtOn.task.id, head: builtOn.head } }
         : {}),
       ...(prUrl ? { prUrl } : {}),
@@ -394,6 +441,38 @@ export class Reviews {
           }
         : undefined,
     };
+  }
+
+  /**
+   * Where a version's own work starts, with all that was under it left out
+   * as its merge card leaves it out (`ownChangeLines`): `from`, absent where
+   * nothing was and it starts where it left the branch work goes into.
+   * Undefined where that cannot be told.
+   */
+  private async ownStart(
+    builder: TaskRecord,
+    head: string,
+    defaultBranch: string | undefined,
+    countThere: CountThere | undefined,
+  ): Promise<{ from?: string } | undefined> {
+    const bases = countBasesOf(this.options.repos, builder, head);
+    try {
+      const there = await countThere?.(head, bases);
+      const count = await ownChangeLines(this.options, builder, {
+        head,
+        batchBases: bases.bases,
+        ownEarlier: bases.ownEarlier,
+        ...(there ? { there } : { defaultBranch }),
+      });
+      if (!count || count.ownLeftIn) return undefined;
+      // A task on another computer may have no project folder here to ask.
+      const left = await this.options.workspace
+        .onReviewBase(builder.repoDir, count.base, defaultBranch)
+        .catch(() => false);
+      return left ? {} : { from: count.base };
+    } catch {
+      return undefined;
+    }
   }
 
   /**
@@ -510,8 +589,7 @@ export class Reviews {
           ? { head: authorization.approvedHead, number: authorization.target.prNumber }
           : { head: detached!.approval.head, number: detached!.approval.target.prNumber };
         const facts = await this.repairFacts(builder, approved, undecided);
-        // Kept for its reader, whose words are known only once it opens.
-        brief = keepAppToolMentions(() => renderRepairAssessmentBrief(facts));
+        brief = renderRepairAssessmentBrief(facts);
         // The host establishes the kind, the way it does a review's: never
         // classified, its basis the builder, delivery machinery under it.
         const asked = withBasisVerdict(this.options.tasks, {
@@ -537,7 +615,7 @@ export class Reviews {
           {
             builder,
             reviewId: assessorId,
-            brief: renderKeptAppToolMentions(brief, "tools"),
+            brief,
             shape: asked,
             route: { ...avoids, images },
             started: "repair",
@@ -563,13 +641,8 @@ export class Reviews {
             return;
           routed =
             router && prepared
-              ? decideHeld(
-                  router,
-                  assessorId,
-                  renderKeptAppToolMentions(brief, "tools"),
-                  shape,
-                  prepared,
-                  (bucket) => this.host.heldModel(LOCAL_MACHINE_ID, bucket),
+              ? decideHeld(router, assessorId, brief, shape, prepared, (bucket) =>
+                  this.host.heldModel(LOCAL_MACHINE_ID, bucket),
                 )
               : undefined;
           this.options.tasks.create({
@@ -920,7 +993,9 @@ export class Reviews {
    * Firstmate then refs the builder, because the next move is on it and
    * a wake naming a closed task would be purged with it. Findings and
    * blocked leave the reviewer idle and steerable for a re-review, and
-   * the wake refs the review task.
+   * the wake refs the review task. What the report asks of the Firstmate
+   * is a wake of its own beside findings or blocked; a pass waits for its
+   * answer, with the review left open (#2386).
    *
    * Each wake it sends the first mate lists what the turn filed (`filed`);
    * it answers whether it sent one, so its caller wakes them for a filing
@@ -971,6 +1046,22 @@ export class Reviews {
         },
         task.id,
       );
+    const needsFirstmate = this.options.tasks.lastReportEntries(task.id).at(-1)
+      ?.declared.needsFirstmate;
+    const wakeOnAsk = (ask: string, reviewed?: WakeReviewed) =>
+      tell(
+        {
+          kind: "report",
+          task: builderTask,
+          crewmate: task.crewmate,
+          excerpt,
+          filed: [],
+          cards: this.host.cards.shownCards(task.id),
+          needsFirstmate: ask,
+          ...(reviewed ? { reviewed } : {}),
+        },
+        builder.id,
+      );
     // The typed review record on the turn's report is the verdict
     // (INF-1875). A report without one states nothing (captain ruling,
     // 2026-09-19): a reviewer's acknowledgment - "standing by", "no new
@@ -982,21 +1073,7 @@ export class Reviews {
       // card's turn or an answer under it, at the version its verdict read.
       // A declared needs_firstmate still reaches the first mate, and a turn
       // assigned a newer version that ends with no verdict is unstated.
-      const needsFirstmate = this.options.tasks.lastReportEntries(task.id).at(-1)
-        ?.declared.needsFirstmate;
-      if (needsFirstmate)
-        tell(
-          {
-            kind: "report",
-            task: builderTask,
-            crewmate: task.crewmate,
-            excerpt,
-            filed: [],
-            cards: this.host.cards.shownCards(task.id),
-            needsFirstmate,
-          },
-          builder.id,
-        );
+      if (needsFirstmate) wakeOnAsk(needsFirstmate);
       else {
         const asRead = this.assignedAsRead(review, builder);
         if (!this.reviewCardOpen(task.id) || !asRead)
@@ -1046,30 +1123,9 @@ export class Reviews {
       reviewedAt: at,
     };
     if (verdict === "findings") this.takeBackRead(review, builder);
-    const needsFirstmate = this.options.tasks.lastReportEntries(task.id).at(-1)
-      ?.declared.needsFirstmate;
-    if (needsFirstmate) {
-      this.options.tasks.delivery.recordChangeEvidence(builder.id, facts, {
-        kind: "review",
-        text: `review ${verdict} at ${shortSha}, ${riskText}`,
-        feed: false,
-        data: { reviewTaskId: task.id },
-      });
-      tell(
-        {
-          kind: "report",
-          task: builderTask,
-          crewmate: task.crewmate,
-          excerpt,
-          filed: [],
-          cards: this.host.cards.shownCards(task.id),
-          needsFirstmate,
-        },
-        builder.id,
-      );
-      return;
-    }
-    if (verdict === "pass") {
+    // A pass whose report asks for a decision waits for it: the builder would
+    // deliver the change on that pass.
+    if (verdict === "pass" && !needsFirstmate) {
       // INF-2672: whether the builder's live proof is accepted here decides
       // the next step the wake names - prove once, read it, or push.
       this.options.tasks.delivery.recordChangeEvidence(builder.id, facts, {
@@ -1105,9 +1161,9 @@ export class Reviews {
           feed: false,
         });
       } catch (caught) {
-        // The verdict is on the record either way; a close that failed
-        // (a worktree that would not go) is a timeline fact, never a lost
-        // pass - the wake below still says the review passed.
+        // The verdict is on the record either way; a close that failed is a
+        // timeline fact, never a lost pass - the wake below still says the
+        // review passed.
         const message = caught instanceof Error ? caught.message : String(caught);
         if (this.options.tasks.get(task.id)) {
           this.options.tasks.note(
@@ -1138,6 +1194,8 @@ export class Reviews {
       feed: false,
       data: { reviewTaskId: task.id },
     });
+    if (needsFirstmate) wakeOnAsk(needsFirstmate, { verdict, head: sha });
+    if (verdict === "pass") return;
     const history = earlierHistory(
       reviewHistory(this.options.tasks, this.options.tasks.get(builder.id) ?? builder),
     );
@@ -1471,10 +1529,10 @@ export class Reviews {
   /**
    * Return a builder's report to its existing reader: once per assignment
    * when its head, evidence revision or validation state changed or the
-   * captain answered the reviewer's card, and otherwise once per findings
-   * verdict as an answer at the same version (`answerReturn`; INF-9867: on
-   * Dec 6 a builder's no-commit answer to a finding waited on a reviewer
-   * that never heard it). `spent` says an answer against this verdict
+   * captain answered the reviewer's card, its own permissions aside, and
+   * otherwise once per findings verdict as an answer at the same version
+   * (`answerReturn`; INF-9867: on Dec 6 a builder's no-commit answer to a
+   * finding waited on a reviewer that never heard it). `spent` says an answer against this verdict
    * already went and nothing changed since; `again` says this version
    * already went to the reviewer since its verdict. `heard` is the verdict
    * the builder knew when it wrote the report (`verdictHeard`).
@@ -1509,13 +1567,13 @@ export class Reviews {
     const state = validationStateRevision(validation);
     // The captain's answer on the reviewer's own card since its verdict is
     // new to the reviewer too, even when the builder changed nothing (an
-    // As built answer): the reviewer reads it at the same version.
+    // As built answer): the reviewer reads it at the same version. An answer
+    // to the reviewer's own permission says nothing about the change, and
+    // reached the reviewer when it was given.
     const read = this.lastRead(review, builder);
-    const answered = this.options.tasks
-      .timeline(review.id)
-      .findLast(
-        (event) => isCaptainAnswer(event) && event.at > (builder.delivery?.reviewedAt ?? 0),
-      );
+    const answered = besidesPermissions(this.options.tasks.timeline(review.id)).findLast(
+      (event) => isCaptainAnswer(event) && event.at > (builder.delivery?.reviewedAt ?? 0),
+    );
     // What the last verdict read: a card or reply turn takes the builder's
     // newest commit and evidence as its assignment without reading them.
     const unchanged =

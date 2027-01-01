@@ -54,19 +54,24 @@ function firstmateCard(h: ReturnType<typeof setup>): string {
     title: "Why did the build slow down",
     body: "<p>Paste the build log and I will look.</p>",
     actions: [
-      { id: "look", label: "Look into it", default: true },
-      { id: "skip", label: "Skip it" },
+      {
+        id: "look",
+        label: "Look into it",
+        follows: "Its author takes it from here.",
+        default: true,
+      },
+      { id: "skip", label: "Skip it", follows: "Its author takes it from here." },
     ],
   });
   h.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
   return id;
 }
 
-type Action = { id: string; label: string; default?: boolean; effect?: unknown };
+type Action = { id: string; label: string; follows?: string; default?: boolean; effect?: unknown };
 
 const LOOK_OR_SKIP: Action[] = [
-  { id: "look", label: "Look into it", default: true },
-  { id: "skip", label: "Skip it" },
+  { id: "look", label: "Look into it", follows: "Its author takes it from here.", default: true },
+  { id: "skip", label: "Skip it", follows: "Its author takes it from here." },
 ];
 
 async function crewmateCard(actions: Action[] = LOOK_OR_SKIP) {
@@ -203,7 +208,7 @@ describe("a cut file's hint goes to the first mate only", () => {
         default: true,
         effect: { kind: "open", target: "settings" },
       },
-      { id: "skip", label: "Skip it" },
+      { id: "skip", label: "Skip it", follows: "Its author takes it from here." },
     ]);
     const steers = h.crewmate.steer.mock.calls.length;
     const before = h.ops.length;

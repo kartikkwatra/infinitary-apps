@@ -10,7 +10,7 @@ export function checkFilesIn(
 ): string[];
 /** A file name as inert data in Markdown: JSON-escaped inside a code span longer than any backtick run in it. */
 export function asCode(path: string): string;
-/** The one comment a flagged pull request gets, kept up to date; `incomplete` when GitHub listed only part of its files. */
+/** The one comment a flagged pull request gets, kept up to date; `incomplete` when GitHub's lists of its files are cut short or do not agree. */
 export function flagComment(paths: readonly string[], options?: { incomplete?: boolean }): string;
 /** Runs the flag for one event and says what it decided. */
 export function flag(script: {

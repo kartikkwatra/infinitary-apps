@@ -28,7 +28,7 @@ description: Linux 서버나 아무도 앞에 앉지 않는 다른 컴퓨터에�
 - **그곳의 root가 아닌 일반 계정.**
   아래의 각 단계마다 SSH로 그 계정에 로그인하세요.
 - **두 컴퓨터가 함께 있는 네트워크.**
-  Infinitary는 컴퓨터를 인터넷에 절대 열지 않으므로, 두 컴퓨터가 로컬 네트워크를 함께 쓰지 않는다면 Tailscale 같은 개인 네트워크에 함께 두세요.
+  다른 컴퓨터는 인터넷으로 이 컴퓨터에 연결할 수 없으므로, 두 컴퓨터가 로컬 네트워크를 함께 쓰지 않는다면 Tailscale 같은 개인 네트워크에 함께 두세요.
 - **아직 설정하지 않은, 다른 컴퓨터의 Infinitary.**
   일등항해사에는 그 컴퓨터의 처음 실행에서 참여해요.
   그곳에 이미 일등항해사를 설정했다면 [다른 컴퓨터에 이미 일등항해사가 있다면](#if-your-other-computer-already-has-a-first-mate)을 보세요.
@@ -49,6 +49,22 @@ sudo apt install ./infinitary-*.deb
 
 Fedora에서는 같은 방법으로 `sudo dnf install ./infinitary-*.rpm`으로 .rpm을 설치하세요.
 패키지는 Infinitary가 그곳에서 실행하는 데 필요한 git과 Xvfb도 설치해요.
+
+NixOS에서는 시스템 구성으로 설치하세요.
+그 페이지에서 Nix 레시피의 링크를 복사한 다음, 레시피를 구성 옆에 저장하세요:
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+그 구성에 패키지를 추가한 다음 `sudo nixos-rebuild switch`를 실행하세요:
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+레시피는 git과 Xvfb도 함께 가져와요.
+구성이 git 저장소에 있는 flake라면 먼저 레시피에 `git add`를 실행하세요. Nix는 git이 아는 파일만 읽어요.
 
 다른 x64 또는 ARM64 Linux 시스템에서는 AppImage를 받고 `chmod +x`로 실행할 수 있게 하세요.
 AppImage에는 git, Xvfb, FUSE 2가 설치되어 있어야 하고, GTK 3처럼 데스크톱에는 있지만 서버에는 흔히 없는 라이브러리도 필요해요.
@@ -72,7 +88,7 @@ sudo loginctl enable-linger <your account>
 ```
 
 연결한 후에도 로그인 전에 시작할 권한이 필요하면 **설정 → 기기**에서도 이 명령을 찾을 수 있어요.
-**SSH로 실행**을 선택하면 내 SSH 키를 사용해 창에서 실행할 수 있어요.
+**SSH로 실행**을 선택하면 SSH 키나 그 계정의 암호로 로그인해 창에서 실행할 수 있어요.
 
 Infinitary가 실행 중인지 확인하려면 `infinitary status`를 쓰세요.
 
@@ -146,6 +162,9 @@ Windows PC는 암호를 묻지 않으므로, Windows PC에서 참여하려면 �
 
 1단계와 같은 방법으로 새 패키지를 설치하세요.
 그곳의 Infinitary가 새 버전을 알아차리고, 멈춘 다음 새 버전으로 알아서 다시 시작해요.
+
+NixOS에서는 1단계처럼 새 레시피를 이전 레시피에 덮어써서 저장하고 `sudo nixos-rebuild switch`를 실행하세요.
+그런 다음 `infinitary start-at-boot`를 다시 실행하세요. 그전까지는 그곳에서 이전 버전이 계속 실행돼요.
 
 Ubuntu나 Fedora 패키지를 암호 없이 업데이트하도록 허용하려면 일등항해사 컴퓨터의 업데이트 행에서 명령 옆에 있는 **SSH로 실행**을 선택하세요.
 계정, 주소, 명령을 확인한 다음 관리자 암호를 입력하고 **명령 실행**을 선택하세요.

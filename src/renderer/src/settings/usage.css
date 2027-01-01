@@ -180,7 +180,6 @@
   display: flex;
   justify-content: space-between;
   margin-top: 6px;
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--fg-3);
 }
@@ -221,7 +220,6 @@
 .fm-usage td {
   text-align: end;
   padding: var(--space-2);
-  font-family: var(--font-mono);
 }
 
 .fm-usage th:first-child,
@@ -352,7 +350,6 @@
 .fm-usage-detail-grid strong {
   display: block;
   margin-top: 6px;
-  font-family: var(--font-mono);
   font-size: var(--text-base);
   font-weight: 400;
   color: var(--fg-1);
@@ -698,6 +695,10 @@
   font-family: var(--font-mono);
   font-size: 11px;
   fill: var(--fg-3);
+}
+
+.fm-usage-cost-tick[data-day] {
+  font-family: var(--font-ui);
 }
 
 .fm-usage-cost-band {

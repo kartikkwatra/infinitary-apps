@@ -10,9 +10,13 @@ import { budgetTimer, type DeadlineTimer } from "../tests/helpers/budgets.ts";
 /** A simulator-control command or any other small one: `simctl`, `plutil`, `ps`, `sample`. The longest such command the
  * 3-hour check's own evidence shows (a photo import, about 106 seconds between its logs) doubled and rounded up. */
 export const PHONE_COMMAND_BUDGET_MS = 4 * 60_000;
-/** Building the app for testing, measured at 2.0 to 2.4 minutes on the phone Macs. */
+/** Building the app for testing: 2.0 to 2.6 minutes beside starting simulators, and 0.9 to 1.2 in a step of its own, on
+ * the phone Macs (runs 52280445698 and 52295324545). The limit is about four times the longest. A build near it is
+ * compiling something slow, as the table of message fills was at 5 to 9 minutes (docs/i18n/phone-message-fills.md):
+ * find that before raising it. */
 export const PHONE_BUILD_BUDGET_MS = 10 * 60_000;
-/** The phone's Swift package tests, measured at 0.7 to 1.1 minutes on the phone Macs. */
+/** The phone's Swift package tests, their own build included: 1.3 minutes on a phone Mac in both those runs. The limit
+ * is about four times that. */
 export const PHONE_PACKAGE_TESTS_BUDGET_MS = 5 * 60_000;
 /** The least a part is given, however short its recorded time: its app's start and its own test home. */
 export const PHONE_PART_BUDGET_FLOOR_MS = 3 * 60_000;
@@ -28,10 +32,10 @@ export const PHONE_WRAP_UP_BUDGET_MS = 60_000;
  * request holds at most, each device past its first counted as `PHONE_DEVICE_START_MS` (`phoneJobMs`). The recorded
  * times come from a full gate that ran two simulators at once. A job may land on a phone Mac with one simulator, which
  * runs its parts one after another at up to 1.08 of their recorded minutes (a job of twelve short iPhone parts, run
- * 44868118991; a job of six long ones ran at 0.69). Its gate step also builds the app for up to 3.1 minutes, starts
+ * 44868118991; a job of six long ones ran at 0.69). Its gate step also builds the app for up to 2.6 minutes, starts
  * the first part about a minute late and cleans up. INF-6058: it also starts no part until the simulator's wallpaper
  * prewarm has finished, which on the phone Macs came 1.1 and 2.0 minutes after the build ended (runs 44868828667 and
- * 44965884426). So a job of 20 recorded minutes ends near 27.7 minutes there (20 × 1.08 + 3.1 + 1 + 2.0), inside the
+ * 44965884426). So a job of 20 recorded minutes ends near 27.2 minutes there (20 × 1.08 + 2.6 + 1 + 2.0), inside the
  * gate step's 30-minute limit
  * in phone.yml, and sooner on a phone Mac with two simulators. The first job's package tests add about a minute,
  * which its Mac part, counted here though it runs beside the simulators, covers.
@@ -139,12 +143,14 @@ export function phoneProcessTree(pid: number, reading: string): Process[] {
 }
 
 /** Keeps what a command past its deadline waited on, then ends it: its processes as `ps` lists them, a sample of each,
- * and its simulator's state, in `hung-<name>.txt` and its samples beside it in `evidence`. Answers where they are. */
-export async function endPhoneHang({ name, pid, evidence, simulator, env, run = recordRun(env), end = process.kill }: {
+ * its simulator's state, and for `swift test` the tests `running` and each process's suspended Swift tasks, in
+ * `hung-<name>.txt` and the files beside it in `evidence`. Answers the tests still running and where the rest is. */
+export async function endPhoneHang({ name, pid, evidence, simulator, running, env, run = recordRun(env), end = process.kill }: {
   name: string;
   pid: number | undefined;
   evidence: string;
   simulator?: string;
+  running?: { tests: readonly string[]; suites: readonly string[] };
   env: NodeJS.ProcessEnv;
   run?: Run;
   end?: (pid: number, signal: NodeJS.Signals) => void;
@@ -154,6 +160,12 @@ export async function endPhoneHang({ name, pid, evidence, simulator, env, run = 
   const lines = [`${name} passed its deadline at ${new Date().toISOString()}.`, "", "Its processes (pid, parent, state, running for, program):",
     ...(tree.length ? tree.map((each) => each.line) : ["none found"])];
   await Promise.all(tree.map(async ({ pid: each }) => {
+    // A Swift test that waits holds no thread, so a sample cannot show it; its suspended task names the wait.
+    if (running) {
+      const tasks = await run("xcrun", ["swift-inspect", "dump-concurrency", String(each)]);
+      if (/failed:/.test(tasks.split("\n")[0]!)) lines.push(`The tasks of ${each}: ${tasks.split("\n")[0]}`);
+      else await writeFile(join(evidence, `${file}-${each}.tasks.txt`), tasks);
+    }
     const said = await run("/usr/bin/sample", [String(each), "3", "-mayDie", "-file", join(evidence, `${file}-${each}.sample.txt`)]);
     if (/failed:/.test(said)) lines.push(`The sample of ${each}: ${said.split("\n")[0]}`);
   }));
@@ -166,10 +178,22 @@ export async function endPhoneHang({ name, pid, evidence, simulator, env, run = 
     } catch { /* the reading's own failure is the state */ }
     lines.push("", `Its simulator ${simulator}: ${state}`);
   }
+  if (running) lines.push("", "Its tests that started and did not end:", ...(running.tests.length ? running.tests : ["none"]),
+    "", "Its suites still open:", ...(running.suites.length ? running.suites : ["none"]));
   await writeFile(join(evidence, `${file}.txt`), `${lines.join("\n")}\n`);
   // The deepest first, so no parent restarts a child it lost.
   for (const { pid: each } of tree.toReversed()) {
     try { end(each, "SIGKILL"); } catch { /* it ended on its own */ }
   }
-  return `what it waited on is in ${file}.txt`;
+  return `${running ? `${runningWords(running)}; ` : ""}what it waited on is in ${file}.txt`;
+}
+
+/** The most tests or suites a failure's one line names; `hung-<name>.txt` lists every one. */
+const NAMED_RUNNING = 10;
+
+function runningWords({ tests, suites }: { tests: readonly string[]; suites: readonly string[] }): string {
+  const some = (names: readonly string[]) => names.slice(0, NAMED_RUNNING).join(", ")
+    + (names.length > NAMED_RUNNING ? ` and ${names.length - NAMED_RUNNING} more` : "");
+  if (!tests.length) return "no test was running";
+  return `still running: ${some(tests)}${suites.length ? ` (suites still open: ${some(suites)})` : ""}`;
 }

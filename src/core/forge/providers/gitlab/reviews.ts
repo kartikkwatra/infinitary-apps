@@ -1,4 +1,4 @@
-import type { PullReview, PullReviewer } from "@shared/pullReview";
+import type { PullApprovals, PullReview, PullReviewer } from "@shared/pullReview";
 import { isSignInForgeFailure } from "../../forge";
 
 type UserJson = { username?: string } | null | undefined;
@@ -7,7 +7,10 @@ type UserJson = { username?: string } | null | undefined;
 type ReviewerJson = { user?: UserJson; state?: string } | null;
 
 /** A merge request's approvals as `GET .../approvals` answers. */
-type ApprovalsJson = { approved_by?: ({ user?: UserJson } | null)[] } | null;
+type ApprovalsJson = {
+  approved_by?: ({ user?: UserJson } | null)[];
+  approvals_left?: number;
+} | null;
 
 function named(user: UserJson): PullReviewer[] {
   return user?.username ? [{ name: user.username }] : [];
@@ -52,6 +55,39 @@ export async function gitlabReview(
       )
     : [];
   return { state: "required", ...(waitsOn.length ? { waitsOn } : {}) };
+}
+
+/**
+ * The approvals and changes requests given on a merge request, read from its
+ * own lists: `approved_by` names who approved, where the answer's `approved`
+ * reads true on a merge request that needs none. `left` is how many GitLab's
+ * rules still ask for, which its merge status hides while another hold
+ * stands in front. Undefined when a list was not given.
+ */
+export async function gitlabApprovals(
+  read: (part: "reviewers" | "approvals") => Promise<unknown>,
+): Promise<{ approvals: PullApprovals; left: number } | undefined> {
+  try {
+    const answer = (await read("approvals")) as ApprovalsJson;
+    const reviewers = (await read("reviewers")) as ReviewerJson[];
+    if (!Array.isArray(answer?.approved_by) || !Array.isArray(reviewers)) return undefined;
+    const by = answer.approved_by.flatMap((item) => named(item?.user));
+    return {
+      approvals: {
+        by,
+        asked: reviewers
+          .flatMap((item) => named(item?.user))
+          .filter((reviewer) => !by.some((given) => given.name === reviewer.name)),
+        changesBy: reviewers.flatMap((item) =>
+          item?.state === "requested_changes" ? named(item.user) : [],
+        ),
+      },
+      left: answer.approvals_left ?? 0,
+    };
+  } catch (caught) {
+    if (isSignInForgeFailure(caught)) throw caught;
+    return undefined;
+  }
 }
 
 async function listOf<T>(

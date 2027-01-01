@@ -775,8 +775,13 @@ describe("CrewSupervisor", () => {
           body: "<p>Infinitary needs your signing decision.</p><p>The approved plan reserves signing and submission for you; nothing has been signed or submitted.</p>",
           asking: true,
           actions: [
-            { id: "review", label: "Review signing", default: true },
-            { id: "wait", label: "Leave waiting" },
+            {
+              id: "review",
+              label: "Review signing",
+              follows: "Its author takes it from here.",
+              default: true,
+            },
+            { id: "wait", label: "Leave waiting", follows: "Its author takes it from here." },
           ],
         });
         const decision = cardStore.listOpen().find((card) => card.taskId === "captain-action")!;
@@ -876,6 +881,8 @@ describe("CrewSupervisor", () => {
     expect(mergePullRequest).toHaveBeenCalledTimes(2);
   });
 
+  // A discard answers before its working copy goes (docs/task-record.md,
+  // "After the close answers"), so a removal that fails is on the record.
   it("reports landing refusals and shell discard failures instead of dropping them", async () => {
     const { supervisor, tasks, workspace, events } = setup(fakeCrewmate());
     seedTask(tasks, { id: "land", title: "Branch", status: "idle", worktreeDir: "/work" });
@@ -898,7 +905,10 @@ describe("CrewSupervisor", () => {
     });
     vi.mocked(workspace.removeTaskWorktree).mockRejectedValue(new Error("Cleanup failed."));
     await supervisor.settling.settle.requestDiscard("land");
-    expect(settleLines(tasks, "land")).toContain(`Could not discard: ${PLAIN_PROBLEM_FALLBACK}`);
+    await supervisor.settling.closing.workspaceRetired("land");
+    expect(tasks.timeline("land").filter((event) => event.data?.kept)).toMatchObject([
+      { feed: true, data: { reason: "Cleanup failed." } },
+    ]);
     // The row closed but its worktree is still there, so a second discard
     // retries the cleanup instead of claiming there is nothing left (WI-7).
     expect(tasks.get("land")).toMatchObject({ status: "dropped", workspaceState: "present" });

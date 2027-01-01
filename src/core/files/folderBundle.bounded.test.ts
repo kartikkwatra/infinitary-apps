@@ -1,10 +1,19 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { folderDigest } from "../../../tests/helpers/folderDigest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { routeGitHubThroughEndpoint } from "../../../tests/helpers/signedInGitRoute";
+import { configureGitRoute } from "../hostEnv";
 import { git } from "../workspace/git";
-import { bundleFolder, landFolder } from "./folderBundle";
+import { bundleFolder, landFolder, lookFolder } from "./folderBundle";
 
 // Integration budget (docs/test-cohorts.md): every case runs real git on a folder, its bundle and its copy.
 vi.setConfig({ testTimeout: 180_000 });
@@ -151,5 +160,66 @@ it(`copies every folder shape back exactly and writes nothing into the folder ($
       // A folder without git arrives as its files committed, nothing left changed.
       expect(await git(copy, ["status", "--porcelain"]), label).toBe("");
     }
+  }
+});
+
+/**
+ * Outside issue 3643, as one rule: every remote a folder gives its copy and
+ * its project has the address the folder's own settings hold, less a sign-in
+ * written into it, whatever rules git would rewrite that address by to reach it.
+ *
+ * Bound: the ways below that a person's folder names a remote, all at once,
+ * under every set of the rules git can hold for them: the app's own route to
+ * a host it is signed in to, and a person's https to SSH, SSH to https, and
+ * for pushes alone.
+ */
+const REMOTES: Record<string, { saved: string; kept: string }> = {
+  origin: {
+    saved: "https://github.com/bakery/site.git",
+    kept: "https://github.com/bakery/site.git",
+  },
+  www: {
+    saved: "https://www.github.com/bakery/site",
+    kept: "https://www.github.com/bakery/site",
+  },
+  token: {
+    saved: "https://sam:ghp_secret@github.com/bakery/site.git",
+    kept: "https://github.com/bakery/site.git",
+  },
+  short: { saved: "git@github.com:bakery/site.git", kept: "git@github.com:bakery/site.git" },
+  ssh: {
+    saved: "ssh://git@github.com/bakery/site.git",
+    kept: "ssh://git@github.com/bakery/site.git",
+  },
+  own: {
+    saved: "https://git.bakery.example/site.git",
+    kept: "https://git.bakery.example/site.git",
+  },
+};
+const APP_ROUTE = "the app's route";
+const PERSONS_RULES = [
+  '[url "git@github.com:"]\n\tinsteadOf = https://github.com/\n',
+  '[url "https://github.com/"]\n\tinsteadOf = git@github.com:\n',
+  '[url "git@github.com:"]\n\tpushInsteadOf = https://github.com/\n',
+];
+const RULE_SETS = subsets([APP_ROUTE, ...PERSONS_RULES]);
+
+it(`gives every remote's address as the folder's settings hold it (${RULE_SETS.length} sets of rewrite rules)`, async () => {
+  const folder = scratchDir("infinitary-folder-bounded-remotes-");
+  await git(folder, ["init", "-q"]);
+  const settings = join(folder, ".git", "config");
+  for (const [name, { saved }] of Object.entries(REMOTES))
+    appendFileSync(settings, `[remote "${name}"]\n\turl = ${saved}\n`);
+  const withRemotes = readFileSync(settings, "utf8");
+  for (const rules of RULE_SETS) {
+    writeFileSync(settings, withRemotes + rules.filter((rule) => rule !== APP_ROUTE).join(""));
+    if (rules.includes(APP_ROUTE)) routeGitHubThroughEndpoint();
+    else configureGitRoute(undefined);
+
+    const { remotes } = await lookFolder(folder);
+
+    expect(Object.fromEntries(remotes.map(({ name, url }) => [name, url])), rules.join("")).toEqual(
+      Object.fromEntries(Object.entries(REMOTES).map(([name, { kept }]) => [name, kept])),
+    );
   }
 });

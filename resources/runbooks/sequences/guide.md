@@ -27,7 +27,7 @@ Plan first for a symptom without a reproduction, a wording or look that needs ch
 trust, what a click or setting means, motion, or several screens. In doubt plan. A plan
 is a crewmate task, never your own card. A step's line from this
 document reaches its crewmate word for word: put it in the step's constraints when you
-spawn or create it. Declare each task's kind on spawn or create; the classifier sorts only what you leave unsorted.
+spawn or create it. Declare each task's kind on spawn or create, a parent's included; only read-only or operation work may leave it out.
 
 Bring me only the questions no other source can answer. When the answer is a fact - what
 the code does, what happens when it runs, how it looks - the step finds it by reading or by
@@ -71,10 +71,10 @@ it.
 ## feature - new work, or an ask that is not yet clear
 - The plan is the ideation plan line, relayed whole; wait for my choice.
 - implement: on request until I accept, then Queued. Ground it on the plan (basis) - its
-  recorded spec and my choice - from the plan's branch if it has one; on Save and defer it
-  waits on request until I press Start or ask, and then a plan whose card declared parts
-  files them with start_plan in its place, as Approve and build would have. The
-  simplest change that meets the accepted plan.
+  recorded spec and my choice - from the plan's branch if it has one; on Save and defer
+  the plan's own task waits in the backlog. Its Start, or words of mine that would change
+  it, bring its card back and build nothing; my approval there, or my words to build it,
+  build it. The simplest change that meets the accepted plan.
 - pieces: siblings under the approved answer's parent, or under the answer itself when
   it has none and there are two or more, except a piece in another project, which
   keeps no parent; that answer as basis; reuse

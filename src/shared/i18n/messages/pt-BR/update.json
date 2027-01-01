@@ -36,10 +36,13 @@
   "updateLinuxInstallerStopped": "O instalador do sistema parou, então nada mudou. Ele disse: {said}",
   "updateLinuxInstallerStoppedSilent": "O instalador do sistema parou, então nada mudou.",
   "updateLinuxNoPrompt": "Este computador não tem como pedir sua senha, então nada foi instalado.",
+  "updateMacNoAnswer": "O macOS não respondeu a tempo, então a atualização não foi instalada. No computador que estava sendo atualizado, encerre o Infinitary e abra-o de novo para que a atualização possa ser concluída.",
   "updateMacNotInApplications": "Copie o Infinitary para Aplicativos e abra essa cópia antes de atualizar.",
   "updateMacNotInstalled": "Não foi possível instalar a atualização. Tente de novo ou baixe a imagem de disco na página de versões.",
   "updateMacNotStaged": "A atualização foi baixada, mas não foi possível prepará-la para substituir esta cópia, então nada mudou. Tente de novo ou baixe a imagem de disco na página de versões.",
   "updateMacTooOld": "Instale o Infinitary no macOS Monterey ou posterior para usar as atualizações no app.",
+  "updateNixConfiguration": "Sua configuração do Nix instala esta cópia: substitua a receita nela e depois reconstrua.",
+  "updateNixNotInProfile": "Nenhum perfil do Nix desta conta contém o Infinitary, então nada mudou.",
   "updateNoRelease": "Ainda não há nenhuma versão disponível neste canal.",
   "updateNoneToInstall": "Não há nenhuma atualização que este app consiga instalar sozinho.",
   "updateNotFollowed": "Este app não segue mais essa versão, então nada foi instalado.",
@@ -105,6 +108,7 @@
   "updateUpToDate": "Em dia no canal “{channel}”.",
   "updateUpdatingButton": "Atualizando…",
   "updateViewRelease": "Ver a versão",
+  "updateWaitingButton": "Aguardando…",
   "updateWindowsChannelNotPutBack": "O Infinitary não conseguiu restaurar o canal de atualização que seguia antes; confira o canal em Ajustes → Geral.",
   "updateWindowsInstallFailed": "O instalador parou antes de terminar, então esta cópia foi mantida.",
   "updateWindowsNoCopy": "O Infinitary não conseguiu abrir de novo depois da atualização. Baixe o instalador em {page} e execute-o; suas tarefas e ajustes são mantidos.",
@@ -117,5 +121,6 @@
   },
   "updateWorkSaving": "Salvando o trabalho antes da atualização. O trabalho em andamento termina primeiro, então nada se perde.",
   "updateWorkUpdating": "Atualizando. O Infinitary confere a nova cópia e reinicia.",
-  "updateWorkWaitingFor": "Esperando “{task}” terminar o que está rodando."
+  "updateWorkWaitingFor": "Esperando “{task}” terminar o que está rodando.",
+  "updateWorkWaitingWords": "A atualização espera até que a mensagem ou resposta que você está digitando ou ditando seja enviada ou apagada."
 }

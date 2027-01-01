@@ -25,6 +25,7 @@ Thêm một khối `concurrency` vào workflow chạy các kiểm tra của bạ
 Nhóm thứ nhất dừng một phiên bản đã bị thay thế của cùng nhánh: khi một thủy thủ đẩy lên lần nữa, lần chạy ở phiên bản cũ hơn bị hủy.
 Nhóm thứ hai, đặt trên job, cho mỗi lúc một lần chạy nặng đi qua và giữ các lần khác chờ theo thứ tự.
 Các lô dùng những nhánh có tên bắt đầu bằng `infinitary-batch/`, nên một lô có chỗ riêng và không bao giờ chờ sau lần chạy của một tác vụ.
+Nếu bạn [tự đặt tên nhánh cho các lô](#name-your-batches-branches), hãy viết tên đó vào đây.
 
 ```yaml
 concurrency:
@@ -102,6 +103,21 @@ pipelines:
 Một pipeline có các step chưa bắt đầu được đọc là đang chờ trong hàng đợi CI.
 Các tệp của Bitbucket không có thiết lập nào dừng phiên bản đã bị thay thế của một nhánh, nên pipeline của phiên bản cũ hơn giữ chỗ cho đến khi nó kết thúc hoặc có người dừng nó.
 Các dòng này theo tài liệu của Bitbucket và chưa được chạy trên một kho lưu trữ thử nghiệm.
+
+## Đặt tên nhánh cho các lô của bạn {#name-your-batches-branches}
+
+Để đặt tên riêng cho nhánh của các lô, hãy mở dự án trong **Cài đặt → Dự án** rồi viết tên đó vào **Tên nhánh của lô**, chẳng hạn `acme/batch-`.
+Khi đó lô tiếp theo sẽ có nhánh như `acme/batch-1a2b3c4d`; lô đang mở vẫn giữ nhánh của nó.
+
+Khi bạn lưu, ứng dụng tìm tên cũ trong các tệp của dự án. Nếu các tệp kiểm tra có nhắc đến tên cũ, chưa có gì được lưu và bạn chọn:
+
+- **Thêm `acme/batch-` trước**: một thủy thủ thêm tên mới bên cạnh tên cũ, và các lô giữ tên cũ cho đến khi thay đổi đó được hợp nhất.
+- **Dùng ngay**: lô tiếp theo nhận tên mới, và những kiểm tra chỉ bắt đầu với tên cũ sẽ không chạy trên lô đó.
+
+Thủy thủ cũng đọc những quy tắc nằm ngoài tệp mà họ truy cập được, như bộ quy tắc nhánh, và hỏi bạn trước khi sửa; mẫu trong Jenkins hoặc dịch vụ kiểm tra khác thì bạn tự sửa.
+Khi một lô mang tên mới đã được hợp nhất với các kiểm tra đạt và không còn gì dùng tên cũ, thay đổi thứ hai sẽ bỏ tên cũ để bạn phê duyệt.
+Trên GitHub, GitLab và Bitbucket Cloud, một kiểm tra đã chạy ở lô trước mà không khởi chạy trên lô đầu tiên có tên mới, hoặc bị bỏ qua ở đó, sẽ khiến lô đó bị tạm giữ, và lô nêu tên kiểm tra ấy.
+Điều này không áp dụng cho Bitbucket Data Center, cũng như cho kết quả mà một dịch vụ CI khác gửi tới GitLab hoặc Bitbucket.
 
 ## Nhờ thuyền phó {#ask-the-first-mate}
 

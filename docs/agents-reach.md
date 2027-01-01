@@ -91,7 +91,14 @@ It runs five steps.
    It runs `node scripts/refusal-counts.ts --since <window start>` over the week's crewmate sessions (in both the Claude and Pi formats) to count refused app-tool calls by refusal, with how many were refused again on the retry or read the task record or a file before it, and ranks the ten costliest refusals.
    It counts each call once: the Claude client's own request records (such as `api-request-blob` lines) repeat calls and answers the conversation already holds, so it skips them.
    It groups refusals of one limit together whichever field they name, such as a risk reason over 100 characters on any risk dimension, and a refusal naming several such fields joins the same group.
-   A crewmate served the app's tools as commands (`docs/axi-commands.md`, "The switch") calls one through its shell or the app's command tool, so the counter reads each bridged command on such a line as a call of the tool its verb calls, and an answer of code `REFUSED` (exit 1) or `VALIDATION_ERROR` (exit 2) as that tool's refusal, in its `error` line's words; the next call of the same verb is its retry, and a help read of the app's commands counts as a read before it, never as the retry.
+   A crewmate calls the app's tools as commands (`docs/axi-commands.md`,
+   "Served as commands") through its shell or the app's command tool,
+   so the counter reads each bridged command on such a line as a call of the tool its verb calls,
+   and an answer of code `REFUSED` (exit 1) or `VALIDATION_ERROR` (exit 2) as that tool's refusal,
+   in its `error` line's words;
+   the next call of the same verb is its retry,
+   and a help read of the app's commands counts as a read before it,
+   never as the retry.
    A refusal on a line of several commands goes to the command that printed it where the output shows which (the command tool's heads, the line's one call, or a line of commands joined by `;` that exited with the last one's code); otherwise it is counted under the line's tools together, such as `close_card or tasks`.
    The browser's and the other task commands (any other `-axi` program) print refusals in the same shape, so on a line that runs one of them neither the one call nor matching numbers place a refusal.
    A refusal there is left out under that program's head in the command tool, or on a `;` line whose last app command exited with neither refusal code.
@@ -135,13 +142,26 @@ One with no project runs in an empty folder of its own, `crewmates/<taskId>/read
   It is told so, and asks the first mate with `needs_firstmate` for each of the captain's facts it needs before asking the captain; the report wake carries the first mate's half (`READER_FACTS_WORDS`, `src/core/orchestrator/reportWakes.ts`): search saved knowledge, start a read-only crewmate on a project that may hold the rest, and steer the reader with each fact found, with its value and where, or not found.
   Only facts not found, and what only the captain can confirm, reach its card.
 - It reaches the captain's integrations through two tools of its own, `integrations` and `use_integration` (`readerIntegrationsToolFor`, `READER_USE_INTEGRATION_TOOL`), under the same rules as every task (`IntegrationsService.forReader`), with three of its own ("A reader's integrations" in `docs/integrations.md`).
-- Where its runtime's switch serves commands (`docs/axi-commands.md`, "The switch"), it holds those same tools as the app's commands, its own three as `infinitary-app-axi integrations`, `use-integration` and `web-read`, run through one command tool over them (`heldCommandTool`, `docs/axi-commands.md`, "With no task channel"): still no shell and no channel grant, every tool's own fence and refusal, and no file read, so a reader on commands reaches nothing a reader on tools cannot.
+- It holds those same tools as the app's commands,
+  its own three as `infinitary-app-axi integrations`,
+  `use-integration` and `web-read`,
+  run through one command tool over them (`heldCommandTool`,
+  `docs/axi-commands.md`,
+  "With no task channel"):
+  still no shell and no channel grant,
+  every tool's own fence and refusal,
+  and no file read.
   A computer that runs work serves it so only when it lists the `app-command-tool` contract change, and otherwise serves it its tools.
   Its command tool answers the task record's reads, `infinitary-task-axi tasks` and `conversation` among them, `REFUSED` with words saying it asks the first mate with `report --needs-firstmate` for each fact and that its own report, progress and followup still pass (`READER_RECORD_REFUSALS`, `docs/axi-commands.md`, "Reading a review window").
 - `github_read` reaches only its own project, through the project's own sign-in, and a reader with no project is refused every read and write there before any sign-in is chosen, never falling back to the github.com sign-in an ordinary task with no project uses; and every answer comes fenced whole under its host's label, `github-data`, `gitlab-data` or `bitbucket-data` (`readerFenceLabel`), the way Google's words are (`docs/integrations.md`, "Data from outside"), with a fresh fence each read.
   Fencing the whole answer, not only the words of authors who cannot write to the project, keeps the host from judging who is trusted.
   Its answer must reach the model whole, since its fence refuses the temporary folder a long answer is saved to: a listing past that length, measured after the `fields` a read names are kept (`docs/forge.md`, "The gateway"), is read again at the largest page that fits (`smallerPage`), and an answer no page fits is refused with words on asking for less.
-  GitHub names a listing's next page by the repository's number, a path the reader may not read, so its `nextPath` names that page on the project's own path, and the reader follows a listing to its last page (`nextPagePath`, `docs/forge.md`, "The gateway").
+  GitHub names a listing's next page by the repository id,
+  a path the reader may not read,
+  so its `nextPath` names that page on the project's own path,
+  and the reader follows a listing to its last page (`nextPagePath`,
+  `docs/forge.md`,
+  "The gateway").
 - Every `github_write` it makes to its own project is kept, run starts included, whatever yes it names as its allowance (route A, the captain's pick on INF-6987), and the host puts it on one approval card with a ticked row each, beside its kept integration calls ("A reader's writes" in `docs/forge.md`); a write anywhere else, a release file and a validation effect are refused and nothing is kept.
 - `web_read` reads one public web page as text (`ReaderWebService`, `src/core/orchestrator/readerWeb.ts`), under "Web pages" below.
 - It writes no file, so its instructions name no evidence, temporary or card body folder: its card bodies go inline.
@@ -181,7 +201,8 @@ What it says reaches the first mate between `reader-data` marks (`src/core/orche
 - Its report, its closing words when it makes none, and what it asks with `needs_firstmate` or `waiting_on_captain` are kept marked; its headline in the feed, the task row and the outcome is the host's fixed line saying the reader reported, worded in the app's language as it is saved and carrying none of its words, since a headline is cut short and would split the marks.
 - A follow-up it files keeps its goal and why marked in the record and in the brief a builder would start from, so no builder takes them as instructions; its title stays as written on the captain's screens and is marked where an agent reads it as the reader's: the report's wake, the `tasks` query, the first mate's context, every answer to starting it now (a refusal included) and a brief built on it (`servedTaskTitle`); its short title, which only a by-key `tasks` read serves an agent, is marked there the same way.
   A fresh task Start again files from it copies that title and is marked the same way, however many times it is started again (`TaskGraph.titleOrigins`).
-  The host's link lines name it by that title, such as "follow-up filed" on the reader's own task and "replaces" on a task started again from it, and so does "now under" on a task moved under it.
+  The host's link lines name it by that title, such as "follow-up filed" on the reader's own task and "replaces" on a task started again from it, and so does "now under" on a task moved under it,
+  and a note that names it by title and key, such as where a follow-up was filed or what a change left open.
   The `tasks` query's `timeline` field marks the title in each, on every task whose timeline shows the line.
   A line that no longer reads as written from the task's title and key, since it was retitled or moved to another project, is marked whole (`servedLinkLines`).
   Once the follow-up runs, its own crewmate's start, report, idle and delivery wakes name its title as written.
@@ -193,6 +214,7 @@ What it says reaches the first mate between `reader-data` marks (`src/core/orche
   button and option labels and the words in what a button does or waits for,
   stay as written on the captain's screens and are marked where an agent reads them:
   a card read,
+  the notes a card read says were sent with a choice (`servedChoiceNotes`),
   the open-work read,
   the `tasks` query by key with its card,
   the captain's closing choice and the wake that answers or undoes it,
@@ -211,15 +233,68 @@ What it says reaches the first mate between `reader-data` marks (`src/core/orche
   In the captain's answers on its cards, the reader's words are marked: each question's name, each option label and the value it labels (an option with no words bound to it is labelled by its value), a value the card proposed and the captain left as it was, and a settings snapshot the card carries; what the captain wrote in or typed stays as written (`answersWithAuthorWordsMarked`).
   That split rests on the frame's own report, so a reader's card carries no script, which could set a field or rewrite the answers the frame sends (`CrewmateCards.crewmateCardWrite`).
 - A reply the captain types under one of its cards carries the card's words beside theirs: the excerpts their notes picked, the line, question, heading or run card row each sits in, and the labels and proposals in the card's settings.
-  Every agent read of the reply marks those words, as `answersWithAuthorWordsMarked` marks them, and leaves the captain's words and comments as written (`servedReply`, `servedTypedReply` in `src/core/orchestrator/readerReplies.ts`, `notesWithAuthorWordsMarked`): the first mate's own turn when the reply goes to it, such as one under a card whose task has closed, a card read and the line it waits on, the open-work read of the card and of the message, its own `timeline` field, a brief built on its answer, and the `tasks` query's `timeline` field on every task the first mate takes the message to (`servedAskLines`).
+  Every agent read of the reply marks those words,
+  as `answersWithAuthorWordsMarked` marks them,
+  and leaves the captain's words and comments as written (`servedReply`,
+  `servedTypedReply` in `src/core/orchestrator/readerReplies.ts`,
+  `notesWithAuthorWordsMarked`):
+  the message its crewmate gets,
+  the first mate's own turn when the reply goes to it,
+  such as one under a card whose task has closed,
+  a card read and the line it waits on,
+  the open-work read of the card and of the message,
+  its own `timeline` field,
+  a brief built on its answer,
+  and the `tasks` query's `timeline` field on every task the first mate takes the message to (`servedAskLines`).
   The record keeps the reply as typed, and the captain's screens show it so.
-  An automation run's card counts whole as a reader's card (`readerWroteCard`), so its words, answers, thread lines and the replies typed under it are marked the same way.
-  A reader's row leaves its body once answered, at the tightest fold and on a restart, while the card keeps that row's words.
+  An automation run's card,
+  and each card the app raises on a reader's task,
+  such as the approval card its kept calls wait on,
+  count whole as a reader's card (`readerWroteCard`),
+  so their words, answers, thread lines and the notes and replies sent on them are marked the same way;
+  a card the first mate puts on a reader's task holds the first mate's words and is served as written.
+  A reader's row leaves a run card's body once answered, at the tightest fold and on a restart, while the card keeps that row's words.
   A message that no longer reads as written from its thread line, or whose card or line the record no longer holds, is marked whole, and so is its summary when it names a note rather than the captain's first line; a start cut from such a reply, in the first mate's thread activity or the open-work list, is marked whole after the cut, so no cut splits a mark.
   A `text` search's snippet of such a message is a cut that no longer tells the card's words from the captain's,
   so it is marked whole when the timeline would mark any of the message's words,
   by the same rule (`askHoldsReaderWords`).
+- Notes the captain sends with a choice on one of its cards are marked as a reply's are,
+  their comments as written,
+  in every message, brief, review history and record read.
+  One owner writes their lines (`carriedLines` in `src/core/orchestrator/readerReplies.ts`),
+  and it takes the card the choice was made on and whether a reader's words reach it.
+  A message knows that only from `readerCard`,
+  which whoever sends the choice sets from `readerWroteCard`:
+  a new sender sets it too,
+  since a message without it serves the card's words as written.
+  A read of the saved notes marks them through `carriedWithAuthorWordsMarked`.
+  The saved copy of a message to a crewmate keeps a reader's words between their marks (`recordedSteerText`),
+  and the Crewmate tab shows them without.
+  Its `timeline` field marks whole the saved message that brought its crewmate a choice or a reply,
+  since that text runs the card's words and the captain's together;
+  the choice's own event and the reply's thread line beside it keep them apart (`readerCardEvent`).
 - A card's saved words are marked the same way on every read: the fence is a keyed digest under a secret the process draws once (`readerSavedAnswer`), so the context, which sends only what changed, leaves an unchanged reader card out, and the by-key read still shows a body its newest card and closing choice share once.
+- The line on work filed from the captain's choice on a card,
+  `Filed from your choice "<button>" on "<card>"`,
+  quotes the button's label and the card's title.
+  When that card is a reader's,
+  an automation run's or one the app raises on a reader's task (`readerWroteCard`),
+  or the record no longer holds it,
+  the `tasks` query's `timeline` field marks both in the line,
+  its summary and its saved origin (`servedChoiceLines`),
+  and leaves what the captain wrote with the choice as written.
+  The copy Start again files names its card too,
+  and a copy that names none is marked whoever's card it was.
+  The captain's choice that a reader's report passes on (`captain_words_from`) is marked whole on the report and in the origin of work filed from it;
+  a reply or a Crewmate tab line it passes on stays as written.
+  Each read that asks `readerWroteCard` counts the app's card on a reader's task as the reader's,
+  such as a read of that card,
+  the open-work list and the first mate's context.
+  An agents' SQL query holds back every line the `timeline` field marks,
+  and also the line on work filed from a choice on the first mate's card on a reader's task,
+  or on any card of a task whose title a reader wrote (`docs/ui-plugins.md`,
+  "The agents' form of the views").
+  The captain's screens show the words alone.
 - Its report refuses `recovery_ways`, `work_wait`, `result` and `check_back`, and a reader takes no `result_schema`: each is free text the host would pass on unmarked, so what it would say goes in the report's own words.
 - Its `file_followup` refuses `priority` high,
   and the host keeps each of its follow-ups at normal,

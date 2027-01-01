@@ -47,6 +47,8 @@ A reset starts in three places, each confirmed by the person at this computer:
 - **Settings → General**, the row above.
 - **The screens shown when Infinitary cannot open**: the saved-data refusal, when the folder holds data from a newer version (`docs/saved-data-compatibility.md`), Windows' three owner-only refusals (others can read the folder, Windows could not check who can, or making it owner-only did not finish), and the could-not-start screen below.
   The refusals of a folder an older name left behind and of a move in progress offer no reset, since a reset there would delete what the person is still moving.
+  Neither does a start whose temporary folder does not work or that cannot read a saved file,
+  since the saved work may be healthy (`docs/saved-data/temporary-folder.md`).
 - **The reset command**, `<app> reset`, below.
 
 The screens and the command reset with no first mate running (`resetWithoutFirstMate`, `src/main/reset/withoutFirstMate.ts`): the program clears what it reaches outside the folder, writes the mark, ends every program still holding a file in the folder and restarts, so the next start wipes the folder as after the row.
@@ -66,12 +68,34 @@ A start with no window, a move and a run beside a command count nothing, a perso
 `<app> reset` (`src/main/reset/command.ts`) resets this computer's Infinitary from a terminal, for a computer whose window never opens.
 It asks the system's own confirmation of the person at this computer and wipes the folder at once, then says Infinitary opens on the welcome screen next time.
 It refuses, changing nothing, where the system has no confirmation to ask, as on an isolated or chosen folder, so a shell an agent drives can never pass it; while Infinitary runs on the folder, whose own row resets it; and when the person does not confirm.
+Where no temporary folder works, so nothing can hold the folder's lock, it names the folder and the reason instead of saying Infinitary is open.
 
 ## Before it quits
 
 The window's program runs the reset (`runReset`, `src/main/reset/running.ts`) once the system confirmed the person, each step capped so a remote service never holds it up, and none stops the next:
 
-1. The first mate undoes what its own side set up elsewhere (`prepareReset`, `src/core/reset/prepare.ts`): it ends every open card link first, so its copy, votes and notes leave the share service (a link the service cannot be reached to end lasts until its days pass; `docs/card-links.md`, "Open links"); it keeps a removal record of each paired computer no connection reaches now ("Computers out of reach"), then removes its paired phones and computers while the connection still runs, so a connected one hears it was removed; discards each open task, so its registered stops and keeps run, and waits for them and for the working copies those closes handed back to the worktree pool; removes each kept job with its own remove; undoes what it set in projects outside its folder ("Your projects"); signs out its accounts; removes its integrations, revoking a sign-in where the service offers it; and signs the built-in Tailscale device out when enabled, expiring its key so it can no longer connect (its entry stays listed in the Tailscale admin console until someone removes it there).
+1. The first mate undoes what its own side set up elsewhere (`prepareReset`,
+   `src/core/reset/prepare.ts`):
+   it ends every open card link first,
+   so its copy,
+   votes and notes leave the share service (a link the service cannot be reached to end lasts until its days pass;
+   `docs/card-links.md`,
+   "Open links");
+   it keeps a removal record of each paired computer no connection reaches now ("Computers out of reach"),
+   then removes its paired phones and computers while the connection still runs,
+   so a connected one hears it was removed;
+   discards each open task,
+   so its registered stops and keeps run,
+   and waits for them and for every closed task's working copy,
+   one closed just before the reset included,
+   to be saved and handed back to the worktree pool;
+   removes each kept job with its own remove;
+   undoes what it set in projects outside its folder ("Your projects");
+   signs out its accounts;
+   removes its integrations,
+   revoking a sign-in where the service offers it;
+   and signs the built-in Tailscale device out when enabled,
+   expiring its key so it can no longer connect (its entry stays listed in the Tailscale admin console until someone removes it there).
 2. It writes the mark beside the folder, naming every outside kind still to clear, before anything that could end this program.
 3. On the person's own folder of a flavor, the program clears what it reaches outside the folder now ("Outside the folder"), and leaves the home this computer runs work for (`leaveWorkHome`, `src/main/reset/workHome.ts`): it stops the work's run, tells that home Leave, as a device's own Leave does, so the home takes this computer off its list instead of keeping it as out of reach, and removes what was set up here for it.
    The work's working copies sit inside the data folder, so the next start deletes them with it, unmerged work included.
@@ -87,7 +111,13 @@ Nothing before the quit deletes the folder, which this start still holds.
 ### Your projects
 
 A project that lives in the data folder, one the app cloned, goes with the folder.
-One that lives outside it - adopted from the person's own folder, even when a link inside the folder names it - keeps every branch, commit and file, and each task's saved work under `refs/infinitary/kept/` and `refs/infinitary/away-copy/` (`undoProjectSettings`, `src/core/reset/projectGit.ts`).
+One that lives outside it - adopted from the person's own folder,
+even when a link inside the folder names it - keeps every branch,
+commit and file (`removeTreeSync`,
+`src/core/removeWhole.ts`,
+deletes a link and never what it leads to),
+and each task's saved work under `refs/infinitary/kept/` and `refs/infinitary/away-copy/` (`undoProjectSettings`,
+`src/core/reset/projectGit.ts`).
 Discarding each open task already released its own remote and deleted its branch, saving its unmerged commits first; the reset itself removes only the push address Infinitary set on origin and the links to working copies inside the data folder.
 It reads those links only once the pool has finished putting each discarded task's copy away, because the pool's last rename of a copy rewrites the project's link to it, and a link read mid-write names no folder, so it would stay.
 It never touches another task's remote or branch mark, so another run of the app on the same project, such as a development build, keeps its tasks.
@@ -99,14 +129,20 @@ It takes the reset's own lock, `<folder>.reset-lock`, by the move lock's rules, 
 Then, by the mark's stage:
 
 1. `asked`: the folder is renamed aside to `<folder>.resetting-<pid>` in one step, and the mark moves to `moved`.
-2. `moved`: every folder renamed aside and the older copies are deleted, and the mark moves to `outside`.
+2. `moved`:
+   every folder renamed aside,
+   this folder's Secrets runs a Mac keeps outside it ("Where a run's folder is",
+   `docs/secrets.md`) and the older copies are deleted,
+   but for one something is mounted in,
+   and the mark moves to `outside`.
 3. `outside`: each outside kind the mark lists is cleared.
 
 The mark goes last, so a start cut off at any step carries on at the next; each step can run twice, and a fresh folder is never wiped by an old mark.
 The outside kinds are cleared once, at the start that wipes the folder, and a kind that cannot be cleared then is left: a later start may already run the fresh install, whose own Secrets, start entries and preferences a retry would delete.
 A folder renamed aside that cannot be deleted keeps the mark at `moved` for up to three starts, which delete the renamed folders and the older copies again, never the fresh folder, then the mark goes anyway.
+One a disk or folder is mounted in, or may be, counts as one that cannot be deleted: it stays whole, and the log says why (`docs/task-retention.md`, "What is mounted in a task's folder").
 The older copies are the person's own folder's of a flavor alone: an older name's folder (Firstmate 3000's), a folder a move set aside or was still building, the hand-over's throwaway profile and the move's lock files.
-An isolated or chosen folder (`INFINITARY_USER_DATA_DIR`, `--user-data-dir`) is wiped alone, with no older copies and nothing outside it.
+An isolated or chosen folder (`INFINITARY_USER_DATA_DIR`, `--user-data-dir`) is wiped with its own Secrets runs alone, with no older copies and nothing else outside it.
 The removal record beside the folder is neither, and stays for the fresh first mate.
 
 ### A folder another program holds

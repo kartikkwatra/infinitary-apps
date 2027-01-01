@@ -12,6 +12,8 @@ import {
   listedAskSchema,
   listedFoundSchema,
   listedLookSchema,
+  listedPictureAnswerSchema,
+  listedPictureAskSchema,
   listingsViewSchema,
 } from "../listings";
 import { managedPolicySchema } from "../managedPolicy";
@@ -39,6 +41,8 @@ import {
 } from "../preferences";
 import { projectPanelViewSchema } from "../projectPanels";
 import { runbookViewSchema } from "../runbooks";
+import { settingsShowSchema } from "../settingsShow";
+import { copiesViewSchema, copyChangeAnswerSchema, copyChangeRequestSchema } from "../sharedCopies";
 import {
   phoneDiagnosticSchema,
   sharingAskAnswerSchema,
@@ -46,7 +50,6 @@ import {
   sharingPreviewSchema,
   sharingViewSchema,
 } from "../sharing";
-import { settingsShowSchema } from "../showActions";
 import { summaryPointSchema, summaryPointViewSchema } from "../summaryPoint";
 import { tagCheckChangeSchema, tagCheckReadSchema, tagCheckViewSchema } from "../tagCheck";
 import { tagSuggestionRequestSchema, tagSuggestionResultSchema } from "../tagSuggestion";
@@ -517,6 +520,26 @@ export const settingsChannels = {
     request: z.tuple([]),
     response: z.array(mineItemSchema),
   },
+  /**
+   * The same items with how each one's copy and its shared copy stand, and the
+   * captain's listings no item is linked to; asked `fresh`, it reads each
+   * shared copy on GitHub first (docs/listing-share.md, "Linked copies").
+   */
+  "inf:settings:listings:copies": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.boolean()]),
+    response: copiesViewSchema,
+  },
+  /** Keeps a change of the captain's own out of later versions, or says which item a listing belongs to. */
+  "inf:settings:listings:link": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([copyChangeRequestSchema]),
+    response: copyChangeAnswerSchema,
+  },
   /** A listing's details by its id, read from its files at the listed commit; nothing is added. */
   "inf:settings:listings:look": {
     effect: "read",
@@ -524,6 +547,17 @@ export const settingsChannels = {
     reach: "views",
     request: z.tuple([z.string()]),
     response: listedLookSchema,
+  },
+  /**
+   * A shared panel's picture, read from its files at the listed commit and answered only when its
+   * bytes have the fingerprint the registry recorded (docs/personal-panels.md, "A panel's picture").
+   */
+  "inf:settings:listings:picture": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([listedPictureAskSchema]),
+    response: listedPictureAnswerSchema,
   },
   /** Community's Add: the listed add asking the first mate starts, whose consent card then waits. */
   "inf:settings:listings:add": {

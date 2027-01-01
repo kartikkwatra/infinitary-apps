@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "done-keeps-newer-questions",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Done on an answer no longer drops a newer question",
+      "body": "When you had asked a crewmate something new and then pressed Done on its earlier answer, the task closed and the new question was lost. The task now stays open until the new question is answered. With nothing newer waiting, Done closes the task as before.",
+      "noPicture": "The answer and its Done button look the same; only what the button does while a newer question waits is different.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

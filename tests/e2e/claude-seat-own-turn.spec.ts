@@ -29,14 +29,14 @@ type TailSeat = LaunchedApp & { mockProvider: MockProviderServer; client: TailCl
 
 const test = base.extend<{ seat: TailSeat }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured fixture signature.
-  seat: async ({}, use) => {
+  seat: async ({}, provide) => {
     const mockProvider = await startMockProvider();
     const client = tailClient();
     let launched: LaunchedApp | undefined;
     try {
       launched = await launchClaudeSeat({ mockProvider, client: client.path });
       await resizeWindow(launched.app, launched.page, { width: 1200, height: 800 });
-      await use({ ...launched, mockProvider, client });
+      await provide({ ...launched, mockProvider, client });
     } finally {
       try {
         await launched?.close();

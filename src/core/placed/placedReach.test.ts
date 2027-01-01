@@ -32,6 +32,7 @@ import {
   scriptedClaudeCleanup,
   scriptedClaudeWorld,
 } from "../../../tests/helpers/scriptedClaudeContract";
+import { APP_COMMAND_TOOL_NAME } from "../axi/names";
 import { ClaudeRollingSession } from "../claude/claudeRollingSession";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { CONTRACT_CHANGES, ComputerBehindError } from "../connection/contractChanges";
@@ -654,7 +655,7 @@ describe("a task that runs on a computer that runs work", () => {
           claude.answer(report);
           await at.start(taskId, "Run the 29 tests and report them.");
         }
-        await expect.poll(() => told("tool_start", "report")).toBe(true);
+        await expect.poll(() => told("tool_start", APP_COMMAND_TOOL_NAME)).toBe(true);
         await expect
           .poll(() => waiting?.mock.calls.some(([, channel]) => channel === "inf:work:report"))
           .toBe(true);
@@ -1110,7 +1111,7 @@ describe("a task that runs on a computer that runs work", () => {
             failures: 1,
             deliveredAt: null,
           });
-          expect(at.home().inbox.outage(taskId).failures).toBe(1);
+          expect(at.home().inbox.holds.outage(taskId).failures).toBe(1);
           return;
         }
         const requests = claude.served().slice(before);
@@ -1182,7 +1183,7 @@ describe("a task that runs on a computer that runs work", () => {
         await expect
           .poll(() => home.tasks.get(taskId))
           .toMatchObject({ status: "active", activity: "idle" });
-        expect(home.inbox.outage(taskId).failures).toBe(1);
+        expect(home.inbox.holds.outage(taskId).failures).toBe(1);
         expect(home.inbox.allFor(taskId)).toContainEqual(
           expect.objectContaining({ id: originalId, text: guidance, failures: 1, attempts: 0 }),
         );
@@ -1348,12 +1349,18 @@ describe("a task that runs on a computer that runs work", () => {
     const home = at.home();
     const { repo } = await adoptHere(home.repos, project.home);
     home.repos.configure(repo.id, { delivery: "direct-pr" });
-    model([{ text: "Started on the footer." }, { text: "The header is next." }]);
+    const prepares = { tools: [{ name: "prepare_change", args: { story: { why: "" } } }] };
+    model([
+      prepares,
+      { text: "Started on the footer." },
+      prepares,
+      { text: "The header is next." },
+    ]);
+    /** What the command's last run answered the model. */
+    const answered = () => JSON.stringify(api.requests.at(-1)?.body.messages?.at(-1));
     await at.start("t-contract", "Fix the footer.", repo.id);
     await expect.poll(() => home.tasks.get("t-contract")?.activity).toBe("idle");
-    const opened = api.requests.at(-1)?.body.tools?.map((tool) => tool.name) ?? [];
-    expect(opened).toContain("open_change");
-    expect(opened).not.toContain("prepare_change");
+    expect(answered()).toContain("Unknown command: prepare");
     expect(home.placed.takesChangePresentations(at.deviceId)).toBe(true);
 
     await at.restartComputer({ tools: CREWMATE_TOOLS, protocolVersion: PROTOCOL_VERSION });
@@ -1364,10 +1371,9 @@ describe("a task that runs on a computer that runs work", () => {
     const requests = api.requests.length;
     await home.supervisor.steer.steerCrewmate("t-contract", "Fix the header too.");
     await expect.poll(() => home.tasks.get("t-contract")?.outcome).toBe("The header is next.");
-    const served = api.requests.at(-1)?.body.tools?.map((tool) => tool.name) ?? [];
     expect(api.requests.length).toBeGreaterThan(requests);
-    expect(served).toContain("prepare_change");
-    expect(served).toContain("open_change");
+    expect(answered()).toContain("story");
+    expect(answered()).not.toContain("Unknown command: prepare");
     expect(said(api.requests.at(-1))).toContain("Fix the header too.");
   });
 

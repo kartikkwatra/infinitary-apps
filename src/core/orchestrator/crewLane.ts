@@ -3,7 +3,7 @@ import type { InboxRow } from "../storage/inboxStore";
 import type { CrewCore } from "./crewCore";
 import { carriesWorkOn, mayCarryWorkOn } from "./crewFacts";
 import { CONTEXT_CONTINUE_TEXT, type CrewRenewals } from "./crewRenewals";
-import { inTaskWords, type TaskRuntime } from "./crewRuntime";
+import type { TaskRuntime } from "./crewRuntime";
 import { isPriorityNotice } from "./priorityNotice";
 import { BACKLOG_STEER_LINE } from "./promptContext";
 import { laneTurnText } from "./wakes";
@@ -80,10 +80,6 @@ export class CrewLane {
    * here and acknowledged at the turn's end (runTurn -> turnComplete).
    */
   deliverPendingToTask(task: TaskRuntime, options: { announce?: boolean } = {}): void {
-    inTaskWords(task, () => this.deliverPendingInWords(task, options));
-  }
-
-  private deliverPendingInWords(task: TaskRuntime, options: { announce?: boolean }): void {
     // A runtime let go as its turn ended takes no more turns.
     if (this.core.tasks.get(task.id) !== task) return;
     if (task.turn.closing || !task.session || task.turn.busy) return;

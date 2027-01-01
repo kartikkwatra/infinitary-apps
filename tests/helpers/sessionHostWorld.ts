@@ -38,6 +38,7 @@ import {
 import { claimedPort } from "./claimedPort";
 import { piStubRuntime } from "./piStubRuntime";
 import { scratchDir } from "./scratchDirs";
+import { throughCommandTool } from "./scriptedCalls";
 import { scriptedClaudeCleanup } from "./scriptedClaudeContract";
 import type { ContractWorld } from "./sessionContract";
 import { moveWorkFolder, olderWorkFolder } from "./workFolderMove";
@@ -88,7 +89,7 @@ export function png(width = 4): Buffer {
   ]);
 }
 
-/** What the model does on one request: call tools, or answer and end the turn. */
+/** What the model does on one request: call tools, an app tool through the command tool, or answer and end the turn. */
 export type Step = { tools: { name: string; args: Record<string, unknown> }[] } | { text: string };
 
 /** The model, one step per request from now on; past the last step it answers "Done." */
@@ -102,7 +103,7 @@ export function model(steps: Step[]): void {
       finishAnthropicStream(res, "end_turn", 3);
       return;
     }
-    for (const [index, tool] of step.tools.entries())
+    for (const [index, tool] of step.tools.map((tool) => throughCommandTool(tool)).entries())
       writeAnthropicToolUse(res, index, {
         id: `toolu_${request.n}_${index}`,
         name: tool.name,
@@ -305,7 +306,8 @@ export function folderCopies(dataDir: string): WorkingCopies {
 /** A home with the stand-in core, a computer joined to it as another user, and the helper running there. */
 export async function placed(
   options: {
-    copies?: boolean;
+    /** True for `folderCopies`, or what of `WorkingCopies` stands in with it. */
+    copies?: true | Partial<Pick<WorkingCopies, "keep" | "retire">>;
     mediaProbe?: MediaProbe;
     typefaceProbe?: TypefaceProbe;
     /** The contract the home's welcome says, in place of the one the link heard. */
@@ -326,6 +328,8 @@ export async function placed(
     tools?: readonly CrewmateTool[];
     /** The close order's sweep of what a task left running (docs/leftover-programs.md). */
     leftovers?: SessionHostOptions["leftovers"];
+    /** A task's move there keeps its waiting heavy runs' places (`LoadLine.accountMoved`). */
+    accountMoved?: SessionHostOptions["accountMoved"];
     /** What commands still running there have printed (`JobManager.runningOutputs`). */
     runningOutputs?: SessionHostOptions["runningOutputs"];
     /** How long a saved update waits for the home before it lets the save go there. */
@@ -389,7 +393,6 @@ export async function placed(
   let host: SessionHost | undefined;
   /** Each line the computer's conversations logged, in order. */
   const logs: string[] = [];
-  let belowUi: boolean | undefined;
   /** Each session spec this computer's Pi and Claude factories were asked to open, in order. */
   const opened: SessionSpec[] = [];
   const claudeFactory = options.claude?.factory;
@@ -399,9 +402,10 @@ export async function placed(
       say: () => {},
       retryMs: options.retryMs ?? [20],
       ...(options.letGoMs ? { letGoMs: options.letGoMs } : {}),
-      conversations: async ({ dataDir: dir, ask, homeVersion, belowUi: below }) => {
-        belowUi = below;
-        const copies = options.copies ? folderCopies(dir) : undefined;
+      conversations: async ({ dataDir: dir, ask, homeVersion }) => {
+        const copies = options.copies
+          ? Object.assign(folderCopies(dir), options.copies === true ? {} : options.copies)
+          : undefined;
         const factory = createPiSessionFactory({ agentDir: join(dir, "pi-agent") });
         const pi: typeof factory = {
           ...factory,
@@ -414,6 +418,7 @@ export async function placed(
           tasks: new PlacedTasks(dir, copies?.worktreesDir),
           ...(copies ? { copies } : {}),
           ...(options.leftovers ? { leftovers: options.leftovers } : {}),
+          ...(options.accountMoved ? { accountMoved: options.accountMoved } : {}),
           ...(options.runningOutputs ? { runningOutputs: options.runningOutputs } : {}),
           ...(options.commitName ? { commitName: options.commitName } : {}),
           ...(options.accounts ? { accounts: options.accounts } : {}),
@@ -516,6 +521,8 @@ export async function placed(
       "tasks",
       "github_write",
     ],
+    // As the home asks: commands in the shell where a task channel grants them, else a command tool.
+    ...(options.commands ? { appCommands: true } : { appCommandTool: true }),
   };
   return {
     home,
@@ -531,8 +538,6 @@ export async function placed(
       if (!host) throw new Error("No conversation was opened.");
       return host;
     },
-    /** Whether the run had its conversations keep a crewmate's builds and tests below the UI. */
-    belowUi: () => belowUi,
     /** The home opens the conversation: one it holds, or a new one on `spec`. */
     open: async () => {
       const answer = await order("inf:session:open", [

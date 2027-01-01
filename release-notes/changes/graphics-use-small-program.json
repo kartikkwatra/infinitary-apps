@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "graphics-use-small-program",
+      "reason": "Internal: on a Mac a small program reads how busy the graphics chip is, in place of a helper process of the app's own that held about 26 MB; every figure and notice drawn from it stays the same."
+    }
+  ]
+}

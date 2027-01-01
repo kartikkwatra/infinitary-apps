@@ -1,7 +1,7 @@
 import * as m from "@shared/i18n/messages.generated";
 import { askedFromAView, askingView } from "../askedFromAView";
 import type { FreshAuthentication, LocalApprovals } from "./approvals";
-import type { ProtectedAuthority } from "./authority";
+import type { ProtectedAuthority, StandbyLockEntry } from "./authority";
 import type { MoveSeal } from "./carriedApprovers";
 import type { UseJournal } from "./journal";
 import { approveMove, type MoveWindow } from "./moveApproval";
@@ -119,13 +119,13 @@ export class RecoverySealing {
       createdAt: this.host.now(),
       sourceHome: ready.authority.authority.home,
       values: [],
-      // A build that predates runs elsewhere, brings, copies or counted lines
-      // reads an archive strictly, so the computer a use ran on, the tool a
-      // bring read, the mark of a copy and each counted line stay with this
-      // home's own history.
+      // A build that predates runs elsewhere, brings, copies, project yeses or
+      // counted lines reads an archive strictly, so the computer a use ran on,
+      // the tool a bring read, the marks of a copy and of a use its project's
+      // yes covered, and each counted line stay with this home's own history.
       history: structuredClone(ready.journal.history())
         .filter((item) => !item.counted)
-        .map(({ computer: _, brought: __, copied: ___, ...item }) => item),
+        .map(({ computer: _, brought: __, copied: ___, forProject: ____, ...item }) => item),
     };
     return collectRecoveryValues(ready.vault, contents);
   }
@@ -149,22 +149,36 @@ export class RecoverySealing {
   /**
    * The values sealed for the computers that keep a copy (docs/devices.md,
    * "Secrets on a computer that keeps a copy"): a recovery archive under a
-   * fresh key, handed with this home's id to `seal`, which seals that key to
-   * each computer's own lock and keeps only what it returns. The captain
-   * confirmed each lock on its own computer; no confirmation is asked here,
-   * and the archive and key are cleared once `seal` returns.
+   * fresh key, handed with this home's id and the locks this owner's record
+   * holds to `seal`, which seals that key to each of those locks and keeps
+   * only what it returns. No caller names a lock: the captain confirmed each
+   * on its own computer, no confirmation is asked here, and the archive and
+   * key are cleared once `seal` returns.
    */
-  sealForStandbys<T>(seal: (files: RecoveryFiles, home: string) => T): Promise<T | "unavailable"> {
+  sealForStandbys<T>(
+    seal: (files: RecoveryFiles, home: string, locks: StandbyLockEntry[]) => T,
+  ): Promise<T | "unavailable"> {
+    return this.sealArchive(seal, false);
+  }
+
+  /** `unsetAsNone` is a move's: a record not yet holding the list carries no copy's lock. */
+  private sealArchive<T>(
+    seal: (files: RecoveryFiles, home: string, locks: StandbyLockEntry[]) => T,
+    unsetAsNone: boolean,
+  ): Promise<T | "unavailable"> {
     return this.host.change(async () => {
       const ready = this.ready;
       if (!ready || !(await this.host.current())) return "unavailable";
+      const locks = ready.authority.authority.standbyLocks ?? (unsetAsNone ? [] : undefined);
+      // Unset until the locks of the record's file that count are saved here (`ConfirmedLocks`).
+      if (!locks) return "unavailable";
       const contents = await this.recoveryContents(ready);
       if (!contents) return "unavailable";
       let files: RecoveryFiles | undefined;
       try {
         if (!(await this.host.current())) return "unavailable";
         files = sealRecovery(contents);
-        return seal(files, ready.authority.authority.home);
+        return seal(files, ready.authority.authority.home, locks);
       } catch {
         return "unavailable";
       } finally {
@@ -236,19 +250,20 @@ export class RecoverySealing {
    * `seal` the archive under a fresh key and the one lock the captain
    * confirmed, as `sealForStandbys` hands the copies' archive, with the
    * approving devices this home holds now, which the move may carry
-   * ("Approving devices in a move"). No file or caller names that lock.
+   * ("Approving devices in a move"), and the copies' confirmed locks. No
+   * file or caller names a lock.
    */
   sealForMove<T>(move: string, seal: MoveSeal<T>): Promise<T | "unavailable"> {
     const pass = this.movePass;
     this.movePass = undefined;
     if (!pass || pass.move !== move) return Promise.resolve("unavailable");
-    return this.sealForStandbys((files, home) => {
+    return this.sealArchive((files, home, locks) => {
       const authority = this.ready?.authority.authority;
       // An enrollment changed since the signature: never carry a different set of approvers.
       if (pass.revision !== undefined && authority?.revision !== pass.revision)
         return "unavailable" as const;
-      return seal(files, home, pass.lock, authority?.devices ?? []);
-    });
+      return seal(files, home, pass.lock, authority?.devices ?? [], locks);
+    }, true);
   }
 }
 

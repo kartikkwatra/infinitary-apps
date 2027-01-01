@@ -1,5 +1,7 @@
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { sentenceCase } from "@shared/sentenceCase";
 import type React from "react";
 
 export type QuotaPace = "ahead" | "on_pace" | "behind" | "unknown";
@@ -68,15 +70,13 @@ export function QuotaMeter({
       >
         <span
           style={{
-            fontSize: "var(--text-xs)",
+            fontSize: "var(--text-sm)",
             fontWeight: 500,
-            letterSpacing: "var(--tracking-label)",
-            textTransform: "uppercase",
             color: "var(--fg-3)",
             flexShrink: 0,
           }}
         >
-          {label}
+          {label && sentenceCase(label)}
         </span>
         <span
           style={{
@@ -99,11 +99,17 @@ export function QuotaMeter({
           {/* An unknown pace says nothing - no placeholder glyph. */}
           {known && (low || pace !== "unknown") && (
             <span>
-              {" "}
-              · <span style={{ color }}>{low ? m.uiQuotaLow() : paceLabels[pace]()}</span>
+              {FACT_GAP}
+              <span style={{ color, fontFamily: "var(--font-ui)" }}>
+                {low ? m.uiQuotaLow() : paceLabels[pace]()}
+              </span>
             </span>
           )}
-          {resetText && <span style={{ color: "var(--fg-3)" }}> · {resetText}</span>}
+          {resetText && (
+            <span
+              style={{ color: "var(--fg-3)", fontFamily: "var(--font-ui)" }}
+            >{`${FACT_GAP}${resetText}`}</span>
+          )}
         </span>
       </div>
       <div

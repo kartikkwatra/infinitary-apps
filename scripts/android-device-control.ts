@@ -7,7 +7,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { claimedPort } from "../tests/helpers/claimedPort.ts";
 import { controlListener } from "../tests/helpers/phoneControlBody.ts";
 import { foldCommand, poseOfPath } from "./android-devices.ts";
 
@@ -27,6 +27,7 @@ export async function startDeviceControl(): Promise<{ server: Server; port: numb
       return { status: 200, body: { pose, console: adb(...foldCommand(pose)) } };
     }),
   );
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  return { server, port: (server.address() as AddressInfo).port };
+  const port = await claimedPort();
+  await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
+  return { server, port };
 }

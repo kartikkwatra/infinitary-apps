@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "fold-journal-test-under-load",
+      "reason": "Tests: the Use history fold case asks for each use's journal lines at once and allows 30 seconds, so it passes on a busy computer; nothing in the app changes."
+    }
+  ]
+}

@@ -40,13 +40,13 @@ class PhoneReviewRiskTest {
     @Test
     fun wordsAReviewsRiskLevelInThePhonesLanguage() {
         val said = mapOf(
-            "en" to listOf("findings · risk low", "findings · risk medium", "findings · risk high"),
-            "fr" to listOf("constats · risque faible", "constats · risque moyen", "constats · risque élevé"),
-            "pt-BR" to listOf("com apontamentos · risco baixo", "com apontamentos · risco médio", "com apontamentos · risco alto"),
-            "es" to listOf("hallazgos · riesgo bajo", "hallazgos · riesgo medio", "hallazgos · riesgo alto"),
-            "pl" to listOf("ustalenia · ryzyko niskie", "ustalenia · ryzyko średnie", "ustalenia · ryzyko wysokie"),
-            "zh-Hans" to listOf("有待修复 · 风险 低", "有待修复 · 风险 中", "有待修复 · 风险 高"),
-            "ja" to listOf("指摘あり · リスク 低", "指摘あり · リスク 中", "指摘あり · リスク 高"),
+            "en" to listOf("findings, risk low", "findings, risk medium", "findings, risk high"),
+            "fr" to listOf("constats, risque faible", "constats, risque moyen", "constats, risque élevé"),
+            "pt-BR" to listOf("com apontamentos, risco baixo", "com apontamentos, risco médio", "com apontamentos, risco alto"),
+            "es" to listOf("hallazgos, riesgo bajo", "hallazgos, riesgo medio", "hallazgos, riesgo alto"),
+            "pl" to listOf("ustalenia, ryzyko niskie", "ustalenia, ryzyko średnie", "ustalenia, ryzyko wysokie"),
+            "zh-Hans" to listOf("有待修复，风险 低", "有待修复，风险 中", "有待修复，风险 高"),
+            "ja" to listOf("指摘あり、リスク 低", "指摘あり、リスク 中", "指摘あり、リスク 高"),
         )
         for ((tag, words) in said) {
             for ((risk, want) in listOf("low", "medium", "high").zip(words)) assertEquals("$tag $risk", want, reviewWords(tag, risk))

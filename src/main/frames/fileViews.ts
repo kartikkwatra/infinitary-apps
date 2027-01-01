@@ -3,7 +3,6 @@ import { CARD_FILE_PIECE_BYTES, type CardFilePiece } from "@shared/cardFiles";
 import {
   FILE_VIEW_FILE_PATH,
   FILE_VIEWER_ENTRY,
-  FILE_VIEWER_LIB_DIR,
   type FileView,
   type FileViewAnswer,
   fileViewFileUrl,
@@ -11,7 +10,7 @@ import {
 } from "@shared/fileViewer";
 import { fileViewerCsp } from "@shared/plugins/containment";
 import { scriptSafeJson } from "@shared/plugins/frameDocument";
-import { type FrameLibPins, frameLibUrl } from "@shared/plugins/frameLib";
+import { FILE_VIEWER_LIB_DIR, type FrameLibPins, frameLibUrl } from "@shared/plugins/frameLib";
 import {
   VIEWABLE_HEAD_BYTES,
   type ViewableKind,

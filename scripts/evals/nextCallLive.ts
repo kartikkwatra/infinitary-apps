@@ -44,7 +44,7 @@ type Decision = { allow: false; stop: boolean; reason: string } | { allow: true;
 
 /**
  * What the fork does with one call: a call that reaches the target ends the case before it runs; a
- * malformed tool call gets the host's refusal; a shell line in the commands arm prints each task
+ * malformed tool call gets the host's refusal; a shell line prints each task
  * command's answer in order, a help read, home view or malformed command in the real bridge's own
  * words and an app call the real session also made from the target's message on as recorded; any
  * other call the real session also made is answered as recorded; anything else ends the case.
@@ -56,7 +56,7 @@ export function decide(
   readBack: number,
   bridge: (line: string) => Promise<string>,
 ): Promise<Decision> | Decision {
-  const readings = readCalls(fork.arm, call);
+  const readings = readCalls(call);
   const first = readings[0] ?? { kind: "other" as const };
   if (readings.some((reading) => equivalent(fork, reading))) return { allow: false, stop: true, reason: STOP };
   if (first.kind === "malformed" && call.name !== CLAUDE_SHELL)
@@ -66,7 +66,7 @@ export function decide(
     writeFileSync(file, text);
     return { allow: true as const, updatedInput: { command: `cat '${file}'${exit ? `; exit ${exit}` : ""}` } };
   };
-  if (call.name === CLAUDE_SHELL && fork.arm === "commands" && first.kind !== "other") {
+  if (call.name === CLAUDE_SHELL && first.kind !== "other") {
     const answers = lineAnswers(fork, readings, bridge);
     if (!answers) return { allow: false, stop: true, reason: STOP };
     return answers.then((each) =>
@@ -81,7 +81,7 @@ export function decide(
 }
 
 /**
- * Each task command's answer on a commands-arm line, in the order the line runs them, or undefined
+ * Each task command's answer on a line, in the order the line runs them, or undefined
  * when one cannot be answered: a command the scorer cannot read, or an app call the real session
  * did not make. The operators between them are not kept (`commandSegments`), so every command
  * answers and the line exits with the last one's status, as `;` would; words the line prints or

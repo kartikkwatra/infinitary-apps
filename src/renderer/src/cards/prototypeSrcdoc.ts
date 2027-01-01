@@ -134,7 +134,7 @@ const TABLE_FLOW_BOX =
 const TABLE_BODY = "body:is(:not(:has(style)), :has(> [data-inf-bars]))";
 /** A table in the body's own flow, at most five boxes deep, and neither hidden nor styled by its author. */
 const FLOW_TABLE = `:is(${Array.from({ length: 6 }, (_, depth) =>
-  [TABLE_BODY, ...Array<string>(depth).fill(TABLE_FLOW_BOX)].join(" > "),
+  [TABLE_BODY, ...new Array<string>(depth).fill(TABLE_FLOW_BOX)].join(" > "),
 ).join(", ")}) > table:not([hidden], [style])`;
 
 /**
@@ -335,6 +335,13 @@ export const AFTER_MERGE_STYLE = `
   [data-inf-after-merge] ul { margin: var(--space-1) 0 0; padding-inline-start: var(--space-4); }
   [data-inf-after-merge] li + li { margin-top: var(--space-2); }
   [data-inf-after-merge] li > span { color: var(--fg-1); }
+  [data-inf-after-merge-names] { border: 0; padding: 0; margin: 0; }
+  [data-inf-after-merge-names] > summary { width: fit-content; color: var(--accent); list-style: none; cursor: pointer; }
+  [data-inf-after-merge-names] > summary::-webkit-details-marker { display: none; }
+  [data-inf-after-merge-names]:not([open]) > summary > span + span,
+  [data-inf-after-merge-names][open] > summary > span:first-child { display: none; }
+  [data-inf-after-merge] [data-inf-after-merge-names] ul { margin: 2px 0; padding: 0; list-style: none; }
+  [data-inf-after-merge] [data-inf-after-merge-names] li + li { margin-top: 2px; }
 `;
 
 let cardStyle: string | undefined;

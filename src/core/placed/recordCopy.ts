@@ -1,13 +1,16 @@
 import { type Dirent, readdirSync, rmSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { rm } from "node:fs/promises";
+import { dirname, join, relative, sep } from "node:path";
 import { speaksRecordRefresh } from "@shared/contractFeatures";
 import { SESSION_COPY_FROM_MAX, type WorkOrderResponse } from "@shared/work";
-import { CREW_HOME_NAME, isCrewSignIn } from "../antigravity/antigravityHomes";
+import { isCrewSignIn, isCrewStore } from "../antigravity/antigravityHomes";
 import { contractChange, listsChange } from "../connection/contractChanges";
-import { moveInside, plainFiles, writeInside } from "../files/noFollow";
+import { clearOlderPieces, completeGitFolders } from "../files/heldTogether";
+import { kindAt, moveInside, plainFiles, writeInside } from "../files/noFollow";
 import { dueIn, rewriteOutsideData, textFilesUnder } from "../integrations";
 import { errorText } from "../personal/errorText";
 import { lstat } from "../plainFs";
+import { removeTreeSync } from "../removeWhole";
 import { removeStaging, SHARED_STAGING, STAGED_FOLDER } from "../session/stagingFolders";
 import { claudeCallsBetween } from "../storage/sessionReader";
 import type { WorkDevices } from "./workDevices";
@@ -32,6 +35,23 @@ const RECORD_COPY_LEAVES_STAGED = contractChange("record-copy-leaves-staged");
 
 /** Live copies share at most one start per second; a turn's end always flushes. */
 const LIVE_COPY_MS = 1_000;
+const RETURNING = ".returning";
+
+/** A stopped return can leave private text in staging that was never published as live history. */
+export async function removeInterruptedReturns(
+  sessions: readonly string[],
+  failed: (error: unknown) => void,
+  remove = (path: string) => rm(path, { recursive: true, force: true }),
+): Promise<void> {
+  for (const dir of sessions) {
+    try {
+      if ((await kindAt(dirname(dir))) !== "folder") continue;
+      await remove(`${dir}${RETURNING}`);
+    } catch (error) {
+      failed(error);
+    }
+  }
+}
 
 /** A file of this Mac's copy, with where it ends and the staged skills it belongs to, if any. */
 type HeldFile = { name: string; offset: number; set: string | undefined };
@@ -242,23 +262,23 @@ export class RecordCopy {
     return run;
   }
 
-  /**
-   * Brings this Mac's copy up to that computer's where neither copy is a
-   * longer piece of the other, since words were replaced in each apart: every
-   * text file held here is copied whole first, and one that computer does not
-   * hold stays as it is. The Antigravity program's own store keeps one name
-   * in every conversation, so the one here may be another conversation's.
-   */
-  async copyAgain(): Promise<void> {
-    const names = textFilesUnder(this.dir)
-      .map((file) => relative(this.dir, file).split(sep).join("/"))
-      .filter((name) => ![STAGED_FOLDER, CREW_HOME_NAME].includes(name.split("/")[0] ?? ""));
-    if (names.length > 0) {
-      const { short } = await this.copyWhole(names);
-      // i18n-exempt: kept in this Mac's log until the next contact tries again
-      if (short.length > 0) throw new Error("its record did not come home whole");
+  /** Stage the returned record so neither a failed copy nor a restart can put due words back in the live record. */
+  async copyAgain(prepare?: (incoming: string) => Promise<void>): Promise<void> {
+    const incoming = `${this.dir}${RETURNING}`;
+    const sessions = join(incoming, "sessions");
+    await rm(incoming, { recursive: true, force: true });
+    try {
+      await new RecordCopy(this.options, sessions).copy();
+      await prepare?.(incoming);
+      const names = await plainFiles(sessions, isCrewStore);
+      const strayLogs = await clearOlderPieces(names, this.dir);
+      for (const name of names.filter((each) => !strayLogs.has(each)))
+        if (!(await moveInside(join(sessions, ...name.split("/")), this.dir, name)))
+          throw new Error("its record did not come home whole");
+      await completeGitFolders(names, this.dir);
+    } finally {
+      await rm(incoming, { recursive: true, force: true });
     }
-    await this.copy();
   }
 
   /**
@@ -408,7 +428,7 @@ export class RecordCopy {
   /** These staged skills, which that computer no longer holds, leave this Mac's copy. */
   private forget(dir: string, sets: readonly string[]): void {
     for (const set of sets) {
-      rmSync(join(dir, ...set.split("/")), { recursive: true, force: true });
+      removeTreeSync(join(dir, ...set.split("/")));
       const [top, folder] = set.split("/");
       if (top === STAGED_FOLDER && folder && this.staged?.dir === dir)
         this.staged.folders.delete(folder);

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "runbook-skills-unstaged",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate on Claude says why its runbook skills are missing",
+      "body": "When Infinitary could not write a runbook's skills for a crewmate on a Claude model, such as on a full disk or in a folder another account owns, the crewmate went on without them while its instructions still told it to open one. Now the task's Activity tab says why and what clears it, and the crewmate is told too, so it stops and reports instead of looking for a skill that is not there.",
+      "noPicture": "The new line shows only when the disk refuses Infinitary's own data folder, in the Activity tab's existing timeline with no new layout.",
+      "noDocsSite": "No docs site page covers how runbook skills reach a crewmate.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

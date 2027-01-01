@@ -174,10 +174,10 @@ describe("only a folder of the person's own may leave out a panel's maker or ver
   });
 });
 
-type Step = { names: "Acme" | null; asks: "the same" | "more"; then: "add" | "decline" | "leave" };
+type Step = { names: "Acme" | null; asks: "the same" | "more"; press: "add" | "decline" | "leave" };
 const STEPS: Step[] = (["Acme", null] as const).flatMap((names) =>
   (["the same", "more"] as const).flatMap((asks) =>
-    (["add", "decline", "leave"] as const).map((then) => ({ names, asks, then })),
+    (["add", "decline", "leave"] as const).map((press) => ({ names, asks, press })),
   ),
 );
 const GRANTS = [["tasks.board"], ["tasks.board", "feed.recent"]];
@@ -231,9 +231,9 @@ describe("a maker the person was shown goes only on their click", () => {
               if (card) {
                 // Asking changes nothing: the maker shown before the click is still shown.
                 expect(await makersRead(h, id), label).toEqual(allSay(maker));
-                if (step.then !== "leave") await answer(h, id, step.then);
+                if (step.press !== "leave") await answer(h, id, step.press);
               }
-              if (!card || step.then === "add") {
+              if (!card || step.press === "add") {
                 if (drops) dropped++;
                 maker = step.names;
                 grants = reads;

@@ -28,6 +28,7 @@ import {
   holderIsWindow,
   keepsStarterBesideGrant,
   lastUnaskedStop,
+  lockHeldByAnother,
   lockHolder,
   lockHolderKind,
   markRunning,
@@ -270,6 +271,23 @@ describe("a window opened beside a run", () => {
     markRunning(earlier, 4242, new Date("2026-10-25T17:00:00Z"), undefined, true);
     symlinkSync(`${hostname()}-4242`, join(earlier, "SingletonLock"));
     expect(commandHolding(earlier, reused).running).toBe(true);
+  });
+
+  // INF-19546 point 5, for outside issue #2897: Chromium for Linux leaves its lock link naming this
+  // process when it could not make the socket, and that is nobody else running.
+  it("tells a lock another program holds from one this program could not take", () => {
+    const folder = scratchDir("infinitary-run-lock-holder-");
+    const link = join(folder, "SingletonLock");
+    const naming = (pid: number) => {
+      rmSync(link, { force: true });
+      symlinkSync(`${hostname()}-${pid}`, link);
+      return lockHeldByAnother(folder);
+    };
+    expect(lockHeldByAnother(folder)).toBe(false);
+    expect(naming(process.pid)).toBe(false);
+    expect(naming(process.ppid)).toBe(true);
+    // No Mac or Linux kernel gives a process this number.
+    expect(naming(99_999_999)).toBe(false);
   });
 
   // The review of INF-5409: the open window reads the run by the same identity its startup does.
@@ -1369,5 +1387,36 @@ describe("following the installed app", () => {
     expect(updated).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(180_000);
     expect(updated).toHaveBeenCalledTimes(1);
+  });
+
+  // INF-20987: once the installed program is another file than the one running, the running
+  // one gives way, exactly once, and never while the installed one is there or out of place.
+  it("gives way once, at the first reading of another program, over every order of 6 readings", () => {
+    vi.useFakeTimers();
+    const kinds = ["running", "new", null] as const;
+    let cases = 0;
+    for (let order = 0; order < kinds.length ** 6; order += 1) {
+      const readings = Array.from(
+        { length: 6 },
+        (_, at) => kinds[Math.floor(order / kinds.length ** at) % kinds.length] ?? null,
+      );
+      let read = 0;
+      const gaveWayAt: number[] = [];
+      const stop = followInstalledProgram({
+        path: "/Applications/Infinitary.app/Contents/MacOS/Infinitary",
+        running: "running",
+        every: 1_000,
+        forMs: 5_000,
+        identity: () => readings[read++] ?? null,
+        updated: () => gaveWayAt.push(read),
+      });
+      vi.advanceTimersByTime(10_000);
+      stop();
+      // Five readings fit in the 5 s it follows; the sixth is past them.
+      const first = readings.slice(0, 5).indexOf("new");
+      expect(gaveWayAt, JSON.stringify(readings)).toEqual(first < 0 ? [] : [first + 1]);
+      cases += 1;
+    }
+    expect(cases).toBe(729);
   });
 });

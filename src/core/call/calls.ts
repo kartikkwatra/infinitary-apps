@@ -7,6 +7,7 @@ import {
   type CallEnd,
   type CallLive,
   type CallMoved,
+  type CallNow,
   type CallOutput,
   type CallSection,
   type CallStarted,
@@ -58,6 +59,7 @@ import {
 } from "./voiceCardActs";
 import {
   failureOf,
+  type VoiceClosed,
   type VoiceClosedDetail,
   type VoiceEvents,
   type VoicePressArgs,
@@ -70,7 +72,8 @@ import {
  * anything the app or the crew must do to the first mate's own turn as a
  * message marked spoken, whose reply it speaks as its own. One call at a
  * time; it belongs to the window that started it, and ends when that window
- * goes. Its audio is only ever in memory.
+ * goes. Every other window is told it is on and may end it. Its audio is
+ * only ever in memory.
  */
 
 /** The usage purpose a call's voice tokens land under (docs/usage.md). */
@@ -91,7 +94,7 @@ export type CallListener = {
   viewSwitch?: boolean;
   /** It brings a go-to's card forward by the id the move names (`call-voice-card-ids`). */
   ids?: boolean;
-  /** It brings a section of its card into view (`call-voice-sections`); a phone does not. */
+  /** It brings a section of its card into view (`call-voice-sections`). */
   sections?: boolean;
   /** It lights a held button while it waits for the captain's yes, and opens a hand-off's browser (`call-voice-held-presses`). */
   held?: boolean;
@@ -99,6 +102,10 @@ export type CallListener = {
   phone?: boolean;
   /** It reads the call's turns and the reply each piece of audio belongs to (`call-turns`). */
   turns?: boolean;
+  /** It reads a call that ended on the account's limit as `limited` (`call-end-limited`). */
+  limited?: boolean;
+  /** The paired device or browser it is on; absent for the first mate's own computer. */
+  device?: string | undefined;
 };
 
 const CALL_VOICE_MOVES = contractChange("call-voice-moves");
@@ -107,6 +114,7 @@ const CALL_VOICE_CARD_IDS = contractChange("call-voice-card-ids");
 const CALL_VOICE_SECTIONS = contractChange("call-voice-sections");
 const CALL_VOICE_HELD_PRESSES = contractChange("call-voice-held-presses");
 const CALL_TURNS = contractChange("call-turns");
+const CALL_END_LIMITED = contractChange("call-end-limited");
 
 export function callCapabilities(changes: readonly string[] | null | undefined) {
   return {
@@ -116,6 +124,7 @@ export function callCapabilities(changes: readonly string[] | null | undefined) 
     sections: listsChange(changes, CALL_VOICE_SECTIONS),
     held: listsChange(changes, CALL_VOICE_HELD_PRESSES),
     turns: listsChange(changes, CALL_TURNS),
+    limited: listsChange(changes, CALL_END_LIMITED),
   };
 }
 
@@ -167,6 +176,10 @@ export type CallsOptions = {
   moveWaitMs?: number;
   /** Where each call writes its start's trace (`callTrace.ts`); none when absent. */
   traces?: CallTraces;
+  /** What the person calls a listener's device, as Settings lists it. */
+  deviceName?(device: string | undefined): string | undefined;
+  /** Tells every window and phone which call is on, whole, at each start and end. */
+  tellViews?(now: CallNow): void;
 };
 
 /**
@@ -192,6 +205,8 @@ const TAKEN_KEPT = 64;
 type Call = {
   id: string;
   listener: CallListener;
+  /** The name of the device it is on, read once as it starts. */
+  device: string | undefined;
   opened?: OpenedVoice;
   cardId?: string;
   /** The card note the voice was last given, so a revision is told and nothing else twice. */
@@ -236,14 +251,31 @@ type Call = {
 /**
  * Why a call that opened no session is over. `unavailable` sends the person
  * to Settings, so only a sign-in, key or approval that is not there reads as
- * it; a network, a limit or a provider's fault may pass, and the same call may
- * work again.
+ * it; a network or a provider's fault may pass, and the same call may work
+ * again. A limit is the account's, so it reads as its own end.
  */
 function endOf(why: NoVoice["why"]): CallEnd {
   if (typeof why === "string") return why;
-  const gone =
-    why.outcome === "unreachable" && (why.reason === "sign-in" || why.reason === "no-account");
-  return gone ? "unavailable" : "failed";
+  if (why.outcome !== "unreachable") return "failed";
+  if (why.reason === "sign-in" || why.reason === "no-account") return "unavailable";
+  return why.reason === "limited" ? "limited" : "failed";
+}
+
+/** How a session's close ends the call. */
+function closedEnd(how: VoiceClosed): CallEnd {
+  if (how === "failed") return "failed";
+  return how === "provider-limited" ? "limited" : "provider-closed";
+}
+
+/**
+ * The end as this listener reads it: one whose connection does not list
+ * `call-end-limited` hears a limit as the end it heard before, `failed` for a
+ * call that never came on and `provider-closed` for one that did, since its
+ * schema refuses a member it does not know.
+ */
+function endFor(listener: CallListener, reason: CallEnd, live: boolean): CallEnd {
+  if (reason !== "limited" || listener.limited) return reason;
+  return live ? "provider-closed" : "failed";
 }
 
 /**
@@ -256,9 +288,9 @@ function canArm(call: Call): boolean {
   return call.listener.held === true && call.opened?.namesTurns === true;
 }
 
-/** Whether the listener's window brings sections into view, whatever its voice can do. */
+/** Whether the listener's window or phone brings sections into view, whatever its voice can do. */
 const showsSections = (listener: CallListener): boolean =>
-  listener.moves === true && listener.sections === true && listener.phone !== true;
+  listener.moves === true && listener.sections === true;
 
 type Refusal = Extract<VoiceCardActResult, { refused: string }>;
 
@@ -271,6 +303,7 @@ function refusedWords(refusal: Refusal): string {
 
 export class Calls {
   private call: Call | undefined;
+  private lastEnd: CallNow["ended"];
 
   constructor(private readonly options: CallsOptions) {}
 
@@ -279,12 +312,25 @@ export class Calls {
     return this.call !== undefined && !this.call.ended;
   }
 
+  /** The call on now, from the moment it starts connecting, and the device it is on. */
+  get now(): CallNow {
+    const call = this.call;
+    return {
+      call:
+        call && !call.ended
+          ? { callId: call.id, ...(call.device ? { device: call.device } : {}) }
+          : null,
+      ...(this.lastEnd ? { ended: this.lastEnd } : {}),
+    };
+  }
+
   async start(input: { cardId?: string }, listener: CallListener): Promise<CallStarted> {
     if (this.call && !this.call.ended) return { started: false, reason: "busy" };
     const id = randomUUID();
     const call: Call = {
       id,
       listener,
+      device: this.options.deviceName?.(listener.device),
       ...(input.cardId ? { cardId: input.cardId } : {}),
       moves: new Map(),
       handles: new CallCardHandles(),
@@ -303,6 +349,7 @@ export class Calls {
     this.call = call;
     listener.onGone(() => this.end(call.id, "listener-gone"));
     listener.hear({ kind: "state", callId: call.id, state: "connecting" });
+    this.options.tellViews?.(this.now);
     call.unsubscribe = this.options.onEvent((event) => this.heard(call, event));
     try {
       call.opened = await this.options.voices.open(
@@ -316,7 +363,7 @@ export class Calls {
     } catch (error) {
       const reason = error instanceof NoVoice ? endOf(error.why) : "failed";
       this.finish(call, reason, { error: failureOf(error) });
-      return { started: false, reason };
+      return { started: false, reason: endFor(listener, reason, false) };
     }
     if (call.ended) {
       call.opened.session.close();
@@ -420,6 +467,8 @@ export class Calls {
     this.turn(call, [{ at: this.clock(call), kind: "end" }]);
     clearTimeout(call.turnTimer);
     call.ended = true;
+    // Named whole, `limited` included: `call-end-limited` came first, so every reader of `inf:call:now` knows it.
+    this.lastEnd = { callId: call.id, reason };
     delete call.arm;
     call.unsubscribe();
     for (const timer of call.timers.values()) clearTimeout(timer);
@@ -432,8 +481,9 @@ export class Calls {
       kind: "state",
       callId: call.id,
       state: "ended",
-      ended: reason,
+      ended: endFor(call.listener, reason, call.opened !== undefined),
     });
+    this.options.tellViews?.(this.now);
   }
 
   /** A card as the stage shows it, or as the home keeps it on a call that answers no card. */
@@ -563,8 +613,7 @@ export class Calls {
           usage,
         });
       },
-      closed: (how, detail) =>
-        this.finish(call, how === "failed" ? "failed" : "provider-closed", detail),
+      closed: (how, detail) => this.finish(call, closedEnd(how), detail),
       taken: (item) => {
         if (!item) return;
         if (!call.taken.has(item)) {

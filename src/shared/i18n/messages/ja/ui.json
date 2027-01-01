@@ -6,7 +6,9 @@
   "uiCallEnd": "通話を終了",
   "uiCallMute": "ミュート",
   "uiCallMuted": "ミュート中",
-  "uiCallMutedKey": "ミュート中 · 右 {key} でマイクが入ります",
+  "uiCallMutedKey": "ミュート中、右 {key} でマイクが入ります",
+  "uiCallOtherDevice": "{device} で通話中です",
+  "uiCallOtherDeviceUnnamed": "別のデバイスで通話中です",
   "uiCallSpoken": "通話で話した言葉",
   "uiCallStart": "一等航海士に電話をかける",
   "uiCallUnmute": "ミュートを解除",
@@ -39,7 +41,7 @@
   "uiCardNextQuestion": "次の質問",
   "uiCardPreviousQuestion": "前の質問",
   "uiCardPutEveryCardAside": "すべてのカードを脇に置く",
-  "uiCardPutEveryCardAsideRest": "すべてのカードを脇に置く · 各カードはタスクで待機し、変化があると戻ります",
+  "uiCardPutEveryCardAsideRest": "すべてのカードを脇に置く\u2003各カードはタスクで待機し、変化があると戻ります",
   "uiCardRestore": "カードを元に戻す",
   "uiCardStackMarkShownRead": "このカードを既読にする",
   "uiCardStackNew": {
@@ -63,6 +65,35 @@
   "uiCardStackShowNew": "次の新着カードを表示",
   "uiCardTaskRecord": "タスクの記録",
   "uiCardViews": "表示",
+  "uiChecksCancelledHeading": "完了前にキャンセルされたチェック",
+  "uiChecksCountCancelled": "{count} 件キャンセル",
+  "uiChecksCountFailed": "失敗 {count}",
+  "uiChecksCountNotPassed": "{count} 件不合格",
+  "uiChecksCountPassed": "合格 {count}",
+  "uiChecksCountRunning": "実行中 {count}",
+  "uiChecksFailed": "{check} が失敗しました",
+  "uiChecksFailedCount": {
+    "plural": "count",
+    "other": "{count}件のチェックが失敗しました"
+  },
+  "uiChecksFailedFirst": "最初に {check} が失敗しました",
+  "uiChecksFailedFirstMore": {
+    "plural": "count",
+    "other": "最初に {check} が失敗し、その後さらに{count}件が失敗しました"
+  },
+  "uiChecksFailedList": "失敗したチェック",
+  "uiChecksFailedRunning": "{check} が失敗しました。ほかのチェックはまだ実行中です。",
+  "uiChecksFold": "チェック",
+  "uiChecksNoneFailed": {
+    "plural": "count",
+    "other": "失敗したチェックはありません。{count}件は完了前にキャンセルされました。"
+  },
+  "uiChecksNotPassed": {
+    "plural": "count",
+    "other": "{count}件のチェックが合格しませんでした"
+  },
+  "uiChecksNotPassedList": "合格しなかったチェック",
+  "uiChecksPassedOnRerun": "再実行で合格",
   "uiConsentNotNow": "今はしない",
   "uiFileViewerNextPage": "次のページ",
   "uiFileViewerNotViewable": "このファイルは、ビューアで表示できる PDF、録画、画像、サウンドではありません。保存して開いてください。",
@@ -72,6 +103,11 @@
   "uiFileViewerUnreadable": "このファイルを表示できませんでした。保存して開いてください。",
   "uiFileViewerZoomIn": "拡大",
   "uiFileViewerZoomOut": "縮小",
+  "uiListShowFewer": "表示を減らす",
+  "uiListShowMore": {
+    "plural": "count",
+    "other": "さらに{count}件表示"
+  },
   "uiLogReaderClose": "ログを閉じる",
   "uiLogReaderDone": "完了",
   "uiLogReaderFrom": "{title} のログ",
@@ -80,6 +116,14 @@
   "uiLogReaderUnreachable": "このログを読み込めませんでした。コンピューターと連絡がつくときにもう一度お試しください。",
   "uiLogReaderUnreadable": "このログを読み込めませんでした。お使いのコンピューターにもう保存されていない可能性があります。",
   "uiLogReaderUntitled": "カードのログ",
+  "uiNamesMore": {
+    "plural": "count",
+    "other": "ほか{count}件"
+  },
+  "uiNamesShowAll": {
+    "plural": "count",
+    "other": "{count}件すべて表示"
+  },
   "uiPercentLeft": "残り{percent}%",
   "uiPictureViewerActualSize": "実際のサイズ",
   "uiPictureViewerClose": "ビューアを閉じる",
@@ -88,9 +132,9 @@
   "uiPictureViewerCopyPicture": "画像をコピー",
   "uiPictureViewerDemoFrom": "{title} のデモ",
   "uiPictureViewerFitToWindow": "ウインドウに合わせる",
-  "uiPictureViewerHintFitted": "{size} · 画面に合わせて表示 · クリックまたは Z で 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · ドラッグまたはスクロールで移動",
-  "uiPictureViewerHintOwn": "{size} · 元のサイズで表示",
+  "uiPictureViewerHintFitted": "{size}\u2003画面に合わせて表示\u2003クリックまたは Z で 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003ドラッグまたはスクロールで移動",
+  "uiPictureViewerHintOwn": "{size}\u2003元のサイズで表示",
   "uiPictureViewerMenu": "画像の操作",
   "uiPictureViewerNext": "次の画像",
   "uiPictureViewerPartFrom": "{title}（全画面）",
@@ -147,7 +191,7 @@
   "uiTaskFactsPlanDotsName": "進捗：{total}件中{done}件完了",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "other": "· {count}件スキップ"
+    "other": "{count}件スキップ"
   },
   "uiTaskFactsPriority": "優先度",
   "uiTaskFactsProgress": "進捗",
@@ -167,7 +211,7 @@
   "uiTaskFactsReasoning": "推論",
   "uiTaskFactsResets": "{when} にリセット",
   "uiTaskFactsReview": "レビュー",
-  "uiTaskFactsShowEarlier": "以前の項目を表示 · {count}",
+  "uiTaskFactsShowEarlier": "以前の項目を表示\u2003{count}",
   "uiTaskFactsSkipped": "スキップ",
   "uiTaskFactsTask": "タスク",
   "uiTaskPriorityHigh": "高",
@@ -183,21 +227,21 @@
     "plural": "processors",
     "other": "{processors} プロセッサ・{memory} GB を申告"
   },
-  "uiTaskResourceRunDisk": "ディスクの空き待ち · 空き {space} GB",
+  "uiTaskResourceRunDisk": "ディスクの空き待ち\u2003空き {space} GB",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "other": "次に実行 · 空き {processors} プロセッサ・{memory} GB"
+    "other": "次に実行\u2003空き {processors} プロセッサ、{memory} GB"
   },
   "uiTaskResourceRunHigh": "優先度高",
   "uiTaskResourceRunLow": "優先度低",
   "uiTaskResourceRunPressure": "メモリ逼迫",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "other": "{computer} でプログラム終了 · 残りのプロセス {processes} 個"
+    "other": "{computer} でプログラム終了\u2003残りのプロセス {processes} 個"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "other": "このコンピューターでプログラム終了 · 残りのプロセス {processes} 個"
+    "other": "このコンピューターでプログラム終了\u2003残りのプロセス {processes} 個"
   },
   "uiTaskResourceRunReadingsUnavailable": "読み取りなし",
   "uiTaskResourceRunRebuild": "優先実行: 承認済みの変更の作り直し",

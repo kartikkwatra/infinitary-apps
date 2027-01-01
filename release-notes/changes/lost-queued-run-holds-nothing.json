@@ -1,0 +1,7 @@
+{
+  "entries": [],
+  "exclusions": [{
+    "id": "lost-queued-run-holds-nothing",
+    "reason": "Internal: the page the maintainers' crew follows for outside pull requests now says that a run GitHub lost, listed as queued with no change for 24 hours, holds back no start and no rerun of an outside pull request's checks, as the script that starts them already reads it, and asks for each row of a picks card's table to carry the item's own number. Nothing a person using the app sees changes."
+  }]
+}

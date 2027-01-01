@@ -1767,13 +1767,17 @@ it("gives the drafter the crewmate line exactly as draft-check requires it", () 
 });
 
 it("builds each agent's prompt from its role file and the method's sections, each once", () => {
-  for (const role of ["reader", "drafter", "checker", "judge"] as const) {
+  for (const role of Object.keys(ROLES) as (keyof typeof ROLES)[]) {
     const prompt = systemPrompt(role);
-    const own = readFileSync(
-      join(process.cwd(), "scripts/intake/shadow/prompts", `${role}.md`),
-      "utf8",
+    // The three readers that each look for one kind of fault share how they read.
+    const files = ["states", "callers", "rules"].includes(role) ? ["look", role] : [role];
+    const own = files.map((name) =>
+      readFileSync(
+        join(process.cwd(), "scripts/intake/shadow/prompts", `${name}.md`),
+        "utf8",
+      ).trim(),
     );
-    expect(prompt.startsWith(own.trim()), role).toBe(true);
+    expect(prompt.startsWith(own.join("\n\n")), role).toBe(true);
     for (const title of ROLES[role].sections) {
       const headings = prompt.match(new RegExp(`^#{2,4} ${title}$`, "gm")) ?? [];
       expect(headings, `${role}: ${title}`).toHaveLength(1);

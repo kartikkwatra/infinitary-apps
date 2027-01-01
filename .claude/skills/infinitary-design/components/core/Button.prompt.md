@@ -12,7 +12,7 @@ A button may show the key that presses it (`keys`), inside the button after its 
 The key sits on the label's own baseline near the button's right edge; the label moves left to make most of the room, and the button widens by six pixels, the air the key needs: ten before the label, six before the key and eight after it.
 A key too long for that room, such as Ctrl+1 on Linux, widens the button only by what it still needs.
 It is not a control and is hidden from assistive technology; the button names the key in `aria-keyshortcuts`.
-A button opts in where a command does what it does: a card's footer choices, and text buttons such as Pause all, Refresh, Done, and the task board's Backlog, Done · 7d and Dropped (`TaskBoard.prompt.md`).
+A button opts in where a command does what it does: a card's footer choices, and text buttons such as Pause all, Refresh, Done, and the task board's Backlog, Done, 7d and Dropped (`TaskBoard.prompt.md`).
 A button no command matches stays bare, and one whose command has no key shows none.
 The key reads the installed map, in this computer's key words.
 A pending button shows its pending label alone.
@@ -23,9 +23,16 @@ A button with a choice of how it runs, such as Critique, Advise and Review caref
 Each half lights `--bg-3` under the pointer on its own, and the hairline hides while either half is lit.
 The words half is the button and presses as it would alone; the chevron is its own Tab stop with `aria-haspopup="menu"`, named for what it chooses ("Choose a model for Critique"), and its rest label names the command key that opens it. ↓ on the chevron opens the menu, Esc in it returns to the chevron, and Delete or Backspace on it clears a pick.
 The menu is a `MenuCascade` whose first row is Auto, checked while nothing is picked; a pick starts nothing and reads in the words, the picked name in `--accent`, until Auto or Delete clears it.
+On iPhone, iPad and Android the pill is the phone's own choice button with a 34 pt chevron half, a long press on the words opens the menu as the chevron does, and the menu is the system's own.
+An approval card's Allow is the same pill as the card's primary button, on `--accent` with its chevron in `--on-accent` (`AllowSplit`): its first row is the narrowest yes rather than Auto, each row carries its reach as its detail, a separator stands before the yeses that last until the person ends them, and a yes a setting or another computer holds back stays dim with why.
+Its words are the picked yes's whole label, such as Allow for this task, so nothing is set in a second color.
+A ready plan's approval is the same pill as the card's primary button, with the arrow for overriding what its builds usually do (`BuildSplit`): its first row is Usual settings, checked while nothing is picked, then a separator and one row per setting, each showing its value at the trailing side, `--fg-3` as usual and `--accent` once picked, and opening its choices, whose first is the usual one.
+Its words never change, since several settings can be picked at once: the picks read in one line above the buttons (`ResponseCard.prompt.md`), until Usual settings or Delete clears them all.
+A menu of overrides keeps one row per setting, and leaves out a row with nothing to choose.
 
 A button that cannot be pressed for a reason is marked `off` rather than `disabled`: dimmed the same way, it stays a Tab stop (`aria-disabled`), and a press does nothing.
 Its `note` says why on rest, the pointer's or the keyboard's focus, in the icon button's label, and is its accessible description; a `note` on a button that can be pressed says a fact the button only hints at, such as where its press is done (readme, "Facts shown on rest").
+Its `alsoDescribed` is a fact the page already shows beside the button, such as the settings picked for its press: a screen reader hears it after the `note`, and the label on rest leaves it out.
 `disabled` stays for a button nothing explains, and for a pending one.
 
 Action feedback: acknowledge a click before the next paint.

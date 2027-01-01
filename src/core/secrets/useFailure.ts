@@ -141,6 +141,21 @@ export async function failureOf(
   return undefined;
 }
 
+/** dyld's own line for a library it could not load, before it aborts the process. */
+// i18n-exempt: the system loader's line, matched in a run's output, never shown
+const DYLD_LIBRARY_LINE = /^dyld(\[\d+\])?: Library not loaded: /m;
+
+/**
+ * Whether a run ended as dyld ends one that cannot load a library: SIGABRT,
+ * with the loader's line in its error output. A fact beside the closed reason
+ * rather than a member of it, since a view on an older build refuses a member
+ * it does not know. A program can print the line itself, so the use stays
+ * unknown.
+ */
+export function libraryNotLoaded(signal: string, errors: string): boolean {
+  return signal === "SIGABRT" && DYLD_LIBRARY_LINE.test(errors);
+}
+
 /** The last `FAILURE_TAIL_BYTES` of the output the run wrote through `handle`. */
 export async function errorTail(handle: FileHandle): Promise<string> {
   const { size } = await handle.stat();

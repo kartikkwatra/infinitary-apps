@@ -122,6 +122,8 @@ export type ForgeApiResponse = {
   pollIntervalSeconds?: number | null;
   /** The raw `Link` header, for the next page. */
   link: string | null;
+  /** GitHub's raw `X-GitHub-SSO` header, where an organization wants its single sign-on (`readProjectAccess`). */
+  sso?: string;
   body: string;
 };
 
@@ -164,6 +166,8 @@ export interface ForgeApi {
   releaseUpload?(rawPath: string, filename: string): ApiRoute;
   /** Stream a release file to the route `releaseUpload` returned. */
   upload?(route: ApiRoute, file: ReleaseUpload): Promise<ForgeApiResponse>;
+  /** The repository a route's `repositoryId` names, read fresh; absent where `route` never sets one. */
+  repositoryById?(id: string): Promise<ApiProject & { defaultBranch: string }>;
   /** What the sign-in has left on this host, which the gateway asks before each call (`HostCalls`); set by the home's wiring. */
   calls?: HostCallShare;
 }
@@ -173,8 +177,14 @@ export type ApiRoute = {
   write: boolean;
   /** Canonical path (the project's own spelling when it is the project), plus its query. */
   path: string;
-  /** Path under the project, no query: `actions/runs/9/rerun-failed-jobs`; empty for a read elsewhere. */
+  /** Path under the project, no query: `actions/runs/9/rerun-failed-jobs`; empty when the path names no project. */
   rest: string;
+  /**
+   * The host's id for the repository, when the path names it so: GitHub's
+   * `/repositories/{id}/...`, GitLab's `/projects/{id}/...`, where a call with
+   * no project of its own takes the project's path too. Never `own`.
+   */
+  repositoryId?: string;
   /** A rerun of a workflow run or job: an accepted request gets a check reading. */
   rerun: boolean;
   /** The path is the task's own project; any other write waits on the captain's click. */
@@ -667,8 +677,11 @@ export function parseApiRequest(
     scope: SCOPE,
     example: "/repos/owner/repo/pulls/12",
   });
-  const lead = segments[0]?.toLowerCase();
+  // Decoded, as the host reads it, so an escaped letter names the same place.
+  const lead = decodeURIComponent(segments[0] ?? "").toLowerCase();
   if (lead === "graphql") refuse("GraphQL is not available: the gateway sends REST calls only.");
+  const repositoryId =
+    lead === "repositories" && segments[1] ? decodeURIComponent(segments[1]) : undefined;
   const inRepos = lead === "repos";
   if (inRepos && (segments[1] === undefined || segments[2] === undefined)) {
     refuse(`A repository path is ${REPOSITORY_PATH}/....`);
@@ -682,7 +695,11 @@ export function parseApiRequest(
       project !== null &&
       owner.toLowerCase() === project.owner.toLowerCase() &&
       name.toLowerCase() === project.name.toLowerCase());
-  const rest = inRepos ? restSegments.join("/") : "";
+  const rest = inRepos
+    ? restSegments.join("/")
+    : repositoryId !== undefined
+      ? segments.slice(2).join("/")
+      : "";
   // Decode only to recognize a rerun for its check reading; project operations
   // are not filtered by endpoint names. Scope and transport checks are above.
   const decoded = restSegments.map((segment) => decodeURIComponent(segment));
@@ -697,16 +714,17 @@ export function parseApiRequest(
     rest,
     rerun: isProject && write && verb === "POST" && GITHUB_RERUN.test(decoded.join("/")),
     own: isProject,
+    ...(repositoryId !== undefined ? { repositoryId } : {}),
   };
 }
 
 /**
  * GitHub's next page, spelled on the project's own path when it continues a
  * read of the project's own listing. GitHub names that page by the
- * repository's number (`/repositories/{id}/...`), which `parseApiRequest`
+ * repository id (`/repositories/{id}/...`), which `parseApiRequest`
  * never routes as the project's own, so an unsafe data reader, which reads
  * only its own project, would be refused the page it was handed. The link
- * answers a read of the project's own path, so its number is the project's;
+ * comes from the project's own listing;
  * it maps only when it names the same listing (`rest`), and every other
  * link is handed back as GitHub gave it.
  */

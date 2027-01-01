@@ -1,0 +1,23 @@
+{
+  "buildMenuAsProject": "이 프로젝트가 하는 대로",
+  "buildMenuAsSoonAsItCan": "가능한 한 빨리",
+  "buildMenuAsksFirstDetail": "병합을 허용하는 규칙이 있어도 물어봄",
+  "buildMenuAt": "시각",
+  "buildMenuAutomatic": "자동",
+  "buildMenuChevron": "{button}에 쓸 설정 선택",
+  "buildMenuChevronPicked": "{button}에 쓸 설정 선택, 현재 {picks}. Delete로 해제",
+  "buildMenuComputer": "컴퓨터",
+  "buildMenuHead": "{button}에 쓸 설정",
+  "buildMenuHighPriority": "높은 우선순위",
+  "buildMenuLowPriority": "낮은 우선순위",
+  "buildMenuMergesOnItsOwnDetail": "검사를 통과하면, 위험도와 관계없이",
+  "buildMenuMerging": "병합",
+  "buildMenuNone": "이 버튼은 지금 제공하는 설정이 없습니다",
+  "buildMenuReading": "설정을 읽는 중",
+  "buildMenuSet": "설정",
+  "buildMenuStart": "시작",
+  "buildMenuStartTime": "시작 시각",
+  "buildMenuStartsAt": "{time}에 시작",
+  "buildMenuUnread": "설정을 읽지 못했습니다",
+  "buildMenuUsual": "평소 설정"
+}

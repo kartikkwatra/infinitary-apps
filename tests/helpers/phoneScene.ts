@@ -324,7 +324,7 @@ export function phoneSceneFixture(core: Core, userData: string, ready: () => Pro
               row.place?.where,
             ]
               .filter(Boolean)
-              .join(" · "),
+              .join("\u2003"),
             now: facts.now?.text ?? null,
             plan: current?.label ?? null,
             model: facts.model,

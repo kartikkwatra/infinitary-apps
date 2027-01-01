@@ -1,17 +1,69 @@
 {
   "communityAbout": "Über",
   "communityAdd": "Hinzufügen",
+  "communityAddCount": {
+    "plural": "count",
+    "one": "{count}-mal hinzugefügt",
+    "other": "{count}-mal hinzugefügt"
+  },
   "communityAddNamed": "{name} hinzufügen",
   "communityAdded": "Hinzugefügt",
   "communityAddedNoPanels": "Du hast noch keine Panels hinzugefügt.",
   "communityAddedNoRunbooks": "Du hast noch keine Leitfäden hinzugefügt.",
+  "communityAddedOwn": "Das ist die geteilte Kopie von deinem eigenen {name}, du kannst sie also entfernen.",
+  "communityAdds": "Hinzugefügt",
+  "communityAddsFew": "Weniger als 10-mal hinzugefügt",
+  "communityAddsMonth": "{total}-mal, davon {month}-mal in den letzten 30 Tagen",
   "communityAllFiles": "Alle Dateien",
   "communityAllKinds": "Alle",
   "communityAwayAdd": "{computer} ist außer Reichweite, daher kann gerade nichts hinzugefügt werden.",
+  "communityAwayChange": "{computer} ist außer Reichweite, daher kann gerade nichts geändert werden.",
+  "communityAwayOwn": "{computer} ist außer Reichweite. Was du hinzugefügt und erstellt hast, erscheint, sobald er wieder erreichbar ist.",
   "communityAwayRead": "{computer} ist außer Reichweite. Was andere teilen, erscheint, sobald er wieder erreichbar ist.",
   "communityBackTo": "Zurück zu {tab}",
-  "communityBy": "von {author} · v{version}",
+  "communityBringBoth": "Zusammenführen",
+  "communityBringBothNamed": "Beide Kopien von {name} zusammenführen",
+  "communityBringFailed": "Das Übernehmen konnte nicht starten. Versuch es noch einmal.",
+  "communityBringIn": "Übernehmen",
+  "communityBringInNamed": "Die Änderung der geteilten Kopie in {name} übernehmen",
+  "communityBy": "von {author}\u2003v{version}",
   "communityByAuthor": "von {author}",
+  "communityCopyBoth": "Als Version {version} geteilt. Beide Kopien haben sich seitdem geändert.",
+  "communityCopyFiles": "Dateien: {files}.",
+  "communityCopyFilesMore": {
+    "plural": "count",
+    "one": "Dateien: {files} und {count} weitere.",
+    "other": "Dateien: {files} und {count} weitere."
+  },
+  "communityCopyGone": "Das Repository auf GitHub gibt es nicht mehr, oder du kannst es nicht mehr sehen.",
+  "communityCopyKeep": "Für mich behalten",
+  "communityCopyKeepMoved": "Deine Kopie hat sich erneut geändert, daher wurde nichts gespeichert. Sieh dir an, was sich jetzt geändert hat, und wähle dann noch einmal.",
+  "communityCopyKeepNamed": "Für mich behalten: {name}",
+  "communityCopyLastRead": "Zuletzt gelesen: {ago}.",
+  "communityCopyMoreChanges": {
+    "plural": "count",
+    "one": "{count} frühere Änderung",
+    "other": "{count} frühere Änderungen"
+  },
+  "communityCopyNoWords": "Zu dieser Änderung gibt es keine Beschreibung.",
+  "communityCopyNotSaved": "Das ließ sich nicht speichern. Versuch es noch einmal.",
+  "communityCopyOnGitHub": "Auf GitHub",
+  "communityCopyOnGitHubNamed": "Auf GitHub: {words}",
+  "communityCopyOwnUnread": "Deine Kopie konnte nicht verglichen werden und hat sich vielleicht geändert.",
+  "communityCopyProposed": {
+    "plural": "count",
+    "one": "{count} vorgeschlagene Änderung wartet auf GitHub",
+    "other": "{count} vorgeschlagene Änderungen warten auf GitHub"
+  },
+  "communityCopyReading": "Die geteilte Kopie wird gelesen …",
+  "communityCopySignedOut": "Melde dich in den Einstellungen bei GitHub an, um zu sehen, ob sich die geteilte Kopie geändert hat.",
+  "communityCopyTheirs": "Als Version {version} geteilt. Die geteilte Kopie hat eine Änderung, die deiner fehlt.",
+  "communityCopyTheirsSide": "Die geteilte Kopie",
+  "communityCopyUnreachable": "Die geteilte Kopie auf GitHub ließ sich nicht lesen.",
+  "communityCopyWhat": "Was sich geändert hat",
+  "communityCopyWhatNamed": "Was sich in {name} geändert hat",
+  "communityCopyYours": "Als Version {version} geteilt. Deine Kopie hat sich seitdem geändert.",
+  "communityCopyYoursSide": "Deine Kopie",
   "communityCrewCare": "Sorgfalt",
   "communityCrewChanges": "Reviews einer Änderung an {files}",
   "communityCrewCondition": "{what}: {values}",
@@ -38,8 +90,17 @@
   "communityFind": "Leitfaden oder Panel suchen",
   "communityGuideWhen": "Der erste Offizier nutzt ihn, wenn",
   "communityInside": "Was darin ist",
+  "communityItemUpdateThere": "Aktualisiere Infinitary auf {computer}, um zu sehen, was darin ist.",
   "communityLicense": "Lizenz",
+  "communityMatchChoose": "Wählen",
+  "communityMatchNamed": "Was von dir ist {name}",
+  "communityMatchNoPanel": "Als Version {version} geteilt. Keines deiner Panels.",
+  "communityMatchNoRunbook": "Als Version {version} geteilt. Keiner deiner Leitfäden.",
+  "communityMatchNone": "Nichts davon",
+  "communityMatchPanel": "Als Version {version} geteilt. Welches deiner Panels ist es?",
+  "communityMatchRunbook": "Als Version {version} geteilt. Welcher deiner Leitfäden ist es?",
   "communityMine": "Von mir",
+  "communityMineBringing": "Was sich auf GitHub geändert hat, wird übernommen. Eine Karte fragt dich, bevor sich in deiner Kopie etwas ändert.",
   "communityMineFailed": "Was du erstellt hast, konnte nicht gelesen werden.",
   "communityMineGone": "Die Dateien sind nicht mehr in deinem Repository, daher bietet Community es nicht mehr an.",
   "communityMineHarmful": "Als schädlich aus Community zurückgezogen.",
@@ -47,11 +108,19 @@
   "communityMineNoRunbooks": "Du hast noch keine Leitfäden erstellt. Bitte deinen ersten Offizier, einen zu erstellen.",
   "communityMineNotShared": "Nicht geteilt.",
   "communityMineShared": "Als Version {version} geteilt.",
+  "communityMineSharedAdds": {
+    "plural": "count",
+    "one": "Als Version {version} geteilt, {count}-mal hinzugefügt.",
+    "other": "Als Version {version} geteilt, {count}-mal hinzugefügt."
+  },
+  "communityMineSharedFew": "Als Version {version} geteilt, weniger als 10-mal hinzugefügt.",
   "communityMineSharing": "Wird geteilt. Eine Karte fragt dich, bevor etwas öffentlich wird.",
   "communityMineSignedOut": "Melde dich in den Einstellungen bei GitHub an, um zu sehen, ob es geteilt ist.",
   "communityMineTakenBack": "Du hast es zurückgenommen. Wer es hinzugefügt hat, behält seine Kopie.",
   "communityMineTakingBack": "Wird zurückgenommen. Eine Karte fragt dich, bevor sich etwas ändert.",
   "communityMoreBy": "Mehr von {author}",
+  "communityMostAddedPanels": "Am häufigsten hinzugefügte Panels",
+  "communityMostAddedRunbooks": "Am häufigsten hinzugefügte Leitfäden",
   "communityNewestPanels": "Neueste Panels",
   "communityNewestRunbooks": "Neueste Leitfäden",
   "communityNoMatch": "Nichts Geteiltes passt zu „{words}“.",
@@ -61,6 +130,11 @@
   "communityNoRunbooks": "Noch wurden keine Leitfäden geteilt.",
   "communityNotRead": "Noch nicht gelesen.",
   "communityNothing": "Nichts",
+  "communityOrder": "Reihenfolge",
+  "communityOrderAdded": "Am häufigsten hinzugefügt",
+  "communityOrderBest": "Beste Treffer",
+  "communityOrderNewest": "Neueste",
+  "communityOrderUpdated": "Kürzlich aktualisiert",
   "communityOtherFiles": "Nicht als Text angezeigt: {files}.",
   "communityOutOfReach": "Die Liste ist nicht erreichbar. Zuletzt gelesen: {ago}.",
   "communityOutOfReachNever": "Die Liste ist nicht erreichbar. Prüfe die Internetverbindung und versuche es noch einmal.",
@@ -70,6 +144,11 @@
     "other": "{count} Panels"
   },
   "communityPanels": "Panels",
+  "communityPanelsAdded": {
+    "plural": "count",
+    "one": "{count} Panel, am häufigsten hinzugefügte zuerst",
+    "other": "{count} Panels, am häufigsten hinzugefügte zuerst"
+  },
   "communityPanelsBest": {
     "plural": "count",
     "one": "{count} Panel, beste Treffer zuerst",
@@ -81,11 +160,18 @@
     "other": "{count} Panels, neueste zuerst"
   },
   "communityPanelsPlace": "Geteilte Panels",
+  "communityPanelsUpdated": {
+    "plural": "count",
+    "one": "{count} Panel, zuletzt aktualisierte zuerst",
+    "other": "{count} Panels, zuletzt aktualisierte zuerst"
+  },
   "communityPartCount": {
     "plural": "count",
     "one": "{count} Kartenteil",
     "other": "{count} Kartenteile"
   },
+  "communityPictureMadeUp": "Erfundene Daten, wie dieses Panel sie zeichnet.",
+  "communityPictureOf": "Bild von {name}",
   "communityPlaceWords": "suchen, hinzufügen, stöbern, andere",
   "communityReading": "Die Liste wird gelesen …",
   "communityReadingFiles": "Die Dateien werden gelesen …",
@@ -93,6 +179,11 @@
   "communityReportNamed": "{name} melden",
   "communityRepository": "Repository",
   "communityRunbooks": "Leitfäden",
+  "communityRunbooksAdded": {
+    "plural": "count",
+    "one": "{count} Leitfaden, am häufigsten hinzugefügte zuerst",
+    "other": "{count} Leitfäden, am häufigsten hinzugefügte zuerst"
+  },
   "communityRunbooksBest": {
     "plural": "count",
     "one": "{count} Leitfaden, beste Treffer zuerst",
@@ -104,6 +195,11 @@
     "other": "{count} Leitfäden, neueste zuerst"
   },
   "communityRunbooksPlace": "Geteilte Leitfäden",
+  "communityRunbooksUpdated": {
+    "plural": "count",
+    "one": "{count} Leitfaden, zuletzt aktualisierte zuerst",
+    "other": "{count} Leitfäden, zuletzt aktualisierte zuerst"
+  },
   "communityShareNewVersion": "Neue Version teilen",
   "communityShareNewVersionNamed": "Neue Version von {name} teilen",
   "communityShared": "Leitfäden und Panels, die andere teilen",
@@ -127,7 +223,6 @@
     "one": "{count} Version anzeigen",
     "other": "Alle {count} Versionen anzeigen"
   },
-  "communityShowMore": "Mehr anzeigen",
   "communityShowMoreCount": {
     "plural": "count",
     "one": "{count} weitere anzeigen",
@@ -145,8 +240,12 @@
   "communityTakeBackFailed": "Das Zurücknehmen konnte nicht starten. Versuch es noch einmal.",
   "communityTakeBackNamed": "{name} zurücknehmen",
   "communityTryAgain": "Erneut versuchen",
+  "communityUnlink": "Verknüpfung lösen",
+  "communityUnlinkNamed": "Verknüpfung lösen: {name}",
   "communityUnreadable": "Diese Version von Infinitary kann die neueste Liste nicht lesen. Aktualisiere Infinitary, um sie zu sehen.",
   "communityUpdateThere": "Aktualisiere Infinitary auf {computer}, um zu sehen, was andere teilen.",
+  "communityUpdatedPanels": "Kürzlich aktualisierte Panels",
+  "communityUpdatedRunbooks": "Kürzlich aktualisierte Leitfäden",
   "communityVersionShared": "{version}, geteilt am {day}",
   "communityVersions": {
     "plural": "count",

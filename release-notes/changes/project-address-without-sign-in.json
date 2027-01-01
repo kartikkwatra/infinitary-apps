@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "project-address-without-sign-in",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "A project's address is kept without a sign-in",
+      "body": "A project's page, its cards and its tasks name where it lives without a user name, password or token. Git in the project's folder keeps using the address and sign-in you set there.",
+      "noPicture": "The project's page looks the same; only the address it shows is the plain one.",
+      "noDocsSite": "The projects page says how to add a folder and where its work goes; no page describes how the address is written.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

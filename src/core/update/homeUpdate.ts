@@ -164,7 +164,8 @@ export function createHomeUpdates(options: HomeUpdatesOptions): {
       why:
         install?.asksPassword === true
           ? m.viewHomeUpdateAsksPassword()
-          : (status.problem ?? m.viewHomeUpdateAtComputer()),
+          : (status.problem ??
+            (status.nixConfiguration ? m.updateNixConfiguration() : m.viewHomeUpdateAtComputer())),
       starting: starting !== null || asked.underWay(),
       problem,
     });

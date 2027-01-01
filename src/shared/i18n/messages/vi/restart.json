@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "Chưa tiếp tục sau khi ứng dụng mở lại. {reason}"
+  "restartCarriedOn": "Đã tự tiếp tục sau khi ứng dụng mở lại.",
+  "restartNotCarriedOn": "Chưa tiếp tục sau khi ứng dụng mở lại. {reason}",
+  "restartStopped": "Đã dừng sau khi ứng dụng mở lại: {reason}.",
+  "restartWaiting": "Chưa tiếp tục sau khi ứng dụng mở lại: {reason}.",
+  "restartWhyComputerReopened": "máy tính của nó đã mở lại và chưa xác nhận yêu cầu mới",
+  "restartWhyComputerUpdate": "cần cập nhật máy tính của nó trước",
+  "restartWhyMustUpdateOn": "cần cập nhật Infinitary trên {computer} trước",
+  "restartWhyNewGuidance": "chỉ dẫn mới đến trước khi khôi phục tự động được xác nhận",
+  "restartWhyNoConversation": "cuộc trò chuyện đã lưu của nó không dùng được",
+  "restartWhyNoRequestYet": "khôi phục tự động chưa bắt đầu yêu cầu nào",
+  "restartWhyNotResumable": "tác vụ này không thể tiếp tục",
+  "restartWhyOutOfReach": "máy tính của nó ngoài tầm kết nối hoặc vẫn đang bắt kịp",
+  "restartWhyRestartingOn": "Infinitary trên {computer} đang khởi động lại",
+  "restartWhySignIn": "gói đăng ký của nó đang chờ đăng nhập hoặc hạn mức",
+  "restartWhySubscriptionGone": "nó chạy trên gói đăng ký mà Infinitary hiện không cung cấp",
+  "restartWhyUpdating": "Infinitary đang được cập nhật",
+  "restartWhyUpdatingOn": "Infinitary trên {computer} đang được cập nhật"
 }

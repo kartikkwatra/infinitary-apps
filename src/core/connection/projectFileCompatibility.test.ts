@@ -121,3 +121,36 @@ it("reads a revision that sets every key, and hands a home without the change th
     "requireChecks",
   ]);
 });
+
+// INF-24121's approved plan: "older windows, phones and computers go on reading it safely". A view
+// from before Runs on named a cloud sandbox knows that place as one of Runs in (`runs-on-cloud.md`).
+it("shows an older view a project's cloud sandbox in Runs in, and lets its next choice there leave the cloud", async () => {
+  let tides: RepoView = repoViewSchema.parse({ ...harbour, runsOn: "cloud", runsIn: null });
+  const connected = await home({
+    dispatch: (async (channel: string, args: readonly unknown[]) => {
+      if (channel === "inf:repos:list") return [tides];
+      if (channel === "inf:devices:runs-on") tides = { ...tides, runsOn: args[1] as string | null };
+      if (channel === "inf:repos:configure") tides = { ...tides, ...(args[1] as object) };
+      return tides;
+    }) as CoreDispatch,
+  });
+  const grant = await connected.join();
+  const older = await connectClient(grant, { changes: ["project-file-working-branch"] });
+  const current = await connectClient(grant, {
+    changes: ["project-file-working-branch", "runs-on-cloud"],
+  });
+  expect(await older.invoke("inf:repos:list", [])).toMatchObject([
+    { runsOn: null, runsIn: "cloud" },
+  ]);
+  expect(await current.invoke("inf:repos:list", [])).toMatchObject([
+    { runsOn: "cloud", runsIn: null },
+  ]);
+  // A view that names the change keeps the two choices apart, and an older one's other edits move nothing.
+  await current.invoke("inf:repos:configure", [tides.id, { runsIn: "docker" }]);
+  await older.invoke("inf:repos:configure", [tides.id, { mergeNotes: false }]);
+  expect(tides).toMatchObject({ runsOn: "cloud", runsIn: "docker" });
+  await older.invoke("inf:repos:configure", [tides.id, { runsIn: "podman" }]);
+  expect(tides).toMatchObject({ runsOn: null, runsIn: "podman" });
+  await older.close();
+  await current.close();
+});

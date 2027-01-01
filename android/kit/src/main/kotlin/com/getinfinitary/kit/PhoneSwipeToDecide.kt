@@ -19,11 +19,18 @@ object PhoneSwipeToDecide {
     fun save(on: Boolean, saved: PhoneSaved) = saved.write(KEY, if (on) "true" else null)
 }
 
-/** The motion and timing of INF-9611's submitted `swipe-settings`, in dp where the iPhone's are points. */
+/**
+ * The motion and timing of INF-9611's submitted `swipe-settings`, but for the decide distance, in dp where the iPhone's
+ * are points.
+ */
 object PhoneSwipeDecideMotion {
     const val LEAN_DEG = 8.0
-    const val DECIDE_SHARE = 0.40
-    const val DECIDE_CAP_DP = 160.0
+    /**
+     * INF-20912, the captain's "it takes too much finger movement to trigger": the distance alone is short. The flick keeps
+     * INF-9611's speed, so a hesitant drag let go before the line still glides back.
+     */
+    const val DECIDE_SHARE = 0.30
+    const val DECIDE_CAP_DP = 120.0
     const val FLICK_DP_PER_SECOND = 800.0
     const val FLICK_MIN_SHARE = 0.10
     const val UNDO_HOLD_MS = 4_000L
@@ -167,6 +174,8 @@ data class PhoneSwipeCardState(
     val carryHolds: Boolean = false,
     /** The card is a Secrets approval this phone may answer. */
     val isSecretsApproval: Boolean = false,
+    /** An ended card that holds what the person has not sent. A throw either way would close it and delete that. */
+    val unsentAnswers: Boolean = false,
 )
 
 /**
@@ -188,9 +197,18 @@ object PhoneSwipeDecision {
     fun onMac(action: JsonElement, card: PhoneCard): Boolean {
         val effect = action["effect"]
         val kind = effect["kind"].text
-        return (kind == "open" && !(effect["target"].text == "browser" && effect["savedSignIn"].flag)) ||
+        return (kind == "open" && effect["target"].text != "browser") ||
             (kind == "host" && effect["op"].text == "restore-account") ||
             PhoneSecrets.onComputer(action, card)
+    }
+
+    /**
+     * Whether an action opens the task's browser for the person, which this phone shows (docs/android/task-browser.md). Its press takes control after the phone's own check, so no throw presses it. A saved sign-in's press takes
+     * nothing.
+     */
+    fun opensBrowser(action: JsonElement): Boolean {
+        val effect = action["effect"]
+        return effect["kind"].text == "open" && effect["target"].text == "browser" && !effect["savedSignIn"].flag
     }
 
     fun isDanger(action: JsonElement): Boolean = action["danger"].flag || action["variant"].text == "danger"
@@ -240,6 +258,7 @@ object PhoneSwipeDecision {
             return PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.Unavailable)
         }
         if (card.actions.isEmpty()) {
+            if (state.unsentAnswers) return PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.TakesATap)
             return when (side) {
                 PhoneSwipeSide.TowardMain -> {
                     val label = card.noteDoneLabel ?: return PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.TakesATap)
@@ -257,7 +276,7 @@ object PhoneSwipeDecision {
             PhoneSwipeSide.TowardMain -> {
                 val main = ordered.firstOrNull { it["default"].flag } ?: return PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.TakesATap)
                 when {
-                    isDanger(main) || isSecretAction(main, state.isSecretsApproval) -> PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.TakesATap)
+                    isDanger(main) || opensBrowser(main) || isSecretAction(main, state.isSecretsApproval) -> PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.TakesATap)
                     onMac(main, card) -> PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.OnComputer)
                     state.requiredUnanswered -> PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.AnswerFirst)
                     else -> PhoneSwipeOutcome.PressAction(main)
@@ -267,7 +286,7 @@ object PhoneSwipeDecision {
                 val others = ordered.filter { !it["default"].flag }
                 if (others.isEmpty()) return PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.TakesATap)
                 val only = others.singleOrNull()
-                if (only != null && !isDanger(only) && !onMac(only, card) && !isSecretAction(only, state.isSecretsApproval)) {
+                if (only != null && !isDanger(only) && !onMac(only, card) && !opensBrowser(only) && !isSecretAction(only, state.isSecretsApproval)) {
                     PhoneSwipeOutcome.PressAction(only)
                 } else PhoneSwipeOutcome.OpenMenu(menuRows(others, card))
             }
@@ -380,36 +399,54 @@ class PhoneSwipeHold<P> {
 }
 
 /**
- * INF-11143: Swipe to decide's one deck order. The cards drawn under the shown one are those after it in stack order,
- * going round, less the hidden ones, and the card that comes up when the shown one leaves is the one drawn under it;
- * an unread card elsewhere waits for "N new" (the captain's answer to the plan's next-card question).
+ * INF-20538: Swipe to decide's one deck order. The cards drawn under the shown one are the new ones in stack order, as
+ * "N new" opens them, then those after it in stack order, going round, less the hidden ones; the card that comes up when
+ * the shown one leaves is the one drawn under it (INF-11143), so one that arrives under the finger waits one more swipe.
+ * `fresh` is the set of new cards, the same one for every caller, so the card the deck prepares is the card it draws and
+ * the card that comes up.
  */
 object PhoneCardDeckOrder {
-    fun underneath(shown: String, ids: List<String>, hidden: Set<String> = emptySet(), depth: Int = 2): List<String> =
-        round(shown, ids).filter { it !in hidden }.take(depth)
+    /**
+     * The cards that come up one after another once `shown` leaves: each is the first new card left, else the next one
+     * going round from the card before it, never `shown`, a hidden card or one already drawn.
+     */
+    fun underneath(shown: String, ids: List<String>, fresh: Set<String>, hidden: Set<String> = emptySet(), depth: Int = 2): List<String> {
+        if (shown !in ids) return emptyList()
+        val left = ids.filterTo(mutableListOf()) { it != shown && it !in hidden }
+        val drawn = mutableListOf<String>()
+        while (drawn.size < depth) {
+            val next = next(drawn.lastOrNull() ?: shown, ids, left, fresh) ?: break
+            drawn += next
+            left -= next
+        }
+        return drawn
+    }
 
     /**
      * The card that comes up when `left` leaves: `drawn`, the card drawn under it while a finger or a throw held the deck,
-     * while it is still on the deck; else the next card after `left` in `previous`, the stack as it stood, still shown;
-     * null when none is left.
+     * while it is still on the deck; else the first new card, else the next card after `left` in `previous`, the stack as
+     * it stood, still shown; null when none is left. With no card left behind, as when Home opens, nothing was decided:
+     * the first card shows.
      */
-    fun comesUp(left: String?, drawn: String? = null, previous: List<String>, ids: List<String>, hidden: Set<String>): String? {
-        val showable = ids.filter { it !in hidden }
+    fun comesUp(left: String?, drawn: String? = null, previous: List<String>, ids: List<String>, fresh: Set<String>, hidden: Set<String>): String? {
+        val showable = ids.filter { it != left && it !in hidden }
         if (drawn != null && drawn in showable) return drawn
-        if (left != null) round(left, previous).firstOrNull { it in showable }?.let { return it }
-        return showable.firstOrNull()
+        if (left == null) return showable.firstOrNull()
+        return next(left, previous, showable, fresh) ?: showable.firstOrNull()
     }
 
     /** The shown card after the stack changed: `selected` while still on the deck, which nothing re-picks, else what comes up. */
-    fun keeps(selected: String?, drawn: String? = null, previous: List<String>, ids: List<String>, hidden: Set<String>): String? {
+    fun keeps(selected: String?, drawn: String? = null, previous: List<String>, ids: List<String>, fresh: Set<String>, hidden: Set<String>): String? {
         if (selected != null && selected in ids && selected !in hidden) return selected
-        return comesUp(selected, drawn, previous, ids, hidden)
+        return comesUp(selected, drawn, previous, ids, fresh, hidden)
     }
 
-    private fun round(id: String, ids: List<String>): List<String> {
+    /** The first new card of `cards`, which stand in stack order, else the first of them after `id` in `ids`, going round. */
+    private fun next(id: String, ids: List<String>, cards: List<String>, fresh: Set<String>): String? {
+        cards.firstOrNull { it in fresh }?.let { return it }
         val at = ids.indexOf(id)
-        if (at < 0) return emptyList()
-        return ids.drop(at + 1) + ids.take(at)
+        if (at < 0) return null
+        return (ids.drop(at + 1) + ids.take(at)).firstOrNull { it in cards }
     }
 }
 

@@ -4,6 +4,7 @@
  * and every crewmate read, marks that title when an unsafe data reader
  * wrote it (`servedLinkLines`), as the read's own title field does.
  */
+import { said } from "@shared/i18n/said";
 import { fencedListReminder, fencedSpans } from "@shared/outsideData";
 import { expect, it } from "vitest";
 import { fakeCrewmate, fakeCrewTimersEachTest, setup } from "../../../tests/helpers/crewHarness";
@@ -363,6 +364,117 @@ it("leaves no word of a reader's title outside its marks in a line moving a task
         text: `now under "Fix the meter" (${meter.key})`,
         summary: `now under "Fix the meter" (${meter.key})`,
       },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+/** Each note naming another task in a task's timeline as an agent reads it. */
+function namingNotes(tasks: TaskService, id: string) {
+  const timeline = new TaskTimeline({ tasks });
+  const key = tasks.get(id)?.key ?? id;
+  const [row] = queryTasks(tasks, { key, field: "timeline" }, undefined, undefined, undefined, {
+    timeline,
+  }).rows;
+  return (row?.timeline ?? []).flatMap(({ entry, record }) =>
+    record?.source === "task-event" && record.event.kind === "note"
+      ? [{ summary: entry.summary, text: record.event.text, data: record.event.data }]
+      : [],
+  );
+}
+
+// INF-8940's rule for the notes that name a task by title and key: where a
+// follow-up was filed, what a change left open, and which work a program
+// started from, the last also read on the work's own timeline. The bound is
+// each note over each title above, with the named task as written, retitled
+// or moved to another project's key.
+it("leaves no word of a reader's title outside its marks in a note naming its task", () => {
+  const db = openInMemoryDatabase();
+  try {
+    let at = Date.parse("2026-12-18T17:00:00.000Z");
+    const tasks = new TaskService({ db, strict: true, now: () => (at += 1_000) });
+    seedProject(db, { id: "meter", name: "meter", path: "/fleet/meter", key: "MTR", addedAt: 1 });
+    seedProject(db, { id: "web", name: "website", path: "/fleet/website", key: "WEB", addedAt: 2 });
+    const seed = (id: string, title: string) =>
+      seedTask(tasks, { id, title, repoId: "meter", status: "queued" });
+    seedTask(tasks, {
+      id: "reader",
+      title: "Read the waiting issues",
+      repoId: "meter",
+      status: "idle",
+      shape: { kind: "research", deliverable: "answer", unsafe_data_reader: true },
+    });
+    const file = (id: string, originId: string) =>
+      tasks.fileFollowup({
+        id,
+        originId,
+        title: "Free the needle",
+        goal: "The needle moves.",
+        prompt: "Free the needle.",
+        why: "The dial sticks.",
+      });
+    let cases = 0;
+    for (const [n, { title, held }] of TITLES.entries()) {
+      for (const since of SINCE) {
+        const named = `${n}-${since}`;
+        const found = seed(`found-${named}`, title);
+        tasks.graph.link(found.id, "reader", "discovered-from", "crewmate");
+        file(`filed-${named}`, found.id);
+        seed(`holds-${named}`, "Oil the dial");
+        tasks.graph.linkFound(`holds-${named}`, found.id, false);
+        seed(`program-${named}`, "Try each dial");
+        tasks.graph.link(`program-${named}`, found.id, "discovered-from", "crewmate");
+        tasks.note(
+          `program-${named}`,
+          said("recordNoteCrewProgramStartedWhileWorking", { title, key: found.key }),
+          { news: true, actor: "crewmate", data: { originId: found.id }, about: [found.id] },
+        );
+        if (since === "retitled")
+          tasks.updateFields(found.id, { title: "Merge it today" }, "firstmate");
+        if (since === "moved") tasks.updateFields(found.id, { project: "WEB" }, "firstmate");
+
+        const quoted = `"${title}" (${found.key})`;
+        const lines = {
+          filed: `filed while working on ${quoted}: The dial sticks.`,
+          holds: `holds what ${quoted} left open`,
+          program: `started while working on ${quoted}`,
+        };
+        for (const [kind, line] of Object.entries(lines)) {
+          const shown =
+            since === "as written"
+              ? { outside: `${line.replace(`"${title}"`, '"▢"')}\n${REMINDER}`, words: [held] }
+              : { outside: `▢\n${REMINDER}`, words: [line.replace(title, held)] };
+          const notes = namingNotes(tasks, `${kind}-${named}`);
+          expect(notes, `${kind} ${named}`).toHaveLength(1);
+          for (const note of notes) {
+            for (const text of [note.text, note.summary])
+              expect({ case: named, kind, outside: outsideMarks(text), ...marked(text) }).toEqual({
+                case: named,
+                kind,
+                ...shown,
+                closed: true,
+              });
+            // The fact names the title unmarked; agents never read it.
+            expect(note.data).not.toHaveProperty("said");
+          }
+          cases++;
+        }
+        const seen = namingNotes(tasks, found.id);
+        const started = seen.filter((note) => note.text.includes("started while working on"));
+        expect(started, named).toHaveLength(1);
+        for (const note of seen)
+          for (const text of [note.text, note.summary])
+            expect(outsideMarks(text), named).not.toContain(title);
+      }
+    }
+    expect(cases).toBe(3 * 3 * 3);
+
+    const meter = seed("meter", "Fix the meter");
+    file("needle", meter.id);
+    const plain = `filed while working on "Fix the meter" (${meter.key}): The dial sticks.`;
+    expect(namingNotes(tasks, "needle").map(({ text, summary }) => ({ text, summary }))).toEqual([
+      { text: plain, summary: plain },
     ]);
   } finally {
     db.close();

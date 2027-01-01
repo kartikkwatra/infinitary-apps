@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "lint-findings-code-rewrites",
+      "reason": "Code and tests are written another way to satisfy a stricter linter; the app behaves the same."
+    }
+  ]
+}

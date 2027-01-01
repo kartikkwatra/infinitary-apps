@@ -30,6 +30,7 @@ import {
   sha256,
   through,
 } from "../../../tests/helpers/framedLink";
+import { collectLongStringsOfRows } from "../../../tests/helpers/longStrings";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { CLAUDE_CONTROL_PROFILE } from "../claude/claudeQueryCore";
@@ -82,6 +83,7 @@ async function fillFrame(h: Awaited<ReturnType<typeof running>>) {
 }
 
 fakeCrewTimersEachTest();
+collectLongStringsOfRows();
 
 function steers(h: Pick<ReturnType<typeof setup>, "tasks">, taskId: string) {
   return h.tasks
@@ -476,7 +478,7 @@ describe("one delivery from a crewmate's lane", () => {
     for (let hour = 1; hour <= 16; hour += 1)
       await h.supervisor.watch.sweepTaskLane(h.taskId, Date.now() + hour * 3_600_000);
     expect(h.inbox.allFor(h.taskId).map((row) => row.escalatedAt !== null)).toEqual(
-      Array(5).fill(true),
+      new Array(5).fill(true),
     );
 
     h.crewmate.steer.mockReset();
@@ -541,7 +543,9 @@ describe("one delivery from a crewmate's lane", () => {
     await vi.waitFor(() => expect(steers(h, h.taskId)).toHaveLength(5));
     await setAside();
     const lines = h.inbox.allFor(h.taskId).map((row) => row.id);
-    expect(lines.map((id) => h.inbox.get(id)?.escalatedAt !== null)).toEqual(Array(5).fill(true));
+    expect(lines.map((id) => h.inbox.get(id)?.escalatedAt !== null)).toEqual(
+      new Array(5).fill(true),
+    );
 
     await h.supervisor.steer.steerCrewmate(h.taskId, "How is it going?", "firstmate", {
       response: { mode: "expected" },
@@ -550,7 +554,9 @@ describe("one delivery from a crewmate's lane", () => {
     const message = h.inbox.allFor(h.taskId).at(-1);
     if (!message) throw new Error("no first mate message on the lane");
     await setAside();
-    expect(lines.map((id) => h.inbox.get(id)?.escalatedAt !== null)).toEqual(Array(5).fill(true));
+    expect(lines.map((id) => h.inbox.get(id)?.escalatedAt !== null)).toEqual(
+      new Array(5).fill(true),
+    );
     expect(h.inbox.get(message.id)?.attempts).toBe(0);
     expect(h.supervisor.facts.markedBehind(h.taskId, message.id)).toBe(true);
     expect(h.supervisor.facts.deliverableRows(h.taskId, Date.now() + 3_600_000)).toEqual([]);
@@ -672,7 +678,9 @@ describe("one delivery from a crewmate's lane", () => {
     if (!message || guidanceMarkOf(message.facts) === undefined)
       throw new Error("no marked first mate message on the lane");
     await setAside();
-    expect(lines.map((id) => h.inbox.get(id)?.escalatedAt !== null)).toEqual(Array(5).fill(true));
+    expect(lines.map((id) => h.inbox.get(id)?.escalatedAt !== null)).toEqual(
+      new Array(5).fill(true),
+    );
     expect(h.inbox.get(message.id)?.escalatedAt).toBeNull();
 
     h.crewmate.finishPrompt();

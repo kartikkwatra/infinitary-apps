@@ -186,7 +186,7 @@ index 704476da084be53d6aa194a5f774fa3ad47f5e9a..63d77337468453534f480c1c39837578
      requests: number;
      connectionsCreated: number;
 diff --git a/dist/api/openai-codex-responses.js b/dist/api/openai-codex-responses.js
-index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..6584f48f943ed141f7b41f913f99663a33aaac7d 100644
+index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..22f2392f9719ef0f6e358e6ee7ad2c8a89c62f58 100644
 --- a/dist/api/openai-codex-responses.js
 +++ b/dist/api/openai-codex-responses.js	
 @@ -12,7 +12,7 @@ import { getDeclaredTools, normalizeContext, resolveTranscript } from "../utils/
@@ -198,7 +198,32 @@ index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..6584f48f943ed141f7b41f913f99663a
  import { buildBaseOptions } from "./simple-options.js";
  // ============================================================================
  // Configuration
-@@ -189,7 +189,6 @@ export const stream = (model, context, options) => {
+@@ -128,14 +128,20 @@ function loadNodeZlib() {
+ // Returns the zstd-compressed body bytes, or null when compression is
+ // unavailable (browser/Vite builds). Callers fall back to sending the
+ // uncompressed JSON when this returns null.
+-function compressRequestBodyZstd(bodyJson) {
++async function compressRequestBodyZstd(bodyJson) {
+     const zlib = loadNodeZlib();
+-    if (!zlib || typeof zlib.zstdCompressSync !== "function") {
++    if (!zlib || typeof zlib.zstdCompress !== "function") {
+         return null;
+     }
+     try {
+-        const compressed = zlib.zstdCompressSync(bodyJson, {
+-            params: { [zlib.constants.ZSTD_c_compressionLevel]: REQUEST_COMPRESSION_ZSTD_LEVEL },
++        // The desktop runs this adapter on the thread that also serves window input.
++        const compressed = await new Promise((resolve, reject) => {
++            zlib.zstdCompress(bodyJson, {
++                // Each output chunk waits for a turn on that thread. Size up for pictures without reserving
++                // a MiB for every short request. String length estimates bytes without another scan.
++                chunkSize: Math.min(1 << 20, Math.max(16 << 10, bodyJson.length)),
++                params: { [zlib.constants.ZSTD_c_compressionLevel]: REQUEST_COMPRESSION_ZSTD_LEVEL },
++            }, (error, bytes) => error ? reject(error) : resolve(bytes));
+         });
+         // A copy owns a plain ArrayBuffer, which fetch accepts as a body under every lib.
+         return new Uint8Array(compressed);
+@@ -189,7 +195,6 @@ export const stream = (model, context, options) => {
              const identityHeaders = { originator: "pi", ...getIdentityHeaders(model, options?.identity) };
              const sseHeaders = buildSSEHeaders(identityHeaders, model.headers, options?.headers, accountId, apiKey, codexSessionId);
              const websocketHeaders = buildWebSocketHeaders(identityHeaders, model.headers, options?.headers, accountId, apiKey, websocketRequestId);
@@ -206,7 +231,7 @@ index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..6584f48f943ed141f7b41f913f99663a
              const httpTimeoutMs = normalizeTimeoutMs(options?.timeoutMs);
              const websocketConnectTimeoutMs = normalizeTimeoutMs(options?.websocketConnectTimeoutMs);
              const transport = options?.transport || "auto";
-@@ -244,7 +243,7 @@ export const stream = (model, context, options) => {
+@@ -244,7 +249,7 @@ export const stream = (model, context, options) => {
                              ...(websocketStarted ? {} : { fallbackTransport: "sse" }),
                              eventsEmitted: websocketStarted,
                              phase: websocketStarted ? "after_message_stream_start" : "before_message_stream_start",
@@ -215,7 +240,7 @@ index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..6584f48f943ed141f7b41f913f99663a
                          }));
                          recordWebSocketFailure(cacheSessionId, error);
                          if (websocketStarted) {
-@@ -258,11 +257,16 @@ export const stream = (model, context, options) => {
+@@ -258,11 +263,16 @@ export const stream = (model, context, options) => {
              // Compress the request body once for the SSE path. The Codex backend
              // decodes Content-Encoding: zstd; the WebSocket transport above sends the
              // uncompressed JSON frame, matching the official Codex client.
@@ -226,7 +251,7 @@ index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..6584f48f943ed141f7b41f913f99663a
 +            let sseBody;
 +            {
 +                const bodyJson = requestText(body);
-+                const compressedBody = compressRequestBodyZstd(bodyJson);
++                const compressedBody = await compressRequestBodyZstd(bodyJson);
 +                if (compressedBody) {
 +                    sseHeaders.set("content-encoding", "zstd");
 +                }
@@ -236,7 +261,7 @@ index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..6584f48f943ed141f7b41f913f99663a
              // Fetch with retry logic for rate limits and transient errors
              let response;
              let lastError;
-@@ -1127,8 +1131,60 @@ function requestBodyWithoutInput(body) {
+@@ -1127,8 +1137,60 @@ function requestBodyWithoutInput(body) {
      const { input: _input, previous_response_id: _previousResponseId, max_output_tokens: _maxOutputTokens, ...rest } = body;
      return rest;
  }
@@ -299,7 +324,7 @@ index 0f4e1a03accdd250f79d1221e54e90b4dd18e995..6584f48f943ed141f7b41f913f99663a
  }
  function requestBodiesMatchExceptInput(a, b) {
      return JSON.stringify(requestBodyWithoutInput(a)) === JSON.stringify(requestBodyWithoutInput(b));
-@@ -1206,7 +1262,7 @@ async function processWebSocketStream(url, body, headers, output, stream, model,
+@@ -1206,7 +1268,7 @@ async function processWebSocketStream(url, body, headers, output, stream, model,
          }
      }
      try {
@@ -421,7 +446,7 @@ index 9892987cfbb88b6a7a94d3d13ee2bb372cee8d49..b94665033c205a7a7c8065e8dc645d82
      try {
          return JSON.parse(text);
 diff --git a/dist/api/openai-completions.js b/dist/api/openai-completions.js
-index add29251fd9bef7ff0b15d151328905548f24f40..886e72769bd346386e1fa71551a454f7082d3ec2 100644
+index add29251fd9bef7ff0b15d151328905548f24f40..8af6751c07e1c77e9d2d305055e253034e7e1b87 100644
 --- a/dist/api/openai-completions.js
 +++ b/dist/api/openai-completions.js	
 @@ -15,7 +15,7 @@ import { getSystemMessageText, renderSystemMessageUpdate } from "../utils/text.j
@@ -473,7 +498,28 @@ index add29251fd9bef7ff0b15d151328905548f24f40..886e72769bd346386e1fa71551a454f7
                      const reasoningDetails = choice.delta.reasoning_details;
                      if (Array.isArray(reasoningDetails)) {
                          for (const rawDetail of reasoningDetails) {
-@@ -977,6 +994,10 @@ export function convertMessages(model, context, compat, options) {
+@@ -388,6 +405,12 @@ export const stream = (model, context, options) => {
+                             if (!block.name && name) {
+                                 block.name = name;
+                             }
++                            // Google's own address puts a Gemini call's thought signature on the call and refuses the
++                            // turn's call sent back without it. Kept in Pi's own slot, which a move to another model drops.
++                            const googleSignature = toolCall.extra_content?.google?.thought_signature;
++                            if (typeof googleSignature === "string" && googleSignature.length > 0) {
++                                block.thoughtSignature = googleSignature;
++                            }
+                             let delta = "";
+                             const input = state.input;
+                             if (toolCall.function?.arguments && input.kind === "json") {
+@@ -974,9 +997,18 @@ export function convertMessages(model, context, compat, options) {
+                             name: tc.name,
+                             arguments: JSON.stringify(tc.arguments),
+                         },
++                        // Older sessions keep OpenRouter's encrypted detail in this slot, as JSON; it goes back as
++                        // `reasoning_details` instead.
++                        ...(tc.thoughtSignature && !tc.thoughtSignature.startsWith("{")
++                            ? { extra_content: { google: { thought_signature: tc.thoughtSignature } } }
++                            : {}),
                      };
                  });
              }
@@ -484,7 +530,7 @@ index add29251fd9bef7ff0b15d151328905548f24f40..886e72769bd346386e1fa71551a454f7
              if (reasoningReplay?.kind === "details") {
                  assistantMsg.reasoning_details = reasoningReplay.details;
              }
-@@ -1086,8 +1107,17 @@ function resolveReasoningReplay(thinkingBlocks, toolCalls) {
+@@ -1086,8 +1118,17 @@ function resolveReasoningReplay(thinkingBlocks, toolCalls) {
      if (opaque)
          return opaque;
      const firstWithText = signatures[thinkingBlocks.findIndex((block) => block.thinking.trim().length > 0)];

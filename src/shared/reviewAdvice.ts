@@ -109,7 +109,7 @@ export function reviewAdviceVerdictOf(result: unknown): ReviewAdviceVerdict | un
   };
 }
 
-/** The counts the card's Advice line and the record name. */
+/** The counts the record keeps of finished advice. */
 export type ReviewAdviceCounts = {
   findings: number;
   correct: number;

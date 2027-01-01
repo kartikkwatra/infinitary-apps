@@ -45,7 +45,8 @@ import { pressWindowKey, typeInto } from "./windowKeys";
  * pause, unless you named or kept its computer": a task whose heavy run has
  * waited 30 minutes in a full line moves by itself to the computer with room,
  * runs there, and Activity names the wait and both computers. A task whose
- * project names this computer waits longer in the same line and stays.
+ * project names this computer waits longer in the same line and stays. The
+ * other computer may already run something (INF-23736's plan, part 2).
  *
  * Real: both starts, the heavy-run line and its command, the sweep on the
  * app's own readings, the move to a computer that runs work (the helper as
@@ -427,4 +428,137 @@ test("a move asked for a wait ends where its task is when the other computer's h
     if (existsSync(here)) writeFileSync(join(here, LOAD_RUN_RELEASE), "done");
   }
   await expect.poll(() => lineHere(page, task.id), { timeout: 60_000 }).toEqual([]);
+});
+
+/** The states of the runs in the other computer's line, by task, as Settings reads them. */
+const lineThere = (page: Page, deviceId: string): Promise<Record<string, string>> =>
+  page.evaluate(
+    async (id) =>
+      Object.fromEntries(
+        (await window.infinitary.plugins.read("computers.resources", {})).computers
+          .find((computer) => computer.computerId === id)
+          ?.load?.runs.map((run) => [run.taskId, run.state]) ?? [],
+      ),
+    deviceId,
+  );
+
+/** Whether the other computer's line says what room it has left, as one with its scheduler on does. */
+const saysRoom = (page: Page, deviceId: string): Promise<boolean> =>
+  page.evaluate(async (id) => {
+    const { computers } = await window.infinitary.plugins.read("computers.resources", {});
+    const load = computers.find((computer) => computer.computerId === id)?.load;
+    return load?.status === "fresh" && load.room !== undefined;
+  }, deviceId);
+
+/** Hours of every day that opened an hour ago and end `minutes` from `now`. */
+function endingIn(now: Date, minutes: number): WorkHours {
+  const minute = now.getHours() * 60 + now.getMinutes();
+  const day = 24 * 60;
+  return {
+    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    windows: [
+      {
+        days: [0, 1, 2, 3, 4, 5, 6],
+        from: (minute - 60 + day) % day,
+        to: (minute + minutes) % day,
+      },
+    ],
+  };
+}
+
+/**
+ * INF-23736's plan, part 2 (the captain's "Start now: work waits less overnight, and your MacBook
+ * takes more of it"): waiting work also moves to a computer that already runs something, by the
+ * room its line has left, but never into the last half hour of its work hours. With that
+ * computer's System resource scheduler off, only an empty line takes it, as before.
+ */
+test("a heavy run that waited half an hour moves its task beside a run already going on the other computer, but not into the last half hour of its hours", async () => {
+  test.setTimeout(420_000);
+  const { app, page, deviceId, dataDir } = await homeAndMini();
+  const mock = app.mockProvider;
+  if (!mock) throw new Error("The stand-in provider did not start.");
+  const hours = (at: WorkHours | null) =>
+    page.evaluate(([id, value]) => window.infinitary.devices.setHours(id, value), [
+      deviceId,
+      at,
+    ] as const);
+  /** A joined computer starts with its scheduler off, where its running run alone keeps the task here. */
+  const scheduler = async (on: boolean) => {
+    await page.evaluate(([id, value]) => window.infinitary.devices.setScheduler(id, value), [
+      deviceId,
+      on,
+    ] as const);
+    await expect.poll(() => saysRoom(page, deviceId), { timeout: 60_000 }).toBe(on);
+  };
+  await hours(closedNow(new Date()));
+  const task = await start(app, {
+    project: "website",
+    runsOn: AUTOMATIC_COMPUTER,
+    title: "Build the site for the autumn page",
+    words: `Autumn page: ${WAITING_RUN_MARKER}.`,
+  });
+  await expect.poll(() => mock.heldRequests(), { timeout: 90_000 }).toBe(1);
+  await hours(null);
+  const going = await start(app, {
+    project: "newsletter",
+    runsOn: deviceId,
+    title: "Build the newsletter",
+    words: `Newsletter: ${MOVED_RUN_MARKER}.`,
+  });
+  const goingCopy = join(dataDir, "worktrees", going.id);
+  const there = join(dataDir, "worktrees", task.id);
+  const here = join(app.userDataDir, "worktrees", task.id);
+  const restore = await failHomeReading(app);
+  /** Past one look over the lines, which comes every 15 seconds. */
+  const staysHere = async () => {
+    await page.waitForTimeout(20_000);
+    expect(await lineHere(page, task.id)).toEqual(["waiting"]);
+    expect((await view(page, task.id))?.computerMove).toBeUndefined();
+  };
+  try {
+    await test.step("the Mac mini runs one heavy run while the other task's waits here", async () => {
+      await expect
+        .poll(() => existsSync(join(goingCopy, LOAD_RUN_READY)), { timeout: 90_000 })
+        .toBe(true);
+      mock.releaseHeldCrew();
+      await expect.poll(() => lineHere(page, task.id), { timeout: 60_000 }).toEqual(["waiting"]);
+    });
+
+    await test.step("nothing moves beside it before half an hour", async () => {
+      await scheduler(true);
+      await clockAhead(app, 25 * MINUTE);
+      await staysHere();
+    });
+
+    await test.step("with the Mac mini's scheduler off its running run keeps the task here", async () => {
+      await scheduler(false);
+      await clockAhead(app, 31 * MINUTE);
+      await staysHere();
+    });
+
+    await test.step("with it on, hours that end in 20 minutes keep the task here", async () => {
+      await hours(endingIn(new Date(Date.now() + 31 * MINUTE), 20));
+      await scheduler(true);
+      await staysHere();
+    });
+
+    await test.step("once the hours end two hours later, the task moves and its run starts beside the first", async () => {
+      await hours(endingIn(new Date(Date.now() + 31 * MINUTE), 140));
+      await expect
+        .poll(async () => (await view(page, task.id))?.executionDeviceId, { timeout: 120_000 })
+        .toBe(deviceId);
+      expect(await lineHere(page, task.id)).toEqual([]);
+      await expect
+        .poll(() => existsSync(join(there, LOAD_RUN_READY)), { timeout: 90_000 })
+        .toBe(true);
+      await expect
+        .poll(() => lineThere(page, deviceId), { timeout: 30_000 })
+        .toEqual({ [going.id]: "running", [task.id]: "running" });
+    });
+  } finally {
+    await restore();
+    for (const copy of [goingCopy, there, here])
+      if (existsSync(copy)) writeFileSync(join(copy, LOAD_RUN_RELEASE), "done");
+  }
+  await expect.poll(() => lineThere(page, deviceId), { timeout: 60_000 }).toEqual({});
 });

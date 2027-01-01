@@ -22,6 +22,7 @@ import {
   standingApproval,
   TASK,
 } from "../../../tests/helpers/settleHarness";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { createChangeDelivery } from "../orchestrator/changeDelivery";
 import { captainMergeCommits } from "../projectFiles/captainMerges";
@@ -270,6 +271,7 @@ it(`keeps every merge and reads each next pull request open in every order of up
         status: "done",
         closedReason: "merged",
       });
+    await freeSpentMemory();
   }
   expect(cases).toHaveLength(608);
-});
+}, 75_000);

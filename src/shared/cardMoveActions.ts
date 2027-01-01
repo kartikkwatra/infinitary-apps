@@ -1,19 +1,24 @@
 import { z } from "zod";
 import type { ActionLine } from "./actionLine";
-import { type CardPlaces, cardPlaceLabel, shownToCaptain } from "./cardPlace";
+import { type CardPlace, type CardPlaces, cardPlaceLabel, shownToCaptain } from "./cardPlace";
 
 const cardIdSchema = z.strictObject({ cardId: z.string().trim().min(1).max(128) });
+
+const endedAside = (place: CardPlace) => place.place === "aside" && place.ended === true;
 
 /**
  * What the first mate reads of the stack for a move, before and after it:
  * each open card the captain cannot see, by its place, so a card it moved
  * reads where it landed and the put-aside ones it may bring back are named.
+ * An ended card put aside is left out: it stands there only for what the
+ * captain entered and has not sent, which no agent may learn of
+ * (docs/card-authoring.md, "What you left on a card that ended").
  */
 function offStack(current: unknown): Record<string, unknown> {
   const read = current as CardPlaces | null;
   return {
     off_stack: (read?.places ?? []).flatMap(({ id, place }) =>
-      shownToCaptain(place) ? [] : [{ id, place: cardPlaceLabel(place) }],
+      shownToCaptain(place) || endedAside(place) ? [] : [{ id, place: cardPlaceLabel(place) }],
     ),
   };
 }

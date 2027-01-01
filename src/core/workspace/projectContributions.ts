@@ -10,13 +10,20 @@ import {
   contributionTransport,
 } from "@shared/contributions";
 import type { FmEvent } from "@shared/events";
+import { FACT_GAP } from "@shared/factGap";
 import { forgeOf } from "@shared/forge";
 import { type Said, said } from "@shared/i18n/said";
 import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repos";
 import { type Forge, ForgeAllowanceSpent, ForgeError, ForgeWriteError } from "../forge";
 import { escapeCardText } from "../orchestrator/cardText";
 import type { TaskService } from "../tasks/taskService";
-import { clearManagedOriginPush, git, preserveWorktreeRemotes, setManagedOriginPush } from "./git";
+import {
+  clearManagedOriginPush,
+  git,
+  preserveWorktreeRemotes,
+  REMOTE_TIMEOUT_MS,
+  setManagedOriginPush,
+} from "./git";
 import type { RepoRegistry } from "./repoRegistry";
 
 type HostCard = Omit<Card, "author" | "priority" | "status" | "createdAt">;
@@ -43,6 +50,8 @@ export class ProjectContributions {
       note: (text: string | Said, outcome: "applied" | "failed") => void;
       /** A later destination change waits for the project's current code tasks. */
       hasWorkingCopy?: (repoId: string) => boolean;
+      /** Later choices and new tasks of the project wait behind this fetch. */
+      fetchTimeoutMs?: number;
     },
   ) {}
 
@@ -285,7 +294,7 @@ export class ProjectContributions {
           if (
             (error instanceof ForgeWriteError && error.outcome === "failed") ||
             (error instanceof ForgeError && error.beforeSend) ||
-            // A spent allowance is the host refusing before it did anything.
+            // A rate limit refusal means the host did not attempt the fork.
             error instanceof ForgeAllowanceSpent
           ) {
             const retry = this.saveRoute(repo.id, { ...route, creationAttempted: false });
@@ -352,7 +361,7 @@ export class ProjectContributions {
       delivery: repo.delivery,
       autonomy: repo.autonomy,
       rigor: repo.rigor,
-      description: `${repo.name} · contribution settings updated`,
+      description: `${repo.name}${FACT_GAP}contribution settings updated`,
     });
   }
 
@@ -471,6 +480,7 @@ export class ProjectContributions {
   async clearPushAddress(repoId: string): Promise<void> {
     const repo = this.options.repos.get(repoId);
     if (!repo?.contribution) return;
+    this.options.repos.refuseLateAddress(repoId);
     await this.preservePrepared(repo);
     await clearManagedOriginPush(repo.path);
   }
@@ -520,14 +530,22 @@ export class ProjectContributions {
       () => "",
     );
     if (branch) {
-      await git(repo.path, [
-        "fetch",
-        "--quiet",
-        "--no-tags",
-        origin,
-        `+refs/heads/${branch}:refs/remotes/origin/${branch}`,
-      ]);
+      await git(
+        repo.path,
+        [
+          "fetch",
+          "--quiet",
+          "--no-tags",
+          origin,
+          `+refs/heads/${branch}:refs/remotes/origin/${branch}`,
+        ],
+        {
+          timeoutMs: this.options.fetchTimeoutMs ?? REMOTE_TIMEOUT_MS,
+          env: { GIT_TERMINAL_PROMPT: "0" },
+        },
+      );
     }
+    this.options.repos.refuseLateAddress(repoId);
     await clearManagedOriginPush(repo.path);
     if (destination === "upstream")
       await setManagedOriginPush(

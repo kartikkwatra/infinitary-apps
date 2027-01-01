@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "lesson-journey-waits-for-turn",
+      "reason": "Internal: the lesson journey waits for the scripted teacher's turn to end before it counts model requests. Nothing a person sees in the app changes."
+    }
+  ]
+}

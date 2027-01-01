@@ -32,7 +32,8 @@ test("a note's Got it button reads in the language the window speaks", async () 
   await expect.element(page.getByRole("region", { name: WORDS.title, exact: true })).toBeVisible();
 
   const gotIt = inLanguage(LANGUAGE, () => m.cardGotIt());
-  const rest = inLanguage(LANGUAGE, () => m.cardGotItRest());
+  // An accessible description folds the space between two facts into one.
+  const rest = inLanguage(LANGUAGE, () => m.cardGotItRest()).replace(/\s+/g, " ");
   // The Arabic words must differ from the English, or this test could not see the defect.
   expect(gotIt).not.toBe(inLanguage("en", () => m.cardGotIt()));
   expect(rest).not.toBe(inLanguage("en", () => m.cardGotItRest()));

@@ -2,12 +2,14 @@ import { approvesSecretUses, type DeviceView, isControllingComputer } from "@sha
 import type { FmEvent } from "@shared/events";
 import { saidLine } from "@shared/i18n/said";
 import type { HomeDevices } from "../devices/homeDevices";
+import type { TaskEnvironments } from "../environments/taskEnvironments";
 import type { CoreEventSink } from "../events";
 import type { HostCapabilities } from "../host";
 import type { IntegrationsService } from "../integrations/service";
 import type { AppPaths } from "../paths";
 import type { PlacedSessions } from "../placed/placedSessions";
 import type { ScheduleRecord } from "../storage/scheduleStore";
+import type { RepoRegistry } from "../workspace/repoRegistry";
 import type { PageKeys } from "./bringSource";
 import { appCommandFolders } from "./commandFolders";
 import { SIGNED_SECRET_REMOVALS } from "./fromAWindow";
@@ -29,11 +31,12 @@ export function startHomeSecrets({
   beforeAct,
   supervisor,
   tasks,
+  projects,
+  environments,
   emit,
   homeName,
   deviceById,
-  workDevices,
-  devices,
+  homeDevices: { work: workDevices, pairing: devices },
   broadcastEvent,
   alwaysOff,
   pageKeys,
@@ -46,11 +49,12 @@ export function startHomeSecrets({
   beforeAct: SecretsOptions["beforeUse"];
   supervisor: SecretsOptions["supervisor"];
   tasks: SecretsOptions["tasks"];
+  projects: Pick<RepoRegistry, "onNames">;
+  environments: Pick<TaskEnvironments, "insideOf">;
   emit: CoreEventSink;
   homeName: () => string;
   deviceById: (id: string) => DeviceView | undefined;
-  workDevices: HomeDevices["work"];
-  devices: HomeDevices["pairing"];
+  homeDevices: Pick<HomeDevices, "work" | "pairing">;
   broadcastEvent: (event: FmEvent) => void;
   /** The home's own policy turns Always allowed off (`SecretsSettingsOptions.alwaysOff`). */
   alwaysOff: () => boolean;
@@ -70,11 +74,13 @@ export function startHomeSecrets({
     worktreesDir: paths.worktreesDir,
     commandFolders: appCommandFolders(host.app),
     placedCopyFolder: (computer, task) => placed.copyFolder(computer, task),
+    environmentOf: (task) => environments.insideOf(task),
     beforeUse: beforeAct,
     alwaysOff,
     pageKeys,
     supervisor,
     tasks,
+    onProjects: (listener) => projects.onNames(listener),
     emit,
     homeName,
     computerName: (device) => deviceById(device)?.name,

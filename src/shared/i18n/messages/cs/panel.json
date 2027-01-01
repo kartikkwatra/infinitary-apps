@@ -92,7 +92,7 @@
   "panelCommandRecording": "Probíhá nahrávání",
   "panelCouldNotOpen": "Tento panel nešlo otevřít. {failure}",
   "panelExpand": "Rozbalit panel {title}",
-  "panelExpandFolded": "Rozbalit panel {title} · sbaleno kvůli místu",
+  "panelExpandFolded": "Rozbalit panel {title}, sbaleno kvůli místu",
   "panelFailingAsk": "Zeptat se prvního důstojníka",
   "panelFailingAsked": "Dotaz odeslán",
   "panelFailingClears": "Sám to zkouší znovu a tohle zmizí při prvním úspěšném načtení.",

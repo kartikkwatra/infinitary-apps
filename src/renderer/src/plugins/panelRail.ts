@@ -1,14 +1,15 @@
-import { feedLineSchema } from "@shared/feed";
 import type {
   PanelRail,
   PanelSummaryLine,
   PanelSummaryPart,
   StoreValue,
 } from "@shared/personal/contracts";
-import { PANEL_CARD_KEPT_MAX_BYTES, panelCardKeptSchema } from "@shared/plugins/panelCards";
+import { PANEL_CARD_KEPT_MAX_BYTES, panelCardKeptSchema } from "@shared/plugins/panelCardEmit";
+import { panelSummaryOf } from "@shared/plugins/panelSummary";
 import { feedRelativeAge } from "@shared/relativeAge";
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
+import type { FramePage } from "./frames/pageSettling";
 
 /**
  * A panel on its rail, from its own code (FI3-1014 piece 5; the captain's
@@ -50,37 +51,6 @@ const refuseSchema = z.strictObject({
 });
 
 /**
- * At most four parts, each at most 32 characters: the header is a rail wide
- * and leaves out whole each part that does not fit. Four holds the Tasks
- * panel's waiting, failed-start, working and idle counts (INF-9261).
- */
-export const PANEL_SUMMARY_PARTS_MAX = 4;
-export const PANEL_SUMMARY_TEXT_MAX = 32;
-/** A line part's words: the header cuts them, and resting the pointer reads them whole. */
-export const PANEL_SUMMARY_LINE_MAX = 500;
-
-const summarySchema = z
-  .array(
-    z.union([
-      z.strictObject({
-        text: z.string().min(1).max(PANEL_SUMMARY_TEXT_MAX),
-        strong: z.boolean().optional(),
-        onRest: z.boolean().optional(),
-      }),
-      z.strictObject({ since: z.number().int().nonnegative() }),
-      z.strictObject({
-        line: z.string().min(1).max(PANEL_SUMMARY_LINE_MAX),
-        lead: z.string().min(1).max(PANEL_SUMMARY_TEXT_MAX).optional(),
-        tone: z.enum(["info", "ok", "warn", "danger", "you"]).optional(),
-        feed: feedLineSchema.strict().optional(),
-      }),
-    ]),
-  )
-  .max(PANEL_SUMMARY_PARTS_MAX)
-  .refine((parts) => parts.filter((part) => "line" in part).length <= 1)
-  .nullable();
-
-/**
  * A summary's short parts as the header draws them: each age (`since`) in
  * the feed's own words at `now`, and the line left out, as it leads apart.
  */
@@ -115,7 +85,14 @@ const NOTHING_SAID: RailSaid = Object.freeze({
   refused: Object.freeze({}),
 });
 
+/** One of a panel's pages, as its frame names it. */
+export type RailPage = Pick<FramePage, "born" | "settled">;
+
 let said = new Map<string, RailSaid>();
+/** The page whose words each panel's rail draws now. */
+const speaker = new Map<string, RailPage>();
+/** What a page newer than the speaker has said while it is still taking in its first answers. */
+const unsettled = new WeakMap<RailPage, Partial<RailSaid>>();
 const listeners = new Set<() => void>();
 /**
  * Each panel's kept place (`rail.keep`), read only as a page of it is born,
@@ -131,6 +108,41 @@ function write(panel: string, patch: Partial<RailSaid>): void {
   for (const listener of [...listeners]) listener();
 }
 
+/**
+ * Takes what a page said. A page born in place of another speaks before its
+ * first read has answered, and then truthfully says it holds nothing, so
+ * while the panel has words from an earlier page they stay until the new page
+ * has settled; what it said last by then is taken whole, an honest nothing
+ * included. A page older than the one speaking is heard no more.
+ */
+function hear(
+  panel: string,
+  page: RailPage | undefined,
+  patch: (before: RailSaid) => Partial<RailSaid>,
+): void {
+  if (page !== undefined && spokenOver(panel, page)) return;
+  if (page === undefined || speaker.get(panel) === page || !said.has(panel)) {
+    if (page !== undefined) speaker.set(panel, page);
+    write(panel, patch(panelRail.get(panel)));
+    return;
+  }
+  const waiting = unsettled.get(page);
+  unsettled.set(page, { ...waiting, ...patch({ ...panelRail.get(panel), ...waiting }) });
+  if (waiting !== undefined) return;
+  void page.settled().then((settled) => {
+    const words = unsettled.get(page);
+    unsettled.delete(page);
+    if (!settled || words === undefined || spokenOver(panel, page)) return;
+    speaker.set(panel, page);
+    write(panel, words);
+  });
+}
+
+function spokenOver(panel: string, page: RailPage): boolean {
+  const speaking = speaker.get(panel);
+  return speaking !== undefined && page.born < speaking.born;
+}
+
 export const panelRail = {
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
@@ -142,20 +154,15 @@ export const panelRail = {
     return said.get(panel) ?? NOTHING_SAID;
   },
   /** What the panel holds, checked like any input from a panel. */
-  summarize(panel: string, parts: unknown): void {
-    const parsed = summarySchema.safeParse(parts);
-    if (!parsed.success) {
-      throw new Error(
-        `rail.summarize: at most ${PANEL_SUMMARY_PARTS_MAX} parts of at most ${PANEL_SUMMARY_TEXT_MAX} characters, one of them may be a line of at most ${PANEL_SUMMARY_LINE_MAX}, any may be an age ({ since: ms }), or null`,
-      );
-    }
-    write(panel, { summary: parsed.data });
+  summarize(panel: string, parts: unknown, page?: RailPage): void {
+    const summary = panelSummaryOf(parts);
+    hear(panel, page, () => ({ summary }));
   },
   /**
    * Shows or hides a panel whose own code decides, and off its rail, why;
    * any other panel is refused. `value` is `shown`, or `{ shown, why }`.
    */
-  show(panel: string, value: unknown, decides: boolean): void {
+  show(panel: string, value: unknown, decides: boolean, page?: RailPage): void {
     if (!decides) {
       throw new Error('rail.show: say "presence": { "code": true } in manifest.json to decide');
     }
@@ -167,10 +174,10 @@ export const panelRail = {
     }
     const { shown, why } =
       typeof parsed.data === "boolean" ? { shown: parsed.data, why: undefined } : parsed.data;
-    write(panel, { shown, why: shown ? null : (why ?? null) });
+    hear(panel, page, () => ({ shown, why: shown ? null : (why ?? null) }));
   },
   /** One of its commands cannot run now, and why; null takes the words back. */
-  refuse(panel: string, value: unknown): void {
+  refuse(panel: string, value: unknown, page?: RailPage): void {
     const parsed = refuseSchema.safeParse(value);
     if (!parsed.success) {
       throw new Error(
@@ -178,8 +185,10 @@ export const panelRail = {
       );
     }
     const { command, why } = parsed.data;
-    const { [command]: _, ...rest } = panelRail.get(panel).refused;
-    write(panel, { refused: why === null ? rest : { ...rest, [command]: why } });
+    hear(panel, page, ({ refused }) => {
+      const { [command]: _, ...rest } = refused;
+      return { refused: why === null ? rest : { ...rest, [command]: why } };
+    });
   },
   /** Keeps the panel's place for its next page, bounded as a card's kept place is. */
   keep(panel: string, value: unknown): void {
@@ -196,6 +205,7 @@ export const panelRail = {
   /** Forgets what a panel said: it left the app. */
   forget(panel: string): void {
     kept.delete(panel);
+    speaker.delete(panel);
     if (!said.has(panel)) return;
     said = new Map(said);
     said.delete(panel);
@@ -228,11 +238,11 @@ export function railProp(panel: string, collapsed: boolean, decides: boolean): P
 export function frameRailAction(
   panel: string,
   decides: boolean,
-): (id: string, value: unknown) => Promise<unknown> {
-  return async (id, value) => {
-    if (id === "rail.summarize") panelRail.summarize(panel, value);
-    else if (id === "rail.show") panelRail.show(panel, value, decides);
-    else if (id === "rail.refuse") panelRail.refuse(panel, value);
+): (id: string, value: unknown, page?: RailPage) => Promise<unknown> {
+  return async (id, value, page) => {
+    if (id === "rail.summarize") panelRail.summarize(panel, value, page);
+    else if (id === "rail.show") panelRail.show(panel, value, decides, page);
+    else if (id === "rail.refuse") panelRail.refuse(panel, value, page);
     else if (id === "rail.keep") panelRail.keep(panel, value);
     else throw new Error(`"${id}" is not one of a panel's rail actions`);
     return undefined;

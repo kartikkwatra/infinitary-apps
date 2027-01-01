@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-reads-test-alone",
+      "reason": "Repo rule, tests only: a test asks for the phone's generated files instead of opening them directly, so it passes when it runs alone in a new checkout. The apps are unchanged."
+    }
+  ]
+}

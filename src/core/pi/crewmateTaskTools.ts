@@ -5,11 +5,12 @@ import {
   liveValidationInputSchema,
   observationEvidenceRefRefusal,
 } from "@shared/liveValidation";
+import { SANDBOX_LACKS_MAX } from "@shared/placement";
 import { RECOVERY_APPROACHES, type RecoveryApproach } from "@shared/recovery";
 import { SHORT_TITLE_MAX, SHORT_TITLE_WORDS } from "@shared/taskTitle";
 import type { WorkTool } from "@shared/workTools";
 import { type Static, Type } from "typebox";
-import { type AppToolWordsMode, appTool, appToolWordsMode } from "../axi/appToolWords";
+import { appTool } from "../axi/appToolWords";
 import { KNOWLEDGE_TOOL, RECORD_KNOWLEDGE_TOOL } from "../knowledge/knowledgeTools";
 import { ORDINARY_NOTE_READ_ACK } from "../prompts/cardContract";
 import {
@@ -25,8 +26,8 @@ import { keepHandoverFiles } from "../tasks/handoverFiles";
 import { DELIVERED_ASK_LIMIT } from "../tasks/reportEntry";
 import { cardPictureRoot } from "./cardImages";
 import {
-  closeCardToolFor,
-  emitCardToolFor,
+  CLOSE_CARD_TOOL,
+  EMIT_CARD_TOOL,
   putOffUntil,
   type UntilParam,
   untilParamSchema,
@@ -35,13 +36,13 @@ import { CONVERSATION_TOOL } from "./conversationTool";
 import { CREW_GUIDE_TOOL } from "./crewGuideTool";
 import {
   CHECK_CHANGE_TOOL,
-  downloadArtifactToolFor,
+  DOWNLOAD_ARTIFACT_TOOL,
   GITHUB_READ_TOOL,
-  githubWriteToolFor,
-  openChangeToolFor,
-  prepareChangeToolFor,
-  readWorkflowToolFor,
-  showMergeCardToolFor,
+  GITHUB_WRITE_TOOL,
+  OPEN_CHANGE_TOOL,
+  PREPARE_CHANGE_TOOL,
+  READ_WORKFLOW_TOOL,
+  SHOW_MERGE_CARD_TOOL,
 } from "./forgeTools";
 import { GENERATE_IMAGE_TOOL } from "./generateImageTool";
 import { GENERATE_VIDEO_TOOL } from "./generateVideoTool";
@@ -117,7 +118,7 @@ export const SIGNS_OFF_DESCRIPTION = "Closes your answer as Done does.";
  * (`putOffRefusal`, `checkPutOffUntil`).
  */
 export const PUTS_OFF_DESCRIPTION =
-  "On your card whose captain's message asks to see it later: the moment, as an action's until.";
+  "On your card whose captain's message asks to see it later: the moment, as an action's until. On your plan card, when it asks to save the plan, kind word with backlog true.";
 
 /**
  * What a crewmate's settling line does (#454, the captain's pick on
@@ -138,36 +139,34 @@ export const SETTLES_DESCRIPTION =
  * and the patch's fields name the words (docs/orchestrator-contract.md,
  * "The fixed-context budget").
  */
-export function reviseRequiredActionToolDescription(mode?: AppToolWordsMode): string {
-  return [
-    "Correct a required action's wrong words once you verified the right ones on its target yourself.",
-    `Read its card first with ${appTool("tasks", mode)} card.`,
-    "A different action is a cancellation plus a new declaration, never a correction.",
-  ].join(" ");
-}
-
-export const REVISE_REQUIRED_ACTION_TOOL_DESCRIPTION = reviseRequiredActionToolDescription("tools");
+export const REVISE_REQUIRED_ACTION_TOOL_DESCRIPTION = [
+  "Correct a required action's wrong words once you verified the right ones on its target yourself.",
+  `Read its card first with ${appTool("tasks")} card.`,
+  "A different action is a cancellation plus a new declaration, never a correction.",
+].join(" ");
 
 /**
  * The explicit report (interaction P0, WI-1): a turn reaches Firstmate only
  * when it reports - through this tool, or by ending with text.
  */
-export function reportToolDescription(mode?: AppToolWordsMode): string {
-  return [
-    "Report verified work, findings or blockers to the first mate.",
-    "The first mate hears only an explicit report, or your final message when a turn ends with text; ending silently reports nothing.",
-    "For new outcomes, lead with the result in a few plain sentences.",
-    `Not progress (${appTool("note_progress", mode)}) or repeated reports.`,
-    "Autonomy on: at green, show the merge card as with autonomy off; the app merges from it unless a standing exception passes asks_first, citing the direction.",
-    `needs_firstmate, waiting_for and a waiting reason deliver up to ${DELIVERED_ASK_LIMIT} characters each; a longer one arrives cut with its counts; your report keeps it whole.`,
-  ].join(" ");
-}
-
-export const REPORT_TOOL_DESCRIPTION = reportToolDescription("tools");
+export const REPORT_TOOL_DESCRIPTION = [
+  "Report verified work, findings or blockers to the first mate.",
+  "The first mate hears only an explicit report, or your final message when a turn ends with text; ending silently reports nothing.",
+  "For new outcomes, lead with the result in a few plain sentences.",
+  `Not progress (${appTool("note_progress")}) or repeated reports.`,
+  "Autonomy on: at green, show the merge card as with autonomy off; the app merges from it unless a standing exception passes asks_first, citing the direction.",
+].join(" ");
 
 /** INF-2796: where work that needs a crewmate's own merge first goes now. */
 export const FOLLOWUP_AFTER_MERGE_RULE =
   "Work needing your merge first goes in your story's afterMerge instead.";
+
+/**
+ * INF-21687: with only the hints and CARD_AUTHORING's sentence, filings still copied a code
+ * comment's wrong name. These words were tested beside both, so a new wording needs testing again.
+ */
+export const FOLLOWUP_NAMES_RULE =
+  "The code and its comments may misname a thing: in the title and goal write the name its maker's documentation uses.";
 
 /**
  * How a crewmate chooses a filing's priority. The words were tested as a
@@ -188,7 +187,7 @@ export const FOLLOWUP_PRIORITY_RULE = [
  * An unsafe data reader sets no priority and is refused a search of the tasks, so its words
  * (`reader`) name neither.
  */
-export function fileFollowupToolDescription(mode?: AppToolWordsMode, reader = false): string {
+export function fileFollowupToolDescription(reader = false): string {
   return [
     "Record a defect or safety risk you discovered outside your task, instead of doing it:",
     "a bug you can show on the current main line, or a credible risk to the person's data, accounts, signing material or merges.",
@@ -197,9 +196,7 @@ export function fileFollowupToolDescription(mode?: AppToolWordsMode, reader = fa
     "Not for work your own change needs to be finished, or documents it makes stale: those are yours.",
     ...(reader
       ? []
-      : [
-          `Search ${appTool("tasks", mode)} first (text, project); if matched, report its key instead.`,
-        ]),
+      : [`Search ${appTool("tasks")} first (text, project); if matched, report its key instead.`]),
     reader
       ? "Filing starts nothing and does not hold up your work; the first mate reads each one with your report."
       : "Filing starts nothing and does not hold up your work: a high one wakes the first mate with your report, a normal one waits in the backlog.",
@@ -207,11 +204,11 @@ export function fileFollowupToolDescription(mode?: AppToolWordsMode, reader = fa
     "For a host-record takeover, file Take over: my branch in a fresh task, then needs_firstmate to start it now; no merge prerequisite, never to bypass consent or repeat an unknown effect.",
     `Set blocks_me only for a dependency your task cannot merge without (stops closing${reader ? "" : "; files at high, or urgent when your task is"}).`,
     "For a test failure, pass test_failure true and test_path (missing path refused; duplicates return existing key).",
-    "Never file progress, captain questions (emit a card), or work you will do yourself.",
+    "Never file progress or captain questions (emit a card).",
   ].join(" ");
 }
 
-export const FILE_FOLLOWUP_TOOL_DESCRIPTION = fileFollowupToolDescription("tools");
+export const FILE_FOLLOWUP_TOOL_DESCRIPTION = fileFollowupToolDescription();
 
 export const NOTE_PROGRESS_TOOL_DESCRIPTION = [
   "Put one line on your task's timeline (milestone, decision, next step); never a card or feed line.",
@@ -219,24 +216,28 @@ export const NOTE_PROGRESS_TOOL_DESCRIPTION = [
   "Pass plan for the whole task list (<8 items, one current; shown as dots with short labels): send with your brief and the whole list with every later note, unchanged if nothing moved, folding finished items to make room; the final report leaves every item done or skipped.",
 ].join(" ");
 
-const followupFound = (mode?: AppToolWordsMode) => ({
-  title: Type.String({ description: "Sentence case, ≤64 chars" }),
+const FOLLOWUP_FOUND = {
+  title: Type.String({
+    description: "≤64 chars, each thing by its documented name, not the code's",
+  }),
   short_title: Type.Optional(
     Type.String({
-      // Only a call template reads a title, so typed tools carry none.
-      ...((mode ?? appToolWordsMode()) === "commands" ? { title: SHORT_TITLE_ROOM } : {}),
+      // The call template shows a title as the flag's placeholder.
+      title: SHORT_TITLE_ROOM,
       description: SHORT_TITLE_DESCRIPTION,
     }),
   ),
   goal: Type.String({
-    description:
-      "What done looks like: one sentence, then any lines a procedure you follow puts in the goal",
+    title: "What done looks like, by documented names, not the code's",
+    // The rule sits here, not in the tool's description: Antigravity's tool list
+    // is full, and its field descriptions go to the instructions instead.
+    description: `What done looks like: one sentence, then any lines a procedure you follow puts in the goal. ${FOLLOWUP_NAMES_RULE}`,
   }),
   why: Type.String({
     description:
-      "What you found, in plain words: the evidence on the current main line, what it breaks and for whom, and what you are unsure of",
+      "What you found: the evidence on the current main line, what it breaks and for whom, and what you are unsure of",
   }),
-});
+};
 
 const FOLLOWUP_FACTS = {
   blocks_me: Type.Optional(Type.Boolean()),
@@ -244,44 +245,42 @@ const FOLLOWUP_FACTS = {
   test_path: Type.Optional(Type.String()),
 };
 
-const readerFollowupParams = (mode?: AppToolWordsMode) =>
-  Type.Object({
-    ...followupFound(mode),
-    ...FOLLOWUP_FACTS,
-    issue: Type.Optional(
-      Type.Integer({
-        description: "The open issue of your project it answers.",
-      }),
-    ),
-    offer: Type.Optional(
-      Type.String({
-        description:
-          "With issue: the id of the offer you propose, as your runbook guidance names it.",
-      }),
-    ),
-    start_as: Type.Optional(
-      stringEnum(["reproduce", "plan"], {
-        description: "Older word for offer: reproduce or plan.",
-      }),
-    ),
-  });
+const READER_FOLLOWUP_PARAMS = Type.Object({
+  ...FOLLOWUP_FOUND,
+  ...FOLLOWUP_FACTS,
+  issue: Type.Optional(
+    Type.Integer({
+      description: "The open issue of your project it answers.",
+    }),
+  ),
+  offer: Type.Optional(
+    Type.String({
+      description:
+        "With issue: the id of the offer you propose, as your runbook guidance names it.",
+    }),
+  ),
+  start_as: Type.Optional(
+    stringEnum(["reproduce", "plan"], {
+      description: "Older word for offer: reproduce or plan.",
+    }),
+  ),
+});
 
-const followupParams = (mode?: AppToolWordsMode) =>
-  Type.Object({
-    ...followupFound(mode),
-    priority: Type.Optional(
-      // The test sits on the field, since the tool's description is near the Claude cap.
-      stringEnum(FILING_PRIORITIES, { description: FOLLOWUP_PRIORITY_RULE }),
-    ),
-    ...FOLLOWUP_FACTS,
-    markers: Type.Optional(MARKERS_PARAM),
-  });
+const FOLLOWUP_PARAMS = Type.Object({
+  ...FOLLOWUP_FOUND,
+  priority: Type.Optional(
+    // The test sits on the field, since the tool's description is near the Claude cap.
+    stringEnum(FILING_PRIORITIES, { description: FOLLOWUP_PRIORITY_RULE }),
+  ),
+  ...FOLLOWUP_FACTS,
+  markers: Type.Optional(MARKERS_PARAM),
+});
 
 const fileFollowup =
   (onFollowup: NonNullable<CrewmateToolDelegate["onFollowup"]>) =>
   async (
-    params: Static<ReturnType<typeof readerFollowupParams>> &
-      Pick<Static<ReturnType<typeof followupParams>>, "priority" | "markers">,
+    params: Static<typeof READER_FOLLOWUP_PARAMS> &
+      Pick<Static<typeof FOLLOWUP_PARAMS>, "priority" | "markers">,
     signal?: AbortSignal,
   ) => ({
     text: await callWithSignal(
@@ -310,22 +309,22 @@ const fileFollowup =
  * An unsafe data reader is bound the tool with the offer fields and neither
  * priority nor markers; the host refuses each seat the other's.
  */
-export function fileFollowupToolFor(mode?: AppToolWordsMode): CrewmateTool<
+export function fileFollowupToolFor(): CrewmateTool<
   typeof FILE_FOLLOWUP_TOOL_NAME,
   // Named as both: inferred, the two fold into the reader's, and a typed call loses priority.
-  ReturnType<typeof followupParams> | ReturnType<typeof readerFollowupParams>
+  typeof FOLLOWUP_PARAMS | typeof READER_FOLLOWUP_PARAMS
 > {
   const shared = { name: FILE_FOLLOWUP_TOOL_NAME, label: "File follow-up" } as const;
   const tool = crewmateTool({
     ...shared,
-    description: fileFollowupToolDescription(mode),
-    parameters: followupParams(mode),
+    description: FILE_FOLLOWUP_TOOL_DESCRIPTION,
+    parameters: FOLLOWUP_PARAMS,
     bind: ({ onFollowup }) => onFollowup && fileFollowup(onFollowup),
   });
   const readers = crewmateTool({
     ...shared,
-    description: fileFollowupToolDescription(mode, true),
-    parameters: readerFollowupParams(mode),
+    description: fileFollowupToolDescription(true),
+    parameters: READER_FOLLOWUP_PARAMS,
     bind: ({ onFollowup }) => onFollowup && fileFollowup(onFollowup),
   });
   return {
@@ -385,249 +384,248 @@ export const START_PROGRAM_TOOL = crewmateTool({
     })),
 });
 
-export function reportToolFor(mode?: AppToolWordsMode) {
-  return crewmateTool({
-    name: REPORT_TOOL_NAME,
-    label: "Report",
-    description: reportToolDescription(mode),
-    parameters: Type.Object({
-      // Plain schemas keep the fixed context small; the host parses each with its owner's schema.
-      work_wait: Type.Optional(
-        Type.Object(
-          {
-            owner: Type.Optional(Type.String()),
-            end: Type.Optional(Type.String()),
-            observation: Type.String(),
-            cheapestWay: Type.String(),
-            outside: Type.Optional(Type.Boolean()),
-          },
-          {
-            description:
-              "A work wait: owner, end fact, observation and cheapest way around it. Omit owner/end only when unknown; never poll an unchanged wait. outside true: the owner is a person outside the captain and crew, or an event they cause; the task then lists as waiting on others.",
-          },
-        ),
+export const REPORT_TOOL = crewmateTool({
+  name: REPORT_TOOL_NAME,
+  label: "Report",
+  description: REPORT_TOOL_DESCRIPTION,
+  parameters: Type.Object({
+    // Plain schemas keep the fixed context small; the host parses each with its owner's schema.
+    work_wait: Type.Optional(
+      Type.Object(
+        {
+          owner: Type.Optional(Type.String()),
+          end: Type.Optional(Type.String()),
+          observation: Type.String(),
+          cheapestWay: Type.String(),
+          outside: Type.Optional(Type.Boolean()),
+        },
+        {
+          description:
+            "A work wait: owner, end fact, observation and cheapest way around it. Omit owner/end only when unknown; never poll an unchanged wait. outside true: the owner is a person outside the captain and crew, or an event they cause; the task then lists as waiting on others.",
+        },
       ),
-      recovery_ways: Type.Optional(
-        Type.Array(
-          Type.Object({
-            action: Type.String(),
-            approach: Type.Optional(
-              Type.Unsafe<RecoveryApproach>({ type: "string", enum: [...RECOVERY_APPROACHES] }),
-            ),
-            hold: Type.Unsafe<HoldKind>({ type: "string", enum: [...HOLD_KINDS] }),
-            evidence: Type.String(),
-            nextFact: Type.String(),
-          }),
-          {
-            description:
-              "Read-only recovery findings for the first mate, never a card. Only a workaround may be consent-free; holds, stronger models and sign-in stay the captain's. Signing, releases, merges, destruction and access use asks-first; never bypass consent or replay an unknown effect.",
-          },
-        ),
-      ),
-      // Only validation work writes one, so its shape is the careful-change
-      // skill's validation-shape.json (scripts/generate-validation-shape.ts), not this schema; the
-      // host parses each with liveValidationInputSchema.
-      validation: Type.Optional(
-        Type.Unsafe<LiveValidationInput>({
-          type: "object",
-          description: `Typed validation facts, kept at every care; only a Careful merge waits on them; its brief gives the rules. Before writing one, read its JSON Schema, validation-shape.json in the careful-change skill. Requests grant nothing; approval needs the captain's click on the ${appTool("emit_card", mode)}.validation_request card, or a check request's allowance naming an Already allowed yes: its card id, or standing for an override.`,
+    ),
+    recovery_ways: Type.Optional(
+      Type.Array(
+        Type.Object({
+          action: Type.String(),
+          approach: Type.Optional(
+            Type.Unsafe<RecoveryApproach>({ type: "string", enum: [...RECOVERY_APPROACHES] }),
+          ),
+          hold: Type.Unsafe<HoldKind>({ type: "string", enum: [...HOLD_KINDS] }),
+          evidence: Type.String(),
+          nextFact: Type.String(),
         }),
+        {
+          description:
+            "Read-only recovery findings for the first mate, never a card. Only a workaround may be consent-free; holds, stronger models and sign-in stay the captain's. Signing, releases, merges, destruction and access use asks-first; never bypass consent or replay an unknown effect.",
+        },
       ),
-      text: Type.String({
-        description: "The report: outcome first, then what you verified; plain prose",
+    ),
+    // Only validation work writes one, so its shape is the careful-change
+    // skill's validation-shape.json (scripts/generate-validation-shape.ts), not this schema; the
+    // host parses each with liveValidationInputSchema.
+    validation: Type.Optional(
+      Type.Unsafe<LiveValidationInput>({
+        type: "object",
+        description: `Typed validation facts, kept at every care; only a Careful merge waits on them; its brief gives the rules. Before writing one, read its JSON Schema, validation-shape.json in the careful-change skill. Requests grant nothing; approval needs the captain's click on the ${appTool("emit_card")}.validation_request card, or a check request's allowance naming an Already allowed yes: its card id, or standing for an override.`,
       }),
-      summary: Type.Optional(
-        Type.String({
-          description:
-            "Always pass it: one plain sentence saying what happened, the task's headline; never a heading like Intent, never the ask restated",
-        }),
-      ),
-      waiting_on_captain: Type.Optional(
-        Type.Object(
-          {
-            reason: Type.String({
-              description: "What the captain still has to read or decide, in a few plain words.",
-            }),
-            card_id: Type.Optional(
-              Type.String({
-                description: "Your open card the captain is to read; omit when none is up",
-              }),
-            ),
-          },
-          {
-            description: `Pass when only the captain can unblock you and no work remains. ${ORDINARY_NOTE_READ_ACK} With neither card nor saved answer, the first mate asks them.`,
-          },
-        ),
-      ),
-      check_back: Type.Optional(
-        Type.Object(
-          {
-            minutes: Type.Number(),
-            waiting_for: Type.String({ description: "What you wait for." }),
-          },
-          {
-            description:
-              "Minutes until you look again, and what you wait for: a job of yours still running, or time alone. The app wakes you then; never start a background sleep to wait. It wakes you even while your card waits on the captain: a check-back hides no card.",
-          },
-        ),
-      ),
-      waits_on: Type.Optional(
-        Type.Array(Type.String(), {
-          description:
-            "Open task keys whose close unblocks this task (holds start/merge until steered). Unstarted work goes to the first mate. If only part gives it, name that part with needs_firstmate. Replaced tasks' waits move to their carrier.",
-        }),
-      ),
-      stop: Type.Optional(
-        Type.Object(
-          {
-            why: Type.String(),
-            until: Type.String({ description: "What starts it again." }),
-            owner: stringEnum([...CREW_STOP_OWNERS], {
-              description:
-                "Who ends the wait: task (name it in waits_on), firstmate, outside (someone outside the captain and crew) or captain.",
-            }),
-          },
-          {
-            description:
-              "When the project's instructions, a check that asks for a person or the captain's words say to pause or ask before a review handoff or repair goes on: your task (a reviewer: the change it reads) moves to the backlog, and nothing returns to review or hands off until a recorded start. When the captain ends it, your open card asks them how the work goes on. Never for an ordinary wait on the captain.",
-          },
-        ),
-      ),
-      finished: Type.Optional(
-        Type.Boolean({
-          description: `True after the captain's click (Got it, Done, a choice or a merge) or words saying the work is over end your outcome and nothing remains; the first mate is woken to close it. Their thanks or acknowledgement in a reply alone ends nothing. ${ORDINARY_NOTE_READ_ACK} Aside is not acknowledgement; saved answers await Done: use waiting_on_captain.`,
-        }),
-      ),
-      responses: Type.Optional(
-        Type.Array(
-          Type.Object({
-            request_id: Type.String(),
-            response_id: Type.String(),
-            status: stringEnum(["answered", "not-yet-answered"]),
-          }),
-          {
-            description:
-              "Save this exact answer and notify now. Retry reuses response_id; corrections use a new one. Not-yet-answered leaves the request open.",
-          },
-        ),
-      ),
-      needs_firstmate: Type.Optional(
-        Type.String({
-          description:
-            "Relay captain-approved builds by reply, merges, discards, stronger models or unrelated work (exact words/spec), or unrunnable checks/other-computer work (computer, need, destination). Wakes the first mate even with a card or wait; authorizes nothing. Requested answers use responses, not progress or news.",
-        }),
-      ),
-      captain_words_from: Type.Optional(
-        Type.String({
-          description:
-            "When reporting the captain's words, name your card they replied under or clicked, or crewmate-tab. The app quotes the newest words there in filed work; a card without their words refuses the report.",
-        }),
-      ),
-      files: Type.Optional(
-        Type.Array(Type.String(), {
-          description:
-            "Absolute paths of files this report hands to another task; the app keeps verified copies. Never paste contents.",
-        }),
-      ),
-      result: Type.Optional(
-        Type.Object(
-          {},
-          {
-            additionalProperties: true,
-            description:
-              "The brief's JSON result; fix invalid fields. A waiting_on_captain, needs_firstmate, check_back or responses report may omit it. The next task reads it as data.",
-          },
-        ),
-      ),
+    ),
+    text: Type.String({
+      description: "The report: outcome first, then what you verified",
     }),
-    bind: (delegate) =>
-      delegate.onReport &&
-      (async (params, signal) => ({
-        text: await callWithSignal(
-          delegate.onReport!,
-          [
-            params.text,
-            params.summary,
-            {
-              ...(params.responses?.length
-                ? {
-                    responses: params.responses.map((response) => ({
-                      requestId: response.request_id,
-                      responseId: response.response_id,
-                      status: response.status,
-                    })),
-                  }
-                : {}),
-              ...(params.validation
-                ? {
-                    validation: await keepValidationEvidence(
-                      (() => {
-                        const refProblem = observationEvidenceRefRefusal(params.validation);
-                        if (refProblem) throw new Error(`Live validation refused: ${refProblem}`);
-                        return parseWithZodRefusal(liveValidationInputSchema, params.validation, {
-                          prefix: "validation",
-                          // i18n-exempt: refusal served only to the crewmate
-                          lead: "Live validation refused",
-                        });
-                      })(),
-                      cardPictureRoot(delegate),
-                    ),
-                  }
-                : {}),
-              ...(params.waiting_on_captain
-                ? {
-                    wait: {
-                      reason: params.waiting_on_captain.reason,
-                      ...(params.waiting_on_captain.card_id
-                        ? { cardId: params.waiting_on_captain.card_id }
-                        : {}),
-                    },
-                  }
-                : {}),
-              ...(params.work_wait ? { workWait: params.work_wait } : {}),
-              ...(params.recovery_ways?.length ? { recoveryWays: params.recovery_ways } : {}),
-              ...(params.check_back
-                ? {
-                    checkBack: {
-                      minutes: params.check_back.minutes,
-                      waitingFor: params.check_back.waiting_for,
-                    },
-                  }
-                : {}),
-              ...(params.finished ? { finished: true } : {}),
-              ...(params.stop
-                ? {
-                    stop: {
-                      why: params.stop.why,
-                      until: params.stop.until,
-                      owner: params.stop.owner,
-                    },
-                  }
-                : {}),
-              ...(params.waits_on && params.waits_on.length > 0
-                ? { waitsOn: params.waits_on }
-                : {}),
-              ...(params.needs_firstmate !== undefined
-                ? { needsFirstmate: params.needs_firstmate }
-                : {}),
-              ...(params.captain_words_from !== undefined
-                ? { captainWordsFrom: params.captain_words_from }
-                : {}),
-              ...(params.result !== undefined
-                ? { result: params.result as Record<string, unknown> }
-                : {}),
-              ...(params.files && params.files.length > 0
-                ? { files: await keepReportedFiles(params.files, delegate.handoverDir) }
-                : {}),
-            },
-          ],
-          signal,
-        ),
-      })),
-  });
-}
-
-export const REPORT_TOOL = reportToolFor("tools");
+    summary: Type.Optional(
+      Type.String({
+        description:
+          "Always pass it: one plain sentence saying what happened, the task's headline; never a heading like Intent, never the ask restated",
+      }),
+    ),
+    waiting_on_captain: Type.Optional(
+      Type.Object(
+        {
+          reason: Type.String({
+            description: "What the captain still has to read or decide, in a few words.",
+          }),
+          card_id: Type.Optional(
+            Type.String({
+              description: "Your open card the captain is to read; omit when none is up",
+            }),
+          ),
+        },
+        {
+          description: `Pass when only the captain can unblock you and no work remains. ${ORDINARY_NOTE_READ_ACK} With neither card nor saved answer, the first mate asks them.`,
+        },
+      ),
+    ),
+    check_back: Type.Optional(
+      Type.Object(
+        {
+          minutes: Type.Number(),
+          waiting_for: Type.String({ description: "What you wait for." }),
+        },
+        {
+          description:
+            "Minutes until you look again, and what you wait for: a job of yours still running, or time alone. The app wakes you then; never start a background sleep to wait. It wakes you even while your card waits on the captain: a check-back hides no card.",
+        },
+      ),
+    ),
+    waits_on: Type.Optional(
+      Type.Array(Type.String(), {
+        description:
+          "Open task keys whose close unblocks this task (holds start/merge until steered). Unstarted work goes to the first mate. If only part gives it, name that part with needs_firstmate. Replaced tasks' waits move to their carrier.",
+      }),
+    ),
+    stop: Type.Optional(
+      Type.Object(
+        {
+          why: Type.String(),
+          until: Type.String({ description: "What starts it again." }),
+          owner: stringEnum([...CREW_STOP_OWNERS], {
+            description:
+              "Who ends the wait: task (name it in waits_on), firstmate, outside (someone outside the captain and crew) or captain.",
+          }),
+        },
+        {
+          description:
+            "When the project's instructions, a check that asks for a person or the captain's words say to pause or ask before a review handoff or repair goes on: your task (a reviewer: the change it reads) moves to the backlog, and nothing returns to review or hands off until a recorded start. When the captain ends it, your open card asks them how the work goes on. Never for an ordinary wait on the captain.",
+        },
+      ),
+    ),
+    sandbox_lacks: Type.Optional(
+      Type.String({
+        description: `Only while your shell runs in a cloud sandbox that cannot do this work: the program, system, memory or access it is missing, in up to ${SANDBOX_LACKS_MAX} characters, never a guess. The app moves your task to the first mate's computer, or asks the captain first when the sandbox was named for it.`,
+      }),
+    ),
+    finished: Type.Optional(
+      Type.Boolean({
+        description: `True after the captain's click (Got it, Done, a choice or a merge) or words saying the work is over end your outcome and nothing remains; the first mate is woken to close it. Their thanks or acknowledgement in a reply alone ends nothing. ${ORDINARY_NOTE_READ_ACK} Aside is not acknowledgement; saved answers await Done: use waiting_on_captain.`,
+      }),
+    ),
+    responses: Type.Optional(
+      Type.Array(
+        Type.Object({
+          request_id: Type.String(),
+          response_id: Type.String(),
+          status: stringEnum(["answered", "not-yet-answered"]),
+        }),
+        {
+          description:
+            "Save this exact answer and notify now. Retry reuses response_id; corrections use a new one. Not-yet-answered leaves the request open.",
+        },
+      ),
+    ),
+    needs_firstmate: Type.Optional(
+      Type.String({
+        description: `Relay captain-approved builds by reply, merges, discards, stronger models or unrelated work (exact words/spec), or unrunnable checks/other-computer work (computer, need, destination). Wakes the first mate even with a card or wait; authorizes nothing. Requested answers use responses, not progress or news. needs_firstmate, waiting_for and a waiting reason deliver up to ${DELIVERED_ASK_LIMIT} characters each; a longer one arrives cut with its counts; your report keeps it whole.`,
+      }),
+    ),
+    captain_words_from: Type.Optional(
+      Type.String({
+        description:
+          "When reporting the captain's words, name your card they replied under or clicked, or crewmate-tab. The app quotes the newest words there in filed work; a card without their words refuses the report.",
+      }),
+    ),
+    files: Type.Optional(
+      Type.Array(Type.String(), {
+        description:
+          "Absolute paths of files this report hands to another task; the app keeps verified copies. Never paste contents.",
+      }),
+    ),
+    result: Type.Optional(
+      Type.Object(
+        {},
+        {
+          additionalProperties: true,
+          description:
+            "The brief's JSON result; fix invalid fields. A waiting_on_captain, needs_firstmate, check_back or responses report may omit it. The next task reads it as data.",
+        },
+      ),
+    ),
+  }),
+  bind: (delegate) =>
+    delegate.onReport &&
+    (async (params, signal) => ({
+      text: await callWithSignal(
+        delegate.onReport!,
+        [
+          params.text,
+          params.summary,
+          {
+            ...(params.responses?.length
+              ? {
+                  responses: params.responses.map((response) => ({
+                    requestId: response.request_id,
+                    responseId: response.response_id,
+                    status: response.status,
+                  })),
+                }
+              : {}),
+            ...(params.validation
+              ? {
+                  validation: await keepValidationEvidence(
+                    (() => {
+                      const refProblem = observationEvidenceRefRefusal(params.validation);
+                      if (refProblem) throw new Error(`Live validation refused: ${refProblem}`);
+                      return parseWithZodRefusal(liveValidationInputSchema, params.validation, {
+                        prefix: "validation",
+                        // i18n-exempt: refusal served only to the crewmate
+                        lead: "Live validation refused",
+                      });
+                    })(),
+                    cardPictureRoot(delegate),
+                  ),
+                }
+              : {}),
+            ...(params.waiting_on_captain
+              ? {
+                  wait: {
+                    reason: params.waiting_on_captain.reason,
+                    ...(params.waiting_on_captain.card_id
+                      ? { cardId: params.waiting_on_captain.card_id }
+                      : {}),
+                  },
+                }
+              : {}),
+            ...(params.work_wait ? { workWait: params.work_wait } : {}),
+            ...(params.recovery_ways?.length ? { recoveryWays: params.recovery_ways } : {}),
+            ...(params.check_back
+              ? {
+                  checkBack: {
+                    minutes: params.check_back.minutes,
+                    waitingFor: params.check_back.waiting_for,
+                  },
+                }
+              : {}),
+            ...(params.finished ? { finished: true } : {}),
+            ...(params.sandbox_lacks !== undefined ? { sandboxLacks: params.sandbox_lacks } : {}),
+            ...(params.stop
+              ? {
+                  stop: {
+                    why: params.stop.why,
+                    until: params.stop.until,
+                    owner: params.stop.owner,
+                  },
+                }
+              : {}),
+            ...(params.waits_on && params.waits_on.length > 0 ? { waitsOn: params.waits_on } : {}),
+            ...(params.needs_firstmate !== undefined
+              ? { needsFirstmate: params.needs_firstmate }
+              : {}),
+            ...(params.captain_words_from !== undefined
+              ? { captainWordsFrom: params.captain_words_from }
+              : {}),
+            ...(params.result !== undefined
+              ? { result: params.result as Record<string, unknown> }
+              : {}),
+            ...(params.files && params.files.length > 0
+              ? { files: await keepReportedFiles(params.files, delegate.handoverDir) }
+              : {}),
+          },
+        ],
+        signal,
+      ),
+    })),
+});
 
 /** A report's files, kept as verified copies where this crewmate runs (INF-992). */
 function keepReportedFiles(paths: readonly string[], dir: string | undefined) {
@@ -746,18 +744,18 @@ export const REPLY_TOOL = crewmateTool({
 });
 
 /** Correct a required action's words, keeping its filing (docs/required-actions.md). */
-export function reviseRequiredActionToolFor(mode?: AppToolWordsMode) {
+export function reviseRequiredActionToolFor() {
   return crewmateTool({
     name: "revise_required_action",
     label: "Correct required action",
-    description: reviseRequiredActionToolDescription(mode),
+    description: REVISE_REQUIRED_ACTION_TOOL_DESCRIPTION,
     parameters: Type.Object({
       action: Type.String({ description: "Its card id or task key" }),
       // The description says to read the card first, and the card read lists the
       // generation and each filing's source and action id, so the three are served bare.
       source: Type.String(),
-      action_id: Type.String(),
-      expected_generation: Type.Integer({ minimum: 0 }),
+      action_id: Type.String({ title: "id" }),
+      expected_generation: Type.Integer({ minimum: 0, title: "n" }),
       // The patch carries only the words that change, and reason says why they were wrong.
       patch: Type.Object({
         title: Type.Optional(Type.String()),
@@ -767,7 +765,7 @@ export function reviseRequiredActionToolFor(mode?: AppToolWordsMode) {
       }),
       reason: Type.String(),
       // A resent operation_id answers with its first result, which says so.
-      operation_id: Type.String(),
+      operation_id: Type.String({ title: "id" }),
       // The description and the refusal of a different action say what it declares.
       same_action: Type.Boolean(),
     }),
@@ -809,48 +807,39 @@ export function reviseRequiredActionToolFor(mode?: AppToolWordsMode) {
  * and the self-source pin all read it, so adding a crewmate tool is one
  * entry here.
  */
-function buildCrewmateTools(mode: AppToolWordsMode) {
-  return [
-    emitCardToolFor(mode),
-    closeCardToolFor(mode),
-    fileFollowupToolFor(mode),
-    START_PROGRAM_TOOL,
-    NOTE_PROGRESS_TOOL,
-    reportToolFor(mode),
-    REPLY_TOOL,
-    reviseRequiredActionToolFor(mode),
-    TASKS_QUERY_TOOL,
-    CONVERSATION_TOOL,
-    SQL_TOOL,
-    CREW_GUIDE_TOOL,
-    KNOWLEDGE_TOOL,
-    RECORD_KNOWLEDGE_TOOL,
-    LINT_PANEL_TOOL,
-    placePanelToolFor(),
-    capturePanelToolFor(),
-    showMergeCardToolFor(mode),
-    prepareChangeToolFor(mode),
-    openChangeToolFor(mode),
-    CHECK_CHANGE_TOOL,
-    readWorkflowToolFor(mode),
-    downloadArtifactToolFor(mode),
-    GITHUB_READ_TOOL,
-    githubWriteToolFor(mode),
-    readerIntegrationsToolFor(mode),
-    READER_USE_INTEGRATION_TOOL,
-    WEB_READ_TOOL,
-    WEB_SEARCH_TOOL,
-    GENERATE_IMAGE_TOOL,
-    GENERATE_VIDEO_TOOL,
-  ] as const satisfies readonly CrewmateTool[];
-}
-
-export const CREWMATE_TOOLS = buildCrewmateTools("tools");
-
-/** Crewmate tools with descriptions and parameter descriptions rendered in `mode` (or the active mode). */
-export function crewmateToolsFor(mode: AppToolWordsMode = appToolWordsMode()) {
-  return mode === "tools" ? CREWMATE_TOOLS : buildCrewmateTools(mode);
-}
+export const CREWMATE_TOOLS = [
+  EMIT_CARD_TOOL,
+  CLOSE_CARD_TOOL,
+  fileFollowupToolFor(),
+  START_PROGRAM_TOOL,
+  NOTE_PROGRESS_TOOL,
+  REPORT_TOOL,
+  REPLY_TOOL,
+  reviseRequiredActionToolFor(),
+  TASKS_QUERY_TOOL,
+  CONVERSATION_TOOL,
+  SQL_TOOL,
+  CREW_GUIDE_TOOL,
+  KNOWLEDGE_TOOL,
+  RECORD_KNOWLEDGE_TOOL,
+  LINT_PANEL_TOOL,
+  placePanelToolFor(),
+  capturePanelToolFor(),
+  SHOW_MERGE_CARD_TOOL,
+  PREPARE_CHANGE_TOOL,
+  OPEN_CHANGE_TOOL,
+  CHECK_CHANGE_TOOL,
+  READ_WORKFLOW_TOOL,
+  DOWNLOAD_ARTIFACT_TOOL,
+  GITHUB_READ_TOOL,
+  GITHUB_WRITE_TOOL,
+  readerIntegrationsToolFor(),
+  READER_USE_INTEGRATION_TOOL,
+  WEB_READ_TOOL,
+  WEB_SEARCH_TOOL,
+  GENERATE_IMAGE_TOOL,
+  GENERATE_VIDEO_TOOL,
+] as const satisfies readonly CrewmateTool[];
 
 type CrewmateToolName = (typeof CREWMATE_TOOLS)[number]["name"];
 
@@ -863,7 +852,7 @@ type CrewmateToolName = (typeof CREWMATE_TOOLS)[number]["name"];
 export const HOME_ONLY_TOOLS = {
   lint_panel: "the personal workspace and its live panel are the home's own",
   place_panel: "the personal workspace and its live panel are the home's own",
-  capture_panel: "the personal workspace and its live panel are the home's own",
+  capture_panel: "the live panel, and the window that draws a shared one, are the home's own",
 } as const satisfies Partial<Record<CrewmateToolName, string>>;
 
 /**

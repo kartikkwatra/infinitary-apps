@@ -10,10 +10,10 @@ import {
 } from "node:fs";
 import { type FileHandle, open } from "node:fs/promises";
 import { dirname } from "node:path";
+import { appendLogThread, eachLine, type LineSpot, type Outline } from "./appendLogThread";
 import { AwayFile } from "./awayFile";
 
-/** Where one line of a log sits in its file: its first byte, and its length in bytes without its newline. */
-export type LineSpot = { at: number; bytes: number };
+export type { LineSpot, Outline };
 
 const NEWLINE = Buffer.from("\n");
 
@@ -66,15 +66,25 @@ export class AppendLog extends AwayFile {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
       throw error;
     }
-    for (let at = 0; at < bytes.length; ) {
-      const newline = bytes.indexOf(0x0a, at);
-      const end = newline < 0 ? bytes.length : newline;
-      if (end > at) {
-        const value = parsedLine(bytes.subarray(at, end), parse);
-        if (value !== undefined) visit(value, { at, bytes: end - at });
+    eachLine(bytes, (line, at, length) => {
+      let value: T | undefined;
+      try {
+        value = parse(line);
+      } catch {
+        return;
       }
-      at = end + 1;
-    }
+      if (value !== undefined) visit(value, { at, bytes: length });
+    });
+  }
+
+  /**
+   * Each whole line with where it sits, oldest first, read and parsed on the
+   * log thread (`AppendLogThread`), not the calling one: an object line
+   * leaves out the keys `omit` names unless it holds the key `whole`. A
+   * missing file holds none; an unreadable one rejects, as `scan` throws.
+   */
+  outlines(omit: readonly string[], whole: string): Promise<Outline[]> {
+    return appendLogThread().outlines(this.file, omit, whole);
   }
 
   /** Appends each value as its own line, synced before it returns. */

@@ -35,17 +35,21 @@ test("the browsers list is one Tab stop, and Remove takes a browser off it by ke
   expect(document.activeElement).toBe(removeChrome);
 
   // Removing a row moves focus to the next one.
-  bridge.answer("inf:browsers:remove", { ok: true });
+  let kept = [CHROME, SAFARI];
+  bridge.answer("inf:browsers:list", () => view({ browsers: kept }));
+  bridge.answer("inf:browsers:remove", (id: string) => {
+    kept = kept.filter((browser) => browser.id !== id);
+    bridge.push("inf:browsers", view({ browsers: kept }));
+    return { ok: true };
+  });
   await userEvent.keyboard("{Enter}");
   expect(bridge.requests("inf:browsers:remove")).toEqual([[CHROME.id]]);
-  bridge.push("inf:browsers", view({ browsers: [SAFARI] }));
   await gone(`[data-browser-row="${CHROME.id}"]`);
   await expect.poll(() => document.activeElement).toBe(removeSafari);
 
   // Removing the last row moves focus to the button that adds one.
   await userEvent.keyboard("{Enter}");
   expect(bridge.requests("inf:browsers:remove")).toEqual([[CHROME.id], [SAFARI.id]]);
-  bridge.push("inf:browsers", view({ browsers: [] }));
   await shown("[data-browsers-none]");
   await expect
     .poll(() => document.activeElement)

@@ -34,7 +34,7 @@ import {
   type TaskShell,
 } from "../session/session";
 import { stagePluginTrees } from "../session/stagedPlugins";
-import { claimStagingFolder } from "../session/stagingFolders";
+import { claimStagingFolder, type StagingFolder } from "../session/stagingFolders";
 import { leaveSavedEntry } from "../storage/savedPictures";
 import { createWebSearchTool, runCodexSearch, servesCodexSearch } from "./codexSearch";
 import { PI_CONTROL_PROFILE } from "./controlProfile";
@@ -44,9 +44,12 @@ import { speedRuntime } from "./crewSpeed";
 export { PI_CONTROL_PROFILE } from "./controlProfile";
 
 import { createEventBashTool, type EventBashInput } from "./bashTool";
+import { resendingWithoutThinking } from "./customCompactedThinking";
 import { fencedPiReadTools } from "./fencedTools";
+import { insidePiTools } from "./insideTools";
 import { LOCAL_CONTEXT_RESERVE } from "./ollamaStream";
 import { PiOneShotSession } from "./oneShotSession";
+import { ownedPiSearchTools, ownedSearchTool } from "./ownedSearch";
 import { gatePiCalls } from "./piGate";
 import { createCrewmateResourceLoader } from "./piResourceLoader";
 import { sentRequests } from "./requestClock";
@@ -307,7 +310,12 @@ async function openRolling(
   const summaryBudget: { maxTokens: number | undefined } = { maxTokens: undefined };
   const observed = observeRequests(binding.runtime, () => summaryBudget.maxTokens);
   // A local model keeps its own bounded summaries and terminal failures.
-  const summaries = local ? undefined : guardSummaries(observed.runtime, deps.summaryTimeoutMs);
+  const summaries = local
+    ? undefined
+    : guardSummaries(
+        resendingWithoutThinking(observed.runtime, sessionManager),
+        deps.summaryTimeoutMs,
+      );
   const { session } = await createAgentSession({
     cwd: spec.cwd,
     agentDir: deps.agentDir,
@@ -363,12 +371,13 @@ async function openCoding(
   spec: SessionSpec,
   record: Extract<SessionSpec["shape"], { turns: "rolling" }>["record"],
   binding: Extract<SessionSpec["binding"], { backend: "pi" }>,
-  staged: string | undefined,
+  stage: ((conversation: string) => Promise<string>) | undefined,
   ownTools: readonly ToolDefinition[] = [],
   persistent?: PersistentState,
 ): Promise<ModelSession> {
   const request = spec.bounds?.request;
   const sessionManager = await recordedSession(record, spec.cwd);
+  const staged = await stage?.(sessionManager.getSessionId());
 
   const custom = Boolean(spec.model && isCustomApiProvider(spec.model.provider));
   const settingsManager = SettingsManager.inMemory({
@@ -414,18 +423,25 @@ async function openCoding(
   await resourceLoader.reload();
 
   const runBash = deps.runBash;
+  const inside = spec.shell?.inside;
   // Pi's own call events start and end each command; the bash runner adds
   // its exit code, or the job it became and that job's end.
   const shellCalls = new ShellCalls({ workingCopy: spec.cwd });
   // A fenced session has only reads confined to its working copy: none of
   // Pi's own set, and no shell.
-  const customTools: ToolDefinition[] = [
+  const given: ToolDefinition[] = [
     ...piToolsOf(spec.tools),
     ...ownTools,
     ...(spec.fenced ? fencedPiReadTools(spec.cwd) : []),
+    ...(inside && !spec.fenced
+      ? insidePiTools(spec.cwd, inside, () =>
+          resourceLoader.getSkills().skills.map(({ baseDir }) => baseDir),
+        )
+      : []),
     ...(runBash && !spec.fenced
       ? [
           createEventBashTool(async (input, callId) => {
+            await inside?.give();
             const outcome = await runBash({
               ownerId: spec.owner,
               command: input.command,
@@ -443,6 +459,16 @@ async function openCoding(
         ]
       : []),
   ];
+  // Pi's grep and find start rg and fd from this app, where no working
+  // folder may name the task (fd starts in the app's own folder), so they
+  // are run as this session's own, as its shell commands are (`ownedSearch`).
+  const givenNames = new Set(given.map((tool) => tool.name));
+  const customTools = spec.fenced
+    ? given
+    : [
+        ...given.map((tool) => ownedSearchTool(tool, spec.owner)),
+        ...ownedPiSearchTools(spec.cwd, spec.owner).filter((tool) => !givenNames.has(tool.name)),
+      ];
   const runtime = binding.runtime;
   const routedModel = spec.model ? runtime.getModel(spec.model.provider, spec.model.id) : undefined;
   const level = spec.thinking.level;
@@ -460,7 +486,10 @@ async function openCoding(
   const builtins = spec.fenced ? [] : PI_CODING_BUILTINS.filter((name) => !customNames.has(name));
   const summaryBudget: { maxTokens: number | undefined } = { maxTokens: undefined };
   const observed = observeRequests(runtime, () => summaryBudget.maxTokens);
-  const summaries = guardSummaries(observed.runtime, deps.summaryTimeoutMs);
+  const summaries = guardSummaries(
+    resendingWithoutThinking(observed.runtime, sessionManager),
+    deps.summaryTimeoutMs,
+  );
   const { session } = await createAgentSession({
     cwd: spec.cwd,
     agentDir: deps.agentDir,
@@ -581,18 +610,22 @@ export function createPiSessionFactory(deps: PiSessionDeps): SessionFactory {
         // The runbook skills and the person's plugins are staged in this
         // session's own folder beside its record, held until it closes
         // (INF-2054): Pi reads them where it was told they are for as long
-        // as it runs.
-        const staging =
-          spec.runbookSkills || spec.personalResources
-            ? await claimStagingFolder(spec.shape.record.dir)
-            : undefined;
+        // as it runs. The prompt names that folder, so a reopened
+        // conversation claims the one it had: Claude refuses the thinking of
+        // a conversation whose instructions changed (`resendingWithoutThinking`).
+        const recordDir = spec.shape.record.dir;
+        let staging: StagingFolder | undefined;
+        const stage = async (conversation: string) => {
+          staging = await claimStagingFolder(recordDir, conversation);
+          return staging.dir;
+        };
         try {
           const session = await openCoding(
             deps,
             spec,
             spec.shape.record,
             binding,
-            staging?.dir,
+            spec.runbookSkills || spec.personalResources ? stage : undefined,
             searchTools,
             persistent,
           );

@@ -357,7 +357,9 @@ describe("CrewSupervisor", () => {
       expect(note).toContain(
         "The captain's words at mark 1 were set aside before the crewmate read them",
       );
-      expect(note).toContain("your next steer_crewmate message to this task puts them back");
+      expect(note).toContain(
+        "your next infinitary-crew-axi steer message to this task puts them back",
+      );
       expect(note).not.toContain("The message itself told the crewmate");
       expect(h.forge.merges).toEqual([]);
     });
@@ -500,6 +502,8 @@ describe("CrewSupervisor", () => {
         seedDelivery(h.tasks, h.taskId, {
           checkTarget: { ...target, id: "new-review", number: 8, branch: "fm/task-next" },
           prNumber: 8,
+          prUrl: "https://github.com/o/r/pull/8",
+          changeLabel: "#8",
           headSha: REPAIRED,
           ci: "green",
         });

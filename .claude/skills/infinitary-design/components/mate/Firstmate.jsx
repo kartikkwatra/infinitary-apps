@@ -1,6 +1,6 @@
 import React from "react";
 // The Firstmate: a 4D tesseract projection of lines and dots. Animation reflects state.
-// idle = near-still drift · listening = rotation freezes, structure breathes with the voice · working = fast double rotation + shimmer + pulsing nodes
+// idle = near-still drift, listening = rotation freezes, structure breathes with the voice, working = fast double rotation + shimmer + pulsing nodes
 const FM_STATES={
   idle:{sa:0.05,sb:0.03,pulse:0.05,glow:0.35,shimmer:0,breath:0,flat:0,heat:0},
   listening:{sa:0.015,sb:0.01,pulse:0.5,glow:1,shimmer:0,breath:0.09,flat:1,heat:0},

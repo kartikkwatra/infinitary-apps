@@ -2,7 +2,7 @@ import type { GitHubReader } from "./github.mjs";
 import type { Idea } from "./idea.mjs";
 // biome-ignore lint/suspicious/noExplicitAny: drafts, digests and verdicts are the agents' JSON answers.
 export type Json = any;
-export type Meta = { kind: "issue" | "pull"; state: string; author: string; labels?: string[]; createdAt: string; comments: { bot: boolean; canWrite: boolean; crewReply?: boolean; createdAt: string }[]; openPulls?: number[] };
+export type Meta = { kind: "issue" | "pull"; state: string; author: string; fromDiscord?: boolean; labels?: string[]; createdAt: string; comments: { bot: boolean; canWrite: boolean; crewReply?: boolean; createdAt: string }[]; openPulls?: number[] };
 export type Action = { post: boolean; label: string | null };
 export const ANSWERS: string[];
 export const JUDGES: number;
@@ -19,6 +19,7 @@ export function decide(input: {
   digest?: Json;
   judged?: Json[];
   verdict?: Json;
+  find?: Json;
   meta?: Meta | null;
   releases: Json[];
   strategyFile: string;
@@ -30,6 +31,7 @@ export function gateBatch(input: {
   drafts: Json;
   answers: Json;
   verdicts: Json;
+  finds?: Json;
   metas: Record<number, Meta | null>;
   releases: Json[];
   strategyFile: string;

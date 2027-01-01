@@ -166,6 +166,32 @@ export function takeKeeps(taskFolder: string): TaskKeep[] {
 }
 
 /**
+ * Marks each of the task's stops that runs on the computer and carries no
+ * task's branches yet with `branches`, the ones this task created through
+ * that computer's git endpoint, so every later run of it, after a hand-over
+ * or in a cleanup look, gets a key that deletes only those. A stop handed
+ * on from another task keeps that task's.
+ */
+export function stampGitBranches(
+  taskFolder: string,
+  task: string,
+  branches: Readonly<Record<string, readonly string[]>>,
+): void {
+  const file = readStops(taskFolder);
+  if (!file.stops.some((stop) => !stop.inside && !stop.git)) return;
+  const git = {
+    task,
+    branches: Object.fromEntries(
+      Object.entries(branches).map(([repo, names]) => [repo, [...names]]),
+    ),
+  };
+  writeStops(taskFolder, {
+    ...file,
+    stops: file.stops.map((stop) => (stop.inside || stop.git ? stop : { ...stop, git })),
+  });
+}
+
+/**
  * Moves every stop and keep to the task that carries the work on, after its
  * own, and answers how many of each moved. The successor's close runs or
  * keeps them; a keep's kept folder stays where it is.

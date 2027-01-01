@@ -25,6 +25,7 @@ Füge dem Workflow, der deine Überprüfungen ausführt, einen `concurrency`-Blo
 Die erste Gruppe stoppt eine ersetzte Version desselben Branches: Pusht ein Crewmitglied erneut, wird der Lauf auf der älteren Version abgebrochen.
 Die zweite Gruppe, am Job, lässt jeweils einen schweren Lauf durch und lässt die anderen der Reihe nach warten.
 Bündel verwenden Branches, deren Namen mit `infinitary-batch/` beginnen, also bekommt ein Bündel einen eigenen Platz und wartet nie hinter dem Lauf einer Aufgabe.
+Wenn du [die Branches deiner Bündel selbst benennst](#name-your-batches-branches), schreib hier stattdessen diesen Namen.
 
 ```yaml
 concurrency:
@@ -102,6 +103,21 @@ pipelines:
 Eine Pipeline, deren Steps noch nicht gestartet sind, gilt als wartend in der Warteschlange ihrer CI.
 Die Dateien von Bitbucket haben keinen Eintrag, der eine ersetzte Version eines Branches stoppt, also behält die Pipeline einer älteren Version ihren Platz, bis sie endet oder jemand sie stoppt.
 Diese Zeilen folgen der Dokumentation von Bitbucket und liefen noch nicht auf einem Test-Repository.
+
+## Die Branches deiner Bündel benennen {#name-your-batches-branches}
+
+Um Bündel-Branches einen eigenen Namen zu geben, öffne das Projekt unter **Einstellungen → Projekte** und trag ihn bei **Branchname für Bündel** ein, etwa `acme/batch-`.
+Das nächste Bündel bekommt dann einen Branch wie `acme/batch-1a2b3c4d`; ein schon offenes Bündel behält seinen Branch.
+
+Beim Speichern sucht die App in den Dateien deines Projekts nach dem alten Namen. Nennen ihn deine Dateien für Überprüfungen, wird noch nichts gespeichert, und du wählst:
+
+- **Zuerst `acme/batch-` ergänzen**: Ein Crewmitglied ergänzt den neuen Namen neben dem alten, und Bündel behalten den alten Namen, bis diese Änderung zusammengeführt ist.
+- **Jetzt verwenden**: Das nächste Bündel bekommt den neuen Namen, und Überprüfungen, die nur beim alten starten, laufen dort nicht.
+
+Das Crewmitglied liest auch die Regeln außerhalb deiner Dateien, die es erreicht, etwa einen Regelsatz für Branches, und fragt dich, bevor es eine ändert; ein Muster in Jenkins oder einem anderen Prüfdienst änderst du selbst.
+Sobald ein Bündel mit dem neuen Namen nach bestandenen Überprüfungen zusammengeführt ist und nichts mehr den alten Namen nutzt, nimmt eine zweite Änderung ihn heraus, die du genehmigst.
+Auf GitHub, GitLab und Bitbucket Cloud hält eine Überprüfung, die beim letzten Bündel lief und beim ersten Bündel mit einem neuen Namen nicht startet oder dort übersprungen wird, dieses Bündel an, und das Bündel nennt ihren Namen.
+Das gilt nicht für Bitbucket Data Center und nicht für Ergebnisse, die ein anderer CI-Dienst an GitLab oder Bitbucket sendet.
 
 ## Frag den ersten Offizier {#ask-the-first-mate}
 

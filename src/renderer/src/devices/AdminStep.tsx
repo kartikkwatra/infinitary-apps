@@ -10,6 +10,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Button, type ButtonProps, SecretField, type SecretFieldHandle } from "../design";
 import { ConsentDialog } from "../design/core/ConsentDialog";
+import { thisDesktop } from "../design/core/desktop";
 import { PasswordFreeLine } from "../settings/PasswordFreeLine";
 import { isView } from "./viewWords";
 
@@ -119,10 +120,18 @@ function outcome(result: AdminResult) {
   switch (result) {
     case "changed":
       return m.devicesAdminChanged();
-    case "unreachable":
-      return m.devicesAdminConnect();
+    case "refused":
+      return thisDesktop().windows ? m.devicesAdminKeyOnly() : m.devicesAdminRefused();
     case "password":
       return m.devicesAdminRejected();
+    case "no-passwords":
+      return m.devicesAdminNoPasswords();
+    case "offline":
+      return m.devicesAdminConnect();
+    case "host-key":
+      return m.devicesAdminHostKey();
+    case "timeout":
+      return m.devicesAdminTimeout();
     case "unknown":
       return m.devicesAdminUnknown();
     case "failed":

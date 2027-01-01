@@ -161,6 +161,7 @@ function classifierObserver(fetcher: typeof fetch, target?: string) {
   let status: number | undefined;
   let failure: string | undefined;
   let reported: ReturnType<typeof reportedBy> = {};
+  let refused: string | undefined;
   return {
     fetch: (async (input, init) => {
       try {
@@ -168,6 +169,7 @@ function classifierObserver(fetcher: typeof fetch, target?: string) {
         status = response.status;
         const body = await readBoundedBody(response, BODY_LIMIT_BYTES, init?.signal ?? undefined);
         if (response.ok) reported = reportedBy(body);
+        else refused = typeof body === "string" ? body : new TextDecoder().decode(body);
         return new Response(response.body ? body : null, {
           status: response.status,
           statusText: response.statusText,
@@ -185,6 +187,8 @@ function classifierObserver(fetcher: typeof fetch, target?: string) {
         status,
         oversized: failure === "oversized",
         failure,
+        /** The body of an answer that was no success, for `ProviderDecisionModel` to name. */
+        refused,
         ...(reported.model ? { served: reported.model } : {}),
         ...(usage ? { usage } : {}),
       };

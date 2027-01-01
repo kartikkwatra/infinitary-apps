@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "program-folders-lookup",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Many open tasks no longer slow the reading of which programs are theirs",
+      "body": "Infinitary works out which running programs belong to each task from the folder each one works in. With hundreds of open tasks and programs, that reading could freeze the window for up to a third of a second at a time. It now takes a few milliseconds, and every program still counts toward the same task.",
+      "noPicture": "Nothing on screen changes; the window stops pausing while the reading runs.",
+      "noDocsSite": "The docs site does not describe how a program is matched to its task.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

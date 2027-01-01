@@ -72,7 +72,7 @@ class PanelsTabJourney : TalkJourney() {
         relaunch()
         pressCtrl(KeyEvent.KEYCODE_4)
         val title = wordsIn(requireVisible(header("phone-tally"), "the tally's title", 20_000))
-        requireThat(title.contains("TALLY"), "Its title: $title")
+        requireThat(title.contains("Tally"), "Its title: $title")
         requireThat(pageParts().none { it.words.equals("yours", ignoreCase = true) }, "The captain's own panel names no owner")
         requireWordsOnPage("Tally 0", "The panel draws", 60_000)
         requireWordsOnPage("Sound refused", "A panel never tapped in starts no sound as its page loads", 20_000)
@@ -183,7 +183,7 @@ class PanelsTabJourney : TalkJourney() {
         requireVisible(panelsTabSelector(), "the Panels tab for Automation", 30_000)
         pressCtrl(KeyEvent.KEYCODE_4)
         val automation = wordsIn(requireVisible(header("automation"), "the Automation panel's title", 20_000))
-        requireThat(automation.contains("AUTOMATION"), "Its title: $automation")
+        requireThat(automation.contains("Automation"), "Its title: $automation")
         requireThat(pageParts().none { it.words.equals("yours", ignoreCase = true) }, "No owner word beside Automation")
         requireSoon("The Automation panel draws the saved rule", 60_000) { pageParts().any { it.words.startsWith("Morning summary") } }
         requireAbsent(header("now"), "Tasks stays its own tab")

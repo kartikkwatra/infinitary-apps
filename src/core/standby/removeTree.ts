@@ -9,7 +9,8 @@ const REMOVED_BEFORE_PAUSE = 200;
  * Node's own recursive removal queues every file of a folder at once and
  * leaves the process's other reads and writes waiting behind them. The short
  * pauses hold no process open: one that ends meanwhile leaves the rest, which
- * the keeper removes at its next start.
+ * the next start of the side that was removing takes: the computer that keeps
+ * a copy, or the home's stream.
  */
 export async function removeTree(dir: string): Promise<void> {
   let removed = 0;
@@ -27,4 +28,15 @@ export async function removeTree(dir: string): Promise<void> {
     await rm(folder, { recursive: true, force: true });
   };
   await empty(dir);
+}
+
+/** Removes files as `removeTree` does; one that will not go stops none of the rest, and the first such failure is thrown at the end. */
+export async function removeFiles(files: readonly string[]): Promise<void> {
+  const failures: unknown[] = [];
+  let removed = 0;
+  for (const file of files) {
+    await rm(file, { force: true }).catch((error: unknown) => failures.push(error));
+    if (++removed % REMOVED_BEFORE_PAUSE === 0) await pause(1, undefined, { ref: false });
+  }
+  if (failures.length) throw failures[0];
 }

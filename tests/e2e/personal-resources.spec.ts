@@ -8,7 +8,7 @@ import { launchApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { regionShot } from "./pictures";
 import { promptInput } from "./prompt";
-import { requestToolNames } from "./providerRequest";
+import { crewmateToolNames } from "./providerRequest";
 import { readSavedData } from "./savedData";
 import { assertReadableSettingsFeedback, REFUSAL, refuseNext, settingRow } from "./settings";
 import { focusOn, pressKey, pressWindowKey } from "./windowKeys";
@@ -36,7 +36,7 @@ test("a person opts in by keyboard, new crew receives local resources and the ch
     const crewRequests = () =>
       launched.mockProvider
         ?.requestBodies()
-        .filter((body) => requestToolNames(body).includes("report")) ?? [];
+        .filter((body) => crewmateToolNames(body).includes("report")) ?? [];
     const send = async (title: string) => {
       const field = promptInput(launched.page);
       await field.fill(`${SPAWN_PROMPT_MARKER} ${title}`);
@@ -60,9 +60,11 @@ test("a person opts in by keyboard, new crew receives local resources and the ch
     await expect(toggle).toBeFocused();
     await pressKey(toggle, "Space");
     await expect(toggle).toBeChecked();
-    expect(
-      readSavedData(userDataDir, (db) => new SettingsStore(db).getPersonalResourcesEnabled()),
-    ).toBe(true);
+    await expect
+      .poll(() =>
+        readSavedData(userDataDir, (db) => new SettingsStore(db).getPersonalResourcesEnabled()),
+      )
+      .toBe(true);
     await pressWindowKey(launched.app, "Escape");
     await send("Personal crew example");
     await expect
@@ -106,9 +108,11 @@ test("a person opts in by keyboard, new crew receives local resources and the ch
     await expect(restored).toBeEnabled();
     await pressKey(restored, "Space");
     await expect(restored).not.toBeChecked();
-    expect(
-      readSavedData(userDataDir, (db) => new SettingsStore(db).getPersonalResourcesEnabled()),
-    ).toBe(false);
+    await expect
+      .poll(() =>
+        readSavedData(userDataDir, (db) => new SettingsStore(db).getPersonalResourcesEnabled()),
+      )
+      .toBe(false);
     expect(readFileSync(join(homeDir, "AGENTS.md"), "utf8")).toBe(PERSONAL_MARKER);
   } finally {
     await launched.close();

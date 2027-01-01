@@ -23,12 +23,9 @@ vi.mock("./frames/frameFocus", async (original) => ({
  * a page drawn for a crewmate's build is bound apart from the captain's.
  */
 
-const frame = () => null;
-
 function page(overrides: Partial<FramePanelPage> = {}): FramePanelPage {
   return {
     panel: { id: "notes", title: "Notes", own: false },
-    frame,
     reads: [],
     moves: false,
     decides: false,

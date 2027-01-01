@@ -69,6 +69,25 @@ export function taskSearchUnusable(db: AppDatabase): boolean {
 }
 
 /**
+ * Mark the index's file for this start to make again (`taskSearchUnusable`),
+ * once words leave the record that its freed pages would keep. For a record
+ * no index is open on.
+ */
+export function markTaskSearchForRemake(db: AppDatabase): void {
+  if (db.memory) return;
+  try {
+    attach(db);
+    // i18n-exempt: SQL, never shown to a person
+    if (versionOf(db) === TASK_SEARCH_FILE_VERSION) db.pragma("words.user_version = 0");
+  } catch {
+    // A damaged first page needs no mark: the start cannot open the file, and makes it again.
+  } finally {
+    // i18n-exempt: SQL, never shown to a person
+    if (attached(db)) db.exec("DETACH words");
+  }
+}
+
+/**
  * Delete the index's file, which holds nothing the record does not. For a
  * start of the main process alone, before the record process opens the file.
  */

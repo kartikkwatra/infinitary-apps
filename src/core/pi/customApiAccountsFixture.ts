@@ -310,9 +310,12 @@ export function input(
     models: [{ id: "operator-model", context: 65536, output: 1024 }],
   };
 }
-export function vault() {
+/** `seed` writes accounts already saved into the store before the vault reads it. */
+export function vault(seed?: (userDataDir: string) => void) {
   requireOpened();
-  const paths = appPathsFor(scratchDir("custom-account-store-"));
+  const dir = scratchDir("custom-account-store-");
+  seed?.(dir);
+  const paths = appPathsFor(dir);
   const result = AccountVault.create(paths);
   vaults.push(result);
   return { vault: result, paths };

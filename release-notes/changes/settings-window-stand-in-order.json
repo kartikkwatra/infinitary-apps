@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "settings-window-stand-in-order",
+      "reason": "Tests only: the pretend window the settings tests drive makes its own edit as the read it follows is answered, so a slow answer can no longer use up the next step's edit; nothing in the app changes."
+    }
+  ]
+}

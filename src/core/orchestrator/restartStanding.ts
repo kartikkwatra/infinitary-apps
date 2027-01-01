@@ -11,6 +11,7 @@ import type { InboxRow } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { alreadyAllowed } from "../tasks/alreadyAllowed";
 import type { TaskService } from "../tasks/taskService";
+import type { RestartTold } from "./restartTold";
 
 /**
  * What the captain allows on a task and its policies, read when a turn of a
@@ -38,16 +39,17 @@ export function restartStanding(
 }
 
 /**
- * `rows` with `now` on each restart's row, as the turn composed now renders
- * them; the copies are never written back.
+ * `rows` with `now` and `told` on each restart's row, as the turn composed now
+ * renders them; the copies are never written back.
  */
 export function rowsWithStanding<Row extends Pick<InboxRow, "facts">>(
   rows: readonly Row[],
   now: RestartStanding | undefined,
+  told?: RestartTold,
 ): Row[] {
   return rows.map((row) =>
-    now && row.facts?.kind === "conversation-restart"
-      ? { ...row, facts: { ...row.facts, now } }
+    (now || told) && row.facts?.kind === "conversation-restart"
+      ? { ...row, facts: { ...row.facts, ...(now ? { now } : {}), ...(told ? { told } : {}) } }
       : row,
   );
 }

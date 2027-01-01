@@ -89,6 +89,20 @@ async function carryToZone(page: Page, id: string): Promise<Locator> {
 }
 
 /**
+ * The zone's fill alpha: it is drawn over the conversation's last messages,
+ * so its words stay readable only on an opaque surface, waiting or lit.
+ */
+function fillAlpha(zone: Locator): Promise<number> {
+  return zone.evaluate((element) => {
+    const probe = document.createElement("canvas").getContext("2d");
+    if (!probe) throw new Error("no canvas to read the fill");
+    probe.fillStyle = getComputedStyle(element).backgroundColor;
+    probe.fillRect(0, 0, 1, 1);
+    return probe.getImageData(0, 0, 1, 1).data[3] ?? 0;
+  });
+}
+
+/**
  * The captain's report: "there's no way for the user to manually remove a
  * custom panel". The approved plan: a remove zone above the message box
  * while one of the captain's own or added panels is held, ⌫ on its chevron,
@@ -117,6 +131,7 @@ test("a panel of the captain's own is removed from the remove zone, its chevron 
       await expect(zone).toHaveAttribute("data-lit", "");
       await expect(zone).toHaveText(m.panelRemoveNamed({ title: "Tokyo" }));
       await expect(page.locator("[data-panel-drag-ghost]")).toBeHidden();
+      expect(await fillAlpha(zone)).toBe(255);
       const [box, prompt] = await Promise.all([
         zone.boundingBox(),
         page.locator("[data-voice-input-shell]").first().boundingBox(),
@@ -128,6 +143,7 @@ test("a panel of the captain's own is removed from the remove zone, its chevron 
       await page.mouse.move(box.x + box.width / 2, box.y - 120);
       await expect(zone).not.toHaveAttribute("data-lit", "");
       await expect(zone).toHaveText(m.panelRemoveZone());
+      expect(await fillAlpha(zone)).toBe(255);
       await page.mouse.up();
       await expect(zone).toHaveCount(0);
       await expect(page.locator("[data-panel-remove-question]")).toHaveCount(0);

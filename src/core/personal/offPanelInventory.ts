@@ -1,7 +1,8 @@
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { personalIdSchema, personalTitleSchema } from "@shared/personal/manifest";
+import { personalTitleSchema } from "@shared/personal/manifest";
 import type { OffPanel, RemovablePanelSource } from "@shared/personal/panelRemoval";
+import { personalIdSchema } from "@shared/personal/storeRequest";
 import type { InstalledRoot } from "./framedPanels";
 import { isPanelFolder } from "./liveWorkspace";
 

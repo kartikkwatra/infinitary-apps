@@ -70,6 +70,10 @@ Andere Worte bei einer Aufgabe sagen, was sie aufhält:
 - „Wartet, solange eine andere Aufgabe arbeitet“: Dieser Mac hat wenig Arbeitsspeicher und startet immer nur eine Aufgabe, daher startet diese von selbst, sobald die Aufgabe, die dort arbeitet, pausiert oder fertig ist.
 - „Wartet auf“ und etwas außerhalb der App, etwa das Release eines anderen Projekts: Ein Teil eines genehmigten Plans startet, sobald das eintrifft.
 
+Eine eingereihte Aufgabe, die nur wartet, weil kein Computer genug Arbeitsspeicher oder Prozessoren frei hat, bietet in ihrem Menü und in ihrem Protokoll **Jetzt starten** an.
+Die App fragt einmal nach, nennt den Computer und was ihm fehlt, und startet die Aufgabe dann trotzdem dort.
+Du kannst auch deinem ersten Offizier sagen, dass er sie trotzdem starten soll.
+
 ## Die Überprüfungen eines Pull Requests sind fehlgeschlagen {#the-checks-failed-on-a-pull-request}
 
 Wenn die Überprüfungen fehlschlagen, behebt das Crewmitglied, das den Pull Request erstellt hat, die Fehler und bringt eine neue Version.
@@ -161,6 +165,16 @@ Um ein Claude-Abo zu nutzen, installiere zuerst Claude Code auf diesem Computer.
 Ohne es sagt Infinitary: „Claude Code ist auf diesem Computer nicht installiert. Installiere es, um Claude hier zu nutzen.“
 Wenn deines zu alt ist, nennt es die nötige Version und sagt, du sollst `claude update` ausführen.
 Auf einem anderen Computer meldet sich Claude Code dort selbst an: Melde dich dort einmal bei ihm an, und Infinitary nutzt diese Anmeldung.
+
+## Befehle erreichen das Netzwerk nicht über deinen Proxy {#commands-cannot-reach-the-network-through-your-proxy}
+
+Infinitary verwendet den Proxy, mit dem es gestartet wird, etwa wenn du es aus einem Terminal öffnest, in dem `HTTPS_PROXY` gesetzt ist.
+Dein erster Offizier und die Befehle, die Crewmitglieder ausführen, erhalten dann `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` und `NO_PROXY`, und Adressen auf demselben Computer werden ohne den Proxy erreicht.
+Infinitarys eigene Anfragen laufen nur darüber, wenn du auch `NODE_USE_ENV_PROXY=1` setzt.
+Um den Proxy hinzuzufügen, zu ändern oder zu entfernen, drück **Stoppen** in Einstellungen → **Allgemein**, beende Infinitary und starte es wieder mit dem gewünschten Proxy oder ohne.
+**Bei Anmeldung starten** verwendet den Proxy vom letzten Mal, als du es selbst gestartet hast, falls es einen gab.
+Ein anderer Computer, der Arbeit ausführt, verwendet den Proxy, der dort beim Beitreten gesetzt war.
+Befehle, die in einem Container laufen, und der Browser der Crew verwenden diesen Proxy nicht.
 
 ## Immer noch festgefahren {#still-stuck}
 

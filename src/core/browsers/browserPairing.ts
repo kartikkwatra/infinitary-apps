@@ -2,6 +2,7 @@ import { createHash, createPublicKey, randomBytes, randomUUID } from "node:crypt
 import { chmod, copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  BROWSER_LINK_MS,
   type BrowserId,
   type BrowserPairRefusal,
   type BrowserPairRequest,
@@ -10,9 +11,6 @@ import {
 } from "@shared/browsers";
 import { z } from "zod";
 import { writePrivateFile } from "../secrets/custody";
-
-/** How long a browser's one-use link stays open, as a device's does (docs/devices.md, "The link"). */
-export const BROWSER_LINK_MS = 10 * 60_000;
 
 /** The most browsers one first mate keeps; no link is made past it. */
 export const BROWSERS_MAX = 256;

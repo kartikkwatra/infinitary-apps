@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { ciModeRefusal } from "./checks-mode.ts";
 import { checkPhoneBundleLoads } from "./phone-bundle-loads.ts";
+import { writePhoneFiles } from "./phone-files.ts";
 import { phoneXcode } from "./phone-simulator.ts";
 
 /** The archive of the built products and the record of what they were built from, side by side in a shared folder. */
@@ -152,6 +153,7 @@ async function main() {
   if (process.platform !== "darwin") throw new Error("The phone build needs Xcode on a Mac");
   if (!values.out || !values.evidence) throw new Error("Pass --out with the folder to keep the shared build in and --evidence for its log");
   const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+  writePhoneFiles(root, "inherit", { unlessWhole: true });
   const scratch = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "phone-build-"));
   // As the gate builds: a disposable home, and the Swift packages CI restores or a folder of the build's own.
   const home = join(scratch, "home");

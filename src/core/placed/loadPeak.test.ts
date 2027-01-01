@@ -47,7 +47,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function started() {
+async function started(jobPeakBytes?: () => number | undefined) {
   const dir = scratchDir("load-peak-");
   let rows = [...wrapper(), ...group(3100 + 2800)];
   let live = true;
@@ -59,6 +59,14 @@ async function started() {
     processes: async () => rows,
     groupExists: (pid) => pid === GROUP && live,
     stopGroup: (_group, signal) => signals.push(signal),
+    ...(jobPeakBytes && {
+      jobs: {
+        lead: (_pid: number, started: string) => started,
+        adopt: () => true,
+        peakBytes: (pid: number, started: string) =>
+          pid === GROUP && started === group(5900)[0]?.started ? jobPeakBytes() : undefined,
+      },
+    }),
   });
   lines.push(line);
   line.observe(reading, rows);
@@ -226,6 +234,52 @@ describe("a run's measured peak", () => {
       "This task has no run started by that process in this computer's line.",
     );
     expect(await f.release()).toBeUndefined();
+  });
+});
+
+// #3556: on Windows a run's peak is the committed memory the memory ceiling refuses by, and
+// Windows' own count of the run's job misses no moment, as readings two seconds apart do.
+// Fixture: the reproduction's refused run, whose job had at most 5,206 MiB committed.
+describe("a run's peak on Windows, whose jobs count committed memory", () => {
+  const mib = 1024 ** 2;
+  const committed = (bytes: number) =>
+    group(295 * 1024).map((row, index) => ({
+      ...row,
+      committedBytes: index === 0 ? 30 * mib : bytes - 30 * mib,
+    }));
+
+  it("is the job's own count where that passes every reading", async () => {
+    const f = await started(() => 5206 * mib);
+    f.line.observe(reading, [...wrapper(), ...committed(4100 * mib)]);
+    f.end();
+    const answer = await f.line.forTask("INF-10498").peak(CALLER);
+    const expected = { peakBytes: 5206 * mib, peakCommitted: true, readings: 1 };
+    expect(answer).toEqual({ id: f.id, demand, ...expected, ended: true });
+    expect(await f.release()).toMatchObject(expected);
+  });
+
+  it("is known for a run that ended before any reading", async () => {
+    const f = await started(() => 5206 * mib);
+    f.end();
+    expect(await f.line.forTask("INF-10498").peak(CALLER)).toEqual({
+      id: f.id,
+      demand,
+      peakBytes: 5206 * mib,
+      peakCommitted: true,
+      readings: 0,
+      ended: true,
+    });
+  });
+
+  it("is the highest reading of committed memory where the job gives no count", async () => {
+    const f = await started(() => undefined);
+    f.line.observe(reading, [...wrapper(), ...committed(4100 * mib)]);
+    f.end();
+    expect(await f.line.forTask("INF-10498").peak(CALLER)).toMatchObject({
+      peakBytes: 4100 * mib,
+      peakCommitted: true,
+      readings: 1,
+    });
   });
 });
 

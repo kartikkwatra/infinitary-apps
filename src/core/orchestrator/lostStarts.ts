@@ -12,6 +12,15 @@ import { DeviceOutOfReachError } from "../connection/connection";
 /** Where a start was when it lost its computer, in the order a start takes them. */
 export type StartStep = "checks" | "working-copy" | "conversation" | "brief";
 
+/** What a start that went back in line after losing a computer leaves for its next start (`CrewStarts.lostAt`). */
+export type LostStart = {
+  step?: StartStep;
+  device?: string;
+  source?: string;
+  backlog: boolean;
+  ignoreAsk: boolean;
+};
+
 const STEP_WORDS: Record<StartStep, string> = {
   checks: "before anything was sent",
   "working-copy": "while its working copy was being made",

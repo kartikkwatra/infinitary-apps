@@ -54,6 +54,16 @@ In [the whole conversation](#the-whole-conversation), a reverted message is stru
 On an iPhone or iPad the same icon sits beside the message.
 Touch and hold the message for **Revert your last message** or **Edit your last message**, which puts its words back in the box to send in its place.
 
+### Interrupt your first mate
+
+If your first mate seems stuck, stop it yourself.
+While it works on your message, a square button sits at the end of the message box, just before the phone or the send button.
+Press it, press ⌃C (Ctrl+C on Linux and Windows) in the message box, or use **Interrupt your first mate** in command search.
+It stops within a few seconds and undoes nothing it already did, and what you were typing stays.
+Your message then reads **Interrupted**, with **Try again** beside it, which gives it to your first mate once more.
+When your first mate has said nothing for 3 minutes, a line under the message box says so, with an **Interrupt** button.
+The iPhone, iPad and Android apps have the same button, line and **Try again**.
+
 ### Add pictures and files
 
 Drag files onto the message box, or press **Add files**.
@@ -89,13 +99,13 @@ When you ask for something none of them does, such as part of what a button woul
 A button that waits for your click, such as a merge, needs your yes: your first mate lights the button, reads it back and asks if you are sure, and presses it only when you say yes next.
 Anything else in between, such as another card coming to the front or the card changing, puts the light out and presses nothing.
 A few buttons stay your own click even then: **Always allow**, **Yes, make it standing**, a merge past the branch rules, a step you run in Terminal, keeping or bringing secrets, and buttons that open Settings.
-On a call from a phone, buttons that open Settings, hand you a task's browser or decide a request for secrets wait for your click on your computer.
+On a call from a phone, buttons that open Settings or decide a request for secrets wait for your click on your computer, and one that hands you a task's browser waits for your tap on the phone.
 With Gemini's live models and Nova Sonic, which do not mark where your turns start, a button that waits for your click stays your click.
 A card you name by its title comes to the front wherever it is, even when you put it aside or it is shown inside an automation's card.
 You need not say its title exactly: name the card in your own words, or by its task, its task's key or where it is.
 When your words fit more than one card, your first mate asks which one you mean, and when none fits, it says so and names the closest.
 On a call from your computer, ask to see your cards as a list or a stack, or to see the conversation. When views stand side by side, the keyboard moves to the column you ask for.
-On a call from your computer, also ask to see part of the card in front, such as a heading, a folded part, a question or a figure: that part comes to the top of the card, opened if it was folded.
+On a call, also ask to see part of the card in front, such as a heading, a folded part, a question or a figure: that part comes to the top of the card, opened if it was folded.
 Name words from it too, and your first mate marks them. It moves the card only when you ask to see something, and asks which part you mean when two fit.
 This works with every live voice model but GPT-Live, which only talks.
 
@@ -104,12 +114,12 @@ It lists every provider Infinitary can hold a call through, whether or not you h
 
 - **Grok**: Grok Voice, with a Grok subscription. A Grok API key does not include it.
 - **Google**: Gemini's live models, with a Gemini key you add there. It is kept apart from the Gemini key for Decisions.
-- **OpenAI**: GPT-Live and GPT-Realtime, with a [custom API](/subscriptions-and-quota/#custom-api) that uses your OpenAI key at `https://api.openai.com/v1`. A Codex subscription does not include them.
+- **OpenAI**: GPT-Live and GPT-Realtime, with an OpenAI API key you add there, or a [custom API](/subscriptions-and-quota/#custom-api) that uses your OpenAI key at `https://api.openai.com/v1`. A Codex subscription does not include them.
 - **Amazon Bedrock**: Nova 2.5 Sonic and Nova 2 Sonic, with an Amazon Bedrock sign-in that uses an AWS profile in a region Nova Sonic is served from.
 - **OpenRouter**: Grok Voice through OpenRouter, with an OpenRouter sign-in.
 
 Each voice you can pick says what it can do on a call and who pays for it.
-A provider you cannot use yet says what it needs, why a sign-in you already have does not count, and has one button that starts the step: a sign-in in Intelligence, the Gemini key, or the custom API form filled in for OpenAI.
+A provider you cannot use yet says what it needs, why a sign-in you already have does not count, and has one button that starts the step: a sign-in in Intelligence, or the key Google or OpenAI needs.
 Its voices appear as soon as that step is done.
 Your first pick from each provider shows what goes to it and who bills the call.
 Each pick then holds one short test call, and the model is kept only if that call works; if it is not kept, the line under it says why.
@@ -142,6 +152,8 @@ Press **End call**, or ⌥⌘C again, to hang up; Esc never ends a call.
 If a call drops or cannot start, a line under the message box says why, with a button for what to do next.
 Press **Dismiss** to take the line away.
 With **Show cards over other apps** on in Settings → Keyboard, you can also call from the message box under the cards, even over a full-screen game. That call ends when the cards go away. A call from Infinitary's window goes on, and a small chip at the top of the screen shows it while another app is in front. During a call, ⌃⇧M (Ctrl+Shift+M on Windows) mutes and unmutes from any app.
+While a call is on, every other computer, phone and browser that uses this first mate says which device it is on, such as "Studio is on a call", and **End call** there ends it and closes that device's microphone.
+You can also ask your first mate to end the call.
 The iPhone, iPad and Android apps call your first mate the same way, through your computer ([iPhone and iPad](/iphone-and-ipad/#talk-to-your-first-mate)).
 What a call sends, and to whom, is in [What leaves your computer](/what-leaves-your-computer/#calls-with-your-first-mate).
 

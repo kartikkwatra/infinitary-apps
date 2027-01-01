@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import type { OwnKey } from "@core/devices/ownKey";
 import type { SshProgram } from "@core/devices/ssh";
 import { sshStep } from "@core/terminalStep/sshStep";
 import {
@@ -58,10 +59,11 @@ export async function runAdminStep(
   ssh: SshProgram,
   shown: AdminOffer,
   password: Uint8Array,
+  ownKeys: () => readonly OwnKey[] = () => [],
 ): Promise<AdminResult> {
   let grant: Promise<AdminAnswer> | undefined;
   let exit: number | null = null;
-  let outcome: AdminResult = "unknown";
+  let outcome: AdminResult = "changed";
   try {
     if (
       !connection ||
@@ -69,11 +71,12 @@ export async function runAdminStep(
       shown.step.platform === "win32" ||
       !singlePassword(password)
     )
-      return "changed";
+      return outcome;
     const here = target(connection);
     const fresh = await readAdminStep(connection, shown.step.source);
-    if (!here || !fresh || !isDeepStrictEqual(fresh, shown)) return "changed";
+    if (!here || !fresh || !isDeepStrictEqual(fresh, shown)) return outcome;
     const stillHere = () => isDeepStrictEqual(here, target(connection));
+    outcome = "unknown";
     const result = await sshStep(
       { ...ssh, ...(connection.signal ? { remoteAccessSignal: () => connection.signal! } : {}) },
       fresh,
@@ -83,6 +86,7 @@ export async function runAdminStep(
         grant = connection.ask({ kind: "start", step: fresh.step });
         return (await grant).kind === "started" && stillHere();
       },
+      ownKeys(),
     );
     exit = result.exit;
     outcome = result.result;
@@ -94,6 +98,9 @@ export async function runAdminStep(
       const finished = await connection.ask({ kind: "finish", runId: answer.runId, exit });
       if (finished.kind !== "finished") outcome = "unknown";
     }
+    // The fixed word alone: SSH's own output names computers and accounts.
+    if (outcome !== "done")
+      console.warn(`An administrator step over SSH did not finish: ${outcome}.`); // i18n-exempt: a line in the app's log
   }
   return outcome;
 }

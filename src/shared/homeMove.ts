@@ -597,8 +597,17 @@ export const homeMoveOrders = {
      * `dropped` once nothing of the move is in place there: false while its
      * arrive still runs, or once it arrived, so the old home never starts its
      * first mate again beside the new one.
+     *
+     * A computer with `home-move-undo-kept` also says, once dropped, what a
+     * first mate wrote there before the undo and where it keeps it, or null
+     * for nothing, and while an undo is stuck, the file or folder it cannot
+     * move or remove. One without it says neither.
      */
-    response: z.object({ dropped: z.boolean() }),
+    response: z.object({
+      dropped: z.boolean(),
+      kept: z.object({ dir: z.string().min(1).max(4096) }).nullish(),
+      held: z.object({ path: z.string().min(1).max(4096) }).optional(),
+    }),
   },
 } as const;
 export type HomeMoveOrderChannel = keyof typeof homeMoveOrders;

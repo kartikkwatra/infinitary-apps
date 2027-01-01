@@ -125,7 +125,7 @@ export function drawStageSlots({
       role === "outgoing"
         ? stage.outgoing?.view
         : role === "parked"
-          ? stage.parked?.view
+          ? [stage.parked, ...stage.waiting].find((slot) => slot?.key === key)?.view
           : undefined;
     const entry = role === "shown" ? card : role === "warm" ? warm : held?.entry;
     const at = role === "shown" ? view : role === "warm" ? candidateView : held?.view;
@@ -146,8 +146,11 @@ export function drawStageSlots({
         }
       : role === "warm"
         ? {
-            // Drawn at its own width where it will appear, unseen.
+            // Drawn at its own width where it will appear, unseen. Under the
+            // shown card: iOS Safari scrolls whatever frame lies on top, an
+            // inert, transparent one with no pointer events included.
             position: "absolute",
+            zIndex: -1,
             top: 0,
             left: "50%",
             width: at.width,

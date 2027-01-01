@@ -88,6 +88,7 @@ describe("a batched change whose story went to a pull request of its own first",
     // reading it with git.
     vi.spyOn(at.service.publication, "presentationHead").mockResolvedValue(HEAD);
     expect(await at.service.mergeCard.walk(TASK)).toEqual({
+      branch: BRANCH,
       did: [MERGE_CARD_WORDS.batchConfirmed(BRANCH)],
       ready: { revision: 1, title: STORY.title, head: HEAD },
     });

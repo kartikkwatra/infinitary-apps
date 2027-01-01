@@ -138,7 +138,7 @@ const readsOf = (asked: { questions: Record<string, DecisionQuestion>; state: De
   asked
     .filter((a) => !a.questions.merge)
     .map((a) => `${Object.keys(a.questions)} ${JSON.parse(String(a.state.facts.direction)).id}`);
-const votes = (read: string) => Array<string>(READING_VOTES).fill(read);
+const votes = (read: string) => new Array<string>(READING_VOTES).fill(read);
 
 // The captain chose "Read each direction once, when its words are added or
 // change, and keep the reading" (INF-14691): a read ahead reads each direction

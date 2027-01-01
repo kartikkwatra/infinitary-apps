@@ -1,6 +1,7 @@
+import { isPlayableBody } from "@shared/cardBodyShape";
 import { cardParts, unmatchedParts } from "@shared/cardParts";
 import { cardMediaUrl, cardPictureUrl } from "@shared/cardPictures";
-import { CARD_CHANGE_MARKS_MAX, type Card, type CardChanges, isPlayableBody } from "@shared/cards";
+import { CARD_CHANGE_MARKS_MAX, type Card, type CardChanges } from "@shared/cards";
 import { actionsKey } from "@shared/quietRevision";
 import { appTool } from "../axi/appToolWords";
 

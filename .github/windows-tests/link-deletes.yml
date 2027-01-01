@@ -1,0 +1,7 @@
+# The app's own deletes over junctions, in the Electron the app ships
+# (docs/reset.md, "Your projects"; docs/personal-resources.md): its rmSync
+# goes through a junction, which plain Node's does not, so the unit checks
+# cannot see it. It writes only throwaway folders under the runner account's
+# temporary folder.
+name: Delete folders that hold links without reaching what they lead to
+test: src/core/removeWhole.windows.integration.test.ts

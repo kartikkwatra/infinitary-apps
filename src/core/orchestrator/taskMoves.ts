@@ -1,15 +1,18 @@
-import { englishOf, type Said, type SaidPart, said, saidPart } from "@shared/i18n/said";
+import { budgetPart } from "@shared/budgetWords";
+import { englishOf, type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import type { LeftoversReport } from "@shared/leftoverPrograms";
 import { namesOffering, offeringKey, parseOfferingKey, type Slot } from "@shared/modelSlots";
 import type { ModelSwitch, ModelSwitchView, SpentHold, SwitchOptions } from "@shared/modelSwitch";
 import { resetWhen } from "@shared/modelWhy";
-import { PROVIDER_CATALOG } from "@shared/providers";
+import { PROVIDER_CATALOG, providerEnters } from "@shared/providers";
 import { servedModelKey, servedProviderOf } from "@shared/quota";
 import { moveOutOfReach } from "@shared/recordBar";
 import { levelDefaultReasoning, type WorkShape } from "@shared/routingPolicy";
+import { savedRunsIn } from "@shared/runsIn";
 import type { StayActor } from "@shared/stayDoors";
 import type { MoveOptions, TaskView } from "@shared/tasks";
 import { computerBehind } from "../connection/contractChanges";
+import { notEntered } from "../environments/runtimeFacts";
 import { formatServedLocalTime } from "../prompts/timeZone";
 import type { PreparedRouteOptions, RoutePreview } from "../routing/router";
 import { isDowngrade } from "../routing/routingEngine";
@@ -92,6 +95,12 @@ export type TaskMovesHost = {
   readonly placement: TaskPlacement;
   runtime(taskId: string): TaskRuntime | undefined;
   releaseSession(runtime: TaskRuntime): void;
+  /** `releaseSession` for a move to another account or model; resolves once what it ended is told (`CrewSessions.releaseForMove`). */
+  releaseForMove(runtime: TaskRuntime): Promise<void>;
+  /** The app's own move off a spent account waits for what the task's client runs (`CrewSessions.moveWaits`). */
+  moveWaits(taskId: string): boolean;
+  /** The same, asked of the computer that runs the task's client (`CrewSessions.moveWaitsThere`). */
+  moveWaitsThere(taskId: string): Promise<boolean>;
   forgetRuntime(taskId: string): void;
   /** Opens the task's conversation, as `actor` passes its door (`StayActor`). */
   resumeTask(taskId: string, actor: StayActor, move?: MoveTarget): Promise<TaskRuntime>;
@@ -134,6 +143,8 @@ export type TaskMovesHost = {
   carryOn(task: TaskRuntime): void;
   /** Wakes the first mate with a typed fact about the task (`FirstmateHooks.notifyOp`). */
   tellFirstmate(taskId: string, wake: TypedWake): void;
+  /** A task's move out of its cloud sandbox was asked (`SandboxLacks.leaving`). */
+  leavesSandbox(taskId: string): void;
 };
 
 /**
@@ -657,6 +668,13 @@ export class TaskMoves {
             ? `No model for ${level} work can take ${handle} now, so it stays where it runs.`
             : `No other ${this.signedInWhere(taskId)} can take ${handle} now, so it stays on ${this.providerName(from ?? "")}.`,
       };
+    // Routing answers a named model whatever it can enter (`Router`), and a task moved to one
+    // that cannot would lose its conversation for a new one that never opens.
+    const runsIn = savedRunsIn(record.runsIn);
+    if (runsIn && !providerEnters(servedProviderOf(choice.provider))) {
+      const { text, said: why } = saidLine(notEntered(runsIn));
+      return { refused: text, said: why };
+    }
     if (record.model === offeringKey(choice))
       return {
         refused: `${handle} already runs on ${offeringKey(choice)}.`,
@@ -672,11 +690,13 @@ export class TaskMoves {
     handle: string,
     level: Slot,
   ): { refused: string; said: Said } {
-    const reset = this.host.spentHold(taskId)?.resetsAt;
+    const held = this.host.spentHold(taskId);
+    const reset = held?.resetsAt;
+    const budget = held?.budget;
     // i18n-exempt: the first mate's tool answer, which stays English; Activity shows `said` (docs/i18n.md, "What stays English")
     const when =
       reset !== undefined
-        ? `its allowance resets at ${formatServedLocalTime(reset)}`
+        ? `${budget ? `the captain's spending budget of ${englishOf(budgetPart(budget))} on its account` : "its allowance"} resets at ${formatServedLocalTime(reset)}`
         : "its allowance's reset is not known";
     const task = handle;
     return {
@@ -684,11 +704,12 @@ export class TaskMoves {
       refused: `No model for ${level} work can take ${handle} now, so it stays where it runs and ${when}.`,
       said:
         reset !== undefined
-          ? said("crewmateCarryOnWaitsReset", {
+          ? said(budget ? "crewmateCarryOnWaitsBudget" : "crewmateCarryOnWaitsReset", {
               level: slotPart(level),
               task,
               // A weekly or monthly reset names its day, so it never reads as today's.
               time: resetWhen(reset, this.host.now()),
+              ...(budget ? { budget: budgetPart(budget) } : {}),
             })
           : said("crewmateCarryOnWaitsResetUnknown", { level: slotPart(level), task }),
     };
@@ -996,10 +1017,8 @@ export class TaskMoves {
           waits = true;
           return;
         }
-        if (runtime) {
-          this.host.releaseSession(runtime);
-          this.host.forgetRuntime(taskId);
-        }
+        const told = runtime ? this.host.releaseForMove(runtime) : undefined;
+        if (runtime) this.host.forgetRuntime(taskId);
         const toName = this.providerName(choice.provider);
         const fromModel = record.model
           ? this.offeringName(record.model)
@@ -1039,13 +1058,14 @@ export class TaskMoves {
           ...(accountId ? { accountId } : {}),
           thinkingLevel: this.effortFor(record, choice, level),
           providerName: toName,
+          ...(told ? { after: told } : {}),
         };
       };
       const router = this.options.router;
       const prepared = router ? await router.inOrder(move) : await move();
       if (!prepared) return;
       this.host.clearSignInCard(taskId);
-      this.options.inbox.movedProvider(taskId, { keepCrashHold: ask.keepCrashHold === true });
+      this.options.inbox.holds.movedProvider(taskId, { keepCrashHold: ask.keepCrashHold === true });
       const resumed = await this.host.resumeTask(taskId, "switch-reopen", prepared);
       if (this.carrying.has(taskId)) this.host.carryOn(resumed);
       else if (deliver) this.host.deliverPendingToTask(resumed);

@@ -58,7 +58,7 @@ struct PhoneTakeOverSection: View {
                 Text(standby.name).font(PhoneFont.headline).foregroundStyle(PhoneTheme.text)
             }
             ForEach(Array(lines(state).enumerated()), id: \.offset) { _, line in
-                Text(line.text).font(line.newer ? PhoneFont.micro : PhoneFont.callout)
+                Text(line.text).font(line.newer ? PhoneFont.caption : PhoneFont.callout)
                     .foregroundStyle(line.newer ? PhoneTheme.warning : PhoneTheme.secondary)
             }
             if let words = said[standby.deviceID] ?? (offer?.asked.map { $0.state == .running ? nil : $0.text } ?? nil) {

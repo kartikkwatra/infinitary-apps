@@ -3,8 +3,8 @@
    default to one quiet mono line; opened, a boxed panel of readable rows. */
 
 [data-thread-settings-toggle] {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--fg-3);
   background: none;
@@ -62,8 +62,8 @@
   grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
   column-gap: 10px;
   row-gap: 2px;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   line-height: 1.5;
   margin: 0;
 }
@@ -121,8 +121,8 @@
 }
 [data-thread-cue-who] {
   flex: 0 0 34px;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
 }
 [data-thread-cue-said] {
   flex: 1;
@@ -138,8 +138,8 @@
   color: var(--fg-3);
 }
 [data-thread-cue-state] {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 [data-thread-cue] > svg {
@@ -182,8 +182,7 @@
 }
 [data-working-cue-state] {
   flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 [data-working-cue-doing] {
   flex: 1;
@@ -236,11 +235,8 @@
   left: 50%; /* physical: centred with translateX(-50%), which mirrors to itself */
   bottom: var(--space-2);
   transform: translateX(-50%);
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   line-height: 1.4;
   white-space: nowrap;
   padding: 3px 10px;

@@ -1,5 +1,4 @@
 import { totalmem } from "node:os";
-import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { captainTurn, renderWake } from "../../src/core/orchestrator/wakes";
 import { openDatabase } from "../../src/core/storage/db";
@@ -19,22 +18,31 @@ import {
 } from "../../src/shared/placement";
 import type { TaskDetail } from "../../src/shared/tasks";
 import { scratchDir } from "../helpers/scratchDirs";
-import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
 import { waitForFirstmateIdle } from "./crew";
-import { seedRepo } from "./githubStub";
-import { type LaunchedApp, type LaunchOptions, launchApp, SHORT_TICK } from "./launch";
-import { MOCK_PROVIDER_ID, mockModelsJson } from "./mockModels";
-import { SPAWN_PROMPT_MARKER } from "./mockProvider";
+import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
+import { MOCK_PROVIDER_ID } from "./mockModels";
 import { holdCpuBusy, homeReading, replayedCpu } from "./placementCpu";
-import { replayMemoryShort } from "./placementMemory";
-import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
 import { providerMessages, served } from "./providerRequest";
-import { seedQuotaFixture } from "./quotaFixtures";
-import { reportLine, taskKey } from "./rails";
+import { reportLine } from "./rails";
 import { readSavedData } from "./savedData";
 import { GIT_STATUS_PROMPT_MARKER, gitStatus, MOCK_GIT_REPORT_PREFIX } from "./scenarios/gitStatus";
 import { HELD_CREW_PROMPT_MARKER, heldCrewReport } from "./scenarios/heldCrewReport";
+import {
+  type Asked,
+  askForRead,
+  askForTask,
+  declareProfile,
+  endOneTurn,
+  expectState,
+  launchShortOnMemory,
+  PROFILE,
+  PROJECT,
+  PROJECT_ID,
+  placementState,
+  seedAutomaticProject,
+  seedGrokCrew,
+} from "./shortOnMemory";
 import { starterFor } from "./starters";
 import { MAC_ONLY_TAG } from "./tags";
 import { pressKey, pressWindowKey, typeInto } from "./windowKeys";
@@ -53,18 +61,12 @@ import { pressKey, pressWindowKey, typeInto } from "./windowKeys";
  * computer the suite runs on.
  */
 
-const PROJECT = "ledger";
-const PROJECT_ID = "repo-ledger";
+const GIT_STATUS_TITLE = `${GIT_STATUS_PROMPT_MARKER} in ${PROJECT}`;
 
-/**
- * The size the project declares for its tasks. The journey proves the wait
- * and the start against this computer's own memory, so the task asks only
- * for room every computer the suite runs on has spare beside the app and
- * the suite: a standard task asks 2 GiB above the margin, and GitHub's 7 GB
- * Mac read 1.98 GiB there (INF-6336). Counting only empty pages (FI3-1733)
- * still leaves no room even for this size.
- */
-const PROFILE = "conversation";
+/** Asks for a task whose crewmate's turn runs until the journey lets it end. */
+function askForHeldTask(app: LaunchedApp, name: string): Promise<Asked> {
+  return askForRead(app, `${name}: ${HELD_CREW_PROMPT_MARKER} in ${PROJECT}`);
+}
 
 /**
  * The words a task waits with while the sampler reads too little spare
@@ -116,13 +118,6 @@ async function recordCpuState(app: LaunchedApp, task: TaskDetail, phase: string)
   );
 }
 
-async function placementState(detail: () => Promise<TaskDetail>): Promise<string> {
-  const task = await detail();
-  if (task.startedAt !== null) return "started";
-  const words = task.runsOn?.reason;
-  return words ?? UNCOMPARED_WAIT.words;
-}
-
 /**
  * The order, not a wall-clock busy allowance: observed CPU wait, release,
  * automatic start. No other work on the shared Mac can postpone the release.
@@ -171,104 +166,6 @@ async function startsAfterCpuRelease(
 }
 
 /**
- * The crew's model is a real routing choice, as a person's is: an isolated
- * Grok key whose catalog entry the router picks, served by the mock
- * provider (retrieval-routing.spec.ts seeds its lookup model the same way).
- */
-function seedGrokCrew(userDataDir: string): Pick<LaunchOptions, "env" | "modelsJson"> {
-  const model = starterFor("xai", "medium");
-  const quota = join(userDataDir, "quota");
-
-  const generatedAt = new Date().toISOString();
-  seedQuotaFixture(
-    quota,
-    { generatedAt, providers: [] },
-    {
-      generatedAt,
-      models: [{ provider: "grok", id: model, label: "Mock Grok", effectivePercentRemaining: 80 }],
-    },
-  );
-
-  seedAccountStore(userDataDir, "xai", "acct_crew", { recursive: true });
-  seedAccountAuth(
-    userDataDir,
-    "xai",
-    "acct_crew",
-    { xai: { type: "api_key", key: "disposable-key" } },
-    {},
-  );
-  seedAccountRegistry(
-    userDataDir,
-    [
-      {
-        id: "acct_crew",
-        providerId: "xai",
-        kind: "api_key",
-        label: "Crew",
-        enabled: true,
-        createdAt: 1,
-      },
-    ],
-    {},
-    {},
-  );
-  return {
-    env: { INFINITARY_QUOTA_FIXTURE_DIR: quota },
-    modelsJson: (port) => {
-      const config = JSON.parse(mockModelsJson(port));
-      config.providers.xai = {
-        ...config.providers[MOCK_PROVIDER_ID],
-        models: [{ id: model, name: "Mock Grok", input: ["text", "image"] }],
-      };
-      return JSON.stringify(config);
-    },
-  };
-}
-
-/** A project that lives on a host, set to Automatic, as every such project is by default. */
-function seedAutomaticProject(userDataDir: string, throughVersion?: number): void {
-  const { repoDir } = seedRepo(userDataDir);
-  const db = openDatabase(userDataDir, throughVersion);
-  seedProject(db, {
-    id: PROJECT_ID,
-    path: repoDir,
-    name: PROJECT,
-    setupKind: "clone",
-    origin: `https://github.com/o/${PROJECT}.git`,
-    delivery: "direct-pr",
-    rigor: "quick",
-    runsOn: AUTOMATIC_COMPUTER,
-  });
-  seedHostedOrigins(db, userDataDir);
-  db.close();
-}
-
-/** The project's tasks declare `PROFILE`, as a person's Computer requirements setting saves it. */
-async function declareProfile(app: LaunchedApp): Promise<void> {
-  const repo = await app.page.evaluate(
-    ([id, profile]) =>
-      window.infinitary.repos.configure(id, { placementRequirements: { profile } }),
-    [PROJECT_ID, PROFILE] as const,
-  );
-  expect(repo.placementRequirements).toEqual({ profile: PROFILE });
-}
-
-async function askForTask(
-  app: LaunchedApp,
-  title = `${GIT_STATUS_PROMPT_MARKER} in ${PROJECT}`,
-): Promise<{ key: string; id: string | undefined }> {
-  const input = promptInput(app.page);
-  await expect(input).toBeEnabled({ timeout: 30_000 });
-  await input.fill(`${SPAWN_PROMPT_MARKER} ${title}`);
-  await input.press("Enter");
-  const key = await taskKey(app.page, title);
-  const id = (await app.page.evaluate(() => window.infinitary.tasks.board())).tasks.find(
-    (task) => task.key === key,
-  )?.id;
-  return { key, id };
-}
-
-/**
  * The crewmate ran in a working copy of its own branch: the first mate named
  * none, so the app named it from the task's title.
  */
@@ -296,7 +193,7 @@ test("a new task in an Automatic project waits for CPU room, then starts with th
   try {
     await declareProfile(app);
     const release = await holdCpuBusy(app);
-    const asked = await askForTask(app);
+    const asked = await askForTask(app, GIT_STATUS_TITLE);
     const { key } = asked;
     id = asked.id;
 
@@ -347,7 +244,7 @@ test("a new task in an Automatic project whose routing names no model starts on 
   try {
     await declareProfile(app);
     const release = await holdCpuBusy(app);
-    const asked = await askForTask(app);
+    const asked = await askForTask(app, GIT_STATUS_TITLE);
     id = asked.id;
     await startsAfterCpuRelease(app, detail, release);
     const report = ranOnItsBranch(app, asked.key);
@@ -374,63 +271,6 @@ const MEMORY_WAIT = placementWait(
   PLACEMENT_DEMANDS[PROFILE],
 ).words;
 
-type Asked = { key: string; detail: () => Promise<TaskDetail> };
-
-/** Asks for a task whose crewmate's turn runs until the journey lets it end. */
-async function askForHeldTask(app: LaunchedApp, name: string): Promise<Asked> {
-  const { key, id } = await askForTask(app, `${name}: ${HELD_CREW_PROMPT_MARKER} in ${PROJECT}`);
-  return {
-    key,
-    detail: () => app.page.evaluate((taskId) => window.infinitary.tasks.detail(taskId), id ?? ""),
-  };
-}
-
-async function expectState(task: Asked, state: string): Promise<void> {
-  await expect.poll(() => placementState(task.detail), { timeout: 90_000 }).toBe(state);
-}
-
-/**
- * The app on a Mac short on memory: macOS's level stood in, a recorded
- * reading of a Mac macOS warned on, and idle processors.
- */
-async function launchShortOnMemory(
-  prefix: string,
-  pressure: "warning" | "critical",
-  crew: (userDataDir: string) => Pick<LaunchOptions, "env" | "modelsJson"> = () => ({}),
-): Promise<LaunchedApp> {
-  const userDataDir = scratchDir(prefix);
-  seedAutomaticProject(userDataDir);
-  const seeded = crew(userDataDir);
-  const app = await launchApp({
-    scenarios: [heldCrewReport],
-    userDataDir,
-    withMockProvider: true,
-    ...seeded,
-    env: { ...seeded.env, ...SHORT_TICK, INFINITARY_MEMORY_PRESSURE: pressure },
-  });
-  await declareProfile(app);
-  const memory = await replayMemoryShort(app);
-  await (await holdCpuBusy(app))();
-  await expect
-    .poll(() => homeReading(app), { timeout: 90_000 })
-    .toMatchObject({
-      status: "fresh",
-      observation: {
-        cpu: replayedCpu("available"),
-        memory: { ...memory, memoryPressure: pressure },
-      },
-    });
-  return app;
-}
-
-/** Lets one held crewmate turn end, once the app has asked its model. */
-async function endOneTurn(app: LaunchedApp): Promise<void> {
-  const mock = app.mockProvider;
-  if (!mock) throw new Error("Holding a turn needs the mock provider");
-  await expect.poll(() => mock.heldThreadAnswers(), { timeout: 45_000 }).toBeGreaterThan(0);
-  mock.releaseThreadAnswer(1);
-}
-
 // Outside request #929: on a 16 or 24 GB Mac no task started while macOS
 // warned about memory. One starts at a time there now, and the next says why
 // it waits.
@@ -439,7 +279,12 @@ test("a Mac short on memory starts one Automatic task at a time and says so", {
 }, async () => {
   test.skip(process.platform !== "darwin", "only a Mac reads a memory pressure level");
   test.setTimeout(240_000);
-  const app = await launchShortOnMemory("infinitary-one-task-", "warning", seedGrokCrew);
+  const app = await launchShortOnMemory(
+    "infinitary-one-task-",
+    "warning",
+    [heldCrewReport],
+    seedGrokCrew,
+  );
   try {
     const first = await askForHeldTask(app, "First");
     await expectState(first, "started");
@@ -471,7 +316,7 @@ test("a Mac short on memory counts a task its project names it for", {
 }, async () => {
   test.skip(process.platform !== "darwin", "only a Mac reads a memory pressure level");
   test.setTimeout(240_000);
-  const app = await launchShortOnMemory("infinitary-one-task-named-", "warning");
+  const app = await launchShortOnMemory("infinitary-one-task-named-", "warning", [heldCrewReport]);
   const runsOn = (computer: string | null) =>
     app.page.evaluate(([id, on]) => window.infinitary.devices.runsOn(id, on), [
       PROJECT_ID,
@@ -502,7 +347,7 @@ test("a Mac at critical memory pressure starts no Automatic task", {
 }, async () => {
   test.skip(process.platform !== "darwin", "only a Mac reads a memory pressure level");
   test.setTimeout(180_000);
-  const app = await launchShortOnMemory("infinitary-critical-", "critical");
+  const app = await launchShortOnMemory("infinitary-critical-", "critical", [heldCrewReport]);
   try {
     const task = await askForHeldTask(app, "Critical");
     await expectState(task, MEMORY_WAIT);
@@ -799,7 +644,7 @@ test("upgrading Dynamic routing off keeps work at home on its signed-in account 
     env: { ...crew.env, ...SHORT_TICK },
   });
   try {
-    const { key, id } = await askForTask(app);
+    const { key, id } = await askForTask(app, GIT_STATUS_TITLE);
     const report = ranOnItsBranch(app, key);
     await expect(report).toBeVisible({ timeout: 45_000 });
     const reportText = await report.innerText();
@@ -823,9 +668,11 @@ test("upgrading Dynamic routing off keeps work at home on its signed-in account 
     expect(prior.dormantPins).toEqual([{ provider: "xai", id: "alternate" }]);
     await pressKey(savedPins.getByRole("button", { name: m.settingsModelsRestorePins() }), "Enter");
     await expect(savedPins).toHaveCount(0);
-    expect((await app.page.evaluate(() => window.infinitary.settings.getRouting())).pins).toEqual(
-      prior.dormantPins,
-    );
+    await expect
+      .poll(
+        async () => (await app.page.evaluate(() => window.infinitary.settings.getRouting())).pins,
+      )
+      .toEqual(prior.dormantPins);
     await test.info().attach("routing-off-startup.json", {
       body: JSON.stringify({ model: detail.model, accountId, report: reportText, detail }, null, 2),
       contentType: "application/json",

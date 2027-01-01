@@ -1,7 +1,8 @@
-import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
 import * as m from "@shared/i18n/messages.generated";
 import { z } from "zod";
-import type { ApprovalDevice } from "./authority";
+import type { ApprovalDevice, StandbyLockEntry } from "./authority";
+import { openBeside, sealBeside } from "./besideArchive";
+import { openLocks } from "./carriedLocks";
 import { canonical } from "./custody";
 import type { RecoveryFiles } from "./recoveryArchive";
 
@@ -14,24 +15,25 @@ import type { RecoveryFiles } from "./recoveryArchive";
  * captain confirmed at Move now. Only a first mate that opens the archive
  * with that same lock starts with these devices.
  */
-const MAGIC = Buffer.from("infinitary-move-approvers/1\n");
-const INFO = "infinitary-move-approvers/1";
-// File-format fields, not resource limits.
-const KEY_BYTES = 32;
-const NONCE_BYTES = 12;
-const TAG_BYTES = 16;
+const MAGIC = "infinitary-move-approvers/1";
 /**
  * The archive and key a copy or a move hands over, with a move's sealed
- * approving devices and the public half of the lock that opened the archive.
+ * approving devices and the public half of the lock that opened the archive,
+ * and the confirmed locks of the computers that keep a copy, sealed beside
+ * the archive (`sealLocks`).
  */
-export type StandbyFiles = RecoveryFiles & { carried?: { approvers: string; lock: string } };
-/** A move's seal: the archive under a fresh key, this home, the lock the captain confirmed and the approving devices held now. */
+export type StandbyFiles = RecoveryFiles & {
+  carried?: { approvers: string; lock: string };
+  locks?: string;
+};
+/** A move's seal: the archive under a fresh key, this home, the lock the captain confirmed, the approving devices held now and the copies' confirmed locks. */
 export type MoveSeal<T> = (
   files: RecoveryFiles,
   home: string,
   /** The destination's lock the captain confirmed, with its ML-KEM half when it gave one. */
   lock: { device: string; key: string; pq?: string },
   devices: ApprovalDevice[],
+  locks: StandbyLockEntry[],
 ) => T;
 
 const carriedSchema = z.strictObject({
@@ -52,18 +54,12 @@ const carriedSchema = z.strictObject({
     .refine((devices) => new Set(devices.map(({ device }) => device)).size === devices.length),
 });
 
-function keyFor(files: RecoveryFiles, digest: Buffer): Buffer {
-  return Buffer.from(hkdfSync("sha256", files.key, digest, Buffer.from(INFO), KEY_BYTES));
-}
-
 /** The devices sealed for one move, as base64: only the archive's key and that archive open them. */
 export function sealApprovers(
   files: RecoveryFiles,
   lock: string,
   devices: ApprovalDevice[],
 ): string {
-  const digest = createHash("sha256").update(files.archive).digest();
-  const key = keyFor(files, digest);
   const body = Buffer.from(
     canonical(
       carriedSchema.parse({
@@ -82,13 +78,8 @@ export function sealApprovers(
     ),
   );
   try {
-    const nonce = randomBytes(NONCE_BYTES);
-    const cipher = createCipheriv("aes-256-gcm", key, nonce);
-    cipher.setAAD(Buffer.concat([MAGIC, digest]));
-    const encrypted = Buffer.concat([cipher.update(body), cipher.final()]);
-    return Buffer.concat([MAGIC, nonce, cipher.getAuthTag(), encrypted]).toString("base64");
+    return sealBeside(files, MAGIC, body);
   } finally {
-    key.fill(0);
     body.fill(0);
   }
 }
@@ -103,20 +94,9 @@ export function openApprovers(
   sealed: string,
   lock: string,
 ): ApprovalDevice[] | undefined {
-  const bytes = Buffer.from(sealed, "base64");
-  const bodyStart = MAGIC.length + NONCE_BYTES + TAG_BYTES;
-  if (bytes.length <= bodyStart || !bytes.subarray(0, MAGIC.length).equals(MAGIC)) return undefined;
-  const digest = createHash("sha256").update(files.archive).digest();
-  const key = keyFor(files, digest);
+  const body = openBeside(files, MAGIC, sealed);
+  if (!body) return undefined;
   try {
-    const decipher = createDecipheriv(
-      "aes-256-gcm",
-      key,
-      bytes.subarray(MAGIC.length, MAGIC.length + NONCE_BYTES),
-    );
-    decipher.setAAD(Buffer.concat([MAGIC, digest]));
-    decipher.setAuthTag(bytes.subarray(MAGIC.length + NONCE_BYTES, bodyStart));
-    const body = Buffer.concat([decipher.update(bytes.subarray(bodyStart)), decipher.final()]);
     const parsed = carriedSchema.safeParse(JSON.parse(body.toString("utf8")));
     if (!parsed.success || parsed.data.lock !== lock) return undefined;
     return parsed.data.devices.map((device) => ({
@@ -129,13 +109,14 @@ export function openApprovers(
   } catch {
     return undefined;
   } finally {
-    key.fill(0);
+    body.fill(0);
   }
 }
 
 /**
  * What a copy's or a move's takeover starts with: the carried devices only
- * when they were sealed for the lock that opened `files`, and, when it
+ * when they were sealed for the lock that opened `files`, the confirmed
+ * locks sealed beside the archive, none when it carries none, and, when it
  * replaces values kept here, the confirmation reason, which names the
  * devices a move brings.
  */
@@ -143,9 +124,18 @@ export function takeoverStart(
   files: StandbyFiles,
   replaceOwn: boolean,
   standbyReason: string,
-): { reason: string | null; devices: ApprovalDevice[] | undefined } {
+): {
+  reason: string | null;
+  devices: ApprovalDevice[] | undefined;
+  locks: StandbyLockEntry[];
+} {
   const carried = files.carried;
   const devices = carried && openApprovers(files, carried.approvers, carried.lock);
-  if (!replaceOwn) return { reason: null, devices };
-  return { reason: devices?.length ? m.secretsMoveReplaceReason() : standbyReason, devices };
+  const locks = (files.locks && openLocks(files, files.locks)) || [];
+  if (!replaceOwn) return { reason: null, devices, locks };
+  return {
+    reason: devices?.length ? m.secretsMoveReplaceReason() : standbyReason,
+    devices,
+    locks,
+  };
 }

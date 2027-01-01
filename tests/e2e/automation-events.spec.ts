@@ -12,7 +12,14 @@ import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
 import { readSavedData } from "./savedData";
 import { type AutomationEventsSeen, automationEvents } from "./scenarios/automationEvents";
 import { settingsSection } from "./settings";
-import { focusOn, pressKey, runFromSearch, typeInto, untilFocused } from "./windowKeys";
+import {
+  focusOn,
+  pressKey,
+  runFromSearch,
+  typeInto,
+  typeToOption,
+  untilFocused,
+} from "./windowKeys";
 
 /**
  * INF-775 piece 3: an Automation rule fires on an integration's event, and
@@ -70,7 +77,7 @@ test("a rule saved by keys fires once for three items that arrive together", asy
   await typeInto(name, "Triage new items");
   // A letter picks "When something happens", which starts at the first event listed.
   const when = sheet.locator("#automation-when");
-  await pressKey(when, "w");
+  await typeToOption(when, "event");
   await expect(when).toHaveValue("event");
   const what = sheet.locator("[data-automation-event]");
   await expect(what).toHaveValue(`stand-in/${STAND_IN_EVENT.name}`);
@@ -187,7 +194,7 @@ test("a watch saved by keys wakes the first mate once when its answer changes", 
   await focusOn(name);
   await typeInto(name, "Count the stand-in");
   const when = sheet.locator("#automation-when");
-  await pressKey(when, "w");
+  await typeToOption(when, "event");
   await expect(when).toHaveValue("event");
   // A letter picks "Its answer changes in Stand-in" in the second choice.
   const what = sheet.locator("[data-automation-event]");

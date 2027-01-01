@@ -56,7 +56,7 @@ class CardQuestionsJourney : TalkJourney() {
     private fun countReads(words: String) {
         foot(COUNT, "the footer's count")
         requireSoon("The count never read $words: \"${runCatching { wordsIn(device.findObject(count)) }.getOrDefault("")}\"") {
-            wordsIn(device.findObject(count)).let { it == words || it.startsWith("$words · ") }
+            wordsIn(device.findObject(count)).let { it == words || it.startsWith("$words, ") }
         }
     }
 
@@ -136,7 +136,7 @@ class CardQuestionsJourney : TalkJourney() {
         }
 
         showCard(home("preview-settings-card").getString("title"))
-        fact("Staged settings count as picked") { reveal(By.text("2 of 2 picked · 1 changed"), "the settings card's count") }
+        fact("Staged settings count as picked") { reveal(By.text("2 of 2 picked, 1 changed"), "the settings card's count") }
         fact("Staged settings show no stepper") {
             requireAbsent(count, "a stepper count on a settings card")
             requireAbsent(previous, "a previous arrow on a settings card")
@@ -163,7 +163,7 @@ class CardQuestionsJourney : TalkJourney() {
             fact("The skipped select reads its default ($command)") { requireWordsOnPage(line, "the select's default line", 20_000) }
             fact("The count names one to answer and one default ($command)") {
                 foot(COUNT, "the default card's count")
-                countReads("1 to answer · 1 default")
+                countReads("1 to answer, 1 default")
             }
             picture(if (command == "default-card") "card-questions-default" else "preview-card-questions-default")
         }

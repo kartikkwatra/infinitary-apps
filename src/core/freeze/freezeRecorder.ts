@@ -1,12 +1,11 @@
-import { createRequire } from "node:module";
 import { GCProfiler } from "node:v8";
 import type { Worker } from "node:worker_threads";
 import { forgeOf } from "@shared/forge";
 import { type SourceIdentity, sourceIdentitySchema } from "@shared/selfSource";
 import { z } from "zod";
 import releaseConfig from "../../../packaging/release-source.json" with { type: "json" };
+import { koffiEntry } from "../koffiEntry";
 import type { TypedWake } from "../orchestrator/wakes";
-import { unpackedAsarPath } from "../plainFs";
 import type { VersionSummary } from "./freezeTally";
 import { closeKoffi, newKoffiGate } from "./koffiGate";
 import { MemoryRecorder, type ProgramMemory } from "./memoryRecorder";
@@ -376,21 +375,6 @@ export const TALLY_WRITE_MS = 60_000;
 const WRITERS_END_WAIT_MS = 2_000;
 
 /**
- * koffi's entry for the ready thread: a thread cannot load a native module
- * from inside app.asar, so it takes the unpacked copy. None where the recorder
- * runs without its packages: that costs a Mac's lines their ready time, which
- * then reads as `failed`, and never the recorder.
- */
-function koffiEntry(): string | undefined {
-  try {
-    const resolved = createRequire(import.meta.url).resolve("koffi");
-    return unpackedAsarPath(resolved) ?? resolved;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * The recorder's main-thread half: it takes the watchdog (`./watchdog.ts`),
  * which the app's entry armed before the app's code loaded, hands it the
  * record, beats every `HEARTBEAT_MS` with the main thread's own processor
@@ -543,6 +527,7 @@ export class FreezeRecorder {
         passMaxLines: PASS_RECORD_MAX_LINES,
         childEnv: this.options.childEnv,
         beatClock,
+        // Missing where the recorder runs without its packages: a Mac's lines then lose only their ready time, read as `failed`.
         koffiPath: koffiEntry(),
         koffiGate,
       },

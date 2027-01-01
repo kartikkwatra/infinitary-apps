@@ -1,11 +1,17 @@
 import type { Options, Query, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import type { FmEvent } from "@shared/events";
 import { servedTextBlocks } from "@shared/servedFrame";
+import type { JobManager } from "../jobs/jobManager";
 import type { SessionClock } from "../session/bounds";
 import type { ControlProfile, SessionImage } from "../session/session";
 import { bareToolName } from "../storage/sessionReader";
 import type { SessionRecordStore } from "../storage/sessionRecordStore";
-import type { ClaudeAccessSettings, ResolveClaudeSettings } from "./claudeAccess";
+import type {
+  ClaudeAccessSettings,
+  ClientClaudeAccess,
+  ResolveClaudeSettings,
+} from "./claudeAccess";
 import { type ClaudeClientCheck, checkClaudeClient, claudeClientIssueText } from "./claudeCli";
 import type { ClaudeClientExit } from "./claudeClientProcess";
 import type { ClaudeCostReports } from "./claudeCostReports";
@@ -16,7 +22,8 @@ import {
   createNormalizerState,
   fmEventsFromClaudeMessage,
 } from "./claudeEvents";
-import type { ClaudeNetwork } from "./claudeNetwork";
+import { failureSaid, gatewaySaid } from "./claudeGateway";
+import { type ClaudePersonEnv, clientWordsShown } from "./claudePersonEnv";
 import type { ClaudeCompanyReporting } from "./claudeReporting";
 import { CLAUDE_FIRSTMATE_TOOL_RESULT_CHARACTERS } from "./claudeToolResults";
 
@@ -114,7 +121,7 @@ export type ClaudeSessionDeps = {
   /**
    * The client reported at start a mode in which a crewmate's work would
    * stop: a Claude Code policy leaves it in neither permission bypass nor
-   * auto mode on this account (`ClaudeRollingSession.notePermissionMode`).
+   * auto mode on this account (`ClaudeSessionMode.notePermissionMode`).
    */
   onBypassWithheld?: (accountId: string) => void;
   /** A turn succeeded on this account: the provider accepted its login. */
@@ -128,19 +135,25 @@ export type ClaudeSessionDeps = {
   /** The SDK's query; tests script one. */
   query?: ClaudeQueryFactory;
   /**
-   * The person's own Claude Code token command, address and gateway headers,
-   * read as each client starts and handed to it (`carriedAccess` in
-   * `claudeAccess.ts`). Production reads them with the client library's
-   * settings reader; tests that leave it out hand the client none.
+   * The person's own Claude Code token command, address, its key, gateway
+   * headers and choice about the check of each site it reads, read as each
+   * client starts and handed to it (`carriedAccess` in `claudeAccess.ts`).
+   * Production reads them with the client library's settings reader; tests
+   * that leave it out hand the client none.
    */
   accessSettings?: () => Promise<ClaudeAccessSettings>;
   /**
-   * The proxy and certificate authority in the person's own Claude Code
-   * settings, read as each client starts and laid over its environment
-   * (`claudeNetwork.ts`); tests that leave it out hand the client none.
+   * The person's own proxy, certificate authority and privacy choices for
+   * Claude Code, read as each client starts and laid over its environment
+   * (`claudePersonEnv.ts`); tests that leave it out hand the client none.
    */
-  network?: () => Promise<ClaudeNetwork>;
+  personEnv?: () => Promise<ClaudePersonEnv>;
   resolveWorkSettings?: ResolveClaudeSettings;
+  /**
+   * Runs the commands of a session whose working copy is inside an
+   * environment (`ClaudeInsideTools`). Absent, no such session opens.
+   */
+  runBash?: JobManager["run"];
 };
 
 export function configDirFor(deps: ClaudeSessionDeps, accountId: string): string {
@@ -278,6 +291,10 @@ export abstract class ClaudeQueryCore<E extends { type: string }> {
   private pending: E[] = [];
   /** The normalizer's running state; a session that swaps clients starts it over per client. */
   protected normalizer: ClaudeNormalizerState = createNormalizerState();
+  /** The running client's private values taken out of what it wrote (`clientStarts`). */
+  private shown = (text: string) => text;
+  /** Who set the address the running client's subscription sign-in goes through. */
+  private gateway: ClaudeAccessSource | undefined;
   /** The session's life and current turn, read without owning either. */
   protected abstract get disposed(): boolean;
   protected abstract get interrupted(): boolean;
@@ -313,7 +330,18 @@ export abstract class ClaudeQueryCore<E extends { type: string }> {
     }
   }
 
-  protected apply(message: unknown): void {
+  /** What the next client starts with, before its first message; answers how its words are shown. */
+  protected clientStarts(
+    env: NodeJS.ProcessEnv,
+    access: ClientClaudeAccess | undefined,
+  ): (text: string) => string {
+    this.gateway = access?.gateway;
+    this.shown = clientWordsShown(env, access);
+    return this.shown;
+  }
+
+  protected apply(raw: unknown): void {
+    const message = failureSaid(raw, this.shown);
     this.normalizer.model = this.modelRef()?.id;
     const result = this.normalized(
       fmEventsFromClaudeMessage(message, this.taskId, this.normalizer),
@@ -325,7 +353,10 @@ export abstract class ClaudeQueryCore<E extends { type: string }> {
       this.emitAll(result.events);
       return;
     }
-    const interruptLanded = this.interrupted && !result.failure?.cutOff;
+    const cutOff = result.failure?.cutOff;
+    if (this.gateway && result.failure && cutOff?.class === "signed_out")
+      cutOff.gateway = { source: this.gateway, said: gatewaySaid(result.failure.error) };
+    const interruptLanded = this.interrupted && !cutOff;
     if (result.failure && !interruptLanded) {
       this.resultFailed(result, result.failure);
     } else if (this.interrupted) {

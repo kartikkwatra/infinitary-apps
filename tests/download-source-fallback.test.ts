@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PublishedBuilds } from "../src/core/devices/publishedBuilds";
@@ -48,6 +48,53 @@ function fixture() {
   };
   return { requests, fetchImpl };
 }
+
+// The approved plan "app updates on networks that reach Cloudflare badly":
+// this computer's own download of a build for another computer's system goes
+// on from GitHub's copy, checked against the checksum our host published.
+describe("another system's build when our download host fails", () => {
+  const bytes = readFileSync(new URL("../packaging/build/icon.png", import.meta.url));
+  const name = `Infinitary-${version}-windows-x64.zip`;
+  const host = `https://downloads.getinfinitary.com/releases/v${version}/${name}`;
+  const github = `https://github.com/infinitary-labs/infinitary-apps/releases/download/v${version}/${name}`;
+  const windows = { system: "windows", chip: "x64", kind: "zip" } as const;
+
+  function getting(fromGitHub: Buffer) {
+    const dir = join(scratchDir("infinitary-source-github-"), "builds");
+    const asked: string[] = [];
+    const published = new PublishedBuilds({
+      version,
+      dir,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url === `${host}.sha256`) return new Response(`${sha256}  ${name}\n`);
+        if (url === host || url === github) asked.push(url);
+        if (url === host) return new Response("unavailable", { status: 503 });
+        if (url === github) return new Response(new Uint8Array(fromGitHub));
+        return new Response(null, { status: 404 });
+      },
+    });
+    return { asked, dir, build: published.get(windows) };
+  }
+
+  it("keeps GitHub's copy when it matches", async () => {
+    const { asked, build } = getting(bytes);
+    const kept = await build;
+    expect(kept.sha256).toBe(sha256);
+    expect(readFileSync(kept.path).equals(bytes)).toBe(true);
+    expect(asked).toEqual([host, github]);
+  });
+
+  it("keeps nothing of a copy that does not", async () => {
+    const altered = Buffer.from(bytes);
+    altered[100] = (altered[100] ?? 0) ^ 1;
+    const { dir, build } = getting(altered);
+    await expect(build).rejects.toMatchObject({ reason: "mismatch" });
+    const folder = join(dir, version, "windows-x64");
+    expect(existsSync(join(folder, "Infinitary.zip"))).toBe(false);
+    expect(existsSync(join(folder, "Infinitary.zip.part"))).toBe(false);
+  });
+});
 
 describe("pre-storage download fallback", () => {
   it("offers the existing tap's Linux package when the new domain cannot resolve", async () => {

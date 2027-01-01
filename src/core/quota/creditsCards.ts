@@ -76,9 +76,10 @@ export class CreditsCards {
   /**
    * A committed crew decision dropped a level or waits on these providers'
    * spent allowance, on this Mac or on `deviceId`: the run-out card, once
-   * per spent allowance of an account.
+   * per spent allowance of an account. With `accountId`, that account alone,
+   * whose spent allowance began to hold crew work.
    */
-  spentAt(piProviders: string[], deviceId?: string): void {
+  spentAt(piProviders: string[], deviceId?: string, accountId?: string): void {
     if (!deviceId) {
       for (const offer of creditsOffers(
         this.options.latest(),
@@ -87,6 +88,7 @@ export class CreditsCards {
         this.options.onHere,
         this.options.now(),
       )) {
+        if (accountId && offer.accountId !== accountId) continue;
         const auto = this.autoOffer(offer, offer.accountId);
         const choices = creditsOfferChoices({ ...offer, ...auto });
         if (
@@ -110,6 +112,7 @@ export class CreditsCards {
       this.onThere(deviceId),
       this.options.now(),
     )) {
+      if (accountId && offer.accountId !== accountId) continue;
       // A computer that cannot use a saved reset now is offered none: an older one, or one out of reach.
       const { savedResets, credits, ...rest } = offer;
       const shown: CreditsOffer = {

@@ -33,6 +33,8 @@ export type AddedListingsOptions = {
   titleOf: (id: string) => Promise<string>;
   /** The panel host's rescan, done once a stopped panel is off its rail. */
   refresh: () => Promise<void>;
+  /** What the author says a listing's newest version brings; undefined when nothing could be read. */
+  noteOf: (listing: Listing) => Promise<string | undefined>;
   cards: {
     raise: (card: Omit<Card, "author" | "priority" | "status" | "createdAt">) => void;
     withdraw: (id: string, reason: string) => void;
@@ -63,6 +65,29 @@ export class AddedListings {
     if (stopped) await this.servingChanged();
     if (changed) this.options.changed();
     for (const { id } of records.installed()) await this.tell(id);
+    // Not waited for: whoever reads the list needs no word of another server's.
+    void this.readNotes(byId).catch((error: unknown) =>
+      console.warn("[infinitary] what an update brings was not kept:", error),
+    );
+  }
+
+  /** Each waiting update's note. */
+  private async readNotes(byId: ReadonlyMap<string, Listing>): Promise<void> {
+    const { records, noteOf, changed } = this.options;
+    const blocked = records.blocked();
+    let read = false;
+    for (const { id, listing, listingState } of records.installed()) {
+      const listed = listing && byId.get(listing.id);
+      const { newer, newerNote } = listingState;
+      // A place the organization does not allow is never reached.
+      if (!listed || !newer || newerNote !== undefined || blocked.has(id)) continue;
+      const note = await noteOf(listed);
+      const now = records.get(id);
+      if (note === undefined || now?.listingState.newer !== newer) continue;
+      records.setListingState(id, { ...now.listingState, newerNote: note });
+      read = true;
+    }
+    if (read) changed();
   }
 
   /** The owner's Turn back on, on the card or the row. */

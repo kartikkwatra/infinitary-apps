@@ -16,6 +16,7 @@ vi.mock("electron", () => ({
 }));
 vi.mock("./host/taskBrowser", () => ({ isTaskBrowserWindow: () => false }));
 vi.mock("./mediaProbe", () => ({ isMediaProbeWindow: () => false }));
+vi.mock("./panelPreviewWindow", () => ({ isPanelPreviewWindow: () => false }));
 
 /** A stand-in for Electron's window, as far as which windows the app counts reads it. */
 const window = (destroyed = false) =>

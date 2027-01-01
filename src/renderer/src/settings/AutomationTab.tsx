@@ -1,4 +1,4 @@
-import type { AutomationList, AutomationRule } from "@shared/automation";
+import type { AutomationRule, AutomationSave } from "@shared/automation";
 import {
   automationDateWords,
   automationLooksFailingWords,
@@ -21,7 +21,7 @@ import { appReadExecutor } from "../plugins/reads/appExecutor";
 import { AutomationHistory } from "./AutomationHistory";
 import { AutomationNotes } from "./AutomationNotes";
 import { AutomationSetup } from "./AutomationSetup";
-import { messageOf } from "./automationParts";
+import { PAUSE_ALL, useAutomationRules } from "./automationPresses";
 import {
   AUTOMATION_SHEET_WORDS,
   automationRunbookName,
@@ -48,13 +48,12 @@ const PARTS: readonly Part[] = ["setup", "history", "notes"];
  * changes the same rules, which run over there.
  */
 export function AutomationTab() {
-  const [rules, setRules] = useState<AutomationRule[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const saved = useAutomationRules();
+  const { rules, failed } = saved;
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | "new" | null>(null);
-  // The tab shown, kept here so a pause or a save, which draws the page anew, keeps it.
+  // The tab shown, kept here so a save, which draws the page anew, keeps it.
   const [part, setPart] = useState<Part>("setup");
-  const [error, setError] = useState<string | null>(null);
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const arrival = useShellStore((s) =>
     s.settingsItem?.section === "automation" ? s.settingsItem.item : null,
@@ -62,23 +61,6 @@ export function AutomationTab() {
   const sheetRef = useRef<HTMLDivElement>(null);
   const [focusSheet, setFocusSheet] = useState(0);
 
-  useEffect(
-    () =>
-      appReadExecutor().subscribe(
-        "automation.list",
-        {},
-        {
-          onValue: (value) => {
-            const list = value as AutomationList;
-            setFailed(list.state === "unavailable");
-            // Unreadable is not empty: the rules as last read stay.
-            if (list.state === "ready" || list.rules.length > 0) setRules(list.rules);
-          },
-          onError: () => setFailed(true),
-        },
-      ),
-    [],
-  );
   useEffect(
     () =>
       appReadExecutor().subscribe(
@@ -94,7 +76,6 @@ export function AutomationTab() {
   );
 
   const select = (id: string | "new" | null) => {
-    setError(null);
     setPart("setup");
     setSelected(id);
   };
@@ -107,7 +88,6 @@ export function AutomationTab() {
     useShellStore.getState().clearSettingsItem();
     if (!rules.some((rule) => rule.id === arrival)) return;
     setSearch("");
-    setError(null);
     setPart("setup");
     setSelected(arrival);
     setFocusSheet((count) => count + 1);
@@ -124,16 +104,23 @@ export function AutomationTab() {
       (rule) =>
         !needle ||
         `${rule.name ?? ""} ${rule.prompt}`.toLowerCase().includes(needle) ||
-        automationWhenWords(rule.spec, rule.when).toLowerCase().includes(needle),
+        automationWhenWords(rule.spec, rule).toLowerCase().includes(needle),
     );
   }, [rules, search]);
   const current = rules?.find((rule) => rule.id === selected);
   const running = (rules ?? []).some((rule) => rule.state === "enabled");
 
   const pauseAllKeys = useCommandKeys("automation.pause-all");
-  const pauseAll = () => {
-    setError(null);
-    window.infinitary.automation.pauseAll().catch((caught) => setError(messageOf(caught)));
+  // What was sent or made while its page was shown goes on to what the home made of it.
+  const follow = (from: string, to: string | null) =>
+    setSelected((now) => (now === from ? to : now));
+  const save = async (request: AutomationSave, when: string | undefined) => {
+    const id = await saved.saveRule(request, when);
+    if (id) follow(request.id ?? "new", id);
+  };
+  // The page leaves at the press but stays picked until the rule is gone, so a refusal brings it back.
+  const remove = async (id: string) => {
+    if (await saved.remove(id)) follow(id, null);
   };
 
   return (
@@ -150,14 +137,14 @@ export function AutomationTab() {
         <Button
           variant="secondary"
           disabled={!running}
-          onClick={pauseAll}
+          onClick={() => void saved.pauseAll()}
           {...pauseAllKeys}
           data-automation-pause-all
         >
           {m.settingsAutomationPauseAll()}
         </Button>
       </div>
-      <SettingError error={error} />
+      <SettingError error={saved.errors?.[PAUSE_ALL]} />
       {failed && <SettingError error={m.settingsAutomationUnreadable()} />}
       <div style={{ display: "grid", gridTemplateColumns: "300px minmax(0, 1fr)", gap: 20 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: LABEL_GAP, minWidth: 0 }}>
@@ -200,6 +187,8 @@ export function AutomationTab() {
                   selected={selected === rule.id}
                   onClick={() => select(rule.id)}
                 />
+                {/* Its page says it while open; once another is picked, only its row can. */}
+                {selected !== rule.id && <SettingError error={saved.errors?.[rule.id]} />}
               </li>
             ))}
           </ul>
@@ -230,19 +219,27 @@ export function AutomationTab() {
               projects={projects}
               part="setup"
               onPart={setPart}
-              onSaved={(rule) => setSelected(rule.id)}
-              onDeleted={() => select(null)}
+              onSave={save}
             />
           )}
           {current && (
             <Sheet
-              key={`${current.id}-${current.revision}-${current.state}`}
+              // Drawn anew once a save or Turn on is made; Pause and Resume keep its unsaved edits.
+              key={`${current.id}-${current.revision}-${
+                current.state === "paused" ? "enabled" : current.state
+              }`}
               rule={current}
               projects={projects}
               part={part}
               onPart={setPart}
-              onSaved={(rule) => setSelected(rule.id)}
-              onDeleted={() => select(null)}
+              error={saved.errors?.[current.id]}
+              onSetState={(change) => void saved.setState(current.id, change)}
+              onSave={save}
+              onDelete={() => void remove(current.id)}
+              onApplied={(applied) => {
+                follow(current.id, applied && current.id);
+                void saved.refresh();
+              }}
             />
           )}
           {/* Nothing picked, or the picked rule is gone: a one-time rule leaves once it ran. */}
@@ -274,45 +271,36 @@ function Sheet({
   rule,
   projects,
   part,
+  error,
   onPart,
-  onSaved,
-  onDeleted,
+  onSetState,
+  onSave,
+  onDelete,
+  onApplied,
 }: {
   rule: AutomationRule | undefined;
   projects: readonly ProjectView[];
   part: Part;
+  /** Why Pause, Resume or Delete was not made. */
+  error?: string | undefined;
   onPart: (part: Part) => void;
-  onSaved: (rule: AutomationRule) => void;
-  onDeleted: () => void;
+  onSetState?: (change: "pause" | "resume") => void;
+  onSave: (request: AutomationSave, when: string | undefined) => Promise<void>;
+  onDelete?: () => void;
+  onApplied?: (rule: AutomationRule | null) => void;
 }) {
   const ids = useId();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   // A brought rule has no Setup: its runbook owns it (docs/automation.md, "Rules a runbook brings").
   const parts = rule?.runbook?.brought ? PARTS.filter((one) => one !== "setup") : PARTS;
   const shownPart = !rule ? "setup" : parts.includes(part) ? part : "history";
-  const toggle = async () => {
-    if (!rule) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await window.infinitary.automation.setState(
-        rule.id,
-        rule.state === "enabled" ? "pause" : "resume",
-      );
-    } catch (caught) {
-      setError(messageOf(caught));
-    } finally {
-      setBusy(false);
-    }
-  };
   const setup = (
     <AutomationSetup
       initial={rule ? formOf(rule) : blankForm()}
       rule={rule}
       projects={projects}
-      onSaved={onSaved}
-      onDeleted={onDeleted}
+      onSave={onSave}
+      onDelete={onDelete}
+      onApplied={onApplied}
     />
   );
   return (
@@ -333,7 +321,7 @@ function Sheet({
           padding: "18px 18px var(--space-3)",
         }}
       >
-        <Header rule={rule} busy={busy} onToggle={() => void toggle()} />
+        <Header rule={rule} onSetState={onSetState} />
         <SettingError error={error} />
         <NoteSlot rule={rule} />
       </div>
@@ -369,12 +357,10 @@ function Sheet({
 /** The name as the title; the state with its dot, the schedule, the next run and who set it up. */
 function Header({
   rule,
-  busy,
-  onToggle,
+  onSetState,
 }: {
   rule: AutomationRule | undefined;
-  busy: boolean;
-  onToggle: () => void;
+  onSetState: ((change: "pause" | "resume") => void) | undefined;
 }) {
   const nextFire = rule?.state === "enabled" && !rule.failing ? rule.nextFire : null;
   return (
@@ -398,7 +384,7 @@ function Header({
               display: "flex",
               flexWrap: "wrap",
               alignItems: "center",
-              gap: "2px 6px",
+              gap: "2px var(--space-3)",
               fontSize: "var(--text-sm)",
               color: "var(--fg-3)",
             }}
@@ -412,14 +398,11 @@ function Header({
               {automationStateWords(rule)}
             </span>
             <span>
-              ·{" "}
-              {rule.stopped
-                ? automationStoppedWhen(rule)
-                : automationWhenWords(rule.spec, rule.when)}
+              {rule.stopped ? automationStoppedWhen(rule) : automationWhenWords(rule.spec, rule)}
             </span>
             {nextFire !== null && (
               <span>
-                · {m.settingsAutomationNextRun()}{" "}
+                {m.settingsAutomationNextRun()}{" "}
                 <span style={{ fontFamily: "var(--font-mono)", color: "var(--fg-2)" }}>
                   {automationDateWords(nextFire, automationZoneOf(rule.spec))}
                 </span>
@@ -427,7 +410,7 @@ function Header({
             )}
             {/* A rule from a repository's files names its file in Setup instead. */}
             {!rule.captainRequested && !rule.source && (
-              <span>· {m.settingsAutomationSetUpByFirstMate()}</span>
+              <span>{m.settingsAutomationSetUpByFirstMate()}</span>
             )}
           </div>
         )}
@@ -436,8 +419,7 @@ function Header({
         <Button
           type="button"
           variant="secondary"
-          disabled={busy}
-          onClick={onToggle}
+          onClick={() => onSetState?.(rule.state === "enabled" ? "pause" : "resume")}
           data-automation-toggle
         >
           {rule.state === "enabled" ? m.settingsAutomationPause() : m.settingsAutomationResume()}

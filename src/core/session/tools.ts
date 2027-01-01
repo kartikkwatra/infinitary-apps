@@ -47,6 +47,7 @@ import type { TaskIntegrations } from "../integrations";
 import type { RecordInput } from "../knowledge/writes";
 import type { PanelCaptureResult, PanelPlaceResult } from "../personal/personalExtensions";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
+import type { BatchLine } from "../prompts/batchLines";
 import type { SecretsCatalog, UseComputer } from "../secrets/requests";
 import type { AgentSqlInput } from "../sql/agentSql";
 import type { CardRefusal, CardRefusalReason } from "../storage/taskRecords";
@@ -92,6 +93,8 @@ import type { PersistentAsk, PersistentSelection } from "./session";
 export type EmittedAction = {
   id: string;
   label: string;
+  /** What follows the press, in the author's words (`CardAction.follows`). */
+  follows?: string;
   default?: boolean;
   effect?: CardEffect;
   danger?: boolean;
@@ -99,11 +102,12 @@ export type EmittedAction = {
   declines?: true;
   /** The care the captain's click sets on the task; the host's own, never declared. */
   care?: Rigor;
-  confirmDiscard?: true;
   /** Critique on a ready plan card; the host's own, never declared. */
   critique?: true;
   /** Advise on a reviewer's own Review finding card; the host's own, never declared. */
   advise?: true;
+  /** The approval of a plan that files builds; the host's own, never declared. */
+  builds?: true;
   /** A put-off choice ("Not until…"): the host keeps the card and raises it again then. */
   until?: PutOffUntil;
 };
@@ -252,7 +256,7 @@ export type EmittedCardInput = {
  */
 export type DeclaredAction = Omit<
   EmittedAction,
-  "label" | "care" | "critique" | "advise" | "confirmDiscard"
+  "label" | "care" | "critique" | "advise" | "builds"
 > & {
   label?: string;
 };
@@ -443,9 +447,10 @@ export type CrewmateToolDelegate = {
   /**
    * Its prompt names the crewmate's guides and leaves their text to the
    * `guide` command (`crewGuides.ts`). Absent, the prompt carries each text
-   * whole and the command is not bound.
+   * whole and the command is not bound. `"builder"` answers them for a
+   * builder, whose short prompt leaves more to them (`builderText.ts`).
    */
-  guides?: true;
+  guides?: true | "builder";
   /** The task's temporary folder, where a tool may write a file the crewmate asked for (`sql`'s `out`). */
   tempDir?: string;
   /**
@@ -580,6 +585,7 @@ export type CrewmateToolDelegate = {
     rows: TaskQueryRow[];
     total: number;
     projects?: TaskQueryProject[];
+    batches?: BatchLine[];
     order?: string[];
     /** A review window's first page (`TaskQueryInput.since`). */
     summary?: TaskWindowSummary;
@@ -609,6 +615,15 @@ export type CrewmateToolDelegate = {
   onLintPanel?: (input: { id?: string }) => Promise<string>;
   onPlacePanel?: (input: { id?: string }) => Promise<PanelPlaceResult>;
   onCapturePanel?: (input: { id: string }, signal?: AbortSignal) => Promise<PanelCaptureResult>;
+  /**
+   * `capture_panel`'s other side, for a share (docs/listing-share.md, "A panel's pictures"): a copied
+   * panel drawn from made-up answers alone. Handed on this computer to a task with no project, and to one
+   * on the personal workspace.
+   */
+  onPreviewPanel?: (
+    input: { folder: string; samples: string },
+    signal?: AbortSignal,
+  ) => Promise<import("../listings/panelPreview").PanelPreviewResult>;
   /**
    * The pair where the project lives (git integration PR 1.2), handed to a
    * crewmate whose task ships a change: offer the branch as a proposed
@@ -650,6 +665,8 @@ export type CrewmateToolDelegate = {
       action: string;
       input?: Record<string, unknown>;
       reason?: string;
+      /** The task's own waiting ask this call takes the place of. */
+      replaces?: string;
     },
     signal?: AbortSignal,
   ) => Promise<string>;
@@ -792,6 +809,13 @@ export type BoundTool<N extends string = string, T extends TObject = TObject> = 
   label: string;
   description: string;
   parameters: T;
+  /**
+   * Fields the argument check reads and the served schema leaves as it is: a
+   * host-only constraint on a served field, or a retired field that work begun
+   * before still sends, which no schema, help or template names. A constraint
+   * must leave fields added by tool wrappers intact.
+   */
+  validationFields?: TObject["properties"];
   run: ToolRun;
   /**
    * Words a schema refusal adds, by top-level parameter, when the check
@@ -815,6 +839,7 @@ export function boundTool<const N extends string, T extends TObject>(spec: {
   label: string;
   description: string;
   parameters: T;
+  validationFields?: TObject["properties"];
   run: (params: Static<T>, signal?: AbortSignal) => ToolOutput | Promise<ToolOutput>;
   refusalHints?: Readonly<Record<string, string>>;
 }): BoundTool<N, T> {
@@ -823,6 +848,7 @@ export function boundTool<const N extends string, T extends TObject>(spec: {
     label: spec.label,
     description: spec.description,
     parameters: spec.parameters,
+    ...(spec.validationFields ? { validationFields: spec.validationFields } : {}),
     ...(spec.refusalHints ? { refusalHints: spec.refusalHints } : {}),
     run: async (params, signal) => {
       try {
@@ -943,6 +969,7 @@ export function crewmateTool<const N extends string, T extends TObject>(spec: {
   label: string;
   description: string;
   parameters: T;
+  validationFields?: TObject["properties"];
   bind: (
     delegate: CrewmateToolDelegate,
   ) => ((params: Static<T>, signal?: AbortSignal) => ToolOutput | Promise<ToolOutput>) | undefined;

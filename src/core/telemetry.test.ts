@@ -290,11 +290,20 @@ describe("every body the allowlist can produce", () => {
 
   /** The Cartesian product of an event's fields' values: every data it can carry. */
   function everyData(fields: Record<string, DiagnosticFieldSpec>): Record<string, unknown>[] {
-    return Object.entries(fields).reduce<Record<string, unknown>[]>(
-      (sets, [field, spec]) =>
-        sets.flatMap((set) => valuesOf(spec).map((value) => ({ ...set, [field]: value }))),
-      [{}],
-    );
+    return Object.entries(fields)
+      .reduce<Record<string, unknown>[]>(
+        (sets, [field, spec]) =>
+          sets.flatMap((set) => valuesOf(spec).map((value) => ({ ...set, [field]: value }))),
+        [{}],
+      )
+      .map((set) =>
+        Object.fromEntries(
+          Object.entries(set).filter(([field]) => {
+            const devices: readonly unknown[] | undefined = fields[field]?.devices;
+            return !devices || devices.includes(set.device);
+          }),
+        ),
+      );
   }
 
   it("carries only the fixed payload keys, allowlisted enum/boolean/number/version data and the install ID", () => {
@@ -324,9 +333,10 @@ describe("every body the allowlist can produce", () => {
         ]);
         expect(payload.id).toMatch(DIAGNOSTIC_INSTALL_ID_PATTERN);
         const carried = payload.data as Record<string, unknown>;
-        expect(Object.keys(carried).sort()).toEqual([...Object.keys(fields), "version"].sort());
+        expect(Object.keys(carried).sort()).toEqual([...Object.keys(data), "version"].sort());
         expect(carried.version).toMatch(DIAGNOSTIC_VERSION_PATTERN);
         for (const [field, spec] of Object.entries(fields)) {
+          if (!Object.hasOwn(data, field)) continue;
           const value = carried[field];
           if (spec.type === "enum") expect(spec.values).toContain(value);
           else expect(typeof value).toBe(spec.type);

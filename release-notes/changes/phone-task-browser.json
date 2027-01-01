@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "phone-task-browser",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Sign in on a task's browser from your phone",
+      "body": "When a crewmate asks you to sign in to a site, you can now do it from the iPhone, iPad and Android apps. Open the task's browser from its card or its record, watch the page, and take control after Face ID, a fingerprint or your passcode. Tap, scroll, zoom and type with your phone's own keyboard and saved passwords, then return control and the crewmate carries on. A site that offers a short code to sign in with can be offered that way too. Update Infinitary on the computer that runs your first mate and on your phone.",
+      "picture": { "dark": "phone-task-browser-dark.webp", "light": "phone-task-browser-light.webp", "alt": "A task's browser on a phone, held by its person, with Return control above the page." },
+      "docsSite": ["the-crews-browser", "iphone-and-ipad", "the-first-mate"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

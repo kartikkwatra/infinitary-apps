@@ -18,6 +18,8 @@ export type IntegrationRow = {
   ref: string;
   /** Another row reaches the same service now (`markShared`, `./accounts`). */
   shared?: true;
+  /** How many times it had been signed in again, this run of the app, when this row was read. */
+  turn?: number;
 };
 
 type Holder =

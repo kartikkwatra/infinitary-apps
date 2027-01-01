@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import { importChosenFile, inspectPath } from "@core/attachments";
 import type { BrowserViewer } from "@core/browser/browserViews";
 import { CONTRACT_CHANGES } from "@core/connection/contractChanges";
+import { ownKeysHere } from "@core/devices/addressSignIn";
 import { setUpHere, setUpStandIns } from "@core/devices/setUpHere";
 import { systemSsh } from "@core/devices/ssh";
 import {
@@ -34,6 +35,7 @@ import {
   clipboard,
   dialog,
   type OpenDialogOptions,
+  screen,
   shell as systemShell,
   type WebContents,
 } from "electron";
@@ -55,6 +57,7 @@ import type { KeyReminderStore } from "../keyReminders";
 import type { WorkLocalYes } from "../localYesWork";
 import { noticedCard, takeNotifiedCard } from "../notifiedCard";
 import { onPageLeft } from "../pageLeft";
+import { parkedWindow } from "../parkedWindow";
 import { presenceWatch } from "../presence";
 import type { ResetAsk } from "../reset/inApp";
 import type { RendererSourceOptions } from "../security/rendererSource";
@@ -64,6 +67,7 @@ import { readAdminStep, runAdminStep } from "../view/adminSteps";
 import { micAccess, micSettingsUrl } from "../voice/micAccess";
 import type { VoiceHelper } from "../voice/voiceHelper";
 import { controlWindow, windowState } from "../windowControls";
+import { setWindowSolid } from "../windowMaterial";
 import { pushWindows } from "../windows";
 import { markDownload } from "./downloadMark";
 import { eventBatch } from "./eventBatch";
@@ -247,7 +251,9 @@ export function registerIpc(options: IpcOptions): void {
   handleInvoke("inf:admin-step:run", rendererSource, async (_event, offer, password) => {
     try {
       const ssh = standIns.ssh ? { program: standIns.ssh, args: [] } : systemSsh();
-      return await runAdminStep(shell.adminConnection(), ssh, offer, password);
+      return await runAdminStep(shell.adminConnection(), ssh, offer, password, () =>
+        ownKeysHere(dataDir),
+      );
     } catch {
       return "unknown" as const;
     } finally {
@@ -489,9 +495,22 @@ export function registerIpc(options: IpcOptions): void {
   handleInvoke("inf:window:browser-menu", rendererSource, (event) => showBrowserMenu(event.sender));
   // The card's Copy beside Annotate: the asking window's own copy command.
   handleInvoke("inf:window:copy", rendererSource, (event) => copyInWindow(event.sender));
+  // Window wash at 100%, or Reduce transparency (../windowMaterial.ts).
+  handleInvoke("inf:window:solid", rendererSource, (event, solid) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win) setWindowSolid(win, solid);
+    return { ok: true as const };
+  });
   handleInvoke("inf:window:state", rendererSource, (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     return win ? windowState(win) : { maximized: false };
+  });
+  // Whether the asking window is parked past a display's edge (../parkedWindow.ts).
+  handleInvoke("inf:window:parked", rendererSource, (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    return win
+      ? parkedWindow(win, screen, app.commandLine.getSwitchValue("ozone-platform"))
+      : { parked: false };
   });
   // Whether someone is at this computer, for the ambient music (../presence.ts).
   handleInvoke("inf:window:presence", rendererSource, () => presenceWatch().presence());

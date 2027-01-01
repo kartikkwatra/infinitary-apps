@@ -50,7 +50,7 @@
   "shareNotesShow": "Hiện ghi chú, {notes}",
   "shareNotesTab": {
     "plural": "count",
-    "other": "Ghi chú · {count}"
+    "other": "Ghi chú\u2003{count}"
   },
   "shareOpenLink": "Mở",
   "sharePausedHeading": "Trang này đang tạm dừng",

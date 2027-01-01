@@ -3,6 +3,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { basename, join } from "node:path";
+import { computerSizeStandIn, thisComputerSize } from "@core/browser/browserLimit";
 import { changesWithout } from "@core/connection/contractChanges";
 import { shellSignIn } from "@core/devices/addressSignIn";
 import { ownComputerName } from "@core/devices/computerName";
@@ -15,9 +16,14 @@ import {
   resumeInBackground,
   startInBackground,
 } from "@core/helper/background";
+import { carriedProxy } from "@core/helper/carriedProxy";
 import { grantFollowed } from "@core/helper/fromWindow";
+import { folderHolder } from "@core/helper/lock";
+import { workForUpdate } from "@core/helper/workForUpdate";
+import { ArrivingHeldError } from "@core/homeMove/arrivingHeld";
+import { arrivingHere } from "@core/homeMove/arrivingState";
 import { JoinHeldError } from "@core/homeMove/joinHeld";
-import { hostEnv, hostPath } from "@core/hostEnv";
+import { hostPath } from "@core/hostEnv";
 import type { Core } from "@core/index";
 import { isAllowedOpenExternalUrl } from "@core/openExternal";
 import { PanelLog } from "@core/panels/panelLog";
@@ -32,6 +38,13 @@ import {
   SAVED_DATA_REFUSAL_TITLE,
   UnsupportedSavedDataError,
 } from "@core/storage/savedDataCompatibility";
+import {
+  keepTemporaryFolderUsable,
+  type PathFault,
+  pathFaultRefusal,
+  SavedDataCopyError,
+  temporarySettings,
+} from "@core/storage/temporaryFolder";
 import { viewTailscale } from "@core/tailscale/privateNetwork";
 import { computerTrustSettled, trustComputerRootsInBackground } from "@core/trustedRoots";
 import { channelPolicyOf } from "@core/update/channelLock";
@@ -63,7 +76,7 @@ import type { ReleaseNotesView } from "@shared/releaseTracking";
 import { remoteAllowed } from "@shared/remoteAccess";
 import { app, BrowserWindow, dialog, Menu, nativeTheme, powerMonitor, session } from "electron";
 import { hostDesktop, hostPlatform, hostSystemVersion } from "../core/platform";
-import { relaunchInstalledCopy } from "./appImageRestart";
+import { giveProgramsOnlyTheirDescriptors } from "../core/programDescriptors";
 import { nameAppMenu } from "./appMenu";
 import {
   betweenStops,
@@ -90,6 +103,7 @@ import { frameFontFiles } from "./frames/fontFiles";
 import { frameLibPins } from "./frames/frameLibFiles";
 import { FrameMountRegistry } from "./frames/frameMounts";
 import { type FrameHosts, handleFrameProtocol } from "./frames/frameProtocol";
+import { panelMountLimit } from "./frames/panelMountLimit";
 import { armFreezeRecorder } from "./freezeArming";
 import { handOverProfileDir, runHandOver } from "./handOver";
 import { handOverNames, handOverReach } from "./handOverReach";
@@ -100,6 +114,7 @@ import {
   startAtLoginFor,
 } from "./host/electronHost";
 import { createElectronKeychainFile } from "./host/electronKeychain";
+import { readFoldersInUtilityProcess } from "./host/folderReadProcess";
 import {
   approverCustodyForMoves,
   type NativeApprover,
@@ -111,6 +126,7 @@ import { openWindowStandIn } from "./host/openWindowStandIn";
 import { followWindowHiding } from "./host/outsideWords";
 import { chooseSecretRecoveryPaths } from "./host/secretRecoveryDialogs";
 import { sessionScreen } from "./host/sessionScreen";
+import { followInstall, startInstalledCopy } from "./installedCopy";
 import { broadcast, registerIpc } from "./ipc";
 import { KeyReminderStore } from "./keyReminders";
 import { launchMarks } from "./launchMarks";
@@ -120,8 +136,10 @@ import { WorkLocalYes } from "./localYesWork";
 import { openMainWindow } from "./mainWindow";
 import { removeOldCompileCache } from "./oldCompileCache";
 import { startOwnDisplay, xvfbFailedWords } from "./ownDisplay";
+import { createPanelPreviewer } from "./panelPreviewWindow";
 import { choosePresenceReading, presenceWatch } from "./presence";
 import { followSecondLaunches, watchRefusedLaunch } from "./refusedLaunch";
+import { relaunchInstalledCopy } from "./relaunchInstalledCopy";
 import { resetsFor } from "./reset/wiring";
 import {
   clearWindowAnswers,
@@ -130,6 +148,7 @@ import {
   holdCommandPipe,
   keepsStarterBesideGrant,
   lastUnaskedStop,
+  lockHeldByAnother,
   lockHolder,
   ownedRunOf,
   processAlive,
@@ -178,6 +197,7 @@ import {
 } from "./windows";
 import { ensureWindowsGit, GIT_SETUP_WORDS, windowsGitDeps } from "./windowsGitSetup";
 import { windowsAppUserModelId } from "./windowsStartup";
+import { WindowWaits } from "./windowWaits";
 import { workContext, workEntryStart, workKeepsOwnCopy } from "./workContext";
 
 /**
@@ -290,6 +310,8 @@ export async function startApp(
     viewApprover?: NativeApprover;
   } = {},
 ): Promise<void> {
+  // On already where ./index.ts started this; the isolated Secrets start comes straight here.
+  giveProgramsOnlyTheirDescriptors();
   const windowless = run !== null;
   const options = run ? runOptions(run.args) : {};
   if (!options) {
@@ -309,6 +331,7 @@ export async function startApp(
     });
   }
   const rendererSource = defaultRendererSourceOptions(mainDir);
+  readFoldersInUtilityProcess(mainDir);
 
   // Privileged schemes must be registered before the app is ready, all in
   // one call: the voice model's and the plugin frames' (./schemes.ts).
@@ -331,6 +354,12 @@ export async function startApp(
   // profile forever; Chromium reads the store it uses before it is ready
   // (./chromiumPasswordStore.ts).
   chooseChromiumPasswordStore(app.commandLine);
+
+  // A desktop with no menu bar has no app menu either: the window takes
+  // the menu's keys itself (./keyboard.ts) and Settings is the top bar's
+  // gear. Set before any window can open, a page that says why this start
+  // ends included, so none carries Electron's default menu or its keys.
+  if (desktop.windowControls === "app") Menu.setApplicationMenu(null);
 
   // userData is decided before anything reads it - above all before the
   // single-instance lock, which lives inside it (./userDataDir.ts). The
@@ -411,7 +440,6 @@ export async function startApp(
       isolated: false,
       execPath,
       args,
-      env: hostEnv(),
       pid: process.pid,
       electronRelaunch: (next, nextArgs) => {
         app.relaunch({ args: [...nextArgs], ...(next ? { execPath: next } : {}) });
@@ -424,8 +452,61 @@ export async function startApp(
     choice: userDataChoice,
   });
 
+  // The data folder: the record and everything a first mate keeps. Beside a
+  // run the window joins it as a view of its first mate (docs/run.md, "The
+  // window opened beside it") and keeps a browser profile of its own, since
+  // the run's holds the folder's; it asks before it asks for the lock.
+  const dataDir = app.getPath("userData");
+  // On Windows the data folder takes an owner-only access list before
+  // anything writes it, or is refused as an unsafe place; a system temporary
+  // folder another account can read gives way to one inside it
+  // (src/core/storage/ownerOnly.ts, docs/windows-private-files.md).
+  const kept = move
+    ? null
+    : await keepDataFolderPrivate({
+        platform: hostPlatform(),
+        dataDir,
+        env: process.env,
+        tempDir: tmpdir(),
+      });
+  if (kept?.refused) {
+    const { why, detail } = kept.refused;
+    console.warn(`[data folder] not kept private (${why})${detail ? `: ${detail}` : ""}`);
+  }
+  // Before the lock, whose socket Chromium keeps in the temporary folder: one that does not work
+  // gives way to another (docs/saved-data/temporary-folder.md).
+  const restoreTemporary = temporarySettings(process.env);
+  const temporary = await keepTemporaryFolderUsable({
+    platform: hostPlatform(),
+    dataDir,
+    env: process.env,
+    tempDir: tmpdir(),
+    privacy: kept,
+  });
+  const privacy = kept && temporary.own ? { ...kept, temp: temporary.own } : kept;
+
   const desktopScreen = sessionScreen(process.env); // Before a run's own display, which no one sees.
   let ownDisplay = false;
+  const showFolderFault = (fault: PathFault) => {
+    // Never awaited by this start: readiness waits for the main module, which awaits it.
+    void app.whenReady().then(async () => {
+      const override = languageOverride(process.env, app.isPackaged);
+      await startLanguage(app.getPreferredSystemLanguages(), override);
+      await showDataRefusal(hideWindow, pathFaultRefusal(fault));
+    });
+  };
+  // Where no folder takes files, both say so before the lock, which a full folder may still grant,
+  // before a run's own display, which would fail with no word of which folder, and before a window
+  // starts a run that would only end the same way. One already open here still answers.
+  if (temporary.failure && !lockHeldByAnother(dataDir)) {
+    if (windowless) endRun(1, RUN_WORDS.refusal(pathFaultRefusal(temporary.failure)));
+    else {
+      // The page holds no lock, so it leaves the folder's own profile to a run that starts later.
+      app.setPath("userData", windowProfileDir(dataDir));
+      showFolderFault(temporary.failure);
+    }
+    return;
+  }
   if (windowless) {
     // On Linux a run draws its hidden pages - a task's browser, a card's
     // demo checked before it goes up - on a display of its own, which
@@ -465,27 +546,6 @@ export async function startApp(
   // Opens the window again where closing it left Firstmate working with none.
   let reopen: () => void = () => {};
 
-  // The data folder: the record and everything a first mate keeps. Beside a
-  // run the window joins it as a view of its first mate (docs/run.md, "The
-  // window opened beside it") and keeps a browser profile of its own, since
-  // the run's holds the folder's; it asks before it asks for the lock.
-  const dataDir = app.getPath("userData");
-  // On Windows the data folder takes an owner-only access list before
-  // anything writes it, or is refused as an unsafe place; a system temporary
-  // folder another account can read gives way to one inside it
-  // (src/core/storage/ownerOnly.ts, docs/windows-private-files.md).
-  const privacy = move
-    ? null
-    : await keepDataFolderPrivate({
-        platform: hostPlatform(),
-        dataDir,
-        env: process.env,
-        tempDir: tmpdir(),
-      });
-  if (privacy?.refused) {
-    const { why, detail } = privacy.refused;
-    console.warn(`[data folder] not kept private (${why})${detail ? `: ${detail}` : ""}`);
-  }
   // It joins too when it opens between two commands, where a start entry
   // will start the next: it waits for that one, under its notice, and
   // starts no first mate of its own unless the person chose Start it here
@@ -544,9 +604,13 @@ export async function startApp(
   // beside nothing yet and asks whoever holds the lock to answer (`lockHolderKind`), starting again
   // once a run is known to hold it.
   const unknownHolder = holding.running && !holding.known;
+  // A command started, or waited for, while a move is placed here or taken back would only be
+  // refused as this window is (`ArrivingHeldError`): the window says so itself.
+  const arriving = !windowless && (await arrivingHere(dataDir)) !== null;
   const starter =
     windowless ||
     move ||
+    arriving ||
     (startsHere && holding.owned === null && !unknownHolder) ||
     ownStartEntry(dataDir) === "mac-daemon" ||
     dataFolderRefusal(dataDir, privacy) ||
@@ -586,7 +650,7 @@ export async function startApp(
       besideRun = true;
       commandStart = starter.start();
     }
-  } else if (!besideRun && !windowless && !startsHere)
+  } else if (!besideRun && !windowless && !startsHere && !arriving)
     besideRun = betweenStops(readRunStatus(dataDir), ownStartEntry(dataDir), {
       now: Date.now(),
       waitMs: entryWaitMs(restartWaitMs),
@@ -613,7 +677,12 @@ export async function startApp(
   // or, where closing kept Firstmate working with no window, opens it again.
   // A second run says so and exits.
   if (!app.requestSingleInstanceLock(lockAsk)) {
-    if (windowless) endRun(1, RUN_WORDS.alreadyOpen);
+    // Beside a live run, a window's own lock could not be made for lack of a temporary folder: it
+    // says why instead of ending unseen.
+    const { failure } = temporary;
+    if (failure && besideRun && !lockHeldByAnother(app.getPath("userData")))
+      showFolderFault(failure);
+    else if (windowless) endRun(1, RUN_WORDS.alreadyOpen);
     // A run took the folder after this window read it, as the agent's job starting its run again
     // after Start it here's force stop: a run ignores a second launch, so this window starts again
     // and opens beside it, never quitting with no window and never starting or stopping that run.
@@ -689,9 +758,10 @@ export async function startApp(
     // The stop and force stop a run reads once its folder and saved data are accepted, before its
     // first mate finishes starting (`read`, below).
     const readers: (() => void)[] = [];
-    // Start it here over a run that did not answer ended that run alone and asked its service
-    // manager nothing (`stopRunAgent`'s force), and over a background start that did not last its
-    // service manager may have refused to let the job go: either job may start a run again. Now that this
+    // Start it here over a run that did not answer ended that run by force (`stopRunAgent`'s
+    // force), and asked its service manager nothing unless that run was stuck on a startup step,
+    // and over a background start that did not last its service manager may have refused to let
+    // the job go: either job may start a run again. Now that this
     // window holds the folder, whatever that job runs is a start the folder refuses, so the job is
     // let go and stops starting one; the agent stays in place for the next login.
     // Only after that force stop or that refusal, and only on the folder's own lock: never during
@@ -883,6 +953,9 @@ export async function startApp(
           ...handOverReach(move, work),
           startAtLogin: () => carryStartAtLogin(move),
           relaunch: () => {
+            // The next start deletes this throwaway profile, a temporary folder in it included, so
+            // it chooses its own.
+            restoreTemporary();
             app.relaunch();
             app.quit();
           },
@@ -896,10 +969,6 @@ export async function startApp(
           recursive: true,
           force: true,
         });
-      // A desktop with no menu bar has no app menu either: the window takes
-      // the menu's keys itself (./keyboard.ts) and Settings is the top bar's
-      // gear, so no window carries Electron's default menu or its keys.
-      if (desktop.windowControls === "app") Menu.setApplicationMenu(null);
       installCsp(session.defaultSession, rendererSource);
       // The frame realm's lib this build made (out/frame-lib, beside
       // out/main), which the shell serves its own frames and the first mate
@@ -939,11 +1008,11 @@ export async function startApp(
         });
       const host = createElectronHost({
         resetForController: resets.forController,
-        // Beside a command's first mate, that first mate ends first, with its
-        // crew's work saved, before this window's update replaces the copy.
-        prepareUpdateRestart: async () => {
-          await shell.updateReplacing();
-          await shell.dispose();
+        // What else runs from this copy ends first, with its work saved,
+        // before this window's update replaces it.
+        updateRestart: {
+          prepare: (stillWanted) => shell.quitForUpdate(stillWanted),
+          notReplaced: () => shell.updateNotReplaced(),
         },
         // A run has no window to reopen: it ends for its starter to start the new copy.
         ...(windowless ? { relaunch: life.endUpdated } : {}),
@@ -979,10 +1048,16 @@ export async function startApp(
         sourceOnOwnData,
         flavor: work.place.flavor,
         frameLib,
+        panelPreviewer: createPanelPreviewer({
+          mainDir,
+          devServerUrl: rendererSource.devServerUrl,
+          lib: frameLib,
+          fonts: frameFontFiles,
+          version: app.getVersion(),
+        }),
         keychainProcessPath: join(mainDir, "keychainProcessMain.js"),
         sqlProcessPath: join(mainDir, "sqlProcess.js"),
         diskVolumeProcessPath: join(mainDir, "diskVolumeProcess.js"),
-        graphicsProcessPath: join(mainDir, "graphicsProcess.js"),
         recordProcessPath: join(mainDir, "recordProcess.js"),
         axiProcessPath: join(mainDir, "axiProcess.js"),
         programProcessPath: join(mainDir, "programProcess.js"),
@@ -1071,21 +1146,24 @@ export async function startApp(
         isDev ? settingFrom(process.env, "DNS_SD")?.trim() || undefined : undefined,
       );
       const { serviceManager } = work;
+      const workBackground = serviceManager
+        ? {
+            flavor: work.place.flavor,
+            dataDir: work.place.dataDir,
+            spelling: work.place.folderSpelling,
+            homeDir: homedir(),
+            uid: process.getuid?.() ?? userInfo().uid,
+            ...serviceManager,
+          }
+        : null;
       // This user's own work service, as an update pauses and resumes it
       // (`pauseInBackground`), for a first mate that joins its work at its
       // start (docs/devices.md, "Work a move left beside the first mate"). None
       // where its folder is not the first mate's own `work` folder, which is
       // where a move put it beside the first mate.
       const ownWorkService = () => {
-        if (!serviceManager || work.place.dataDir !== join(dataDir, "work")) return null;
-        const background = {
-          flavor: work.place.flavor,
-          dataDir: work.place.dataDir,
-          spelling: work.place.folderSpelling,
-          homeDir: homedir(),
-          uid: process.getuid?.() ?? userInfo().uid,
-          ...serviceManager,
-        };
+        const background = workBackground;
+        if (!background || work.place.dataDir !== join(dataDir, "work")) return null;
         return {
           pause: async () => {
             const { service } = readInstalled(background.dataDir);
@@ -1096,6 +1174,16 @@ export async function startApp(
             if (service) await resumeInBackground(background, service);
           },
         };
+      };
+      // The work service alone finishes a move placed here or takes it back, and one with Start at
+      // login off runs only once something starts it after this computer did.
+      const keepWorkGoing = async () => {
+        if (folderHolder(work.place.dataDir) !== null) return;
+        await ownWorkService()
+          ?.resume()
+          .catch((error: unknown) =>
+            console.warn(`[work] could not start the work service: ${String(error)}`),
+          );
       };
       // Whether the program this window runs was replaced since it started,
       // read where a run follows it (`followInstalledProgram`).
@@ -1114,9 +1202,12 @@ export async function startApp(
       // browsers (docs/browser-door.md, "Frames"); made below, after the connection starts.
       let frameHosts: FrameHosts | null = null;
       const browserFrames = new BrowserFrames(() => frameHosts);
+      const waits = new WindowWaits(appPathsFor(dataDir).windowWaitsPath, app.getVersion());
       const shell: Shell = new Shell({
+        waits,
         keyReminders: () => keyReminders,
         chooseBrowserFiles: host.browser?.chooseFiles,
+        ...(host.unsentWords ? { unsentWords: host.unsentWords } : {}),
         keySystem: desktop.keys,
         speech: {
           userData: dataDir,
@@ -1174,20 +1265,19 @@ export async function startApp(
           dataDir: work.place.dataDir,
           // A disk image or a copy macOS moved aside cannot be started later (`placeDoesNotLast`).
           appPath: process.execPath,
-          ...(serviceManager
+          ...(workBackground
             ? {
                 background: ({ launcher, app: kept }) =>
-                  startInBackground(
-                    {
-                      flavor: work.place.flavor,
-                      dataDir: work.place.dataDir,
-                      spelling: work.place.folderSpelling,
-                      homeDir: homedir(),
-                      uid: process.getuid?.() ?? userInfo().uid,
-                      ...serviceManager,
-                    },
-                    { launcher: launcher ?? work.launcher, env: work.backgroundEnv, app: kept },
-                  ),
+                  startInBackground(workBackground, {
+                    launcher: launcher ?? work.launcher,
+                    env: work.backgroundEnv,
+                    proxy: carriedProxy(process.env),
+                    app: kept,
+                  }),
+                // Only a Mac's installer refuses an app that still runs.
+                ...("launchctl" in workBackground
+                  ? { forUpdate: workForUpdate(workBackground) }
+                  : {}),
               }
             : {}),
         },
@@ -1275,7 +1365,8 @@ export async function startApp(
           // accepted (tests/e2e/run-command.spec.ts), marked reached as the start's hold is.
           await devHold("RUN_STARTED_HOLD");
           capabilities.started?.(core);
-          life.guardTells(core.services.broadcastEvent);
+          if (!windowless) life.guardWindow(mainDir, isDev);
+          life.guardTells(core.services);
           // A window that runs its own first mate is connected to it once its core started.
           if (!windowless) launchMarks.mark("firstMateConnected");
           return core;
@@ -1297,7 +1388,11 @@ export async function startApp(
             ...(changes ? { changes } : {}),
             ...(standInSpelling ? { speaks: standInSpelling } : {}),
             appVersion: app.getVersion(),
-            browserFiles: { renderer: join(mainDir, "../renderer"), web: join(mainDir, "../web") },
+            browserFiles: {
+              renderer: join(mainDir, "../renderer"),
+              web: join(mainDir, "../web"),
+              copy: join(mainDir, "../browser"),
+            },
             browserFrames: (path, origin, details) => browserFrames.answer(path, origin, details),
           });
         },
@@ -1342,7 +1437,7 @@ export async function startApp(
         ...(host.secrets?.clipboard ? { secretClipboard: host.secrets.clipboard } : {}),
         ...(host.secrets?.recovery ? { secretRecovery: host.secrets.recovery } : {}),
         // This computer's own system confirmation, as its Secrets confirm a use:
-        // it confirms the first approving device, and on a Windows PC also Take over (docs/devices.md, "Taking over").
+        // it confirms the first approving device, and on a Windows PC and Linux also Take over (docs/devices.md, "Taking over").
         ownAuthentication: () => secrets?.authentication,
         // The view's dial hands the look its own signal, which ends with the
         // policy's remote access and with the view's connection, so a look
@@ -1375,6 +1470,8 @@ export async function startApp(
                 work: crewWorkHeldThere((step) => shell.dispatch("inf:update:hold", [step])),
               }
             : {}),
+          // It waits for the words this window holds, however it was started.
+          ...(host.unsentWords ? { words: host.unsentWords } : {}),
           // This computer's own policy locks the channel this copy reads
           // (docs/managed-policy.md, "The update channel").
           policy: channelPolicyOf(policy),
@@ -1433,9 +1530,18 @@ export async function startApp(
         resets.started();
       } catch (error) {
         if (windowless && life.stopping) return;
-        if (error instanceof JoinHeldError) {
-          if (windowless) endRun(1, RUN_WORDS.refusal(error.refusal));
-          else await showDataRefusal(hideWindow, error.refusal);
+        // A copy that could not be made is no verdict on the saved work: no reset, and a run ends
+        // with the code its starter starts again on.
+        const held =
+          error instanceof JoinHeldError || error instanceof ArrivingHeldError
+            ? error.refusal
+            : error instanceof SavedDataCopyError
+              ? pathFaultRefusal(error.fault)
+              : null;
+        if (held) {
+          if (error instanceof ArrivingHeldError) await keepWorkGoing();
+          if (windowless) endRun(1, RUN_WORDS.refusal(held));
+          else await showDataRefusal(hideWindow, held);
           return;
         }
         if (!(error instanceof UnsupportedSavedDataError)) throw error;
@@ -1481,6 +1587,11 @@ export async function startApp(
       // version asked for, whichever computer it is on - with the first mate's
       // panel library when those files were built for another version.
       const frameMounts = new FrameMountRegistry({
+        // Sized from this computer's memory as its task browsers are; the
+        // dev and end-to-end stand-in INFINITARY_COMPUTER_SIZE answers here.
+        panelCap: panelMountLimit(
+          computerSizeStandIn(process.env, app.isPackaged) ?? thisComputerSize(),
+        ),
         panels: {
           libPins: frameLibPins,
           version: app.getVersion(),
@@ -1598,12 +1709,19 @@ export async function startApp(
         isRelease,
         pageArguments,
         keyReminders: reminders,
+        waits,
       });
       followReleaseNotes = opened.followReleaseNotes;
       reopen = opened.reopen;
       if (desktop.closeToIcon && !quitsWithWindow) showTrayIcon(reopen);
 
       deferCoreDisposal(app, () => shell.dispose());
+      // Only once a quit stops the first mate in order: an earlier restart would read as a crash
+      // to the next start. An install that already moved this copy away is seen just the same.
+      followInstall(() => {
+        startInstalledCopy(process.argv.slice(1));
+        app.quit();
+      });
     });
     // The window's start leaves a failure to the process's own handlers
     // (./processErrors.ts); a run that could not start ends with its reason,

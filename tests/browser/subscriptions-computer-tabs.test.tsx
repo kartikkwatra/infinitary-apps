@@ -100,7 +100,7 @@ test("each computer's accounts sit on a tab of their own, chosen by press, arrow
       ),
     ).toEqual([HOME_GROUP, "pro", "studio"]);
     await expect.element(tab("Mac mini")).toHaveAttribute("aria-selected", "true");
-    await expect.element(tab("MacBook Pro: 1 account · 1 needs a sign-in")).toBeVisible();
+    await expect.element(tab("MacBook Pro: 1 account\u20031 needs a sign-in")).toBeVisible();
     await expect.element(tab("Mac Studio: out of reach")).toBeVisible();
     expect(document.querySelector('[data-computer-tab="home"]')?.hasAttribute("data-marked")).toBe(
       false,
@@ -116,7 +116,7 @@ test("each computer's accounts sit on a tab of their own, chosen by press, arrow
     expect(proRow).not.toBeNull();
     await expect.element(page.elementLocator(proRow)).not.toBeVisible();
 
-    await userEvent.click(tab("MacBook Pro: 1 account · 1 needs a sign-in"));
+    await userEvent.click(tab("MacBook Pro: 1 account\u20031 needs a sign-in"));
     await expect.element(page.elementLocator(proRow)).toBeVisible();
     await expect.element(typed).not.toBeVisible();
     expect(useShellStore.getState().subscriptionsComputer).toBe("pro");
@@ -139,7 +139,7 @@ test("each computer's accounts sit on a tab of their own, chosen by press, arrow
     // A card landing on MacBook Pro's row shows its tab first, then marks and focuses the row.
     useShellStore.setState({ accountArrival: { group: "pro", accountId: THERE.id } });
     await expect
-      .element(tab("MacBook Pro: 1 account · 1 needs a sign-in"))
+      .element(tab("MacBook Pro: 1 account\u20031 needs a sign-in"))
       .toHaveAttribute("aria-selected", "true");
     await expect
       .poll(

@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { TaskBrowserFact } from "@shared/taskBrowser";
 import { useEffect, useMemo, useRef } from "react";
@@ -225,7 +226,7 @@ function StripTab({
   } = useCommandKeys(command);
   const named =
     tab.kind === "cards" || tab.kind === "files" ? `${tab.label} ${tab.count}` : tab.label;
-  const rest = useRestLabel(off ? `${named} · ${off}` : named, { keys });
+  const rest = useRestLabel(off ? `${named}${FACT_GAP}${off}` : named, { keys });
   return (
     <button
       {...rest}

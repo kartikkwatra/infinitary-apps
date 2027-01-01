@@ -326,7 +326,7 @@ internal fun QueuedNotes(
         onFollowed()
     }
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(inView).padding(bottom = PhoneTheme.space2), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-        Text(PhoneCardWords.queuedNotes(notes.size), style = PhoneFonts.mono, color = palette.accent, modifier = Modifier.testTag("queued-notes-count"))
+        Text(PhoneCardWords.queuedNotes(notes.size), style = PhoneFonts.caption, color = palette.accent, modifier = Modifier.testTag("queued-notes-count"))
         for (note in notes) {
             NoteRow(note, queued = true, commentLines = 2, modifier = Modifier.testTag("queued-note"), label = { words ->
                 Text(words, style = PhoneFonts.caption, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)

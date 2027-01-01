@@ -3,9 +3,9 @@ import { passwordMethods, passwordSshOptions } from "./sshPassword";
 
 /**
  * The password, once (docs/devices.md): which way a Mac takes a password,
- * read from SSH's own note after a refused key, and the one run that types
- * it. The run itself, against a throwaway SSH server, is
- * `remoteLoginPassword.test.ts`.
+ * read from SSH's own note after a refused key, and the options of a run that
+ * types it. The runs themselves, against a throwaway SSH server, are
+ * `remoteLoginPassword.test.ts` and `sshStepSignIn.integration.test.ts`.
  */
 describe("the password, once", () => {
   it("reads which password methods the Mac offered after it refused the key", () => {

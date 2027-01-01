@@ -248,8 +248,14 @@ describe("words from outside saved apart from a conversation on a computer that 
     await at.order("inf:session:abort", [{ orderId: "stop:1", task: TASK }]);
     await at.ended(1);
     const outbox = join(rootOf(at), "outbox.jsonl");
-    await expect.poll(() => readFileSync(outbox, "utf8").trimEnd().split("\n").length).toBe(1);
-    const saved = readFileSync(outbox, "utf8");
+    // The state a trim's rewrite carries, before the events, is no event.
+    const events = () =>
+      readFileSync(outbox, "utf8")
+        .trimEnd()
+        .split("\n")
+        .filter((line) => (JSON.parse(line) as { seq?: number }).seq !== undefined);
+    await expect.poll(() => events().length).toBe(1);
+    const [saved = ""] = events();
     expect(saved).toContain("Payment is due by Nov 4");
 
     await deleteOutside(at, READ + 29 * DAY, 1);
@@ -257,10 +263,12 @@ describe("words from outside saved apart from a conversation on a computer that 
 
     await deleteOutside(at, READ + 31 * DAY, 2);
     const event = JSON.parse(saved);
-    expect(JSON.parse(readFileSync(outbox, "utf8"))).toEqual({
-      ...event,
-      event: { ...event.event, undelivered: [`${BEFORE}\n${NOTE}\n${AFTER}\n`] },
-    });
+    expect(events().map((line) => JSON.parse(line))).toEqual([
+      {
+        ...event,
+        event: { ...event.event, undelivered: [`${BEFORE}\n${NOTE}\n${AFTER}\n`] },
+      },
+    ]);
   });
 
   it("go once due from an ended command's row in jobs.json, which its home has not answered", async () => {

@@ -12,6 +12,7 @@ import { SECRET_APPROVAL_CARD_WORDS, SECRETS_WORDS, secretsNamed } from "../../s
 import { claimedPort } from "../helpers/claimedPort";
 import { type DisposableCustody, disposableCustody } from "../helpers/disposableCustody";
 import { scratchDir } from "../helpers/scratchDirs";
+import { pressAllow } from "./allowMenu";
 import { abilitySwitch, BUILDER, openDevices, selectDevice } from "./deviceFixtures";
 import { cardBody } from "./frames";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
@@ -292,7 +293,7 @@ test("Secrets kept with a copy: confirmed once there, sealed with each change, a
     const card = shownCard(page, title);
     await expect(cardBody(page, title).locator("body")).toBeVisible();
     await runFromSearch(app, page, "focus.card-actions");
-    await pressKey(card.getByRole("button", { name: SECRETS_WORDS.once, exact: true }), "Enter");
+    await pressAllow(card, "once");
     await expect
       .poll(() =>
         app.evaluate(

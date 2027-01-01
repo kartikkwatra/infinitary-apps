@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "frame-lib-plain-ascii",
+      "kind": "improvement",
+      "area": "other",
+      "title": "Open panels use less memory",
+      "body": "Each open panel and file view now holds the code it loads in a more compact form, which takes about half the memory it did for most of that code.",
+      "noPicture": "Nothing on screen changes; the saving shows only in a computer's memory use.",
+      "noDocsSite": "No docs site page covers how much memory panels use.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

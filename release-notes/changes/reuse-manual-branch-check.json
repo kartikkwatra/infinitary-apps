@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "reuse-manual-branch-check",
+      "reason": "Only this repository's branch checks reuse earlier passes; the app does not change."
+    }
+  ]
+}

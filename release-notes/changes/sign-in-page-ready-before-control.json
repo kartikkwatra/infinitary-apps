@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "sign-in-page-ready-before-control",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "What you type into a crewmate's sign-in page no longer disappears",
+      "body": "When you opened a task's browser from its sign-in request, Infinitary said you had control while it was still opening the page in the profile that keeps your sign-in. On a busy computer that took seconds, and a tap or an email typed meanwhile, most easily from a phone, was lost. You now get control once that page is there; until then the browser shows it is still finishing.",
+      "noPicture": "Nothing new is on screen; Return control appears once the sign-in page has opened, where it appeared a moment too early.",
+      "noDocsSite": "The docs site does not say when control passes, and what you press stays the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

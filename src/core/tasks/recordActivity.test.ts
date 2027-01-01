@@ -826,17 +826,17 @@ describe("the record's own event lines in the window's language", () => {
     );
     expect(rows.map((row) => row.text)).toEqual([
       "Opened pull request #612.",
-      "Checks: 3 passed · 1 failed · 2 skipped on pull request #612.",
+      "Checks: 3 passed\u20031 failed\u20032 skipped on pull request #612.",
       "The checks failed on pull request #612, recorded round 1.",
-      "Checks: waiting for its batch · 4 passed · 2 skipped on pull request #612.",
+      "Checks: waiting for its batch\u20034 passed\u20032 skipped on pull request #612.",
       "The checks passed on pull request #612.",
       "The pull request #612 was merged outside the app.",
     ]);
     expect(french(rows)).toEqual([
       "Demande de tirage #612 ouverte.",
-      `Vérifications de la demande de tirage #612${NBSP}: 3 réussies · 1 échouée · 2 ignorées.`,
+      `Vérifications de la demande de tirage #612${NBSP}: 3 réussies\u20031 échouée\u20032 ignorées.`,
       "Les vérifications de la demande de tirage #612 ont échoué, tour 1 enregistré.",
-      `Vérifications de la demande de tirage #612${NBSP}: en attente de son lot · 4 réussies · 2 ignorées.`,
+      `Vérifications de la demande de tirage #612${NBSP}: en attente de son lot\u20034 réussies\u20032 ignorées.`,
       "Les vérifications de la demande de tirage #612 ont réussi.",
       "La demande de tirage #612 a été fusionnée en dehors de l’app.",
     ]);
@@ -880,11 +880,11 @@ describe("the record's own event lines in the window's language", () => {
     );
     expect(branch.map((row) => row.text)).toEqual([
       "Pushed the branch fm/task-ab12.",
-      "Checks: 1 passed · 1 failed · 1 error · 1 cancelled · 1 timed out · 2 needs a decision · 1 did not start · 1 out of date · 1 skipped · 1 neutral · 1 running · 1 required, not reported · 2 waiting to be started · 1 allowed to fail · cannot read all checks: rate limited on branch fm/task-ab12.",
+      "Checks: 1 passed\u20031 failed\u20031 error\u20031 cancelled\u20031 timed out\u20032 needs a decision\u20031 did not start\u20031 out of date\u20031 skipped\u20031 neutral\u20031 running\u20031 required, not reported\u20032 waiting to be started\u20031 allowed to fail\u2003cannot read all checks: rate limited on branch fm/task-ab12.",
     ]);
     expect(branch.map((row) => inLanguage("de", () => wordedLine(row)))).toEqual([
       "Branch fm/task-ab12 gepusht.",
-      "Überprüfungen bei Branch fm/task-ab12: 1 erfolgreich · 1 fehlgeschlagen · 1 Fehler · 1 abgebrochen · 1 Zeit überschritten · 2 brauchen eine Entscheidung · 1 nicht gestartet · 1 veraltet · 1 übersprungen · 1 neutral · 1 laufend · 1 erforderlich, nicht gemeldet · 2 warten auf Start · 1 Fehlschlag erlaubt · nicht alle Überprüfungen lesbar: rate limited.",
+      "Überprüfungen bei Branch fm/task-ab12: 1 erfolgreich\u20031 fehlgeschlagen\u20031 Fehler\u20031 abgebrochen\u20031 Zeit überschritten\u20032 brauchen eine Entscheidung\u20031 nicht gestartet\u20031 veraltet\u20031 übersprungen\u20031 neutral\u20031 laufend\u20031 erforderlich, nicht gemeldet\u20032 warten auf Start\u20031 Fehlschlag erlaubt\u2003nicht alle Überprüfungen lesbar: rate limited.",
     ]);
     const alone = condenseActivity(
       [
@@ -940,12 +940,12 @@ describe("the record's own event lines in the window's language", () => {
     );
     expect(rows.map((row) => row.text)).toEqual([
       "Pushed the branch fm/task-ab12.",
-      "Checks: 1 passed · 2 waiting in its CI's queue · 1 running on branch fm/task-ab12.",
+      "Checks: 1 passed\u20032 waiting in its CI's queue\u20031 running on branch fm/task-ab12.",
       "Checks: waiting in its CI's queue on branch fm/task-ab12.",
     ]);
     expect(rows.map((row) => inLanguage("de", () => wordedLine(row)))).toEqual([
       "Branch fm/task-ab12 gepusht.",
-      "Überprüfungen bei Branch fm/task-ab12: 1 erfolgreich · 2 warten in der Warteschlange seiner CI · 1 laufend.",
+      "Überprüfungen bei Branch fm/task-ab12: 1 erfolgreich\u20032 warten in der Warteschlange seiner CI\u20031 laufend.",
       "Überprüfungen bei Branch fm/task-ab12: wartet in der Warteschlange seiner CI.",
     ]);
   });
@@ -1011,8 +1011,8 @@ describe("the record's own event lines in the window's language", () => {
       named,
     );
     expect(rows.map((row) => row.text)).toEqual([
-      "Checks: 1 passed · 1 running · 5 did not start · 5 needs a decision · 2 failed · 22 skipped.",
-      "Checks: 21 passed · 3 running · 5 waiting in its CI's queue · 12 skipped · 2 error · 5 cancelled · 1 timed out · 3 out of date · 5 neutral · 2 waiting to be started · 1 allowed to fail · 5 required, not reported.",
+      "Checks: 1 passed\u20031 running\u20035 did not start\u20035 needs a decision\u20032 failed\u200322 skipped.",
+      "Checks: 21 passed\u20033 running\u20035 waiting in its CI's queue\u200312 skipped\u20032 error\u20035 cancelled\u20031 timed out\u20033 out of date\u20035 neutral\u20032 waiting to be started\u20031 allowed to fail\u20035 required, not reported.",
       "Checks: passed.",
     ]);
     const worded = (tag: string) =>
@@ -1021,28 +1021,28 @@ describe("the record's own event lines in the window's language", () => {
         return inLanguage(tag, () => wordedLine(row));
       });
     expect(worded("pl")).toEqual([
-      "Kontrole: 1 zaliczona · 1 trwa · 5 nie uruchomiło się · 5 wymaga decyzji · 2 niezaliczone · 22 pominięte.",
-      "Kontrole: 21 zaliczonych · 3 trwają · 5 czeka w kolejce swojego CI · 12 pominiętych · 2 z błędem · 5 anulowanych · 1 przekroczyła limit czasu · 3 nieaktualne · 5 neutralnych · 2 czekają na uruchomienie · 1 może się nie powieść · 5 wymaganych, niezgłoszonych.",
+      "Kontrole: 1 zaliczona\u20031 trwa\u20035 nie uruchomiło się\u20035 wymaga decyzji\u20032 niezaliczone\u200322 pominięte.",
+      "Kontrole: 21 zaliczonych\u20033 trwają\u20035 czeka w kolejce swojego CI\u200312 pominiętych\u20032 z błędem\u20035 anulowanych\u20031 przekroczyła limit czasu\u20033 nieaktualne\u20035 neutralnych\u20032 czekają na uruchomienie\u20031 może się nie powieść\u20035 wymaganych, niezgłoszonych.",
       "Kontrole: zaliczona.",
     ]);
     expect(worded("ru")).toEqual([
-      "Проверки: 1 пройдена · 1 выполняется · 5 не запустились · 5 ждут решения · 2 не пройдены · 22 пропущены.",
-      "Проверки: 21 пройдена · 3 выполняются · 5 ждут в очереди своей CI · 12 пропущено · 2 с ошибкой · 5 отменено · 1 прервана по времени · 3 устарели · 5 нейтральных · 2 ждут запуска · 1 необязательная · 5 обязательны, не сообщили.",
+      "Проверки: 1 пройдена\u20031 выполняется\u20035 не запустились\u20035 ждут решения\u20032 не пройдены\u200322 пропущены.",
+      "Проверки: 21 пройдена\u20033 выполняются\u20035 ждут в очереди своей CI\u200312 пропущено\u20032 с ошибкой\u20035 отменено\u20031 прервана по времени\u20033 устарели\u20035 нейтральных\u20032 ждут запуска\u20031 необязательная\u20035 обязательны, не сообщили.",
       "Проверки: пройдена.",
     ]);
     expect(worded("fr")).toEqual([
-      `Vérifications${NBSP}: 1 réussie · 1 en cours · 5 non démarrées · 5 en attente de décision · 2 échouées · 22 ignorées.`,
-      `Vérifications${NBSP}: 21 réussies · 3 en cours · 5 en attente dans la file de sa CI · 12 ignorées · 2 en anomalie · 5 annulées · 1 expirée · 3 obsolètes · 5 neutres · 2 en attente de lancement · 1 autorisée à échouer · 5 obligatoires, non signalées.`,
+      `Vérifications${NBSP}: 1 réussie\u20031 en cours\u20035 non démarrées\u20035 en attente de décision\u20032 échouées\u200322 ignorées.`,
+      `Vérifications${NBSP}: 21 réussies\u20033 en cours\u20035 en attente dans la file de sa CI\u200312 ignorées\u20032 en anomalie\u20035 annulées\u20031 expirée\u20033 obsolètes\u20035 neutres\u20032 en attente de lancement\u20031 autorisée à échouer\u20035 obligatoires, non signalées.`,
       `Vérifications${NBSP}: réussie.`,
     ]);
     expect(worded("es")).toEqual([
-      "Comprobaciones: 1 superada · 1 en curso · 5 no se iniciaron · 5 necesitan una decisión · 2 fallidas · 22 omitidas.",
-      "Comprobaciones: 21 superadas · 3 en curso · 5 esperando en la cola de su CI · 12 omitidas · 2 con error · 5 canceladas · 1 con tiempo agotado · 3 desactualizadas · 5 neutras · 2 esperando inicio · 1 puede fallar · 5 obligatorias, sin informar.",
+      "Comprobaciones: 1 superada\u20031 en curso\u20035 no se iniciaron\u20035 necesitan una decisión\u20032 fallidas\u200322 omitidas.",
+      "Comprobaciones: 21 superadas\u20033 en curso\u20035 esperando en la cola de su CI\u200312 omitidas\u20032 con error\u20035 canceladas\u20031 con tiempo agotado\u20033 desactualizadas\u20035 neutras\u20032 esperando inicio\u20031 puede fallar\u20035 obligatorias, sin informar.",
       "Comprobaciones: superada.",
     ]);
     expect(worded("pt-BR")).toEqual([
-      "Verificações: 1 aprovada · 1 em execução · 5 não iniciaram · 5 precisam de uma decisão · 2 com falha · 22 puladas.",
-      "Verificações: 21 aprovadas · 3 em execução · 5 aguardando na fila do seu CI · 12 puladas · 2 com erro · 5 canceladas · 1 com tempo esgotado · 3 desatualizadas · 5 neutras · 2 aguardando início · 1 pode falhar · 5 obrigatórias, não relatadas.",
+      "Verificações: 1 aprovada\u20031 em execução\u20035 não iniciaram\u20035 precisam de uma decisão\u20032 com falha\u200322 puladas.",
+      "Verificações: 21 aprovadas\u20033 em execução\u20035 aguardando na fila do seu CI\u200312 puladas\u20032 com erro\u20035 canceladas\u20031 com tempo esgotado\u20033 desatualizadas\u20035 neutras\u20032 aguardando início\u20031 pode falhar\u20035 obrigatórias, não relatadas.",
       "Verificações: aprovada.",
     ]);
   });

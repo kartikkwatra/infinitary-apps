@@ -19,17 +19,20 @@ const LABEL = "Notes sign-in";
 const FIRST = "invented-notes-refresh-first";
 const SECOND = "invented-notes-refresh-second";
 
-async function services() {
-  const dir = scratchDir("secrets-app-services-");
-  const custody = disposableCustody();
+async function services({
+  dir = scratchDir("secrets-app-services-"),
+  custody = disposableCustody(),
+  initialize = true,
+  reads = "available",
+}: Partial<{ dir: string; custody: DisposableCustody; initialize: boolean; reads: string }> = {}) {
   const backend = await ProtectedSecrets.open({
     dir,
     custody,
-    initialize: true,
+    initialize,
     environment: () => ({}),
     authentication: { available: async () => true, confirm: async () => true },
   });
-  expect(backend.availability).toBe("available");
+  expect(backend.availability).toBe(reads);
   const owner = { protected: backend, requests: new SecretRequests(backend) };
   const app = new SecretAppServices({
     options: { changed: () => {} },
@@ -101,6 +104,24 @@ describe("an app service's hidden keeps", () => {
     expect(await app.reference(LABEL)).not.toBe(moving);
   });
 
+  // Review INF-24119: a record made before its key was written named another service's key.
+  it.each([
+    { what: "a short label", label: LABEL },
+    { what: "a label longer than a reference", label: "Notes ".repeat(12) },
+  ])("hands out no reference another start gives $what", async ({ label }) => {
+    const { app, dir, custody } = await services();
+    const kept = await app.keepHidden({ label, value: Buffer.from(FIRST) });
+    const handed = [kept, await app.reference(label)];
+    for (const state of ["locked", "unavailable", "open"] as const) {
+      custody.state = state;
+      const reads = state === "open" ? "available" : state;
+      const next = await services({ dir, custody, reads });
+      handed.push(await next.app.reference(label));
+    }
+    expect(handed).not.toContain(undefined);
+    expect(new Set(handed).size).toBe(5);
+  });
+
   it("never replaces a secret the captain adds under the reference it picked before its write", async () => {
     const { app, backend, dir, custody } = await services();
     const captains = "invented-captain-notes-token";
@@ -129,5 +150,31 @@ describe("an app service's hidden keeps", () => {
       discoverable: false,
       version: 1,
     });
+  });
+});
+
+// Review INF-23432: a locked store lists no entry, so a key still kept there
+// was answered as gone, and the MCP sign-in it belonged to was dropped with it.
+describe("whether a hidden entry is gone", () => {
+  it("is answered no while the store cannot open, and yes once it is read without it", async () => {
+    const { app, dir, custody } = await services();
+    const ref = await app.keepHidden({ label: LABEL, value: Buffer.from(FIRST) });
+    if (!ref) throw new Error("The keep was refused.");
+    for (const state of ["locked", "unavailable"] as const) {
+      custody.state = state;
+      const closed = await services({ dir, custody, reads: state });
+      expect(await closed.app.forgetHidden(ref)).toBe(false);
+    }
+    custody.state = "open";
+    const next = await services({ dir, custody });
+    expect((await next.backend.metadata()).map((entry) => entry.ref)).toEqual([ref]);
+    expect(await next.app.forgetHidden(ref)).toBe(true);
+    expect(await next.backend.metadata()).toEqual([]);
+    expect(await next.app.forgetHidden(ref)).toBe(true);
+  });
+
+  it("is answered yes where no store was ever set up", async () => {
+    const { app } = await services({ initialize: false, reads: "uninitialized" });
+    expect(await app.forgetHidden("notes-sign-in")).toBe(true);
   });
 });

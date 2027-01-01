@@ -17,7 +17,7 @@ const time = new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-d
 
 describe("askedWords", () => {
   it("labels the line with when the captain sent the message", () => {
-    expect(askedLabel({ at }, at + 60 * 60_000)).toBe(`You asked · ${time}`);
+    expect(askedLabel({ at }, at + 60 * 60_000)).toBe(`You asked\u2003${time}`);
   });
 
   // INF-2326: the line says where the work came from - the captain's message,
@@ -25,21 +25,23 @@ describe("askedWords", () => {
   // without a bubble - and how many tasks away, or the nearest task by key.
   it("labels each kind of origin, with the tasks it sits behind", () => {
     const later = at + 60 * 60_000;
-    expect(askedLabel({ at, through: 4 }, later)).toBe(`You asked · ${time} · through 4 tasks`);
-    expect(askedLabel({ at, kind: "said", through: 1 }, later)).toBe(
-      `You said · ${time} · through 1 task`,
+    expect(askedLabel({ at, through: 4 }, later)).toBe(
+      `You asked\u2003${time}\u2003through 4 tasks`,
     );
-    expect(askedLabel({ at, kind: "chose" }, later)).toBe(`You chose · ${time}`);
+    expect(askedLabel({ at, kind: "said", through: 1 }, later)).toBe(
+      `You said\u2003${time}\u2003through 1 task`,
+    );
+    expect(askedLabel({ at, kind: "chose" }, later)).toBe(`You chose\u2003${time}`);
     // INF-2744: a click names the card it was on.
     expect(askedLabel({ at, kind: "chose", card: "Merge the meter fix" }, later)).toBe(
-      `You chose on “Merge the meter fix” · ${time}`,
+      `You chose on “Merge the meter fix”\u2003${time}`,
     );
     // Issue #618: a reply typed under a card names the card it was on.
-    expect(askedLabel({ at, kind: "replied" }, later)).toBe(`You replied · ${time}`);
+    expect(askedLabel({ at, kind: "replied" }, later)).toBe(`You replied\u2003${time}`);
     expect(askedLabel({ at, kind: "replied", card: "Release notes draft is ready" }, later)).toBe(
-      `You replied on “Release notes draft is ready” · ${time}`,
+      `You replied on “Release notes draft is ready”\u2003${time}`,
     );
-    expect(askedLabel({ at, kind: "automation" }, later)).toBe(`Run by an automation · ${time}`);
+    expect(askedLabel({ at, kind: "automation" }, later)).toBe(`Run by an automation\u2003${time}`);
     expect(askedLabel({ at, kind: "from", key: "INF-2081" }, later)).toBe("From INF-2081");
   });
 
@@ -51,7 +53,7 @@ describe("askedWords", () => {
     expect(askedText({ kind: "replied", text: "update this" })).toBe("update this");
     expect(
       askedText({ kind: "chose", choice: "File the picked improvements", text: "later" }),
-    ).toBe("File the picked improvements · later");
+    ).toBe("File the picked improvements\u2003later");
     expect(askedText({ kind: "chose", choice: "Approve and build", text: "" })).toBe(
       "Approve and build",
     );

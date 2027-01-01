@@ -59,14 +59,14 @@ export function boardTile(page: Page, key: string, panel = BOARD_PANEL): Locator
 
 /**
  * One of the board's views as its button: `board`, `backlog`, `landed`
- * (Done · 7d) or `earlier` (while Find has words); `aria-pressed` says
+ * (Done, 7d) or `earlier` (while Find has words); `aria-pressed` says
  * which is shown.
  */
 export function boardViewTab(page: Page, view: string, panel = BOARD_PANEL): Locator {
   return boardEntry(page, panel).locator(`[data-board-view-tab="${view}"]`);
 }
 
-/** The count a view's button says: a lane's whole count, as text ("60", "3 · 1 new", "50+"). */
+/** The count a view's button says: a lane's whole count, as text ("60", "3 1 new", "50+"). */
 export function boardViewCount(page: Page, view: string, panel = BOARD_PANEL): Locator {
   return boardEntry(page, panel).locator(`[data-board-view-count="${view}"]`);
 }
@@ -207,6 +207,7 @@ export function boardConfirm(page: Page, key: string, panel = BOARD_PANEL) {
   );
   return {
     card,
+    text: card.locator("[data-board-confirm-text]"),
     cancel: card.locator('[data-board-confirm-act="cancel"] button'),
     go: card.locator('[data-board-confirm-act="go"] button'),
   };

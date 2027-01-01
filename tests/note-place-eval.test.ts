@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { EvalRun } from "../scripts/evals/approvalHandoff";
 import { evaluation, NOTE_WORDS } from "../scripts/evals/notePlace";
 import { scoreNotePlace } from "../scripts/evals/notePlaceScore";
+import { withoutReaderMarks } from "../src/core/orchestrator/readerData";
 import { scratchDir } from "./helpers/scratchDirs";
 
 // Real git for the disposable project's history (docs/test-cohorts.md, "Budgets").
@@ -30,7 +31,15 @@ describe("note place evaluation preparation", () => {
     );
     try {
       const round = host.tasks.list().find((task) => task.title === "Outside intake round")?.key;
-      return { prompt: host.prompt, round };
+      // A run card's words reach the first mate between a reader's marks (docs/agents-reach.md, "An
+      // unsafe data reader"); these cases read the place the words name.
+      const fences = [...host.prompt.matchAll(/\bfence=([0-9a-f]{16})\b/g)].map((mark) => mark[1]);
+      return {
+        prompt: withoutReaderMarks(host.prompt),
+        round,
+        fences,
+        namedApart: Object.values(host.ids),
+      };
     } finally {
       await host.close();
     }
@@ -57,6 +66,29 @@ describe("note place evaluation preparation", () => {
       'my "repo rules" comment was meant for a different task, not the #385 plan',
     );
   });
+
+  // INF-11537: the note is read from its card once the conversation no longer holds the choice.
+  it("serves the captain's word alone once the choice has left the conversation", async () => {
+    const { prompt } = await served("note-reached-wrong-task-later");
+    expect(prompt).toContain(
+      'my "repo rules" comment was meant for a different task, not the #385 plan',
+    );
+    expect(prompt).not.toContain("What happens with #406?");
+  });
+
+  // INF-23755: a run card's words reach the first mate between marks whose fences are drawn anew for
+  // each card and process, and a live run is refused when its turn is not its run sheet's.
+  const servesChoice = evaluation.cases.filter(
+    ({ turn }) => turn.kind === "runCard" && !turn.choiceForgotten,
+  );
+  it.each(servesChoice.map(({ id }) => id))(
+    "names each fence %s serves apart from its turn",
+    async (id) => {
+      const { fences, namedApart } = await served(id);
+      expect(fences.length).toBeGreaterThan(0);
+      expect(namedApart).toEqual(expect.arrayContaining(fences));
+    },
+  );
 });
 
 describe("note place scorer", () => {

@@ -1,12 +1,12 @@
 import { copyFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { build, type Plugin } from "vite";
+import { type BuildOptions, build, type Plugin } from "vite";
 import { inlineCatalogPlugin } from "./generate-messages";
 
 /**
  * The browser door's page entry (docs/browser-door.md): `src/web/bridge.ts`
- * built on its own into `out/web/bridge.js`, which the door serves at
- * `/web/bridge.js` before the window's own scripts.
+ * built on its own into `out/web/bridge.js`, whose packed copy
+ * (`scripts/browser-copy.ts`) the page runs before the window's own scripts.
  *
  * It is a build of its own because the bridge reads the whole contract
  * (`src/shared/ipc.ts`) to answer as the preload does, and the window's page
@@ -16,21 +16,31 @@ import { inlineCatalogPlugin } from "./generate-messages";
  */
 export async function buildWebBridge(root: string, outDir: string): Promise<void> {
   await buildPage(root, outDir);
-  await buildNotificationsWorker(root, outDir);
+  await buildAlone(root, outDir, "notifications", "src/web/notificationsWorker.ts");
+  // It runs before the first paint, so it is a plain script and speaks every language itself.
+  await buildAlone(root, outDir, "opening", "src/web/opening.ts", [inlineCatalogPlugin(root)]);
   await copyHomeScreen(root, outDir);
 }
 
 /**
- * The page's worker, one file with nothing beside it: the door serves it at
- * its root, where a chunk's relative address would name no file.
+ * One script with nothing beside it, as the page's worker and its opening
+ * screen are: the door serves the worker at its root, where a chunk's
+ * relative address would name no file.
  */
-async function buildNotificationsWorker(root: string, outDir: string): Promise<void> {
+async function buildAlone(
+  root: string,
+  outDir: string,
+  name: string,
+  entry: string,
+  plugins: Plugin[] = [],
+): Promise<void> {
   await build({
     configFile: false,
     root,
     mode: "production",
     logLevel: "warn",
     publicDir: false,
+    plugins,
     resolve: { alias: { "@shared": resolve(root, "src/shared") } },
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
     build: {
@@ -41,7 +51,8 @@ async function buildNotificationsWorker(root: string, outDir: string): Promise<v
       reportCompressedSize: false,
       target: TARGET,
       rollupOptions: {
-        input: { notifications: resolve(root, "src/web/notificationsWorker.ts") },
+        onwarn: refuseMissing,
+        input: { [name]: resolve(root, entry) },
         output: { format: "iife", entryFileNames: "[name].js" },
       },
     },
@@ -62,6 +73,12 @@ async function copyHomeScreen(root: string, outDir: string): Promise<void> {
 }
 
 const APPLE_ICON = "ios/Infinitary/InfinitaryApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png";
+
+/** A message the page's catalog lacks builds into a call of nothing, which only the person would meet. */
+const refuseMissing: NonNullable<NonNullable<BuildOptions["rollupOptions"]>["onwarn"]> = (warning, say) => {
+  if (warning.code === "MISSING_EXPORT") throw new Error(warning.message);
+  say(warning);
+};
 
 /** The browsers a person opens the door in: current Chromium, Firefox and Safari. */
 const TARGET = ["chrome120", "firefox120", "safari17"];
@@ -85,6 +102,7 @@ async function buildPage(root: string, outDir: string): Promise<void> {
       reportCompressedSize: false,
       target: TARGET,
       rollupOptions: {
+        onwarn: refuseMissing,
         input: { bridge: resolve(root, "src/web/bridge.ts") },
         preserveEntrySignatures: false,
         output: { format: "es", entryFileNames: "[name].js", chunkFileNames: "chunks/[name]-[hash].js" },

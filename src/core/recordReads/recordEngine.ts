@@ -16,7 +16,7 @@ import {
   selectTasks,
 } from "../storage/taskSelection";
 import { RECORDED_USAGE_NAMES, UsageStore } from "../storage/usageStore";
-import { usageWrapped } from "../storage/usageWrapped";
+import { readWrappedStep } from "../storage/usageWrapped";
 import type {
   MergeQuestionAnswer,
   MergeQuestionInput,
@@ -169,10 +169,7 @@ export class RecordReadEngine {
       case "usageTaskCosts":
         return this.usage.taskCosts(request.input.query, { now: request.input.now });
       case "usageWrapped":
-        return usageWrapped(this.usage, request.input.query, {
-          now: request.input.now,
-          names: RECORDED_USAGE_NAMES,
-        });
+        return readWrappedStep(this.usage, request.input);
       case "costLimitRecent":
         return this.costLimits.recent(request.input.limitUsd, request.input.since);
       case "windowUsage":

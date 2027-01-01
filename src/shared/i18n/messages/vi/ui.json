@@ -6,7 +6,9 @@
   "uiCallEnd": "Kết thúc cuộc gọi",
   "uiCallMute": "Tắt tiếng",
   "uiCallMuted": "Đã tắt tiếng",
-  "uiCallMutedKey": "Đã tắt tiếng · phím {key} phải mở micro",
+  "uiCallMutedKey": "Đã tắt tiếng, phím {key} phải mở micro",
+  "uiCallOtherDevice": "Đang có cuộc gọi trên {device}",
+  "uiCallOtherDeviceUnnamed": "Đang có cuộc gọi trên thiết bị khác",
   "uiCallSpoken": "Nói trong cuộc gọi",
   "uiCallStart": "Gọi thuyền phó",
   "uiCallUnmute": "Bật tiếng",
@@ -39,7 +41,7 @@
   "uiCardNextQuestion": "Câu hỏi tiếp theo",
   "uiCardPreviousQuestion": "Câu hỏi trước",
   "uiCardPutEveryCardAside": "Gác tất cả thẻ sang một bên",
-  "uiCardPutEveryCardAsideRest": "Gác tất cả thẻ sang một bên · mỗi thẻ chờ trong Tác vụ và quay lại khi có thay đổi",
+  "uiCardPutEveryCardAsideRest": "Gác tất cả thẻ sang một bên\u2003mỗi thẻ chờ trong Tác vụ và quay lại khi có thay đổi",
   "uiCardRestore": "Khôi phục kích thước thẻ",
   "uiCardStackMarkShownRead": "Đánh dấu thẻ này là đã đọc",
   "uiCardStackNew": {
@@ -63,6 +65,35 @@
   "uiCardStackShowNew": "Hiện thẻ mới tiếp theo",
   "uiCardTaskRecord": "Hồ sơ tác vụ",
   "uiCardViews": "Chế độ xem",
+  "uiChecksCancelledHeading": "Bị hủy trước khi xong",
+  "uiChecksCountCancelled": "{count} bị hủy",
+  "uiChecksCountFailed": "{count} thất bại",
+  "uiChecksCountNotPassed": "{count} không đạt",
+  "uiChecksCountPassed": "{count} đạt",
+  "uiChecksCountRunning": "{count} đang chạy",
+  "uiChecksFailed": "{check} thất bại",
+  "uiChecksFailedCount": {
+    "plural": "count",
+    "other": "{count} kiểm tra thất bại"
+  },
+  "uiChecksFailedFirst": "{check} thất bại đầu tiên",
+  "uiChecksFailedFirstMore": {
+    "plural": "count",
+    "other": "{check} thất bại đầu tiên, sau đó thêm {count} kiểm tra nữa"
+  },
+  "uiChecksFailedList": "Các kiểm tra thất bại",
+  "uiChecksFailedRunning": "{check} thất bại. Các kiểm tra khác vẫn đang chạy.",
+  "uiChecksFold": "Các kiểm tra",
+  "uiChecksNoneFailed": {
+    "plural": "count",
+    "other": "Không có kiểm tra nào thất bại. {count} kiểm tra bị hủy trước khi xong."
+  },
+  "uiChecksNotPassed": {
+    "plural": "count",
+    "other": "{count} kiểm tra không đạt"
+  },
+  "uiChecksNotPassedList": "Các kiểm tra không đạt",
+  "uiChecksPassedOnRerun": "Đạt khi chạy lại",
   "uiConsentNotNow": "Để sau",
   "uiFileViewerNextPage": "Trang tiếp theo",
   "uiFileViewerNotViewable": "Tệp này không phải PDF, bản ghi, ảnh hay âm thanh mà trình xem hiển thị được. Hãy lưu để mở nó.",
@@ -72,6 +103,11 @@
   "uiFileViewerUnreadable": "Không thể hiển thị tệp này. Hãy lưu để mở nó.",
   "uiFileViewerZoomIn": "Phóng to",
   "uiFileViewerZoomOut": "Thu nhỏ",
+  "uiListShowFewer": "Thu gọn",
+  "uiListShowMore": {
+    "plural": "count",
+    "other": "Xem thêm {count}"
+  },
   "uiLogReaderClose": "Đóng nhật ký",
   "uiLogReaderDone": "Xong",
   "uiLogReaderFrom": "Nhật ký từ {title}",
@@ -80,6 +116,14 @@
   "uiLogReaderUnreachable": "Không thể đọc nhật ký này. Hãy thử lại khi máy tính của bạn trong tầm với.",
   "uiLogReaderUnreadable": "Không thể đọc nhật ký này. Máy tính của bạn có thể không còn giữ nó.",
   "uiLogReaderUntitled": "Nhật ký thẻ",
+  "uiNamesMore": {
+    "plural": "count",
+    "other": "{count} mục khác"
+  },
+  "uiNamesShowAll": {
+    "plural": "count",
+    "other": "Hiện tất cả {count}"
+  },
   "uiPercentLeft": "còn {percent}%",
   "uiPictureViewerActualSize": "Kích thước thật",
   "uiPictureViewerClose": "Đóng trình xem",
@@ -88,9 +132,9 @@
   "uiPictureViewerCopyPicture": "Sao chép ảnh",
   "uiPictureViewerDemoFrom": "Bản minh họa từ {title}",
   "uiPictureViewerFitToWindow": "Vừa cửa sổ",
-  "uiPictureViewerHintFitted": "{size} · vừa khung · nhấp hoặc nhấn Z để xem 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · kéo hoặc cuộn để di chuyển",
-  "uiPictureViewerHintOwn": "{size} · hiển thị đúng kích thước thật",
+  "uiPictureViewerHintFitted": "{size}\u2003vừa khung\u2003nhấp hoặc nhấn Z để xem 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003kéo hoặc cuộn để di chuyển",
+  "uiPictureViewerHintOwn": "{size}\u2003hiển thị đúng kích thước thật",
   "uiPictureViewerMenu": "Thao tác với ảnh",
   "uiPictureViewerNext": "Ảnh tiếp theo",
   "uiPictureViewerPartFrom": "{title}, toàn màn hình",
@@ -147,7 +191,7 @@
   "uiTaskFactsPlanDotsName": "Tiến độ: xong {done} / {total}",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "other": "· bỏ qua {count}"
+    "other": "bỏ qua {count}"
   },
   "uiTaskFactsPriority": "Mức ưu tiên",
   "uiTaskFactsProgress": "Tiến độ",
@@ -167,7 +211,7 @@
   "uiTaskFactsReasoning": "Suy luận",
   "uiTaskFactsResets": "đặt lại vào {when}",
   "uiTaskFactsReview": "Rà soát",
-  "uiTaskFactsShowEarlier": "Hiện các mục trước · {count}",
+  "uiTaskFactsShowEarlier": "Hiện các mục trước\u2003{count}",
   "uiTaskFactsSkipped": "đã bỏ qua",
   "uiTaskFactsTask": "Tác vụ",
   "uiTaskPriorityHigh": "Cao",
@@ -181,23 +225,23 @@
   "uiTaskResourceRunAhead": "{ahead} lượt phía trước",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "other": "{processors} bộ xử lý · khai báo {memory} GB"
+    "other": "{processors} bộ xử lý\u2003khai báo {memory} GB"
   },
-  "uiTaskResourceRunDisk": "đang chờ dung lượng đĩa · còn trống {space} GB",
+  "uiTaskResourceRunDisk": "đang chờ dung lượng đĩa\u2003còn trống {space} GB",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "other": "đứng đầu hàng chờ · còn trống {processors} bộ xử lý và {memory} GB"
+    "other": "đứng đầu hàng chờ\u2003còn trống {processors} bộ xử lý và {memory} GB"
   },
   "uiTaskResourceRunHigh": "ưu tiên cao",
   "uiTaskResourceRunLow": "ưu tiên thấp",
   "uiTaskResourceRunPressure": "áp lực bộ nhớ",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "other": "Chương trình đã kết thúc trên {computer} · còn {processes} tiến trình"
+    "other": "Chương trình đã kết thúc trên {computer}\u2003còn {processes} tiến trình"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "other": "Chương trình đã kết thúc trên máy tính này · còn {processes} tiến trình"
+    "other": "Chương trình đã kết thúc trên máy tính này\u2003còn {processes} tiến trình"
   },
   "uiTaskResourceRunReadingsUnavailable": "không có số đo",
   "uiTaskResourceRunRebuild": "được ưu tiên: xây dựng lại một thay đổi đã duyệt",

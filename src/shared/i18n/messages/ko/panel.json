@@ -92,7 +92,7 @@
   "panelCommandRecording": "녹음 중이에요",
   "panelCouldNotOpen": "이 패널을 열 수 없었어요. {failure}",
   "panelExpand": "{title} 펼치기",
-  "panelExpandFolded": "{title} 펼치기 · 공간이 부족해 접힘",
+  "panelExpandFolded": "{title} 펼치기, 공간이 부족해 접힘",
   "panelFailingAsk": "일등항해사에게 묻기",
   "panelFailingAsked": "물어봤어요",
   "panelFailingClears": "스스로 다시 시도하고, 읽기가 한 번 성공하면 이 표시는 사라져요.",

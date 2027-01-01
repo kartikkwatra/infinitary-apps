@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "owned-test-scratch",
+      "reason": "Repository tooling only: test runs own their scratch and disposable Linux proofs take turns on a Mac; there is no app change."
+    }
+  ]
+}

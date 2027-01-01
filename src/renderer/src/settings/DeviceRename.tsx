@@ -2,9 +2,8 @@ import * as m from "@shared/i18n/messages.generated";
 import { useState } from "react";
 import { Button, Input } from "../design";
 
-/** The row id This computer's row draws under, and what a rename of it sends. */
+/** The row id This computer's row draws under. */
 export const THIS_ROW = "this-mac";
-const THIS_TARGET = "this";
 
 /**
  * Rename's one question, in place of the row (design skill
@@ -18,6 +17,7 @@ export function RenameQuestion({
   row,
   ownName,
   shown,
+  onSave,
   onClose,
 }: {
   /** A device's id, or `THIS_ROW` for the first mate's own computer. */
@@ -26,7 +26,9 @@ export function RenameQuestion({
   ownName: string;
   /** The name it shows now: the chosen one, or its own. */
   shown: string;
-  onClose: (saved: boolean) => void;
+  /** Saves what was typed, or null for its own name; rejects with why it was not. */
+  onSave: (name: string | null) => Promise<void>;
+  onClose: () => void;
 }) {
   const [name, setName] = useState(shown);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -43,15 +45,10 @@ export function RenameQuestion({
         if (unchanged || saving) return;
         setSaving(true);
         setRefusal(null);
-        window.infinitary.devices
-          .rename(row === THIS_ROW ? THIS_TARGET : row, typed === "" ? null : typed)
-          .then(
-            () => onClose(true),
-            (caught: unknown) => {
-              setSaving(false);
-              setRefusal(caught instanceof Error ? caught.message : m.settingsSaveFailed());
-            },
-          );
+        onSave(typed === "" ? null : typed).then(onClose, (caught: unknown) => {
+          setSaving(false);
+          setRefusal(caught instanceof Error ? caught.message : m.settingsSaveFailed());
+        });
       }}
     >
       <label className="fm-devices-question" htmlFor={id}>
@@ -77,7 +74,7 @@ export function RenameQuestion({
         <Button type="submit" size="sm" disabled={unchanged} pending={saving}>
           {m.settingsDevicesRenameSave()}
         </Button>
-        <Button variant="ghost" size="sm" type="button" onClick={() => onClose(false)}>
+        <Button variant="ghost" size="sm" type="button" onClick={onClose}>
           {m.settingsDevicesCancel()}
         </Button>
       </div>

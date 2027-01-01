@@ -211,7 +211,7 @@ describe("what a crewmate reports", () => {
     const response = { requestId: request.id, responseId: "why-8", status: "answered" as const };
     const text = "8 is the press count the meter misses.";
 
-    const refusal = `request ${request.id} asks about the captain's message ${captainLine}, which message ${first.replyId} from your first mate already answers, so a line now is a comment and carries no answered response for it. Reply without response to add your line as a comment, and send this response in report's responses.`;
+    const refusal = `request ${request.id} asks about the captain's message ${captainLine}, which message ${first.replyId} from your first mate already answers, so a line now is a comment and carries no answered response for it. Reply without response to add your line as a comment, and send this response in infinitary-task-axi report's responses.`;
     expect(h.reply({ cardId, text, answersMessage: captainLine, response })).toContain(refusal);
     expect(h.reply({ cardId, text, response })).toContain(refusal);
     expect(h.inbox.savedResponse("why-8")).toBeUndefined();
@@ -272,7 +272,9 @@ describe("what a crewmate reports", () => {
       h.report("Approve it.", undefined, {
         validation: { kind: "decision", request: "count-press", card: "card-1", action: "approve" },
       }),
-    ).rejects.toThrow("Bind validation permission with emit_card.validation_request");
+    ).rejects.toThrow(
+      "Bind validation permission with infinitary-card-axi emit.validation_request",
+    );
 
     const effect = {
       kind: "effect" as const,

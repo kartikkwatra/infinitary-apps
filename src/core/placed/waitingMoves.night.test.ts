@@ -54,4 +54,39 @@ describe("a night with 26 runs waiting while another computer opens at 2:00 AM",
     // More than the first round: the other computer takes work again once its line empties.
     expect(new Set(night.moves.map((move) => move.at)).size).toBeGreaterThan(1);
   });
+
+  /**
+   * INF-23736's plan, part 2 ("Start now: work waits less overnight, and your MacBook takes
+   * more of it"): the other computer already runs work at 2:00 AM, as it did on every night
+   * the app moved nothing. That run ends at 7:40 AM, so the last half hour has room for the
+   * runs of 2 processors and 6 GiB, or 4 processors and 4 GiB, that still wait and may move.
+   */
+  it("moves work beside a run already going there, never past the room left, and none in the last half hour", async () => {
+    const already = {
+      cpu: 4,
+      memoryBytes: 6 * 1024 ** 3,
+      ends: TWO_AM + (5 * 60 + 40) * 60_000,
+    };
+    const night = await replayNight({
+      openAt: TWO_AM,
+      hours: TWO_TO_EIGHT,
+      runs: RUNS,
+      named: [0, 3],
+      kept: [1, 4],
+      already,
+      until: TWO_AM + 6 * 60 * 60_000,
+    });
+    const times = night.moves.map((move) => move.at);
+    expect(Math.min(...times)).toBeGreaterThanOrEqual(TWO_AM);
+    expect(Math.min(...times)).toBeLessThanOrEqual(TWO_AM + 15 * 60_000);
+    const stay = [0, 1, 3, 4];
+    for (const untouched of stay)
+      expect(night.moves.map((move) => move.run)).not.toContain(untouched);
+    expect(night.mostHeld.cpu).toBeLessThanOrEqual(14 * 0.8 * 0.8 - already.cpu);
+    expect(night.mostHeld.memoryBytes).toBeLessThanOrEqual(13.6 * 1024 ** 3 - already.memoryBytes);
+    expect(night.stopped).toEqual([]);
+    expect(Math.max(...times)).toBeLessThan(TWO_AM + 5.5 * 60 * 60_000);
+    const couldMove = night.waiting.filter((run) => !stay.includes(run));
+    expect(couldMove.some((run) => (RUNS[run]?.memoryMib ?? 0) <= 6_144)).toBe(true);
+  });
 });

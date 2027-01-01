@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "documented-names",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Crewmates call things by their documented names more often",
+      "body": "Crewmates are now asked to use the name a thing's maker or documentation gives it, such as a repository's id, in the cards they write and the follow-up tasks they file, even where a code comment calls it something else. A merge card for an ordinary change now says a little more about why the change is needed and how things were before.",
+      "noPicture": "The change is in the words the crew writes on cards; the card itself looks the same.",
+      "noDocsSite": "The docs site describes what cards and tasks are for, which stays the same; this change is in how the crew words them.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

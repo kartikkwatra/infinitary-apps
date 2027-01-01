@@ -1,14 +1,10 @@
 import { fixedHoldWords } from "@shared/holds";
-import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
+import { appTool } from "../axi/appToolWords";
 import type { ApiDialect, ApiRoute } from "./api";
 import { ForgeError } from "./forge";
 
 /** Raw API writes never substitute for the version-pinned merge card. */
-export function mergeWriteRefusal(mode?: AppToolWordsMode): string {
-  return `Merging or moving or deleting the default branch requires the merge card. Prepare a review with ${appTool("check_change", mode)} pull, then ask on your merge card; ${appTool("github_write", mode)} cannot send it. ${fixedHoldWords("recorded-path")}`;
-}
-
-export const MERGE_WRITE_REFUSAL = mergeWriteRefusal("tools");
+export const MERGE_WRITE_REFUSAL = `Merging or moving or deleting the default branch requires the merge card. Prepare a review with ${appTool("check_change")} pull, then ask on your merge card; ${appTool("github_write")} cannot send it. ${fixedHoldWords("recorded-path")}`;
 
 type WriteGrammar = {
   /** A merge, or a branch update the merge card owns. */
@@ -52,14 +48,30 @@ const WRITE_GRAMMAR: Record<ApiDialect, WriteGrammar> = {
     },
   },
   gitlab: {
-    merges: (rest) => /^merge_requests\/\d+\/merge(?:\/|$)/.test(rest),
-    branchOf: async ({ rest, data, query, readDefault }) => {
+    // GitLab takes an ending such as `.json` after a path's fixed last word, and
+    // reads `+3` as merge request 3, so neither rule asks for digits or an exact end.
+    merges: (rest) =>
+      /^merge_requests\/[^/]+\/merge(?:[./]|$)/.test(rest) ||
+      rest.startsWith("merge_trains/merge_requests/"),
+    branchOf: async ({ rest, data, query, readDefault, protectedNames, refuse }) => {
+      // GitLab reads each field from the body, and from the query string when the body has none.
+      const given = "branch" in data ? data.branch : query.get("branch");
+      const branch = typeof given === "string" && given.trim() ? given : undefined;
+      if (rest === "" && query.has("default_branch")) refuse();
+      // The field a comment's `/merge` needs, which merges or joins a merge train.
+      const mergesByComment = "merge_request_diff_head_sha";
+      if (
+        rest.startsWith("merge_requests/") &&
+        (mergesByComment in data || query.has(mergesByComment))
+      )
+        refuse();
       if (/^repository\/branches\//.test(rest)) return rest.slice("repository/branches/".length);
-      if (/^repository\/(?:commits|files(?:\/|$))/.test(rest)) {
-        const branchInput = data.branch ?? query.get("branch");
-        return typeof branchInput === "string" ? branchInput : await readDefault();
-      }
-      if (rest === "repository/branches" && typeof data.branch === "string") return data.branch;
+      if (/^repository\/branches(?:\.|$)/.test(rest)) return branch;
+      // It deletes every merged branch but the default one, a working branch included.
+      if (/^repository\/merged_branches(?:\.|$)/.test(rest) && (await protectedNames()).size > 1)
+        refuse();
+      if (/^repository\/(?:commits|files(?:\/|$)|submodules\/|changelog(?:\.|$))/.test(rest))
+        return branch ?? (await readDefault());
       return undefined;
     },
   },
@@ -127,11 +139,11 @@ export async function guardApiWrite(
       if (caught instanceof ForgeError && caught.failure === "sign-in") throw caught;
       throw new ForgeError(
         "refused",
-        `The default branch could not be read. ${mergeWriteRefusal()}`,
+        `The default branch could not be read. ${MERGE_WRITE_REFUSAL}`,
       );
     }));
   const refuse = (): never => {
-    throw new ForgeError("refused", mergeWriteRefusal());
+    throw new ForgeError("refused", MERGE_WRITE_REFUSAL);
   };
   const protectedNames = async () => {
     const names = new Set<string>([await readDefault()]);

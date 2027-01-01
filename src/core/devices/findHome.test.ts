@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ANNOUNCE_SERVICE } from "./announce";
 import type { DnsSdRun } from "./dnsSd";
 import { ANNOUNCED_HOMES_MAX, announcedWithAvahi, announcedWithDnsSd } from "./findHome";
@@ -23,10 +23,6 @@ function standIn(lines: (args: readonly string[]) => readonly string[]) {
   };
   return { run, asked };
 }
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe("hearing where a home announces itself", () => {
   it("asks dns-sd for each announced name and answers where each can be reached", async () => {
@@ -116,30 +112,61 @@ describe("hearing where a home announces itself", () => {
       ["--parsable", "--resolve", "--terminate", "--no-db-lookup", ANNOUNCE_SERVICE],
     ]);
   });
+});
 
-  it("stops an avahi-browse that never ends, and answers what it heard", async () => {
-    // INA-110: a computer that runs work stayed cut off after its home restarted,
-    // since the dial waited for an avahi-browse that never ended.
-    vi.useFakeTimers();
-    let stopped = 0;
-    const run: DnsSdRun = (_args, heard) => {
-      heard.line("=;eth0;IPv4;studio;_infinitary._tcp;local;studio.local;192.168.1.20;47623;");
+/**
+ * Outside issue #2310: the link tries its home again only once a search
+ * ended, so a program that never ends must not keep the search open.
+ */
+describe("a search whose program never ends", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** Prints its lines, then runs on until stopped. */
+  function endless(lines: (args: readonly string[]) => readonly string[]) {
+    let running = 0;
+    const run: DnsSdRun = (args, heard) => {
+      running += 1;
+      for (const line of lines(args)) heard.line(line);
       return {
         stop: () => {
-          stopped += 1;
+          running -= 1;
         },
       };
     };
-    let found: readonly string[] | null = null;
-    void announcedWithAvahi(run).then((at) => {
+    return { run, running: () => running };
+  }
+
+  /** What a search answered within a minute, the longest a person should wait on one. */
+  async function withinAMinute(search: Promise<string[]>) {
+    let found: string[] | "still searching" = "still searching";
+    void search.then((at) => {
       found = at;
     });
-    // Avahi gives one address five seconds to resolve, so a look that long is not cut.
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(found).toBeNull();
-    expect(stopped).toBe(0);
-    await vi.advanceTimersByTimeAsync(9_000);
-    expect(found).toEqual(["192.168.1.20:47623"]);
-    expect(stopped).toBe(1);
+    await vi.advanceTimersByTimeAsync(60_000);
+    return found;
+  }
+
+  it("stops avahi-browse and keeps what it heard", async () => {
+    // What avahi-browse 0.8 printed when a quitting home took its announcement back.
+    const { run, running } = endless(() => [
+      "+;eth0;IPv4;Infinitary\\032on\\032Studio;_infinitary._tcp;local",
+      "-;eth0;IPv4;Infinitary\\032on\\032Studio;_infinitary._tcp;local",
+      "=;eth0;IPv4;Mini;_infinitary._tcp;local;mini.local;192.168.1.30;47623;",
+    ]);
+    expect(await withinAMinute(announcedWithAvahi(run))).toEqual(["192.168.1.30:47623"]);
+    expect(running()).toBe(0);
+  });
+
+  it("stops a browse and a lookup that outlast their own `-t`, on a Mac or Windows", async () => {
+    const { run, running } = endless((args) =>
+      args.includes("-B")
+        ? ["19:24:47.007  Add        2  14 local.               _infinitary._tcp.    studio"]
+        : [
+            "19:24:47.120  studio._infinitary._tcp.local. can be reached at studio.local.:51000 (interface 14)",
+          ],
+    );
+    expect(await withinAMinute(announcedWithDnsSd(run))).toEqual(["studio.local:51000"]);
+    expect(running()).toBe(0);
   });
 });

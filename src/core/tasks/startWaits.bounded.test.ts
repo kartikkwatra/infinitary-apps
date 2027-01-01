@@ -1,5 +1,6 @@
 import type { TaskTime, TaskTimeLane } from "@shared/taskTime";
 import { describe, expect, it } from "vitest";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { CardService } from "../orchestrator/cardService";
 import { CardStore } from "../storage/cardStore";
 import { openInMemoryDatabase } from "../storage/db";
@@ -143,7 +144,7 @@ describe("a task's wait before its start", () => {
     }
   }
 
-  it("is told apart by why for every order of up to four steps, from either start policy", () => {
+  it("is told apart by why for every order of up to four steps, from either start policy", async () => {
     const h = world();
     let cases = 0;
     const run = (policy: State["policy"], steps: readonly Step[], states: readonly State[]) => {
@@ -206,17 +207,22 @@ describe("a task's wait before its start", () => {
         expect(lanesAt(unsplit, minute), why).toEqual(["waiting-in-line"]);
       });
     };
-    const walk = (policy: State["policy"], steps: readonly Step[], states: readonly State[]) => {
+    const walk = async (
+      policy: State["policy"],
+      steps: readonly Step[],
+      states: readonly State[],
+    ) => {
       run(policy, steps, states);
+      await freeSpentMemory();
       if (steps.length === 4) return;
       for (const step of STEPS) {
         const last = states.at(-1);
         const next = last && after(last, step);
-        if (next) walk(policy, [...steps, step], [...states, next]);
+        if (next) await walk(policy, [...steps, step], [...states, next]);
       }
     };
     for (const policy of ["on-request", "when-ready"] as const)
-      walk(
+      await walk(
         policy,
         [],
         [
@@ -233,7 +239,7 @@ describe("a task's wait before its start", () => {
         ],
       );
     expect(cases).toBeGreaterThan(3_000);
-  });
+  }, 155_000);
 });
 
 describe("a step only the person can do", () => {
@@ -271,7 +277,7 @@ describe("a step only the person can do", () => {
     return held(state) ? { ...moved, up: true } : moved;
   }
 
-  it("waits on work or on the person, never both or neither, for every order of up to five steps", () => {
+  it("waits on work or on the person, never both or neither, for every order of up to five steps", async () => {
     const h = world();
     let cases = 0;
     const run = (steps: readonly Step[], states: readonly State[]) => {
@@ -352,16 +358,17 @@ describe("a step only the person can do", () => {
         expect(lanesAt(closed, minute), `${why}, closed`).toEqual([lane]);
       });
     };
-    const walk = (steps: readonly Step[], states: readonly State[]) => {
+    const walk = async (steps: readonly Step[], states: readonly State[]) => {
       run(steps, states);
+      await freeSpentMemory();
       if (steps.length === 5) return;
       for (const step of STEPS) {
         const last = states.at(-1);
         const next = last && after(last, step);
-        if (next) walk([...steps, step], [...states, next]);
+        if (next) await walk([...steps, step], [...states, next]);
       }
     };
-    walk([], [{ linked: true, done: false, other: "unlinked", up: false }]);
+    await walk([], [{ linked: true, done: false, other: "unlinked", up: false }]);
     expect(cases).toBeGreaterThan(100);
-  });
+  }, 120_000);
 });

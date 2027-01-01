@@ -131,6 +131,7 @@ Eine Automatisierung zeigt die Fragen ihrer Aufgaben auf einer Karte, benannt na
 Jede Zeile nennt die Aufgabe, die fragt, und die Wahl deiner Crew ist schon markiert.
 Ändere, was du willst, und wähle dann **Meine Wahl senden**, oder **Nicht jetzt**, um zu jeder Zeile Nein zu sagen.
 Ein späterer Lauf fügt seine Zeilen derselben Karte hinzu, solange du sie nicht beantwortet hast.
+Eine Frage, die aus einer eigenen Änderung einer ihrer Aufgaben entstanden ist oder die eine Aufgabe nach deiner Antwort auf ihrer Karte stellt, bekommt eine eigene Karte.
 Die Karte nimmt bis zu acht Antworten auf einmal, weniger bei langen Fragen; der Rest wartet eingeklappt und kommt als Nächstes.
 
 Wenn du das Ergebnis einer Aufgabe als Karte willst, etwa eine Morgenübersicht, sag es im Prompt der Automatisierung.

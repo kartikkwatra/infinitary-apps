@@ -9,13 +9,16 @@ import { cardSchema } from "./cards";
  * the stack does not draw it.
  *
  * - `on_stack`: the stack draws it;
- * - `aside`: the captain put it aside;
+ * - `aside`: the captain put it aside; an ended card stands there only while
+ *   it holds what they entered and have not sent, so `ended` says so to the
+ *   views and the captain's command, and no agent's read lists it;
  * - `waiting`: held off the stack for a merge, a writer's close-out or its
  *   author's answer to the captain's reply;
  * - `inside`: drawn as a row of an automation card (docs/automation.md,
  *   "A run's card"), so it stands wherever that card stands;
- * - `ended`: closed by its author while the captain had seen it, drawn
- *   marked ended until the captain closes it.
+ * - `ended`: closed by its author, or with its task before the captain
+ *   answered (`withTask`), after they had seen it, drawn marked ended until
+ *   they close it.
  */
 export const cardWriterSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("firstmate") }),
@@ -34,7 +37,7 @@ export type CardWait = z.infer<typeof cardWaitSchema>;
 /** A card's own place, the one a row's holder can have. */
 export const ownCardPlaceSchema = z.discriminatedUnion("place", [
   z.object({ place: z.literal("on_stack") }),
-  z.object({ place: z.literal("aside") }),
+  z.object({ place: z.literal("aside"), ended: z.literal(true).optional() }),
   z.object({ place: z.literal("waiting"), wait: cardWaitSchema }),
 ]);
 export type OwnCardPlace = z.infer<typeof ownCardPlaceSchema>;
@@ -42,7 +45,7 @@ export type OwnCardPlace = z.infer<typeof ownCardPlaceSchema>;
 export const cardPlaceSchema = z.union([
   ownCardPlaceSchema,
   z.object({ place: z.literal("inside"), holder: z.string(), holderPlace: ownCardPlaceSchema }),
-  z.object({ place: z.literal("ended") }),
+  z.object({ place: z.literal("ended"), withTask: z.literal(true).optional() }),
 ]);
 export type CardPlace = z.infer<typeof cardPlaceSchema>;
 
@@ -135,6 +138,8 @@ export function cardPlaceWords(place: CardPlace, key: (taskId: string) => string
     case "inside":
       return `inside ${place.holder}: a row of that automation card, shown only inside it, and that card is ${ownWords(place.holderPlace, key)}`;
     case "ended":
+      if (place.withTask)
+        return "ended: its task closed before the captain answered, so nothing on it was done, and their stack shows it marked ended until they close it";
       return "ended: its author closed it after the captain saw it, so their stack shows it marked ended until they close it";
     default:
       return `${place.place}: ${ownWords(place, key)}`;

@@ -60,6 +60,8 @@ Voir [Vos autres ordinateurs](/fr/your-other-computers/).
   Il est désactivé au départ ; une fois activé, il liste chaque hook de vos réglages utilisateur Claude Code, des réglages `.claude` de vos projets et ceux que vous y ajoutez, avec sa commande exacte et les fichiers qu’il exécute.
   Aucun ne s’exécute tant que vous n’appuyez pas sur son **Activer**, et un hook peut arrêter un appel ou faire échouer son résultat.
   Si la commande ou les fichiers d’un hook changent ensuite, il affiche **Modifié**, et la version que vous avez activée continue de s’exécuter jusqu’à ce que vous appuyiez sur **Réactiver**.
+  Un programme de votre dossier personnel ou de celui du projet, comme Python, s’exécute là où il est installé et non depuis une copie ; s’il change, le hook arrête chaque appel qu’il couvre jusqu’à ce que vous appuyiez sur **Réactiver**.
+  Sur vos autres ordinateurs, la même version doit être installée au même endroit, sinon le hook y arrête chaque appel qu’il couvre.
   Chaque fichier qu’une commande exécute a un bouton **Lire** qui affiche son texte, et la ligne indique que les hooks s’exécutent sur l’ordinateur qui exécute l’équipier, dans sa copie de travail.
   Sur un ordinateur que gère votre organisation, ses hooks apparaissent d’abord sous **Définis par votre organisation**, avec l’endroit où chacun a été défini ; ils s’exécutent avant les vôtres sur tous les modèles, que Hooks soit activé ou non, et vous ne pouvez pas les modifier.
   Sur un équipier Claude, un hook que les réglages gérés de Claude Code contiennent aussi est laissé à Claude Code, qui y répond selon ses propres règles et l’exécute à côté des vôtres.
@@ -154,7 +156,7 @@ Elle est désactivée jusqu’à ce que vous l’activiez.
   Il commence sur **Infinitary**.
 - **Votre propre musique** comporte **Décrire la vôtre**, qui commence un message pour votre second.
   Décrivez la musique que vous voulez, et votre second l’écrit comme un style, listé sous **Les vôtres** dans **Style**.
-  **Supprimer** s’affiche tant que l’un de vos propres styles est choisi, et le retire de la liste.
+  **Supprimer** s’affiche tant que l’un de vos propres styles est choisi. Il demande d’abord confirmation sur la même ligne : seul le **Supprimer** placé à côté d’**Annuler** retire le style de la liste.
   Vos styles sont aussi sur tous vos ordinateurs : **Supprimer** en retire un de tous, et un ordinateur qui le jouait joue **Infinitary**.
 - **Volume** règle le niveau de la musique.
 - **Mettre en pause en votre absence**, sur un Mac ou un PC Windows, met la musique en pause tant que votre écran est éteint ou verrouillé, pour qu’elle ne garde pas votre ordinateur éveillé.
@@ -185,12 +187,22 @@ Communauté a quatre onglets et s’ouvre sur le dernier utilisé, jusqu’à la
 - **Rechercher** liste les procédures et panneaux que les gens partagent.
   Il s’ouvre sur les plus récents de chaque type, et **Afficher les…** ouvre la liste complète des procédures ou des panneaux.
   Écrivez dans **Rechercher une procédure ou un panneau** pour chercher dans les deux listes, les plus pertinents d’abord.
+  **Ordre** place en premier les plus récents, les plus ajoutés ou ceux mis à jour récemment.
+  Chacun indique, ici, sur sa page et dans **De moi**, combien de fois il a été ajouté, ou que c’est moins de 10.
+  Chaque panneau est montré par une image, qu’Infinitary dessine à partir de données inventées au moment du partage.
   Appuyez sur un élément pour ouvrir sa page, qui dit ce qu’il contient d’après ses propres fichiers : quand une procédure est utilisée et par qui, ses compétences et tous ses fichiers, ou ce qu’un panneau lit, utilise et modifie.
   La page donne aussi ses versions, sa licence, son dépôt, **Signaler** et d’autres éléments de la même personne ; le bouton de retour ou Esc vous ramène où vous étiez dans la liste.
   **Ajouter** ouvre la même carte qu’une demande à votre second, et rien n’est ajouté tant que vous n’y avez pas appuyé sur **L’ajouter**.
 - **Ajoutés** liste chaque procédure et panneau que vous avez ajoutés d’ailleurs, avec **Retirer**, et **Mettre à jour** quand une version plus récente est listée.
+  Ce qu’apporte la nouvelle version, dans les mots de son auteur, figure à côté de **Mettre à jour** et sur la page de l’élément.
 - **De moi** liste chaque procédure et panneau que vous avez créés, et dit si chacun est partagé.
+  Un élément partagé dit quelle copie a changé depuis votre dernier partage : la vôtre, celle sur GitHub ou les deux.
+  **Ce qui a changé** le raconte avec les mots des rapports de votre équipage et des modifications sur GitHub, et **Garder pour moi** laisse une de vos modifications hors des versions suivantes.
   **Partager**, **Partager une nouvelle version** et **Retirer** lancent chacun un équipier, et rien n’est rendu public ni retiré avant que vous appuyiez sur le bouton de sa carte.
+  Quand un équipier termine une modification de quelque chose que vous avez partagé, la carte qui vous l’annonce propose aussi **Partager une nouvelle version** ; son bouton **Compris** fonctionne comme avant.
+  Une nouvelle version part de la copie sur GitHub telle qu’elle est maintenant et y ajoute ce qui a changé dans la vôtre, sans annuler la modification de personne ; sa carte dit en mots ce qui a changé, ce qu’elle garde de GitHub et ce qu’elle laisse de côté.
+  **Intégrer** ajoute à votre copie ce qui a changé sur GitHub, et **Réunir les deux** le fait quand les deux copies ont changé.
+  La carte d’un équipier dit en mots ce que font ces modifications et si elles lisent ou modifient plus qu’avant, et votre copie reste telle quelle jusqu’à ce que vous y choisissiez de les intégrer, ou de les intégrer et de partager le résultat comme nouvelle version.
 - **GitHub, Discord et X** réunit les lieux où se retrouvent les personnes qui utilisent Infinitary.
 
 Chaque bouton de ce dernier onglet ouvre une page dans votre navigateur.

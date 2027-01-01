@@ -517,7 +517,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       );
     await h.supervisor.steer.steerCrewmate(h.taskId, "How is the server?");
     await vi.waitFor(() => expect(heard()).toContain('stop "the dev server" ran.'), REAL_GIT_WAIT);
-    expect(heard()).toContain("or in your container there before it goes");
+    expect(heard()).toContain("or in your container or virtual machine there before it goes");
     await h.supervisor.disposeAll();
   });
 

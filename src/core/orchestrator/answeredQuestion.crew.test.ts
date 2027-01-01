@@ -28,8 +28,18 @@ const QUESTION = {
   title: "Review of INF-6521: one question waits",
   body: `<p>The change keeps words the captain placed.</p><fieldset><legend>Keep the words?</legend><label><input type="radio" name="placed-kept-words" value="fix-now" data-inf-recommended> Fix the words now</label><label><input type="radio" name="placed-kept-words" value="leave"> Leave as built</label><label><input type="radio" name="placed-kept-words" value="other" data-inf-write-in> Something else</label></fieldset>`,
   actions: [
-    { id: "send", label: "Send my answer", default: true },
-    { id: "not-now", label: "Not now", declines: true as const },
+    {
+      id: "send",
+      label: "Send my answer",
+      follows: "Its author takes it from here.",
+      default: true,
+    },
+    {
+      id: "not-now",
+      label: "Not now",
+      follows: "Its author takes it from here.",
+      declines: true as const,
+    },
   ],
 };
 const ANSWERS = [
@@ -173,8 +183,13 @@ describe("a question the captain already answered, through the crew", () => {
       title: QUESTION.title,
       body: QUESTION.body,
       actions: [
-        { id: "send", label: "Send my answer", default: true },
-        { id: "skip", label: "Skip it" },
+        {
+          id: "send",
+          label: "Send my answer",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "skip", label: "Skip it", follows: "Its author takes it from here." },
       ],
     };
     await h.emitCard.run({ ...card, id: "a" });

@@ -19,6 +19,23 @@ export const accountBudgetSchema = z.object({
 });
 export type AccountBudget = z.infer<typeof accountBudgetSchema>;
 
+/** Whether two budgets are the same amount and period, or both none. */
+export const sameBudget = (a: AccountBudget | undefined, b: AccountBudget | undefined) =>
+  a?.usd === b?.usd && a?.period === b?.period;
+
+/** The Intelligence item that opens an account's budget sheet, as a card's open effect names it: `budget:<account id>`. */
+const SHEET_ITEM = "budget:";
+
+export function budgetSheetItem(accountId: string): string {
+  return `${SHEET_ITEM}${accountId}`;
+}
+
+/** The account an Intelligence item opens the budget sheet of, or nothing. */
+export function budgetSheetAccount(item: string | undefined): string | undefined {
+  if (!item?.startsWith(SHEET_ITEM)) return undefined;
+  return item.slice(SHEET_ITEM.length).trim() || undefined;
+}
+
 /** The reading's window id: one that bounds the whole account (`classifyProviderWindows`). */
 export const SPEND_WINDOW_ID = "budget";
 

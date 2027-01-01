@@ -80,8 +80,13 @@ async function crewmateCard() {
     title: "Which step of the build is slow",
     body: "<p>Paste the build log and I will look.</p>",
     actions: [
-      { id: "look", label: "Look into it", default: true },
-      { id: "skip", label: "Skip it" },
+      {
+        id: "look",
+        label: "Look into it",
+        follows: "Its author takes it from here.",
+        default: true,
+      },
+      { id: "skip", label: "Skip it", follows: "Its author takes it from here." },
     ],
   });
   crewmate.emit({ type: "turn_end", taskId });

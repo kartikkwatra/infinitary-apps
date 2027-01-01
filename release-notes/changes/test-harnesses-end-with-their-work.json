@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "test-harnesses-end-with-their-work",
+      "reason": "Only tests change: the shared crew and first mate harnesses wait at the end of each case for the work the case started in the background, so a unit run's temp check no longer finds a folder left behind. The app is unchanged."
+    }
+  ]
+}

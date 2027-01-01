@@ -1,9 +1,12 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { type RepoView, runsHereOnly } from "@shared/repos";
 import {
+  CLOUD,
   CONTAINER_RUNTIMES,
   type ContainerRuntime,
+  isGuest,
   type RunsIn,
   type RuntimeFact,
   runsInSchema,
@@ -33,7 +36,7 @@ export function useContainerApps(computer: string | null | undefined): RuntimeFa
   useEffect(() => {
     if (computer === undefined) return;
     let live = true;
-    window.infinitary.devices.containerApps(computer).then(
+    window.infinitary.devices.containerApps(computer, { guests: true }).then(
       (apps) => live && setSaid({ computer, apps }),
       // A home from before this read refuses it, and its options stay unmarked.
       () => live && setSaid({ computer, apps: null }),
@@ -63,7 +66,8 @@ export function ProjectRunsIn({
 /**
  * A project's Runs in (design skill `components/devices/RunsIn`;
  * docs/worker-environments.md, "In the app"): whether its next task's
- * commands run in a working copy on the computer or in a local container. A
+ * commands run in a working copy on the computer, in a local container, or
+ * in a virtual machine. A cloud sandbox is a place Runs on names instead. A
  * value this build does not know stays shown, as an option of its own.
  */
 export function RunsInControl({
@@ -76,27 +80,34 @@ export function RunsInControl({
   onChoose: (runsIn: RunsIn) => void;
 }) {
   const chosen = repo.runsIn ?? null;
-  const unknown = chosen !== null && !runsInSchema.safeParse(chosen).success;
+  // A first mate from before Runs on named a cloud sandbox still sends one here, shown and not offered.
+  const unknown = chosen !== null && (chosen === CLOUD || !runsInSchema.safeParse(chosen).success);
   const option = (runtime: ContainerRuntime) => {
     const fact = apps?.find((each) => each.runtime === runtime);
-    const mark = fact ? containerAppMark(fact.state) : "";
-    return `${runsInLabel(runtime)}${mark && ` · ${mark}`}`;
+    const mark = fact ? containerAppMark(fact) : "";
+    return `${runsInLabel(runtime)}${mark && FACT_GAP + mark}`;
   };
   return (
     <select
       aria-label={m.settingsProjectsRunsIn()}
       className="fm-runs-on"
+      data-runs-in=""
       value={chosen ?? ""}
       onChange={(event) => onChoose(runsInSchema.parse(event.target.value || null))}
     >
       <option value="">{runsInLabel(null)}</option>
-      <optgroup label={m.settingsProjectsRunsInContainer()}>
-        {CONTAINER_RUNTIMES.map((runtime) => (
-          <option key={runtime} value={runtime}>
-            {option(runtime)}
-          </option>
-        ))}
-      </optgroup>
+      {[false, true].map((guests) => (
+        <optgroup
+          key={String(guests)}
+          label={guests ? m.settingsProjectsRunsInGuest() : m.settingsProjectsRunsInContainer()}
+        >
+          {CONTAINER_RUNTIMES.filter((runtime) => isGuest(runtime) === guests).map((runtime) => (
+            <option key={runtime} value={runtime}>
+              {option(runtime)}
+            </option>
+          ))}
+        </optgroup>
+      ))}
       {unknown && (
         <option value={chosen} disabled>
           {runsInLabel(chosen)}

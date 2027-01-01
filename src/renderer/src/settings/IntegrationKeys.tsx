@@ -11,9 +11,12 @@ import { useHereAs } from "../devices/useFirstMatePlace";
  */
 export function IntegrationKeys({
   integration,
+  working,
   onSave,
 }: {
   integration: IntegrationView;
+  /** Whether a slot's Save (`true`) or Remove is with the first mate's computer. */
+  working: (slot: string, saving: boolean) => boolean;
   onSave: (slot: string, value: string | null) => void;
 }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -48,17 +51,29 @@ export function IntegrationKeys({
                   mono
                   autoComplete="off"
                   aria-label={slot.label}
+                  wordHint
                   placeholder={words.placeholder}
                   value={draft}
                   onChange={(event) =>
                     setDrafts((all) => ({ ...all, [slot.name]: event.target.value }))
                   }
                 />
-                <Button variant="primary" size="sm" disabled={!draft.trim()} onClick={save}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  pending={working(slot.name, true)}
+                  disabled={!draft.trim()}
+                  onClick={save}
+                >
                   {slot.kept ? words.replace : words.save}
                 </Button>
                 {slot.kept && (
-                  <Button variant="ghost" size="sm" onClick={() => onSave(slot.name, null)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    pending={working(slot.name, false)}
+                    onClick={() => onSave(slot.name, null)}
+                  >
                     {words.remove}
                   </Button>
                 )}

@@ -8,7 +8,7 @@ import { TaskService } from "../../src/core/tasks/taskService";
 import type { TaskView } from "../../src/shared/tasks";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
-import { type LaunchedApp, launchApp } from "./launch";
+import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
 import { type MockProviderServer, SPAWN_PROMPT_MARKER, startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { sinceLastUser } from "./providerRequest";
@@ -43,7 +43,11 @@ let userDataDir: string;
 test.beforeAll(async () => {
   userDataDir = scratchDir("infinitary-priority-notice-");
   mockProvider = await startMockProvider({ scenarios: [priorityNotice] });
-  launched = await launchApp({ reuseMockProvider: mockProvider, userDataDir });
+  launched = await launchApp({
+    reuseMockProvider: mockProvider,
+    userDataDir,
+    env: SHORT_TICK,
+  });
 });
 
 test.afterAll(async () => {
@@ -147,7 +151,11 @@ test("a waiting crewmate hears a raise and a lowering of its task's priority onc
   await waitForFirstmateIdle(launched.page);
   await launched.close();
   leaveClaudeConversation(task.id);
-  launched = await launchApp({ reuseMockProvider: mockProvider, userDataDir });
+  launched = await launchApp({
+    reuseMockProvider: mockProvider,
+    userDataDir,
+    env: SHORT_TICK,
+  });
   expect(saved(task.id)).toEqual({ activity: "idle", wait: waiting });
   await send(askPriority(task.key, 1));
   await expect

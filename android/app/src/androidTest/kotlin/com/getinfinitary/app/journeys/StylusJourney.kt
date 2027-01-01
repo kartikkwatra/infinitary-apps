@@ -113,6 +113,9 @@ class StylusJourney {
         key(KeyEvent.KEYCODE_COMMA, KeyEvent.META_CTRL_ON)
         // Settings opens on its First mate side; Appearance is on the This phone side (INF-14041).
         waitFor("Settings' side switch") { exists(hasTestTag("settings-side-phone")) }
+        // Community's row arrives once its page is built and moves the switch above it; a press under way as it lands is
+        // dropped (INF-21809).
+        waitFor("Settings' Community row") { exists(hasTestTag("settings-community")) }
         compose.onNodeWithTag("settings-side-phone").tapWhenStill(compose)
         waitFor("Settings' Appearance row") { exists(hasTestTag("settings-appearance")) }
         compose.onNodeWithTag("settings-appearance").tapWhenStill(compose)

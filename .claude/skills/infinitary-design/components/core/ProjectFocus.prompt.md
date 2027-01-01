@@ -8,7 +8,7 @@ After the name its counts in mono `--text-xs` `--fg-3`: the waiting ring in `--a
 Last, a chevron pointing right in `--fg-3`, because the projects open to the right of All projects.
 Its rest label reads the name and its three counts in words, waiting on you, working and idle, with the key of Focus on a project.
 Focused on a project, the pill has an `--accent-dim` fill and an `--accent` border, the one accent in the bar, with a 22px icon button × beside it, Show all projects.
-After that, a quiet mono `--text-xs` `--fg-3` tail, "2 waiting elsewhere", counts what waits on the captain in other projects; it shows only above zero, and a press opens the row.
+After that, a quiet `--text-xs` `--fg-3` tail, "2 waiting elsewhere", counts what waits on the captain in other projects; it shows only above zero, and a press opens the row.
 
 **The open row.**
 A radio group, "Focus on a project": All projects, then one pill per project in the task board's order, 6px apart, each with its counts.

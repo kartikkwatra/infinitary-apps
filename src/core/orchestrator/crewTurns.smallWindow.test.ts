@@ -31,6 +31,8 @@ const MODEL = "operator-model";
 const OUTPUT = 2_048;
 /** The first mate's wake once the fresh conversation fails on the limit too (`turnWakes.ts`). */
 const OVER_LIMIT = "Its conversation is over the model's context limit";
+/** The first mate's wake when no conversation on the model has room (`turnWakes.ts`). */
+const MOVE_MODEL = "it needs a model with a larger context window";
 /** Folds that would mean the turn never ends: well past the bound under test. */
 const ENDLESS = 8;
 /** Below the stand-in cuts a reply at max_tokens, as a real server stops there. */
@@ -140,7 +142,7 @@ async function crewOn(
   pad: number,
   done: (crew: {
     folds: (n: number) => number;
-    woken: () => boolean;
+    woken: (words?: string) => boolean;
     closed: () => boolean;
   }) => boolean,
 ) {
@@ -191,7 +193,7 @@ async function crewOn(
     events
       .filter((e) => e.conversation === conversation && e.event.type === "turn_failed")
       .map((e) => e.event);
-  const woken = () => h.ops.some((line) => line.includes(OVER_LIMIT));
+  const woken = (words = OVER_LIMIT) => h.ops.some((line) => line.includes(words));
   const closed = () => events.some((e) => e.event.type === "turn_closed");
   const endless = () => folds(0) >= ENDLESS || folds(1) >= ENDLESS;
   await vi.waitFor(() => expect(done({ folds, woken, closed }) || endless()).toBe(true), {
@@ -200,7 +202,7 @@ async function crewOn(
   });
   // A turn that folds without end is stopped here, as the reporter stopped theirs.
   if (endless()) for (const session of mine) await session.abort().catch(() => {});
-  return { api, folds, failures, woken };
+  return { api, folds, failures, woken, ops: h.ops, conversations: () => mine.length };
 }
 
 it("ends a turn that folds without end after two folds, so the recovery runs", async () => {
@@ -230,17 +232,24 @@ it("ends a turn that folds without end after two folds, so the recovery runs", a
   expect(woken()).toBe(true);
 }, 120_000);
 
-it("refuses a turn unsent as the context limit when instructions, tools and output fill the window", async () => {
+it("refuses a turn unsent as too small a window, with no fresh conversation, when instructions, tools and output fill it", async () => {
   // An 8,192-token window less the 2,048-token output limit cannot hold a
   // crewmate's instructions and tool schemas.
-  const { api, folds, failures, woken } = await crewOn(8_192, 0, ({ woken }) => woken());
+  const { api, folds, failures, woken, ops, conversations } = await crewOn(8_192, 0, ({ woken }) =>
+    woken(MOVE_MODEL),
+  );
 
   expect(api.seen.filter((seen) => seen.kind !== "check")).toEqual([]);
-  for (const conversation of [0, 1]) {
-    expect(folds(conversation)).toBe(0);
-    expect(failures(conversation)).toEqual([
-      expect.objectContaining({ error: NO_HISTORY_ROOM_TEXT, contextOverflow: true }),
-    ]);
-  }
-  expect(woken()).toBe(true);
+  expect(folds(0)).toBe(0);
+  expect(failures(0)).toEqual([
+    expect.objectContaining({
+      error: NO_HISTORY_ROOM_TEXT,
+      contextOverflow: true,
+      windowTooSmall: true,
+    }),
+  ]);
+  // A fresh conversation on the same model would fail the same way.
+  expect(conversations()).toBe(1);
+  expect(ops.filter((line) => line.includes(MOVE_MODEL))).toHaveLength(1);
+  expect(woken()).toBe(false);
 }, 90_000);

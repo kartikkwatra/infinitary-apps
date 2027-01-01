@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readClaudeNetwork, withClaudeNetwork } from "./claudeNetwork";
+import { readClaudePersonEnv, withClaudePersonEnv } from "./claudePersonEnv";
 
 /**
  * Bounded check of the fix for infinitary-labs/infinitary-apps#1821: a Claude
@@ -66,7 +66,7 @@ it("gives the client the settings file's setup over the environment's, with loop
         cases += 1;
         const where = () => JSON.stringify({ platform, launch, network });
         const base = { ...OTHER, ...launch };
-        const env = withClaudeNetwork(base, network, platform);
+        const env = withClaudePersonEnv(base, network, platform);
         if (Object.keys(network).length === 0) {
           if (JSON.stringify(env) !== JSON.stringify(base)) expect(env, where()).toEqual(base);
           continue;
@@ -103,23 +103,26 @@ it("reads the network keys of the person's own settings and nothing else of any 
     no_proxy: "git.example.com",
     NODE_EXTRA_CA_CERTS: "/etc/company/ca.pem",
   };
-  const network = await readClaudeNetwork(async (options) => {
-    expect(options).toEqual({ settingSources: ["user"] });
-    return {
-      effective: {},
-      provenance: {},
-      sources: [
-        {
-          source: "user",
-          settings: {
-            env: { ...env, ANTHROPIC_API_KEY: "sk-made-up", NODE_OPTIONS: "--require ./x.js" },
-            hooks: {},
-            permissions: { allow: ["Bash"] },
+  const network = await readClaudePersonEnv(
+    async (options) => {
+      expect(options).toEqual({ settingSources: ["user"] });
+      return {
+        effective: {},
+        provenance: {},
+        sources: [
+          {
+            source: "user",
+            settings: {
+              env: { ...env, ANTHROPIC_API_KEY: "sk-made-up", NODE_OPTIONS: "--require ./x.js" },
+              hooks: {},
+              permissions: { allow: ["Bash"] },
+            },
           },
-        },
-        { source: "managed", settings: { env: { HTTPS_PROXY: "http://managed.example.com" } } },
-      ],
-    } as Awaited<ReturnType<NonNullable<Parameters<typeof readClaudeNetwork>[0]>>>;
-  });
+          { source: "managed", settings: { env: { HTTPS_PROXY: "http://managed.example.com" } } },
+        ],
+      } as Awaited<ReturnType<NonNullable<Parameters<typeof readClaudePersonEnv>[0]>>>;
+    },
+    async () => undefined,
+  );
   expect(network).toEqual(env);
 });

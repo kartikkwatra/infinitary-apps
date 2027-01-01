@@ -6,7 +6,7 @@ export default [
   {
     rule: "a branch the captain names is one where the project lives, never a batch's or the task's own",
     home: { guide: "delivery" },
-    says: "it must be a branch where the project lives, never infinitary-batch/ or the task's own branch, and never on the personal workspace.",
+    says: "it must be a branch where the project lives, never a batch's branch or the task's own, and never on the personal workspace.",
   },
   {
     rule: "a change going into another branch opens its own pull request and merges alone",

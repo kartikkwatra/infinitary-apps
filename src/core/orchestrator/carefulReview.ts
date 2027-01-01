@@ -1,5 +1,5 @@
+import { formatDurationShort } from "@shared/durationWords";
 import { carriedWrite } from "@shared/liveValidation";
-import { formatDurationShort } from "@shared/quotaSignals";
 import type { Rigor } from "@shared/rigor";
 import type { TaskDelivery, TaskRecord } from "../storage/taskRecords";
 import { effectsAwaitingClearance } from "../tasks/liveValidation";

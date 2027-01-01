@@ -2,6 +2,7 @@ import { SMALLEST_WINDOW } from "@shared/smallestWindow";
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { GATE_HOME_TITLE, gateIntro } from "../../src/renderer/src/app/firstRunGateWords";
+import { LAST_TURN_GAP } from "../../src/renderer/src/app/promptGeometry";
 import { fakeBridge } from "./bridge";
 import { chooseAtWelcome } from "./devicesTab";
 import { seededHome, subscribed } from "./freshHome";
@@ -84,6 +85,18 @@ test("a gate that reopens over a conversation keeps its words and chips clear of
     part?.checkVisibility({ visibilityProperty: true });
   expect(seen(document.querySelector("[data-prompt-dock] textarea"))).toBe(false);
   expect(seen(lane)).toBe(true);
+
+  // Section: the last turn stands on the hidden input's foot, and a press where the input was passes it by.
+  const dock = document.querySelector<HTMLElement>("[data-prompt-dock]") as HTMLElement;
+  await expect
+    .poll(() =>
+      Math.round(dock.getBoundingClientRect().bottom - lane.getBoundingClientRect().bottom),
+    )
+    .toBe(LAST_TURN_GAP);
+  // The last turn takes presses for half the gap under it (lastTurn.css), so only the dock could take one at its own foot.
+  const box = dock.getBoundingClientRect();
+  const pressed = document.elementFromPoint(box.x + box.width / 2, box.bottom - 2);
+  expect(pressed?.closest("[data-prompt-dock]") ?? null).toBeNull();
 
   // Section: the band stays clear of the last turn at each window size.
   for (const size of [SMALLEST_WINDOW, { width: 1280, height: 800 }]) {

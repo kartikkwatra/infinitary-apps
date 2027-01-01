@@ -129,6 +129,12 @@ export const modelSlotsStateSchema = z.object({
    * until the person changes the model's levels or it has had a week.
    */
   arrived: z.record(z.string(), z.number()).optional(),
+  /**
+   * The person changed the levels themselves, so routing picks only what
+   * they hold and waits when none of it is available. Absent: nobody did,
+   * and the starting levels stand in (docs/routing.md, "The fallback").
+   */
+  own: z.boolean().optional(),
 });
 export type ModelSlotsState = z.infer<typeof modelSlotsStateSchema>;
 

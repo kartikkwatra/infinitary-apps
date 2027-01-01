@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "ios-journeys-wait-for-facts-strip",
+      "reason": "Internal: the iPhone and iPad journeys count a merge card as drawn only once its facts strip is drawn too, so no step reads a choice while the strip moves the choices from the card's foot into its scroller, and the keyboard journey scrolls the card with a drag long enough for a busy simulator to hand over; the app does not change."
+    }
+  ]
+}

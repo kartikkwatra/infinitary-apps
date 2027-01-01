@@ -1,7 +1,8 @@
 name: Replace an older request of the same selection
 description: >-
   Name a check request by a hash of its branch and selection, mark its run with an artifact of that name, and cancel
-  every older live first-attempt run holding the same mark. GitHub fails a run at creation, with no job, when its
+  every older live first-attempt run holding the same mark, or with keep-same-version every such run at another version
+  or with other repeat inputs. GitHub fails a run at creation, with no job, when its
   concurrency group name reaches 400 characters, and a selection may name any number of files or parts, so a request
   is replaced here rather than through a group named for its selection (INF-3635). The job using it asks for
   actions: write.
@@ -15,6 +16,17 @@ inputs:
   leave-out:
     description: Inputs, separated by spaces, that never change what the request checks, such as task and reason
     default: ''
+  keep-same-version:
+    description: >-
+      true for a request the phone and Android repeat guard refuses while an older one of the same inputs runs at its
+      version (scripts/phone-repeat-request.ts), so that older run is kept rather than replaced
+    default: 'false'
+  repeat-leave-out:
+    description: >-
+      With keep-same-version, the inputs left out when an older request at this version counts as this one repeated,
+      such as task and reason; a request differing from it in another left-out input, such as a new priority, still
+      replaces it
+    default: ''
 runs:
   using: composite
   steps:
@@ -26,6 +38,8 @@ runs:
         CHECK: ${{ inputs.check }}
         SELECTION: ${{ inputs.selection }}
         LEAVE_OUT: ${{ inputs.leave-out }}
+        KEEP_SAME_VERSION: ${{ inputs.keep-same-version }}
+        REPEAT_LEAVE_OUT: ${{ inputs.repeat-leave-out }}
         ACTION_PATH: ${{ github.action_path }}
       with:
         script: |
@@ -36,6 +50,11 @@ runs:
           require('node:fs').writeFileSync(`${process.env.RUNNER_TEMP}/${process.env.CHECK}-request.json`, JSON.stringify({ref: context.ref, inputs: selection}, null, 2));
           core.setOutput('name', name);
           core.info(`${context.ref} ${JSON.stringify(selection)} is ${name}`);
+          if (process.env.KEEP_SAME_VERSION === 'true') {
+            const repeat = requestMark(process.env.CHECK, context.ref, selection, process.env.REPEAT_LEAVE_OUT);
+            core.setOutput('repeat', repeat);
+            if (repeat !== name) core.info(`Repeated with the same ${process.env.LEAVE_OUT} it is ${repeat}`);
+          }
     # The phone and Android repeat guard reads these marks to find an earlier request of one version, which can come
     # days before its repeat, so a mark is kept a week.
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -43,28 +62,48 @@ runs:
         name: ${{ steps.mark.outputs.name }}
         path: ${{ runner.temp }}/${{ inputs.check }}-request.json
         retention-days: 7
+    # The repeat mark, when it differs, so a request with a new priority finds which older ones share it.
+    - if: steps.mark.outputs.repeat != '' && steps.mark.outputs.repeat != steps.mark.outputs.name
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: ${{ steps.mark.outputs.repeat }}
+        path: ${{ runner.temp }}/${{ inputs.check }}-request.json
+        retention-days: 7
     - name: Cancel the older requests of this selection
       uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
       env:
         MARK: ${{ steps.mark.outputs.name }}
+        REPEAT: ${{ steps.mark.outputs.repeat }}
       with:
         script: |
-          const marks = await github.paginate(github.rest.actions.listArtifactsForRepo, {
-            ...context.repo, name: process.env.MARK, per_page: 100
-          });
-          const live = [context.runId];
-          for (const run_id of new Set(marks.map(mark => mark.workflow_run?.id).filter(Boolean))) {
+          const runsOf = async name => new Set((await github.paginate(github.rest.actions.listArtifactsForRepo, {
+            ...context.repo, name, per_page: 100
+          })).map(mark => mark.workflow_run?.id).filter(Boolean));
+          const marked = await runsOf(process.env.MARK);
+          const live = [{ id: context.runId, head_sha: context.sha }];
+          for (const run_id of marked) {
             if (run_id === context.runId) continue;
             const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id });
             // A rerun keeps its place, as it did in the group of its own run.
-            if (run.status !== 'completed' && run.run_attempt === 1) live.push(run.id);
+            if (run.status !== 'completed' && run.run_attempt === 1) live.push(run);
           }
-          const newest = Math.max(...live);
+          // With keep-same-version, a newer request at an older one's version with its repeat inputs is a repeat the
+          // guard refuses, so it replaces nothing. Whether two other runs share repeat inputs is known only when both
+          // hold this run's repeat mark; this run leaves an unknown pair to the newer one's own step.
+          const repeats = !process.env.REPEAT ? undefined
+            : process.env.REPEAT === process.env.MARK ? marked : await runsOf(process.env.REPEAT);
+          const repeated = (newer, older) => {
+            if (!repeats || newer.head_sha !== older.head_sha) return false;
+            if (newer.id === context.runId || older.id === context.runId) return repeats.has(newer.id === context.runId ? older.id : newer.id);
+            return repeats.has(newer.id) === repeats.has(older.id);
+          };
+          const replacer = run => live.find(newer => newer.id > run.id && !repeated(newer, run));
+          const replaced = live.filter(run => run.id !== context.runId && replacer(run));
           // This run, when a newer request holds its selection, cancels itself last.
-          const replaced = live.filter(id => id !== newest && id !== context.runId);
-          if (newest !== context.runId) replaced.push(context.runId);
-          for (const run_id of replaced) {
-            core.info(`Run ${run_id} requested this selection before run ${newest}; cancelling it.`);
+          if (replacer(live[0])) replaced.push(live[0]);
+          for (const run of replaced) {
+            const run_id = run.id;
+            core.info(`Run ${run_id} requested this selection before run ${replacer(run).id}; cancelling it.`);
             try {
               await github.rest.actions.cancelWorkflowRun({ ...context.repo, run_id });
             } catch (error) {

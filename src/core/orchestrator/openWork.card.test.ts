@@ -90,7 +90,9 @@ describe("open_work card", () => {
       label: "Open Devices",
       effect: { kind: "open", target: "devices" },
     });
-    expect(card.markup).toBe("left out; open_work with card and markup true reads it");
+    expect(card.markup).toBe(
+      "left out; infinitary-task-axi open-work with card and markup true reads it",
+    );
     expect(card).not.toHaveProperty("messages");
     expect(await read({ markup: true })).toBe(BODY);
   });
@@ -205,7 +207,7 @@ describe("open_work card", () => {
             default: true,
             effect: { kind: "open", target: "subscriptions", readerCommand: "OUTSIDE command" },
           },
-          { id: "later", label: "OUTSIDE later" },
+          { id: "later", label: "OUTSIDE later", follows: "OUTSIDE follows" },
         ],
       },
       "m",
@@ -257,6 +259,7 @@ describe("open_work card", () => {
     expect(later.until.kind).toBe("event");
     expect(markedIn(later)).toEqual([
       "OUTSIDE later",
+      "OUTSIDE follows",
       "orchard",
       "counted",
       "OUTSIDE key",

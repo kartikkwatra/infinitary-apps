@@ -1,10 +1,8 @@
 import { existsSync } from "node:fs";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { captainTurn, renderWake } from "../../src/core/orchestrator/wakes";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { scratchDir } from "../helpers/scratchDirs";
+import { pathWithStoppedPodman } from "../helpers/podmanStandIn";
 import { waitForFirstmateIdle } from "./crew";
 import { type LaunchedApp, launchApp } from "./launch";
 import { openProject, projectLine, taskWorktrees } from "./projects";
@@ -27,15 +25,7 @@ let app: LaunchedApp;
 
 test.beforeEach(async () => {
   process.env.PI_OFFLINE = "1";
-  const bin = join(scratchDir("infinitary-e2e-runs-in-"), "bin");
-  await mkdir(bin, { recursive: true });
-  const podman = join(bin, "podman");
-  await writeFile(podman, "#!/bin/sh\necho 'Cannot connect to Podman' >&2\nexit 125\n");
-  await chmod(podman, 0o755);
-  app = await launchApp({
-    withMockProvider: true,
-    env: { PATH: `${bin}:${process.env.PATH ?? ""}` },
-  });
+  app = await launchApp({ withMockProvider: true, env: { PATH: pathWithStoppedPodman() } });
 });
 
 test.afterEach(async () => {
@@ -62,12 +52,11 @@ test("a project set to a container keeps the choice, and a start its runtime can
     await expect(runsIn).toHaveValue("");
     // The captain's answer on INF-18976's review: the chosen computer's apps are marked.
     await expect(runsIn.locator('option[value="podman"]')).toHaveText(
-      `Podman · ${m.settingsProjectsRunsInStopped()}`,
+      `Podman\u2003${m.settingsProjectsRunsInStopped()}`,
       { timeout: 15_000 },
     );
     await focusOn(runsIn);
     await runsIn.pressSequentially("Podman");
-    await page.keyboard.press("Enter");
     await expect(runsIn).toHaveValue("podman");
     await page.locator("[data-project-back]").click();
     await expect(word).toBeVisible();

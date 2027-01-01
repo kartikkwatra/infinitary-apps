@@ -1,0 +1,66 @@
+# What every exec face in these drivers does before and after its runtime's own
+# part. A driver's exec.sh reads this file in place, with its own arguments:
+#   <runtime> <state folder> exec [--env NAME]... [--failure-file PATH] <id> -- <command> [argument]...
+# It leaves the command as the arguments, and the driver's file then defines
+# sweep, which ends what the command started, and starts the runtime's client
+# as WORKENV_CLIENT.
+#
+# Every name here is one --env refuses, as exec-arguments.sh says.
+# shellcheck disable=SC2034
+WORKENV_RUNTIME=$1
+WORKENV_STATE=$2
+if [ "$3" != exec ]; then
+  echo "sh exec.sh <runtime> <state folder> exec ..." >&2
+  exit 64
+fi
+shift 3
+# shellcheck source=worker-environments/drivers/exec-arguments.sh
+. "${0%/*}/../exec-arguments.sh"
+
+# The name and the files are the ledger's (ledger.ts, nameOf and FileLedger).
+WORKENV_CONTAINER=workenv-$(printf %s "$WORKENV_ID" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-32)
+WORKENV_KEPT=$WORKENV_STATE/$WORKENV_CONTAINER
+[ ! -e "$WORKENV_KEPT/destroyed" ] || refused id "this environment was destroyed"
+WORKENV_TAG=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+
+# Ends every process that carries this exec's tag. A runtime's client leaves
+# its command running when the client ends, and a command can have children,
+# which inherit the tag.
+# shellcheck disable=SC2016
+WORKENV_SWEEP='
+sweep() {
+  hit=1
+  for process in /proc/[0-9]*; do
+    if grep -qs "WORKENV_EXEC=$1" "$process/environ"; then
+      kill "-$2" "${process#/proc/}" 2>/dev/null && hit=0
+    fi
+  done
+  return $hit
+}
+sweep "$1" TERM || exit 1
+for turn in 1 2 3 4 5 6 7 8 9 10; do
+  sleep 0.1
+  sweep "$1" 0 || exit 0
+done
+sweep "$1" KILL
+exit 0
+'
+
+WORKENV_CLIENT=
+stop() {
+  trap '' TERM INT HUP
+  sweep
+  WORKENV_FOUND=$?
+  # A moment for the client to pass on the command's last output.
+  for WORKENV_TURN in 1 2 3 4 5; do
+    kill -0 "$WORKENV_CLIENT" 2>/dev/null || break
+    sleep 0.1
+  done
+  kill -9 "$WORKENV_CLIENT" 2>/dev/null
+  # The runtime may still have been starting the command.
+  [ "$WORKENV_FOUND" = 0 ] || sweep
+  exit "$1"
+}
+trap 'stop 143' TERM
+trap 'stop 130' INT
+trap 'stop 129' HUP

@@ -6,7 +6,9 @@
   "uiCallEnd": "结束通话",
   "uiCallMute": "静音",
   "uiCallMuted": "已静音",
-  "uiCallMutedKey": "已静音 · 右侧 {key} 可打开麦克风",
+  "uiCallMutedKey": "已静音，右侧 {key} 可打开麦克风",
+  "uiCallOtherDevice": "{device} 正在通话",
+  "uiCallOtherDeviceUnnamed": "另一台设备正在通话",
   "uiCallSpoken": "通话中所说",
   "uiCallStart": "呼叫你的大副",
   "uiCallUnmute": "取消静音",
@@ -39,7 +41,7 @@
   "uiCardNextQuestion": "下一个问题",
   "uiCardPreviousQuestion": "上一个问题",
   "uiCardPutEveryCardAside": "把所有卡片放到一边",
-  "uiCardPutEveryCardAsideRest": "把所有卡片放到一边 · 每张都在任务中等候，有变化时再回来",
+  "uiCardPutEveryCardAsideRest": "把所有卡片放到一边\u2003每张都在任务中等候，有变化时再回来",
   "uiCardRestore": "还原卡片",
   "uiCardStackMarkShownRead": "将此卡片标为已读",
   "uiCardStackNew": {
@@ -63,6 +65,35 @@
   "uiCardStackShowNew": "显示下一张新卡片",
   "uiCardTaskRecord": "任务记录",
   "uiCardViews": "视图",
+  "uiChecksCancelledHeading": "完成前被取消",
+  "uiChecksCountCancelled": "{count} 项已取消",
+  "uiChecksCountFailed": "失败 {count}",
+  "uiChecksCountNotPassed": "{count} 项没有通过",
+  "uiChecksCountPassed": "通过 {count}",
+  "uiChecksCountRunning": "运行中 {count}",
+  "uiChecksFailed": "{check} 失败",
+  "uiChecksFailedCount": {
+    "plural": "count",
+    "other": "{count} 项检查失败"
+  },
+  "uiChecksFailedFirst": "{check} 最先失败",
+  "uiChecksFailedFirstMore": {
+    "plural": "count",
+    "other": "{check} 最先失败，之后还有 {count} 项失败"
+  },
+  "uiChecksFailedList": "失败的检查",
+  "uiChecksFailedRunning": "{check} 失败。其他检查仍在运行。",
+  "uiChecksFold": "检查",
+  "uiChecksNoneFailed": {
+    "plural": "count",
+    "other": "没有检查失败。{count} 项在完成前被取消。"
+  },
+  "uiChecksNotPassed": {
+    "plural": "count",
+    "other": "{count} 项检查没有通过"
+  },
+  "uiChecksNotPassedList": "没有通过的检查",
+  "uiChecksPassedOnRerun": "重新运行已通过",
   "uiConsentNotNow": "暂不",
   "uiFileViewerNextPage": "下一页",
   "uiFileViewerNotViewable": "这个文件不是查看器能显示的 PDF、录制内容、图片或声音。请保存后再打开。",
@@ -72,6 +103,11 @@
   "uiFileViewerUnreadable": "无法显示这个文件。请保存后再打开。",
   "uiFileViewerZoomIn": "放大",
   "uiFileViewerZoomOut": "缩小",
+  "uiListShowFewer": "收起",
+  "uiListShowMore": {
+    "plural": "count",
+    "other": "再显示 {count} 个"
+  },
   "uiLogReaderClose": "关闭日志",
   "uiLogReaderDone": "完成",
   "uiLogReaderFrom": "来自 {title} 的日志",
@@ -80,6 +116,14 @@
   "uiLogReaderUnreachable": "无法读取此日志。请在能联系上你的电脑时重试。",
   "uiLogReaderUnreadable": "无法读取此日志。你的电脑可能已不再保留它。",
   "uiLogReaderUntitled": "卡片日志",
+  "uiNamesMore": {
+    "plural": "count",
+    "other": "另外 {count} 项"
+  },
+  "uiNamesShowAll": {
+    "plural": "count",
+    "other": "显示全部 {count} 项"
+  },
   "uiPercentLeft": "剩余 {percent}%",
   "uiPictureViewerActualSize": "实际大小",
   "uiPictureViewerClose": "关闭查看器",
@@ -88,9 +132,9 @@
   "uiPictureViewerCopyPicture": "复制图片",
   "uiPictureViewerDemoFrom": "来自 {title} 的演示",
   "uiPictureViewerFitToWindow": "适合窗口",
-  "uiPictureViewerHintFitted": "{size} · 已适应窗口 · 点击或按 Z 查看 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · 拖动或滚动以移动",
-  "uiPictureViewerHintOwn": "{size} · 以原始大小显示",
+  "uiPictureViewerHintFitted": "{size}\u2003已适应窗口\u2003点击或按 Z 查看 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003拖动或滚动以移动",
+  "uiPictureViewerHintOwn": "{size}\u2003以原始大小显示",
   "uiPictureViewerMenu": "图片操作",
   "uiPictureViewerNext": "下一张图片",
   "uiPictureViewerPartFrom": "{title}（全屏）",
@@ -147,7 +191,7 @@
   "uiTaskFactsPlanDotsName": "进度：已完成 {done} / {total}",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "other": "· 已跳过 {count} 项"
+    "other": "已跳过 {count} 项"
   },
   "uiTaskFactsPriority": "优先级",
   "uiTaskFactsProgress": "进度",
@@ -167,7 +211,7 @@
   "uiTaskFactsReasoning": "推理",
   "uiTaskFactsResets": "{when} 重置",
   "uiTaskFactsReview": "审查",
-  "uiTaskFactsShowEarlier": "显示更早的 · {count}",
+  "uiTaskFactsShowEarlier": "显示更早的\u2003{count}",
   "uiTaskFactsSkipped": "已跳过",
   "uiTaskFactsTask": "任务",
   "uiTaskPriorityHigh": "高",
@@ -181,23 +225,23 @@
   "uiTaskResourceRunAhead": "前面还有 {ahead} 个",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "other": "{processors} 个处理器 · 申报 {memory} GB"
+    "other": "{processors} 个处理器\u2003申报 {memory} GB"
   },
-  "uiTaskResourceRunDisk": "等待磁盘空间 · 空闲 {space} GB",
+  "uiTaskResourceRunDisk": "等待磁盘空间\u2003空闲 {space} GB",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "other": "排在最前 · 空闲 {processors} 个处理器和 {memory} GB"
+    "other": "排在最前\u2003空闲 {processors} 个处理器和 {memory} GB"
   },
   "uiTaskResourceRunHigh": "高优先级",
   "uiTaskResourceRunLow": "低优先级",
   "uiTaskResourceRunPressure": "内存紧张",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "other": "{computer} 上的命令已结束 · 剩余 {processes} 个进程"
+    "other": "{computer} 上的命令已结束\u2003剩余 {processes} 个进程"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "other": "这台电脑上的命令已结束 · 剩余 {processes} 个进程"
+    "other": "这台电脑上的命令已结束\u2003剩余 {processes} 个进程"
   },
   "uiTaskResourceRunReadingsUnavailable": "没有读数",
   "uiTaskResourceRunRebuild": "优先运行：重建已批准的改动",

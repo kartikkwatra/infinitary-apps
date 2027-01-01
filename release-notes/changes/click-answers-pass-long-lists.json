@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "click-answers-pass-long-lists",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Clicks answer quickly on a slow connection",
+      "body": "When you control the first mate from another computer over a slow connection, a click on a card no longer waits for the whole card list to finish loading. A card you answered also stays away while the list is still on its way.",
+      "noPicture": "Only how soon a click is answered changed; the window looks the same.",
+      "noDocsSite": "The docs site does not describe how long a click takes to be answered.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

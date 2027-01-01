@@ -20,7 +20,12 @@ it("answers the first mate's change only once the disk holds it, and its read at
   let answeredAfterSync: boolean | undefined;
   const filing = tools
     .get("create_task")
-    ?.execute("file", { title: "Fix the footer", goal: "It lines up.", user_words: "File it." })
+    ?.execute("file", {
+      title: "Fix the footer",
+      goal: "It lines up.",
+      user_words: "File it.",
+      kind: "fix",
+    })
     .then(() => {
       answeredAfterSync = synced;
     });

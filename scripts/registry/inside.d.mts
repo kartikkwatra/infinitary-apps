@@ -15,4 +15,5 @@ export const PREVIEW_WIDTH: number;
 export const PREVIEW_BYTES_CAP: number;
 export function previewRefusal(bytes: Buffer): string | null;
 export function previewRefusals(files: Files): string[];
+export function missingPreviews(files: readonly { path: string }[]): string[];
 export function itemFacts(item: { id: string; kind: "panel" | "runbook"; commit: string; files: Files }): ItemFacts;

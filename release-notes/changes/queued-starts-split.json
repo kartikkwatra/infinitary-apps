@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "queued-starts-split",
+      "reason": "Internal: the code that sorts a queued task, holds its waits and starts it moves out of the starts file into a file of its own; every check is kept and nothing a person sees changes."
+    }
+  ]
+}

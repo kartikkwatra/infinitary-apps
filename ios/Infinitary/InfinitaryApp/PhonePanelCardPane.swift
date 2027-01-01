@@ -70,7 +70,7 @@ struct PhonePanelCardPane: View {
                 Text(entry.title).font(.custom("SpaceGrotesk-Light", size: 17, relativeTo: .headline).weight(.medium))
                     .lineLimit(2).accessibilityIdentifier("panel-card-title")
                 if let owner = model.panel(of: entryID)?.owner {
-                    Text(owner).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).lineLimit(1)
+                    Text(owner).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).lineLimit(1)
                 }
             }
             Spacer(minLength: PhoneTheme.space2)

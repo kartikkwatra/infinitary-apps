@@ -8,6 +8,9 @@ import {
   CLAUDE_GATEWAY_LABEL,
 } from "@shared/claudeAccess";
 import { awayWord } from "@shared/devices";
+import { formatDurationShort } from "@shared/durationWords";
+import { FACT_GAP } from "@shared/factGap";
+import { gatewayMayNeedSignIn, gatewayRefusalText, gatewayWayText } from "@shared/gatewayRefusal";
 import { formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
@@ -23,7 +26,7 @@ import {
   isSensedProvider,
   type QuotaProviderView,
 } from "@shared/quota";
-import { formatDurationShort, providerScopes, windowSignals } from "@shared/quotaSignals";
+import { providerScopes, windowSignals } from "@shared/quotaSignals";
 import type { DeviceSignIns } from "@shared/signIns";
 import type { StatusDotTone } from "../design/core/StatusDot";
 import {
@@ -128,8 +131,10 @@ export type RowView = {
   /** The one-line state for a row with no meter to show. */
   stateText?: string;
   stateTone?: "danger";
-  /** The only inline action: nothing moves on this row until it is pressed. */
+  /** The row's Sign in: nothing moves until it is pressed. */
   signIn: boolean;
+  /** Try again on an address that refused the request, before the row's Sign in when both causes stand. */
+  tryAgain?: true;
   /**
    * The inline action's own words when they are not Sign in: on Claude
    * access set up for Claude Code it checks that access again and opens
@@ -246,7 +251,7 @@ export function rowView(
  * instead.
  */
 export function ownFolderSignIn(view: RowView, account: AccountView): RowView {
-  if (view.signIn || account.detail || !asksOwnFolderSignIn(account)) return view;
+  if (view.signIn || view.tryAgain || account.detail || !asksOwnFolderSignIn(account)) return view;
   if (account.providerId !== CLAUDE_PROVIDER_ID && account.providerId !== ANTIGRAVITY_PROVIDER_ID) {
     return view;
   }
@@ -275,7 +280,7 @@ function readRow(account: AccountView, row: QuotaProviderView | undefined, now: 
           : undefined,
       ]
         .filter(Boolean)
-        .join(" · ")
+        .join(FACT_GAP)
     : [
         plan ?? kindCopy(account.kind),
         // The row's name already says an identity it equals, such as a Claude
@@ -294,7 +299,7 @@ function readRow(account: AccountView, row: QuotaProviderView | undefined, now: 
           : undefined,
       ]
         .filter(Boolean)
-        .join(" · ");
+        .join(FACT_GAP);
   const signedIn =
     account.kind === "api_key"
       ? m.settingsSubscriptionsApiKeySet({ apiKey: API_KEY_LABEL })
@@ -383,9 +388,9 @@ function readRow(account: AccountView, row: QuotaProviderView | undefined, now: 
       // Access with no reader names the one thing that would measure it.
       if (account.access && !account.allowanceReader && row.reason === CLAUDE_ACCESS_REASON)
         view.stateText = `${view.stateText} ${m.settingsSubscriptionsReaderLine()}`;
-      // Access set up for Claude Code is never measured, so its hold would
-      // never show behind the allowance line: the hold says it instead.
-      return account.access ? withHold(view, account, now) : view;
+      // With no reading, the hold says why the account serves nothing; the
+      // allowance line beside it would not.
+      return withHold(view, account, now);
     }
   }
   view.meters = (row?.windows ?? []).map((window) => {
@@ -434,9 +439,17 @@ function withHold(view: RowView, account: AccountView, now: number): RowView {
   view.stateTone = "danger";
   if (hold.class === "signed_out") {
     view.signIn = true;
-    // A refused token command is renewed where the person renews it for
+    // A refused token command or key is renewed where the person renews it for
     // Claude Code; the row's button checks again and opens no browser.
-    if (account.access) {
+    if (hold.gateway) {
+      view.dotLabel = m.settingsSubscriptionsGatewayHoldLabel();
+      view.stateText = m.settingsSubscriptionsGatewayHoldText({
+        refusal: gatewayRefusalText(hold.gateway),
+        way: gatewayWayText(hold.gateway),
+      });
+      view.tryAgain = true;
+      view.signIn = gatewayMayNeedSignIn(hold.gateway);
+    } else if (account.access) {
       view.stateText = CLAUDE_ACCESS_REFUSED_TEXT[account.access];
       view.signInLabel = CLAUDE_ACCESS_TRY_AGAIN_LABEL;
     }
@@ -462,18 +475,22 @@ export function groupRowView(
   return ownFolderSignIn(rowView(terminalThere ? withoutLogin : account, row, now), account);
 }
 
+type WaitingRow = Pick<RowView, "signIn" | "tryAgain">;
+
+/** The account serves nothing until the person presses the row's button. */
+function waitsForPress(row: WaitingRow): boolean {
+  return row.signIn || row.tryAgain === true;
+}
+
 /**
  * Why a computer's tab in Settings -> Intelligence carries its `--warn` mark,
  * or null for none: the away note while the computer is out of reach,
  * connecting or updating, else the accounts' summary while a row there needs
  * a sign-in.
  */
-export function computerTabWhy(
-  rows: readonly Pick<RowView, "signIn">[],
-  away: string | null,
-): string | null {
+export function computerTabWhy(rows: readonly WaitingRow[], away: string | null): string | null {
   if (away !== null) return away;
-  return rows.some((row) => row.signIn) ? accountsSummary(rows) : null;
+  return rows.some(waitsForPress) ? accountsSummary(rows) : null;
 }
 
 /**
@@ -481,8 +498,8 @@ export function computerTabWhy(
  * there are, and how many wait for a sign-in when any does ("3 accounts · 1
  * needs a sign-in").
  */
-export function accountsSummary(rows: readonly Pick<RowView, "signIn">[]): string {
-  const waiting = rows.filter((row) => row.signIn).length;
+export function accountsSummary(rows: readonly WaitingRow[]): string {
+  const waiting = rows.filter(waitsForPress).length;
   const accounts = m.settingsAccountsCount({ count: rows.length });
   return waiting === 0 ? accounts : m.settingsAccountsWaiting({ accounts, count: waiting });
 }
@@ -515,7 +532,7 @@ export function awayNote(
   const away = awayWord(device.reach === "connecting", device.updating, device.restarting);
   if (!device.asOf) return away;
   const time = formatTime(device.asOf, { hour: "2-digit", minute: "2-digit" });
-  return `${away} · ${m.settingsDevicesSignInsAsOf({ time })}`;
+  return `${away}${FACT_GAP}${m.settingsDevicesSignInsAsOf({ time })}`;
 }
 
 /** Whether this account's provider sells credits past its allowance (docs/quota.md). */

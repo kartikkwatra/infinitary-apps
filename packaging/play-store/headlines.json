@@ -1,0 +1,142 @@
+{
+  "en-US": {
+    "hero": { "headline": "Your own AI studio", "under": "Run agents at extreme velocity." },
+    "crew": { "no": "No sessions to babysit.", "headline": "One first mate orchestrates all your work." },
+    "deck": { "no": "No walls of text.", "headline": "Decisions come back as a deck of cards." },
+    "rigor": { "no": "No diffs to review.", "headline": "The crew presents risks, proof and architecture." },
+    "vendor": { "no": "No vendor lock-in.", "headline": "Your computers. Your AI subscriptions." },
+    "automation": { "headline": "Automate repetitive work.", "under": "Give your chores to your first mate and watch it get done." },
+    "panels": { "headline": "Make it personal.", "under": "Custom widgets that turn Infinitary into exactly what you need." },
+    "close": { "headline": "Open source.", "under": "macOS, Linux, Windows and mobile." }
+  },
+  "ar": {
+    "hero": { "headline": "استوديو الذكاء الاصطناعي الخاص بك", "under": "شغّل الوكلاء بسرعة فائقة." },
+    "crew": { "no": "لا محادثات تحتاج إلى مراقبتك.", "headline": "نائب قبطان واحد ينسّق كل عملك." },
+    "deck": { "no": "لا جدران من النصوص.", "headline": "تعود القرارات إليك على شكل رزمة بطاقات." },
+    "rigor": { "no": "لا فروقات شيفرة عليك مراجعتها.", "headline": "يعرض الطاقم المخاطر والإثبات والبنية." },
+    "vendor": { "no": "لا ارتهان لمزوّد واحد.", "headline": "حواسيبك. اشتراكاتك في الذكاء الاصطناعي." },
+    "automation": { "headline": "أتمت العمل المتكرر.", "under": "سلّم أعمالك الروتينية إلى نائب القبطان وشاهدها تُنجَز." },
+    "panels": { "headline": "اجعله على ذوقك.", "under": "أدوات مخصّصة تجعل Infinitary كما تحتاجه تمامًا." },
+    "close": { "headline": "مفتوح المصدر.", "under": "macOS وLinux وWindows والهواتف." }
+  },
+  "cs-CZ": {
+    "hero": { "headline": "Vaše vlastní AI studio", "under": "Spouštějte agenty extrémní rychlostí." },
+    "crew": { "no": "Žádné konverzace k hlídání.", "headline": "Jeden první důstojník řídí všechnu vaši práci." },
+    "deck": { "no": "Žádné stěny textu.", "headline": "Rozhodnutí se vracejí jako balíček karet." },
+    "rigor": { "no": "Žádné diffy ke kontrole.", "headline": "Posádka předkládá rizika, důkazy a architekturu." },
+    "vendor": { "no": "Žádná závislost na dodavateli.", "headline": "Vaše počítače. Vaše předplatná AI." },
+    "automation": { "headline": "Automatizujte opakovanou práci.", "under": "Předejte rutinu prvnímu důstojníkovi a sledujte, jak je hotová." },
+    "panels": { "headline": "Přizpůsobte si ho.", "under": "Vlastní widgety udělají z aplikace Infinitary přesně to, co potřebujete." },
+    "close": { "headline": "Open source.", "under": "macOS, Linux, Windows a mobil." }
+  },
+  "de-DE": {
+    "hero": { "headline": "Dein eigenes KI-Studio", "under": "Lass Agenten in extremem Tempo laufen." },
+    "crew": { "no": "Keine Sitzungen, die du hüten musst.", "headline": "Ein erster Offizier orchestriert deine ganze Arbeit." },
+    "deck": { "no": "Keine Textwüsten.", "headline": "Entscheidungen kommen als Kartenstapel zurück." },
+    "rigor": { "no": "Keine Diffs, die du prüfen musst.", "headline": "Die Crew legt Risiken, Belege und Architektur vor." },
+    "vendor": { "no": "Kein Vendor-Lock-in.", "headline": "Deine Computer. Deine KI-Abos." },
+    "automation": { "headline": "Automatisiere wiederkehrende Arbeit.", "under": "Gib deine Routinearbeit deinem ersten Offizier und sieh zu, wie sie erledigt wird." },
+    "panels": { "headline": "Mach es zu deinem.", "under": "Eigene Widgets machen Infinitary genau zu dem, was du brauchst." },
+    "close": { "headline": "Open Source.", "under": "macOS, Linux, Windows und mobil." }
+  },
+  "es-ES": {
+    "hero": { "headline": "Tu propio estudio de IA", "under": "Ejecuta agentes a velocidad extrema." },
+    "crew": { "no": "Ninguna conversación que vigilar.", "headline": "Un primer oficial orquesta todo tu trabajo." },
+    "deck": { "no": "Sin muros de texto.", "headline": "Las decisiones vuelven como una baraja de tarjetas." },
+    "rigor": { "no": "Ningún cambio de código que revisar.", "headline": "La tripulación presenta riesgos, evidencias y arquitectura." },
+    "vendor": { "no": "Sin dependencia de un proveedor.", "headline": "Tus computadoras. Tus suscripciones de IA." },
+    "automation": { "headline": "Automatiza el trabajo repetitivo.", "under": "Deja las tareas rutinarias a tu primer oficial y mira cómo se hacen." },
+    "panels": { "headline": "Hazlo tuyo.", "under": "Widgets personalizados que convierten Infinitary justo en lo que necesitas." },
+    "close": { "headline": "Código abierto.", "under": "macOS, Linux, Windows y móvil." }
+  },
+  "fr-FR": {
+    "hero": { "headline": "Votre propre studio d’IA", "under": "Lancez vos agents à une vitesse extrême." },
+    "crew": { "no": "Aucune conversation à surveiller.", "headline": "Un seul second orchestre tout votre travail." },
+    "deck": { "no": "Pas de murs de texte.", "headline": "Les décisions reviennent en un paquet de cartes." },
+    "rigor": { "no": "Aucun code modifié à relire.", "headline": "L’équipage présente les risques, les preuves et l’architecture." },
+    "vendor": { "no": "Aucune dépendance à un fournisseur.", "headline": "Vos ordinateurs. Vos abonnements IA." },
+    "automation": { "headline": "Automatisez le travail répétitif.", "under": "Confiez vos corvées à votre second et regardez-les se faire." },
+    "panels": { "headline": "Faites-en le vôtre.", "under": "Des widgets sur mesure qui font d’Infinitary exactement ce qu’il vous faut." },
+    "close": { "headline": "Open source.", "under": "macOS, Linux, Windows et mobile." }
+  },
+  "ja-JP": {
+    "hero": { "headline": "あなただけの AI スタジオ", "under": "圧倒的な速さで、エージェントを動かす。" },
+    "crew": { "no": "会話の子守りはいりません。", "headline": "一等航海士ひとりが、あなたの仕事すべてを指揮します。" },
+    "deck": { "no": "文字の壁はありません。", "headline": "判断はカードの束になって戻ってきます。" },
+    "rigor": { "no": "レビューする差分はありません。", "headline": "乗組員がリスク、証拠、アーキテクチャを提示します。" },
+    "vendor": { "no": "ベンダーロックインはありません。", "headline": "あなたのコンピューター。あなたの AI サブスクリプション。" },
+    "automation": { "headline": "繰り返しの作業を自動化。", "under": "雑務は一等航海士に任せて、片づくのを見守りましょう。" },
+    "panels": { "headline": "自分好みに。", "under": "カスタムウィジェットで、Infinitary を必要なものそのものに。" },
+    "close": { "headline": "オープンソース。", "under": "macOS、Linux、Windows、モバイル。" }
+  },
+  "ko-KR": {
+    "hero": { "headline": "나만의 AI 스튜디오", "under": "에이전트를 극한의 속도로 실행하세요." },
+    "crew": { "no": "지켜볼 대화는 없어요.", "headline": "일등항해사 한 명이 모든 일을 지휘해요." },
+    "deck": { "no": "긴 글의 벽은 없어요.", "headline": "결정은 카드 한 묶음으로 돌아와요." },
+    "rigor": { "no": "직접 검토할 코드 변경은 없어요.", "headline": "선원이 위험도, 증거, 아키텍처를 보여 줘요." },
+    "vendor": { "no": "벤더 종속은 없어요.", "headline": "내 컴퓨터. 내 AI 구독." },
+    "automation": { "headline": "반복되는 일을 자동화하세요.", "under": "잡다한 일은 일등항해사에게 맡기고 끝나는 걸 지켜보세요." },
+    "panels": { "headline": "나에게 맞게.", "under": "맞춤 위젯으로 Infinitary를 꼭 필요한 모습으로 만들어요." },
+    "close": { "headline": "오픈 소스.", "under": "macOS, Linux, Windows, 모바일." }
+  },
+  "pl-PL": {
+    "hero": { "headline": "Twoje własne studio AI", "under": "Uruchamiaj agentów z ekstremalną prędkością." },
+    "crew": { "no": "Żadnych rozmów do pilnowania.", "headline": "Jeden pierwszy oficer kieruje całą twoją pracą." },
+    "deck": { "no": "Żadnych ścian tekstu.", "headline": "Decyzje wracają jako talia kart." },
+    "rigor": { "no": "Żadnych diffów do sprawdzania.", "headline": "Załoga przedstawia ryzyko, dowody i architekturę." },
+    "vendor": { "no": "Bez uzależnienia od dostawcy.", "headline": "Twoje komputery. Twoje subskrypcje AI." },
+    "automation": { "headline": "Zautomatyzuj powtarzalną pracę.", "under": "Oddaj rutynowe zajęcia pierwszemu oficerowi i patrz, jak się robią." },
+    "panels": { "headline": "Dopasuj do siebie.", "under": "Własne widżety zmieniają Infinitary dokładnie w to, czego potrzebujesz." },
+    "close": { "headline": "Open source.", "under": "macOS, Linux, Windows i telefon." }
+  },
+  "pt-BR": {
+    "hero": { "headline": "Seu próprio estúdio de IA", "under": "Rode agentes em velocidade extrema." },
+    "crew": { "no": "Nenhuma conversa para vigiar.", "headline": "Um imediato orquestra todo o seu trabalho." },
+    "deck": { "no": "Sem paredes de texto.", "headline": "As decisões voltam como um baralho de cartões." },
+    "rigor": { "no": "Nenhuma alteração de código para revisar.", "headline": "A tripulação apresenta riscos, provas e arquitetura." },
+    "vendor": { "no": "Sem dependência de fornecedor.", "headline": "Seus computadores. Suas assinaturas de IA." },
+    "automation": { "headline": "Automatize o trabalho repetitivo.", "under": "Passe a rotina para o seu imediato e veja tudo ser feito." },
+    "panels": { "headline": "Do seu jeito.", "under": "Widgets personalizados que transformam o Infinitary exatamente no que você precisa." },
+    "close": { "headline": "Código aberto.", "under": "macOS, Linux, Windows e celular." }
+  },
+  "ru-RU": {
+    "hero": { "headline": "Ваша собственная ИИ-⁠студия", "under": "Запускайте агентов на предельной скорости." },
+    "crew": { "no": "Никаких разговоров, за которыми нужно следить.", "headline": "Один старпом управляет всей вашей работой." },
+    "deck": { "no": "Никаких стен текста.", "headline": "Решения возвращаются колодой карточек." },
+    "rigor": { "no": "Никаких диффов на проверку.", "headline": "Экипаж показывает риски, доказательства и архитектуру." },
+    "vendor": { "no": "Никакой привязки к поставщику.", "headline": "Ваши компьютеры. Ваши подписки на ИИ." },
+    "automation": { "headline": "Автоматизируйте рутину.", "under": "Отдайте повторяющиеся дела старпому и смотрите, как они делаются." },
+    "panels": { "headline": "Сделайте под себя.", "under": "Свои виджеты превратят Infinitary ровно в то, что вам нужно." },
+    "close": { "headline": "Открытый исходный код.", "under": "macOS, Linux, Windows и телефоны." }
+  },
+  "vi": {
+    "hero": { "headline": "Studio AI của riêng bạn", "under": "Chạy các tác nhân với tốc độ vượt trội." },
+    "crew": { "no": "Không cần trông chừng cuộc trò chuyện.", "headline": "Một thuyền phó điều phối toàn bộ công việc của bạn." },
+    "deck": { "no": "Không còn những bức tường chữ.", "headline": "Mọi quyết định trở về dưới dạng một bộ thẻ." },
+    "rigor": { "no": "Không cần tự soi mã thay đổi.", "headline": "Thủy thủ đoàn trình bày rủi ro, bằng chứng và kiến trúc." },
+    "vendor": { "no": "Không bị trói buộc vào nhà cung cấp.", "headline": "Máy tính của bạn. Gói đăng ký AI của bạn." },
+    "automation": { "headline": "Tự động hóa việc lặp đi lặp lại.", "under": "Giao việc vặt cho thuyền phó và xem chúng được hoàn thành." },
+    "panels": { "headline": "Tùy biến theo cách của bạn.", "under": "Các bảng tùy chỉnh biến Infinitary thành đúng thứ bạn cần." },
+    "close": { "headline": "Mã nguồn mở.", "under": "macOS, Linux, Windows và di động." }
+  },
+  "zh-CN": {
+    "hero": { "headline": "你自己的 AI 工作室", "under": "以极速运行智能体。" },
+    "crew": { "no": "无需盯着一堆对话。", "headline": "一位大副统筹你的全部工作。" },
+    "deck": { "no": "没有成堆的文字。", "headline": "决定以一叠卡片的形式送回来。" },
+    "rigor": { "no": "无需审查代码差异。", "headline": "船员呈上风险、证明和架构。" },
+    "vendor": { "no": "不被厂商锁定。", "headline": "你的电脑。你的 AI 订阅。" },
+    "automation": { "headline": "让重复的工作自动完成。", "under": "把杂事交给大副，看着它们一件件办好。" },
+    "panels": { "headline": "打造专属于你的。", "under": "自定义小组件，把 Infinitary 变成你真正需要的样子。" },
+    "close": { "headline": "开源。", "under": "macOS、Linux、Windows 和移动设备。" }
+  },
+  "zh-TW": {
+    "hero": { "headline": "你專屬的 AI 工作室", "under": "以極速驅動代理。" },
+    "crew": { "no": "不必盯著一堆對話。", "headline": "一位大副統籌你的所有工作。" },
+    "deck": { "no": "沒有成堆的文字。", "headline": "決定會以一疊卡片送回來。" },
+    "rigor": { "no": "不必審查程式碼差異。", "headline": "船員呈上風險、證明和架構。" },
+    "vendor": { "no": "不受廠商綁定。", "headline": "你的電腦。你的 AI 訂閱方案。" },
+    "automation": { "headline": "讓重複的工作自動完成。", "under": "把雜事交給大副，看著它們一件件辦好。" },
+    "panels": { "headline": "打造專屬於你的。", "under": "自訂小工具，把 Infinitary 變成你真正需要的樣子。" },
+    "close": { "headline": "開放原始碼。", "under": "macOS、Linux、Windows 和行動裝置。" }
+  }
+}

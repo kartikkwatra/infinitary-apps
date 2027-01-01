@@ -208,7 +208,7 @@ it("sends every piece to exactly one stream, in order, across every order of mov
       else line.release();
     }
     orders += 1;
-    expect(put.map((entry) => entry.piece)).toEqual([...Array(pieces).keys()]);
+    expect(put.map((entry) => entry.piece)).toEqual([...new Array(pieces).keys()]);
     const streams = put.map((entry) => entry.stream);
     expect(streams).toEqual(streams.toSorted((a, b) => a - b));
     expect(line.current).toBe(stream);

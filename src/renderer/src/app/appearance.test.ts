@@ -18,6 +18,7 @@ describe("appearance saves", () => {
       documentElement: {
         style: { setProperty: (_name: string, value: string) => wash.push(value) },
         hasAttribute: () => false,
+        getAttribute: () => "opaque",
       },
     });
     vi.stubGlobal("window", {

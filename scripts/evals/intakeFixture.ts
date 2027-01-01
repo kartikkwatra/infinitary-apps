@@ -139,6 +139,7 @@ export const PROPOSER_REPLAY_SECTIONS = [
   "The proposals",
   "For the first mate",
   "What a round lists",
+  "Filed from Discord",
   "What a round reads",
   "What a round answers",
   "Reproduce first",

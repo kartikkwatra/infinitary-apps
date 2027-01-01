@@ -275,9 +275,11 @@ test("the person adds Brave Search and Exa with their keys by keyboard, a crewma
     await pressKey(confirm, "Enter");
     await expect(row).toHaveCount(0);
     await expect(app.page.locator('[data-web-search-add="brave"]')).toBeFocused();
-    expect(readSavedData(userDataDir, (db) => new SettingsStore(db).getWebSearch())).toEqual({
-      added: ["exa-key"],
-    });
+    await expect
+      .poll(() => readSavedData(userDataDir, (db) => new SettingsStore(db).getWebSearch()))
+      .toEqual({
+        added: ["exa-key"],
+      });
     await runFromSearch(app.app, app.page, "settings.secrets");
     const secrets = settingsSection(app.page, "secrets");
     await expect(

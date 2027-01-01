@@ -20,21 +20,21 @@ import { ownComputers } from "./ownComputers";
 /** The home computer's `GithubRuns`, on its GitHub CLI sign-in and decision models. */
 export function startHomeGithubRuns(host: {
   paths: { userData: string; crewmatesDir: string };
-  packaged: boolean;
-  line: LoadLine;
+  app: { packaged: boolean };
+  loadLine: LoadLine;
   decisions: Pick<DecisionModels, "decide">;
 }): GithubRuns {
   const folder = join(host.paths.userData, "load");
-  const cli = githubCliFor({ packaged: host.packaged });
+  const cli = githubCliFor({ packaged: host.app.packaged });
   const runs = new GithubRuns({
     stateFile: join(folder, "github-runs.json"),
     line: {
-      snapshot: () => host.line.snapshot(),
-      handOver: (id, computer) => host.line.handOver(id, computer),
-      peak: (id) => host.line.leftPeak(id),
-      githubDone: (id) => host.line.githubDone(id),
-      takeBack: (id) => host.line.takeBack(id),
-      takeContainerRuns: () => host.line.takeContainerRuns(),
+      snapshot: () => host.loadLine.snapshot(),
+      handOver: (id, computer) => host.loadLine.handOver(id, computer),
+      peak: (id) => host.loadLine.leftPeak(id),
+      githubDone: (id) => host.loadLine.githubDone(id),
+      takeBack: (id) => host.loadLine.takeBack(id),
+      takeContainerRuns: () => host.loadLine.takeContainerRuns(),
     },
     codespaces: ghCodespaces({
       program: () => cli.find(),
@@ -60,22 +60,22 @@ export function startHomeGithubRuns(host: {
 }
 
 /** Lets the router send runs to the person's own computers too, over the sign-ins already held. */
-export function attachOwnComputers(
+export function attachComputers(
   runs: GithubRuns,
   host: {
     paths: { userData: string };
     decisions: Pick<DecisionModels, "decide">;
-    devices: Pick<HomeDevices, "computerResourceFeed" | "pairing" | "work">;
+    homeDevices: Pick<HomeDevices, "computerResourceFeed" | "pairing" | "work">;
     tasks: Pick<TaskService, "get" | "listActive">;
     repos: Pick<RepoRegistry, "get">;
-    placement: Pick<AutomaticPlacement, "runRefusal">;
+    automaticPlacement: Pick<AutomaticPlacement, "runRefusal">;
   },
 ): void {
-  const { pairing } = host.devices;
+  const { pairing } = host.homeDevices;
   const folder = join(host.paths.userData, "load");
   runs.attachComputers(
     ownComputers({
-      ...lineReadings(host.devices, host.devices.work),
+      ...lineReadings(host.homeDevices, host.homeDevices.work),
       comingTo: (id) =>
         host.tasks.listActive().some((record) => {
           const move = record.shape?.computer_move;
@@ -86,7 +86,7 @@ export function attachOwnComputers(
       refusal: async (taskId, { id, label }) => {
         const record = host.tasks.get(taskId);
         const repo = record?.repoId ? host.repos.get(record.repoId) : undefined;
-        return record && host.placement.runRefusal(record, repo, id, label);
+        return record && host.automaticPlacement.runRefusal(record, repo, id, label);
       },
       sooner: async (taskId, facts) => {
         const { turn } = await host.decisions.decide(

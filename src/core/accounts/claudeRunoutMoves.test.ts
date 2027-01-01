@@ -21,7 +21,7 @@ type Account = {
   useOn?: string[];
   /** Percent left, as the allowance reading says; undefined reads nothing. */
   percent?: number;
-  /** A spent allowance cut the account off (`AccountVault.cutOff` `no_headroom`). */
+  /** The account's spent allowance takes no crew turn (`AccountNow.spent`). */
   spent?: boolean;
 };
 type Task = { id: string; title: string; accountId: string; busy: boolean; project?: string };

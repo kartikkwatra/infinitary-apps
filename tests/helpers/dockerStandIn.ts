@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { containerOwner, ENVIRONMENTS_DIR } from "@core/environments/computerEnvironments";
 import { containerHost } from "@core/environments/containerDriver";
+import { containerOwner, ENVIRONMENTS_DIR } from "@core/environments/environmentFolders";
 import { scratchDir } from "./scratchDirs";
 
 /** Docker's own program as the driver calls it: each container is a file in `held`, as `docker inspect` prints it. */
@@ -49,9 +49,9 @@ export type DockerStandIn = {
   open: (dataDir: string, id: string) => Promise<string>;
 };
 
-/** Runs `use` with a `docker` first on the search path, which holds containers and can stop answering. */
+/** Runs `run` with a `docker` first on the search path, which holds containers and can stop answering. */
 export async function withDockerStandIn(
-  use: (docker: DockerStandIn) => Promise<void>,
+  run: (docker: DockerStandIn) => Promise<void>,
 ): Promise<void> {
   const root = scratchDir("infinitary-docker-");
   const [bin, held, down] = [join(root, "bin"), join(root, "held"), join(root, "down")];
@@ -71,7 +71,7 @@ export async function withDockerStandIn(
       await containerHost({
         runtime: "docker",
         stateDir: join(dataDir, ENVIRONMENTS_DIR),
-        execScript: "/unused",
+        scriptsDir: "/unused",
         owner: containerOwner(dataDir),
       }).create(id, {
         base: { image: "debian:12" },
@@ -84,7 +84,7 @@ export async function withDockerStandIn(
   const path = process.env.PATH;
   process.env.PATH = `${bin}${delimiter}${path}`;
   try {
-    await use(docker);
+    await run(docker);
   } finally {
     process.env.PATH = path;
   }

@@ -1,6 +1,13 @@
-import { cardAnswerLines, replyWithSettings } from "@shared/cardAnswerLines";
+import { cardAnswerLines, changedAnswers, replyWithSettings } from "@shared/cardAnswerLines";
 import { cardPictureFiles } from "@shared/cardPictures";
-import { type Card, type CardAnswer, cardAnswersSchema, cardMessageText } from "@shared/cards";
+import {
+  type Card,
+  type CardAnswer,
+  type CardMessage,
+  cardAnswersSchema,
+  cardMessageText,
+  goesOnWithWork,
+} from "@shared/cards";
 import { type ContributionRoute, contributesUpstream } from "@shared/contributions";
 import { softHoldWords } from "@shared/holds";
 import { deliveryForRecord, opensPullRequest, ownsBatches, type RepoView } from "@shared/repos";
@@ -11,9 +18,9 @@ import {
   type WorkShape,
   type WorkShapeAsk,
 } from "@shared/routingPolicy";
-import { seatWords } from "../axi/appToolWords";
+import { inSeatCommands } from "../axi/appToolWords";
 import { recordsCopy } from "../computers/recordsCopy";
-import { withoutFirstmateHint } from "../overflow";
+import { rebindTextPointers, type TextHandover, withoutFirstmateHint } from "../overflow";
 import { CLASSIFY_TIMEOUT_MS } from "../routing/decisionKindClassifier";
 import { KIND_SOURCE, type KindInput, resolveKind } from "../routing/kindClassifier";
 import { escalationFloor } from "../routing/policy";
@@ -23,13 +30,13 @@ import { resultSchemaRefusal } from "../tasks/taskResult";
 import type { TaskService } from "../tasks/taskService";
 import { branchNameRefusal } from "../workspace/taskBranches";
 import { keptRefFor } from "../workspace/workspaceService";
-import { carriedLines } from "./captainWakes";
 import type { CardService } from "./cardService";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import {
   type AnsweredCardFacts,
   assertDeliverableConstraints,
   type BasisBriefFacts,
+  type CaptainStance,
   deliverableFor,
   type EscalationBriefFacts,
   type SpawnIntent,
@@ -42,7 +49,7 @@ import {
   readerSavedLine,
   servedTaskTitle,
 } from "./readerData";
-import { servedReplyLine } from "./readerReplies";
+import { carriedLines, servedReplyLine } from "./readerReplies";
 
 /** The task's prepared routing wins; local-only delivery never contributes to a host. */
 export function contributionForTask(
@@ -97,7 +104,10 @@ export type EscalationPlan = {
 /** What a source's facts read: its record, its card's saved answers and where pictures live. */
 type SourceOptions = Pick<CrewSupervisorOptions, "tasks" | "cardStore" | "paths">;
 
-type SourceCards = Pick<CardService, "answersForTask" | "newestResolutionForTask" | "messages">;
+type SourceCards = Pick<
+  CardService,
+  "answersForTask" | "crewmateCards" | "newestResolutionForTask" | "messages"
+>;
 
 /**
  * The escalation an `escalate_from` asks for (S4, report section 4).
@@ -136,7 +146,7 @@ export function resolveEscalation(
   const floor = escalationFloor(previous.difficulty ?? "medium", attempt);
   if ("refused" in floor) {
     throw new Error(
-      `Cannot escalate ${handle}: ${floor.refused}. Ask the captain which model to try instead and pass it as override_model_id. ${seatWords(softHoldWords("escalation", "firstmate"))}`,
+      `Cannot escalate ${handle}: ${floor.refused}. Ask the captain which model to try instead and pass it as override_model_id. ${inSeatCommands(softHoldWords("escalation", "firstmate"))}`,
     );
   }
   // R1a outranks R1b: the captain's premium click still spends a bounded
@@ -490,9 +500,18 @@ export function sourceFacts(
   options: SourceOptions,
   cards: SourceCards,
   basis: TaskRecord,
+  textHandovers: readonly TextHandover[] = [],
 ): BasisBriefFacts {
   const timeline = options.tasks.timeline(basis.id);
-  const [card, ...others] = cards.answersForTask(basis.id);
+  const [card, ...answered] = cards.answersForTask(basis.id);
+  const { stance, since, saidAt } = captainStance(options, cards, basis.id);
+  const sinceIds = new Set(since.map(({ id }) => id));
+  const known = new Set([card, ...answered].map((entry) => entry?.id));
+  const others = [...since.filter(({ id }) => !known.has(id)), ...answered];
+  // Newer than the card handed over first, which an older one's words are not.
+  const firstAt = card && saidAt.get(card.id);
+  const later = ({ id }: Card) =>
+    sinceIds.has(id) && firstAt !== undefined && (saidAt.get(id) ?? 0) > firstAt;
   // An unsafe data reader's card words may carry words anyone can write: a
   // builder reads them between reader-data marks (docs/agents-reach.md).
   const reader = basis.shape?.unsafe_data_reader === true;
@@ -514,6 +533,7 @@ export function sourceFacts(
     key: basis.key || basis.id,
     taskId: basis.id,
     title: servedTaskTitle(basis, options.tasks.graph, "line"),
+    ...(basis.closedReason ? { ended: { status: basis.status, reason: basis.closedReason } } : {}),
     ...(basis.intent?.userWords ? { userWords: basis.intent.userWords } : {}),
     ...(basis.outcome ? { outcome: basis.outcome } : {}),
     ...(result ? { result: result.value } : {}),
@@ -522,16 +542,72 @@ export function sourceFacts(
       .map((event) => ({ event_id: event.id, text: event.text })),
     ...(branch ? { branch } : {}),
     ...(keptRef ? { keptRef } : {}),
-    ...(card ? answeredCardFacts(options, cards, basis, card, at) : {}),
+    ...(stance ? { stance } : {}),
+    ...(card ? answeredCardFacts(options, cards, basis, card, at, textHandovers) : {}),
     ...(others.length > 0
       ? {
           others: others.map((other) => ({
             title: mark(other.title),
-            ...answeredCardFacts(options, cards, basis, other, at),
+            ...(later(other) ? { later: true as const } : {}),
+            ...answeredCardFacts(options, cards, basis, other, at, textHandovers),
           })),
         }
       : {}),
   };
+}
+
+/** What closed a card, and the action of its closing offer that did, the app's own Decline included. */
+function closingChoice(cards: SourceCards, taskId: string, cardId: string) {
+  const resolution = cards.newestResolutionForTask(taskId, cardId, true);
+  const offer = resolution?.offer ?? resolution?.card;
+  const chosen = offer?.actions.find((entry) => entry.id === resolution?.action);
+  return { resolution, offer, chosen };
+}
+
+/**
+ * What the captain last did across a task's cards, when each card had their
+ * last say (`saidAt`), and the cards they turned down, put off or wrote on
+ * after the last choice that went on with the work, newest say first. No
+ * choice on an older card answers for those.
+ */
+function captainStance(
+  options: SourceOptions,
+  cards: SourceCards,
+  taskId: string,
+): { stance?: CaptainStance; since: Card[]; saidAt: Map<string, number> } {
+  const acts = cards.crewmateCards(taskId).flatMap((card) => {
+    const { chosen } = closingChoice(cards, taskId, card.id);
+    const closed = options.cardStore.resolutionOf(card.id);
+    // Done on the answer, or words its crewmate marked as saying the same.
+    const done =
+      card.answering === true &&
+      (closed?.ending.how === "answer-done" || closed?.ending.how === "signed-off");
+    const pressedAt = (chosen || done ? closed?.resolvedAt : undefined) ?? 0;
+    const at = Math.max(
+      pressedAt,
+      cards.messages(card.id).findLast((message) => message.who === "captain" && says(message))
+        ?.at ?? 0,
+    );
+    if (at === 0) return [];
+    const wentOn = done || (chosen !== undefined && goesOnWithWork(chosen));
+    // Words after a press, and a card put off, settle nothing either way.
+    const declined = !wentOn && at === pressedAt && !chosen?.until;
+    return [
+      { card, at, wentOnAt: wentOn ? pressedAt : 0, stance: declined ? "declined" : "in-words" },
+    ] as const;
+  });
+  const wentOnAt = Math.max(...acts.map((act) => act.wentOnAt));
+  const since = acts.filter(({ at }) => at > wentOnAt).sort((a, b) => b.at - a.at);
+  return {
+    ...(since[0] ? { stance: since[0].stance } : {}),
+    since: since.map(({ card }) => card),
+    saidAt: new Map(acts.map(({ card, at }) => [card.id, at])),
+  };
+}
+
+/** Whether a reply holds anything of its writer's own: words, notes, pictures or a changed answer. */
+function says({ text, notes, sent, answers }: CardMessage): boolean {
+  return Boolean(text.trim() || notes?.length || sent || changedAnswers(answers ?? []).length);
 }
 
 /** One card the captain answered: its body, its thread, and what they chose, answered and sent on it. */
@@ -541,6 +617,7 @@ function answeredCardFacts(
   basis: TaskRecord,
   card: Card,
   at: number,
+  textHandovers: readonly TextHandover[],
 ): AnsweredCardFacts {
   const reader = basis.shape?.unsafe_data_reader === true;
   const mark = (words: string) => (reader ? readerDataLine(words, at) : words);
@@ -553,30 +630,33 @@ function answeredCardFacts(
   // Each reply reaches the builder with the notes and settings it was sent
   // with, as its author read it then; the thread shows them apart (FI3-617).
   // The reader's own lines are marked whole, a reply under its card has the
-  // card's words in it marked (`servedReplyLine`).
+  // card's words in it marked (`servedReplyLine`). A reply's untouched
+  // settings stay out: here they would read as the captain's own.
+  let updatedReplyAttachmentLocations = false;
   const thread = cards
     .messages(card.id)
     .filter((message) => message.text.trim() || message.notes?.length)
     .map((message) => ({
-      who: message.who,
-      text:
-        crewmateWriterOf(card, message) === basis.id
-          ? mark(
-              replyWithSettings(
-                withoutFirstmateHint(cardMessageText(message)),
-                message.answers && authorWords(message.answers),
-              ),
-            )
-          : servedReplyLine(options.tasks, card, {
-              ...message,
-              text: withoutFirstmateHint(message.text),
-            }),
-    }));
+      ...message,
+      ...(message.answers ? { answers: changedAnswers(message.answers) } : {}),
+    }))
+    .map((message) => {
+      const writtenByBasis = crewmateWriterOf(card, message) === basis.id;
+      const text = withoutFirstmateHint(writtenByBasis ? cardMessageText(message) : message.text);
+      const rebound = rebindTextPointers(text, textHandovers);
+      updatedReplyAttachmentLocations ||= rebound !== text;
+      return {
+        who: message.who,
+        text: writtenByBasis
+          ? mark(replyWithSettings(rebound, message.answers && authorWords(message.answers)))
+          : servedReplyLine(options.tasks, card, { ...message, text: rebound }),
+      };
+    });
   // The choice, the answers and the body all come off that one card, so a
   // later card on the task never lends the builder its choice instead.
-  const resolution = cards.newestResolutionForTask(basis.id, card.id, true);
-  const offer = resolution?.offer ?? resolution?.card;
-  const choice = offer?.actions.find((entry) => entry.id === resolution?.action)?.label;
+  const { resolution, offer, chosen } = closingChoice(cards, basis.id, card.id);
+  const choice = chosen?.label;
+  const goesOn = chosen !== undefined && goesOnWithWork(chosen);
   // Current submissions on that card (actions or replies) supersede
   // legacy resolution-only answers, including Firstmate-authored replies.
   const submitted = options.cardStore
@@ -585,16 +665,32 @@ function answeredCardFacts(
       (event) =>
         (event.kind === "action" || event.kind === "message_ref") && event.actor === "captain",
     )
-    .map((event) => cardAnswersSchema.safeParse((event.payload as { answers?: unknown }).answers))
-    .filter((parsed) => parsed.success)
-    .at(-1);
-  const latest = submitted?.success ? submitted.data : resolution?.answers;
-  const answers = latest ? cardAnswerLines(authorWords(latest)) : undefined;
+    .flatMap((event) => {
+      const parsed = cardAnswersSchema.safeParse((event.payload as { answers?: unknown }).answers);
+      return parsed.success
+        ? [{ kind: event.kind, at: event.recordedAt, answers: parsed.data }]
+        : [];
+    });
+  const last = submitted.at(-1);
+  // Only a press that goes on with the work submits the form whole, its kept
+  // proposals included. A reply or a declining press sends the same form, where
+  // an untouched question holds a default nobody picked.
+  const pressed = goesOn
+    ? (resolution?.answers ?? submitted.findLast(({ kind }) => kind === "action")?.answers)
+    : undefined;
+  const repliedSince =
+    last?.kind === "message_ref" && (!pressed || last.at > (resolution?.resolvedAt ?? 0));
+  const beside = goesOn && !repliedSince ? undefined : (last?.answers ?? resolution?.answers);
+  const answers = pressed && cardAnswerLines(authorWords(pressed));
+  const settings = beside && cardAnswerLines(authorWords(changedAnswers(beside)));
   // What the captain's field sent with the closing choice (`choice-attachments.md`):
   // its notes and files as words here, its pictures among the brief's own.
   const sent = resolution?.carried;
   const carried = sent
-    ? carriedLines({ ...sent, ...(sent.files ? { files: withoutFirstmateHint(sent.files) } : {}) })
+    ? carriedLines(
+        { id: card.id, reader },
+        { ...sent, ...(sent.files ? { files: withoutFirstmateHint(sent.files) } : {}) },
+      )
     : [];
   const unmarkedBody = offer?.body ?? card.body;
   // The body may be saved whole in a file, so it carries its own reminder.
@@ -605,9 +701,11 @@ function answeredCardFacts(
     ...(cardBody?.pictures.length ? { pictures: cardBody.pictures } : {}),
     ...(cardBody?.recordings.length ? { recordings: cardBody.recordings } : {}),
     ...(thread.length > 0 ? { thread } : {}),
+    ...(updatedReplyAttachmentLocations ? { updatedReplyAttachmentLocations: true as const } : {}),
     ...(choice ? { choice: mark(choice) } : {}),
     ...(choice && resolution?.by === "host" ? { automatic: true as const } : {}),
     ...(answers ? { answers } : {}),
+    ...(settings?.length ? { settings } : {}),
     ...(carried.length > 0 ? { carried } : {}),
   };
 }
@@ -838,7 +936,10 @@ export function handOffShape(
   // The first mate's branch name is taken as written or refused in words,
   // never rewritten to fit (docs/architecture.md, "A task's branch").
   const branch = ask?.branch;
-  const branchRefused = branch === undefined ? undefined : branchNameRefusal(branch);
+  const branchRefused =
+    branch === undefined
+      ? undefined
+      : branchNameRefusal(branch, repoId ? tasks.repoOf(repoId) : undefined);
   if (branchRefused) return { refused: branchRefused };
   const ref = ask?.branch_from?.trim();
   const source = ref ? branchFromSource(tasks, ref, repoId, selfId) : undefined;
@@ -877,7 +978,7 @@ export function handOffShape(
  * copy went, read off the timeline's save note (`retireClosedCopy`); none
  * when nothing was saved, its work all merged.
  */
-function keptRefOf(tasks: TaskService, taskId: string): string | undefined {
+export function keptRefOf(tasks: TaskService, taskId: string): string | undefined {
   const saves = tasks
     .timeline(taskId)
     .map((event) => (event.data as { saved?: { ref?: unknown } } | null)?.saved?.ref)

@@ -1,0 +1,11 @@
+reviewed ar/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815
+reviewed de/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815
+reviewed es/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815
+reviewed fr/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815
+reviewed ja/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815
+reviewed ko/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815
+reviewed pt-br/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815
+reviewed ru/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815
+reviewed vi/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815
+reviewed zh-hans/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815
+reviewed zh-hant/cards-and-decisions.md #get-advice-on-a-reviews-findings read=72fea3495a8fa68e lines=c01b3bac,2bcf0102,fe4f86a6,36d8d815

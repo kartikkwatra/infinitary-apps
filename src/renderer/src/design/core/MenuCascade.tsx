@@ -1,3 +1,4 @@
+import type React from "react";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePopoverPresence } from "../motion";
@@ -13,7 +14,15 @@ import {
 /** An item of a cascading menu's first panel: one that opens a submenu carries it. */
 export type CascadeItem =
   | (Omit<MenuAction, "submenu" | "expanded"> & {
-      submenu?: { label: string; items: RowMenuItem[] };
+      submenu?: {
+        label: string;
+        items: RowMenuItem[];
+        /**
+         * A field under the submenu's items, such as a time to type; `close`
+         * ends the menu as a pick does. Its controls carry `MENU_FIELD`.
+         */
+        foot?: (close: () => void) => React.ReactNode;
+      };
     })
   | { separator: true };
 
@@ -41,6 +50,7 @@ export function MenuCascade({
   items,
   trigger,
   onClose,
+  onPointed,
 }: {
   open: boolean;
   label: string;
@@ -48,6 +58,8 @@ export function MenuCascade({
   trigger: RefObject<HTMLElement | null>;
   /** Escape, an outside press or a pick closed it; give focus back to the trigger. */
   onClose: () => void;
+  /** The pointer came onto a row or a submenu's field: a menu that reads its rows again keeps them still from here. */
+  onPointed?: (() => void) | undefined;
 }) {
   const first = useRef<HTMLDivElement | null>(null);
   const second = useRef<HTMLDivElement | null>(null);
@@ -67,11 +79,9 @@ export function MenuCascade({
     onCloseRef.current();
   }, []);
 
+  // The place stays, so a closing panel fades where it stands.
   useEffect(() => {
-    if (!open) {
-      setOpened(null);
-      setPlace(null);
-    }
+    if (!open) setOpened(null);
   }, [open]);
 
   const placeFirst = useCallback(() => {
@@ -137,12 +147,21 @@ export function MenuCascade({
 
   // The items can arrive after the panel opens (a menu that reads its lists
   // on opening): the item that held focus is gone, so focus moves to the new
-  // ones rather than falling to the page.
+  // ones rather than falling to the page. An open submenu held it, and keeps
+  // it: Enter on the first panel's first item could undo what was picked.
   useLayoutEffect(() => {
     if (!open || !first.current || items.length === 0) return;
     const active = document.activeElement;
     if (first.current.contains(active) || second.current?.contains(active)) return;
-    focusFirst();
+    const beside = second.current;
+    if (!beside) {
+      focusFirst();
+      return;
+    }
+    (
+      beside.querySelector<HTMLElement>('[aria-checked="true"]') ??
+      beside.querySelector<HTMLElement>(MENU_ITEMS)
+    )?.focus();
   }, [open, items, focusFirst]);
 
   const mountSecond = useCallback(
@@ -198,6 +217,8 @@ export function MenuCascade({
       const back = rtl ? "ArrowRight" : "ArrowLeft";
       const active = document.activeElement;
       if (second.current?.contains(active)) {
+        // A field keeps its own arrows, which move and change what it holds.
+        if (active instanceof HTMLInputElement) return;
         if (event.key === back && opened) {
           event.preventDefault();
           const id = opened;
@@ -243,6 +264,11 @@ export function MenuCascade({
     return item && !("separator" in item) ? item.submenu : undefined;
   })();
 
+  const keepSubmenu = () => {
+    onPointed?.();
+    clearTimeout(rest.current);
+  };
+
   if (!drawn) return null;
   return createPortal(
     <>
@@ -264,6 +290,7 @@ export function MenuCascade({
           item.onSelect?.();
         }}
         onPoint={(item) => {
+          onPointed?.();
           clearTimeout(rest.current);
           const next = item.submenu ? item.id : null;
           if (next === opened) return;
@@ -284,12 +311,13 @@ export function MenuCascade({
           ref={mountSecond}
           label={submenu.label}
           items={submenu.items}
+          foot={submenu.foot && <div onPointerEnter={keepSubmenu}>{submenu.foot(close)}</div>}
           style={beside ? { top: beside.top, left: beside.left } : { top: -9999, left: -9999 }}
           onPick={(item) => {
             close();
             item.onSelect?.();
           }}
-          onPoint={() => clearTimeout(rest.current)}
+          onPoint={keepSubmenu}
         />
       )}
     </>,

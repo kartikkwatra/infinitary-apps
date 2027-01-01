@@ -71,7 +71,7 @@ test("a merge card offers the change's file and the files made from it, each mar
   });
   try {
     const { app, page, homeDir } = launched;
-    await resizeWindow(app, page, { width: 1280, height: 1000 });
+    await resizeWindow(app, page, { width: 1280, height: 720 });
     const downloads = await app.evaluate(({ app: electron }) => electron.getPath("downloads"));
     expect(downloads.startsWith(homeDir), downloads).toBe(true);
     const input = promptInput(page);

@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { expect, type Page, test } from "@playwright/test";
+import { REVIEW_ADVICE_FOLD } from "../../src/core/orchestrator/reviewAdviceWords";
 import { openDatabase } from "../../src/core/storage/db";
 import * as m from "../../src/shared/i18n/messages.generated";
+import { DEFAULT_WORDS } from "../../src/shared/plugins/bridge";
 import type { TaskView } from "../../src/shared/tasks";
-import { workPostureLabel } from "../../src/shared/workPosture";
+import { workPostureLabel } from "../../src/shared/workPostureWords";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { type GitHubStub, seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
@@ -19,11 +21,11 @@ import { dockRegion, expandDock } from "./rails";
 import {
   REVIEW_ADVICE_BLOCK_WORDS,
   REVIEW_ADVICE_BLOCKED_REASON,
-  REVIEW_ADVICE_FOLD,
   REVIEW_ADVICE_HOLD_WORDS,
   REVIEW_ADVICE_NEW_OPTION,
   REVIEW_ADVICE_PASS_ANSWER,
   REVIEW_ADVICE_PASS_WORDS,
+  REVIEW_ADVICE_STATES,
   REVIEW_ADVICE_WHY,
   reviewAdvice,
 } from "./scenarios/reviewAdvice";
@@ -42,13 +44,15 @@ import { commandSearch, pressWindowKey, untilWindowCommands } from "./windowKeys
  * ... somewhat similar to 'critique' on plan cards", where another model
  * assesses "whether the finding is correct, whether there are better options
  * not listed, or whether the recommendation should be on a different option",
- * with the plan's answer that the reviewer revises its card.
+ * with the plan's answer that the reviewer revises its card. What the card
+ * then says is a later ask: it must "make it more clear what the outcome of
+ * the advise is".
  *
  * Real: the app, the card, its footer, menu and keys, the press, the
  * advice's start, routing, working copy and record, the verdict's intake,
  * the reviewer's wake and the review's close. Stand-ins: the models (the mock
- * provider): a scripted advisor and reviewer prove the host's side only; how
- * a real advisor judges findings is scored under `tests/review-advice-eval/`;
+ * provider): a scripted adviser and reviewer prove the host's side only; how
+ * a real adviser judges findings is scored under `tests/review-advice-eval/`;
  * and GitHub (`./githubStub.ts`).
  *
  * Each test keeps pictures of its views, and the first the release note's
@@ -147,8 +151,30 @@ async function advise(words: string): Promise<void> {
   await expect(shownCard(page, MOCK_REVIEW_ASK_CARD_TITLE)).toHaveCount(0);
 }
 
-const adviceLine = (page: Page) =>
-  cardBody(page, MOCK_REVIEW_ASK_CARD_TITLE).locator("[data-inf-review-advice]");
+/** The Advice block, which opens the card above everything its reviewer wrote. */
+const adviceBlock = (page: Page) =>
+  cardBody(page, MOCK_REVIEW_ASK_CARD_TITLE).locator(
+    "body > [data-inf-review-advice-block]:first-child",
+  );
+
+/** An option by the words a screen reader hears for it, its tags included. */
+const option = (page: Page, name: string) =>
+  cardBody(page, MOCK_REVIEW_ASK_CARD_TITLE).getByRole("radio", { name, exact: true });
+
+type AdviceStep = { name: string; words: string; says: string[]; state: "ok" | "warn" };
+
+/** Ask for advice once per step and read what the block says as the card comes back. */
+async function expectStates(steps: AdviceStep[]) {
+  const { page } = launched;
+  const block = adviceBlock(page);
+  for (const { name, words, says, state } of steps) {
+    await advise(words);
+    await expect(shownCard(page, MOCK_REVIEW_ASK_CARD_TITLE)).toBeVisible({ timeout: 90_000 });
+    for (const line of says) await expect(block).toContainText(line);
+    await expect(block).toHaveAttribute("data-state", state);
+    await regionShot(shownEntry(page), evidence(`after-finding-card-${name}.png`));
+  }
+}
 
 test("Advise sends a finding card away, answers nothing, and the card comes back revised by its reviewer", async () => {
   test.setTimeout(240_000);
@@ -179,17 +205,24 @@ test("Advise sends a finding card away, answers nothing, and the card comes back
   await expect(body.getByText(REVIEW_ADVICE_FOLD)).toBeVisible();
   // The reviewer moved its recommendation to the option the advice added.
   await expect(body.locator('input[value="dash"]')).toHaveAttribute("data-inf-recommended", "");
-  // The line still counts what the advice said on the card it changed.
-  await expect(adviceLine(page)).toContainText(
-    m.cardReviewAdviceDone({
-      model: MOCK_MODEL_ID,
-      findings: "1",
-      correct: "0",
-      picks: "1",
-      options: "1",
-    }),
-  );
-  await expect(adviceLine(page)).toHaveAttribute("data-state", "warn");
+  // The block says what it concluded, why, and what became of it, with its evidence folded.
+  const block = adviceBlock(page);
+  await expect(block).toContainText(m.cardAdviserOptionAdded({ model: MOCK_MODEL_ID }));
+  await expect(block).toContainText(REVIEW_ADVICE_WHY);
+  await expect(block).toContainText(m.cardAdviserFindingPartly());
+  await expect(block).toContainText(m.cardAdviserRecommendationToPick());
+  await expect(block).toHaveAttribute("data-state", "warn");
+  const checked = block.getByText("src/meter.ts:40", { exact: false });
+  await expect(checked).toBeHidden();
+  await expect(
+    option(
+      page,
+      `${REVIEW_ADVICE_NEW_OPTION}, one line ${DEFAULT_WORDS} ${m.cardAdviserAdvisersPick()}`,
+    ),
+  ).toBeVisible();
+  await expect(
+    option(page, `Say Nothing yet, one line ${m.cardAdviserWasRecommended()}`),
+  ).toBeVisible();
   await expect(
     shownEntry(page).getByRole("button", { name: m.cardReviewAdviceAgain(), exact: true }),
   ).toBeVisible();
@@ -199,11 +232,11 @@ test("Advise sends a finding card away, answers nothing, and the card comes back
   await regionShot(shownEntry(page), evidence("after-finding-card-revised.png"));
   await heroShot(app, page, {
     region: shownEntry(page),
-    name: "review-advice",
+    name: "advice-outcome",
     dir: evidence("hero"),
   });
-  await clickInBody(body.getByText(REVIEW_ADVICE_FOLD));
-  await adviceLine(page).scrollIntoViewIfNeeded();
+  await clickInBody(block.getByText(m.cardAdviserChecked()));
+  await expect(checked).toBeVisible();
   await regionShot(shownEntry(page), evidence("after-finding-card-advice-fold.png"));
 
   for (const id of [builderId, reviewId]) {
@@ -216,6 +249,99 @@ test("Advise sends a finding card away, answers nothing, and the card comes back
     status: "done",
     parentId: reviewId,
   });
+
+  // The tags are the app's drawing: the recorded answer holds the option's own words.
+  await clickInBody(body.locator('input[value="dash"]'));
+  await shownEntry(page).getByRole("button", { name: MOCK_REVIEW_KEEP_LABEL, exact: true }).click();
+  await expect
+    .poll(async () => {
+      const { events } = await detail(page, reviewId);
+      const answers = events.findLast((event) => event.kind === "card_resolved")?.data?.answers;
+      return Array.isArray(answers) && answers.find((answer) => answer.name === "later-copy");
+    })
+    .toMatchObject({ values: ["dash"], labels: [`${REVIEW_ADVICE_NEW_OPTION}, one line`] });
+});
+
+test("A finding card comes back saying whether its adviser agrees, what it picks and what the reviewer did", async () => {
+  test.setTimeout(300_000);
+  await findingCardUp();
+  const { page } = launched;
+  const { agrees, kept, leftOut, wrongKept, several } = REVIEW_ADVICE_STATES;
+  const model = MOCK_MODEL_ID;
+  await expectStates([
+    { name: "agrees", words: agrees.words, says: [m.cardAdviserAgrees({ model })], state: "ok" },
+    { name: "kept", words: kept.words, says: [m.cardAdviserPickKept({ model })], state: "warn" },
+    {
+      name: "left-out",
+      words: leftOut.words,
+      says: [m.cardAdviserOptionLeftOut({ model }), m.cardAdviserNewByReply()],
+      state: "warn",
+    },
+    {
+      name: "wrong-kept",
+      words: wrongKept.words,
+      says: [m.cardAdviserWrongKept({ model })],
+      state: "warn",
+    },
+    {
+      name: "several",
+      words: several.words,
+      says: [
+        m.cardAdviserDiffers({ model, differs: "1", questions: "2" }),
+        m.cardAdviserRowPickMoved({ option: "Keep the copy, nothing to change" }),
+        m.cardAdviserRowAgrees(),
+      ],
+      state: "warn",
+    },
+  ]);
+  await expect(
+    option(
+      page,
+      `As built Keep the copy, nothing to change ${DEFAULT_WORDS} ${m.cardAdviserAdvisersPick()}`,
+    ),
+  ).toBeVisible();
+});
+
+test("A finding card says the recommendation moved to its adviser's pick, and that a finding holds only in part", async () => {
+  test.setTimeout(240_000);
+  await findingCardUp();
+  const { page } = launched;
+  const { pickMoved, partlySame } = REVIEW_ADVICE_STATES;
+  const model = MOCK_MODEL_ID;
+  await expectStates([
+    {
+      name: "pick-moved",
+      words: pickMoved.words,
+      says: [m.cardAdviserPickMoved({ model }), m.cardAdviserFindingYes()],
+      state: "warn",
+    },
+  ]);
+  await expect(
+    option(page, `Say Nothing yet, one line ${m.cardAdviserWasRecommended()}`),
+  ).toBeVisible();
+  await expectStates([
+    {
+      name: "partly-same",
+      words: partlySame.words,
+      says: [m.cardAdviserPartlySame({ model }), m.cardAdviserNothingMoved()],
+      state: "warn",
+    },
+  ]);
+});
+
+test("A finding its reviewer withdrew after advice comes back as a note that says why", async () => {
+  test.setTimeout(240_000);
+  await findingCardUp();
+  const { page } = launched;
+  await advise(REVIEW_ADVICE_STATES.withdrawn.words);
+  await expect(shownCard(page, MOCK_REVIEW_ASK_CARD_TITLE)).toBeVisible({ timeout: 90_000 });
+  const block = adviceBlock(page);
+  await expect(block).toContainText(m.cardAdviserWrongWithdrawn({ model: MOCK_MODEL_ID }));
+  await expect(block).toContainText(m.cardAdviserNothingWaits());
+  await expect(
+    shownEntry(page).getByRole("button", { name: m.cardReviewAdviceAgain(), exact: true }),
+  ).toHaveCount(0);
+  await regionShot(shownEntry(page), evidence("after-finding-card-withdrawn.png"));
 });
 
 test("A finding card away for its advice names it on the builder's row and opens early from command search", async () => {
@@ -232,7 +358,7 @@ test("A finding card away for its advice names it on the builder's row and opens
       return row?.workPosture && workPostureLabel(row.workPosture);
     })
     .toMatch(running);
-  // The advisor's working copy stands at the version the review read, which main does not hold.
+  // The adviser's working copy stands at the version the review read, which main does not hold.
   const heads = new Map(
     execFileSync("git", ["-C", repoDir, "worktree", "list", "--porcelain"], { encoding: "utf8" })
       .split("\n\n")
@@ -259,8 +385,7 @@ test("A finding card away for its advice names it on the builder's row and opens
   await expect(row).toContainText(m.shellCardSearchAwayAdvice());
   await row.click();
   await expect(shownCard(page, MOCK_REVIEW_ASK_CARD_TITLE)).toBeVisible();
-  await expect(adviceLine(page)).toHaveAttribute("data-state", "running");
-  await adviceLine(page).scrollIntoViewIfNeeded();
+  await expect(adviceBlock(page)).toHaveAttribute("data-state", "running");
   await regionShot(shownEntry(page), evidence("after-finding-card-early.png"));
 });
 
@@ -293,7 +418,7 @@ test("Advise runs on the model picked on its menu, which tags the builder's mode
   await expect(card).toBeVisible({ timeout: 90_000 });
   const advice = (await board(page)).find((task) => task.title.startsWith("Advice:"));
   expect(advice && (await detail(page, advice.id)).modelLabel).toBe(HEAVY_NAME);
-  await expect(adviceLine(page)).toContainText(HEAVY_NAME);
+  await expect(adviceBlock(page)).toContainText(HEAVY_NAME);
 });
 
 test("A finding card whose advice did not run comes back at once with Advise and the reason", async () => {
@@ -301,12 +426,11 @@ test("A finding card whose advice did not run comes back at once with Advise and
   await findingCardUp();
   const { page } = launched;
   await advise(REVIEW_ADVICE_BLOCK_WORDS);
-  await expect(adviceLine(page)).toContainText(REVIEW_ADVICE_BLOCKED_REASON, { timeout: 90_000 });
-  await expect(adviceLine(page)).toHaveAttribute("data-state", "warn");
+  await expect(adviceBlock(page)).toContainText(REVIEW_ADVICE_BLOCKED_REASON, { timeout: 90_000 });
+  await expect(adviceBlock(page)).toHaveAttribute("data-state", "warn");
   await expect(
     shownEntry(page).getByRole("button", { name: m.cardReviewAdvice(), exact: true }),
   ).toBeVisible();
-  await adviceLine(page).scrollIntoViewIfNeeded();
   await regionShot(shownEntry(page), evidence("after-finding-card-not-run.png"));
 });
 
@@ -328,14 +452,11 @@ test("Advice pressed after the review closed comes back on the card as it was gi
       .first(),
   ).toBeVisible({ timeout: 90_000 });
   await showCard(page, MOCK_REVIEW_ASK_CARD_TITLE);
-  const block = cardBody(page, MOCK_REVIEW_ASK_CARD_TITLE).locator(
-    "[data-inf-review-advice-block]",
-  );
-  await expect(block).toContainText(m.cardReviewAdviceFindingPartly());
+  const block = adviceBlock(page);
+  await expect(block).toContainText(m.cardAdviserOption({ model: MOCK_MODEL_ID }));
+  await expect(block).toContainText(m.cardAdviserFindingPartly());
   await expect(block).toContainText(REVIEW_ADVICE_WHY);
-  await expect(block).toContainText(
-    m.cardReviewAdviceNewOption({ option: `${REVIEW_ADVICE_NEW_OPTION} (one line)` }),
-  );
-  await block.scrollIntoViewIfNeeded();
+  await expect(block).toContainText(REVIEW_ADVICE_NEW_OPTION);
+  await expect(block).toContainText(m.cardAdviserClosed());
   await regionShot(shownEntry(page), evidence("after-finding-card-closed-review.png"));
 });

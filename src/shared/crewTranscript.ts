@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sentLineFields, sentPicturesSchema } from "./attachments.ts";
+import { FACT_GAP } from "./factGap.ts";
 import { secretMarksSchema } from "./hiddenSecrets";
 import * as m from "./i18n/messages.generated.ts";
 import { planItemStateSchema } from "./taskPlan";
@@ -242,52 +243,6 @@ export const crewTranscriptReadSchema: z.ZodType<CrewTranscriptRead> = z.union([
   crewTranscriptHeldSchema,
 ]);
 
-/** Whether a read answered that the transcript its reader holds still stands. */
-export const transcriptHeld = (read: unknown): read is CrewTranscriptHeld =>
-  typeof read === "object" && read !== null && (read as { unchanged?: unknown }).unchanged === true;
-
-/** Whether a read answered with the lines from the first one that moved. */
-export const transcriptTail = (read: unknown): read is CrewTranscriptTail =>
-  typeof read === "object" &&
-  read !== null &&
-  typeof (read as { from?: unknown }).from === "number";
-
-/**
- * The transcript a tail stands for, applied to the one its reader holds;
- * null when it does not fit that one, such as a tail of another base, so
- * the reader reads the whole transcript again.
- */
-export function withTail(held: CrewTranscript, tail: CrewTranscriptTail): CrewTranscript | null {
-  const shift = tail.earlier - held.earlier;
-  if (
-    tail.taskId !== held.taskId ||
-    tail.base !== held.revision ||
-    shift < 0 ||
-    shift + tail.from > held.lines.length
-  )
-    return null;
-  return {
-    taskId: tail.taskId,
-    earlier: tail.earlier,
-    lines: [...held.lines.slice(shift, shift + tail.from), ...tail.lines],
-    revision: tail.revision,
-  };
-}
-
-/**
- * What a reader holds after a read that named `held`'s revision: `held`
- * itself when the answer says it still stands, the new transcript, or null
- * when a tail does not fit it.
- */
-export function transcriptAfter(
-  held: CrewTranscript,
-  read: CrewTranscriptRead,
-): CrewTranscript | null {
-  if (transcriptHeld(read)) return read.revision === held.revision ? held : null;
-  if (transcriptTail(read)) return withTail(held, read);
-  return read;
-}
-
 /** The transcript of a task no crewmate has a session for yet. */
 export const emptyTranscript = (taskId: string): CrewTranscript => ({
   taskId,
@@ -453,7 +408,7 @@ export const CREWMATE_WORDS = {
 /** A result's fold, as the line under its call reads it. */
 export function resultCountWords(result: CrewResult): string {
   const lines = `${result.lines} ${result.lines === 1 ? "line" : "lines"}`;
-  return result.error ? `Error · ${lines}` : lines;
+  return result.error ? `Error${FACT_GAP}${lines}` : lines;
 }
 
 /** A diff's summary, as the line under an edit reads it. */

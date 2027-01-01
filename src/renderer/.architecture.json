@@ -58,6 +58,11 @@
       "about": "What runs inside a panel's frame, its bridge to the host and its React, and the file viewer's own scripts"
     },
     {
+      "name": "panelPreview",
+      "path": "src/renderer/src/panelPreview",
+      "about": "The hidden page a shared panel's pictures are drawn in, answered from made-up data alone"
+    },
+    {
       "name": "devices",
       "path": "src/renderer/src/devices",
       "about": "Remote control, joining another Mac and nearby Macs"
@@ -312,6 +317,21 @@
       "why": "mounts framed panels and their actions"
     },
     {
+      "from": "panelPreview",
+      "to": "plugins",
+      "why": "draws the panel in the frame and header every rail uses"
+    },
+    {
+      "from": "panelPreview",
+      "to": "design",
+      "why": "draws the header's buttons and loads the styles"
+    },
+    {
+      "from": "panelPreview",
+      "to": "shared",
+      "why": "reads the made-up answers and the reads a panel may ask"
+    },
+    {
       "from": "plugins",
       "to": "app",
       "why": "reads the store and panel stack; reports focused frame typing for display"
@@ -354,7 +374,7 @@
     {
       "from": "settings",
       "to": "app",
-      "why": "reads the store and key hints"
+      "why": "reads the store and key hints, and holds its presses on the press ledger"
     },
     {
       "from": "settings",
@@ -390,6 +410,11 @@
       "from": "attachments",
       "to": "shared",
       "why": "reads attachment shapes"
+    },
+    {
+      "from": "cards",
+      "to": "settings",
+      "why": "words a refused share as Community does"
     },
     {
       "from": "cards",
@@ -520,6 +545,11 @@
       "from": "call",
       "to": "design",
       "why": "draws the chip over other apps"
+    },
+    {
+      "from": "call",
+      "to": "plugins",
+      "why": "follows which call is on, on any device, again each time the connection comes back"
     },
     {
       "from": "plugins",
@@ -737,13 +767,13 @@
         {
           "from": "connecting",
           "to": "idle",
-          "why": "the person hangs up, it cannot start, or the overlay holding it hides",
+          "why": "the person hangs up here or on another device, it cannot start, or the overlay holding it hides",
           "by": "call"
         },
         {
           "from": "live",
           "to": "idle",
-          "why": "the person hangs up, the call drops, or the overlay holding it hides",
+          "why": "the person hangs up here or on another device, the call drops, or the overlay holding it hides",
           "by": "call"
         }
       ]
@@ -795,6 +825,44 @@
           "to": "off",
           "why": "Stop, leaving the card, a hidden window, or the computer locks or sleeps",
           "by": "capture"
+        }
+      ]
+    },
+    {
+      "name": "a pressed change",
+      "in": "app",
+      "about": "One press the window draws as done, until the first mate's computer shows it",
+      "states": ["sent", "accepted", "lost", "over"],
+      "moves": [
+        {
+          "from": "sent",
+          "to": "accepted",
+          "why": "the first mate's computer takes it",
+          "by": "preload"
+        },
+        {
+          "from": "sent",
+          "to": "lost",
+          "why": "the connection goes before the answer",
+          "by": "preload"
+        },
+        {
+          "from": "sent",
+          "to": "over",
+          "why": "it is refused and the card or the control goes back, or a list already shows it",
+          "by": "app"
+        },
+        {
+          "from": "accepted",
+          "to": "over",
+          "why": "a list shows it, 15 seconds pass, or a saved setting's own answer carries it",
+          "by": "app"
+        },
+        {
+          "from": "lost",
+          "to": "over",
+          "why": "a list or a saved view read since shows it, or puts it back",
+          "by": "app"
         }
       ]
     }

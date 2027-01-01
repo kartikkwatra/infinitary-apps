@@ -11,7 +11,7 @@ import {
   unreadAround,
 } from "./stack";
 import { useShellStore } from "./store";
-import { card, DECIDE, resetShell } from "./storeTestKit";
+import { card, DECIDE, resetShell, settle, throughDoor } from "./storeTestKit";
 
 describe('"N new" on the stack (INF-4541)', () => {
   const ready = (id: string, overrides: Partial<Card> = {}) =>
@@ -44,7 +44,7 @@ describe('"N new" on the stack (INF-4541)', () => {
 
   // INF-4547 review, the captain's answer: "Skip cards a press already showed until your computer
   // confirms them", with "the existing client-side optimistic prediction" (the intent table's seen).
-  it("walks on through the new cards before the owner's seen marks come back", () => {
+  it("walks on through the new cards before the owner's seen marks come back", async () => {
     const shared = (id: string, update = `${id}-1`) =>
       ready(id, {
         actions: DECIDE,
@@ -53,8 +53,17 @@ describe('"N new" on the stack (INF-4541)', () => {
         currentUpdateSeen: false,
       });
     const owners = [shared("a"), shared("b"), shared("c"), shared("d")];
-    const see = (id: string) =>
-      state().seeUpdate({ id, lifecycleId: `${id}-life`, currentUpdateId: `${id}-1` });
+    // Each sighting waits for the owner's answer, which `answers` holds.
+    const answers = new Map<string, (taken: boolean) => void>();
+    const { cards } = throughDoor({
+      cards: {
+        seenUpdate: (id: string, _lifecycle: string, _update: string) =>
+          new Promise<void>((resolve, reject) =>
+            answers.set(id, (taken) => (taken ? resolve() : reject(new Error("Not taken")))),
+          ),
+      },
+    });
+    const see = (id: string) => void cards.seenUpdate(id, `${id}-life`, `${id}-1`).catch(() => {});
     state().applyCards(owners);
     expect(shownId()).toBe("a");
     see("a");
@@ -80,12 +89,11 @@ describe('"N new" on the stack (INF-4541)', () => {
       owners[2],
       owners[3],
     ] as Card[]);
-    expect(state().seenIntents.map((intent) => intent.card)).toEqual(["c"]);
+    expect(state().presses.map(({ intent }) => intent.card)).toEqual(["c"]);
     expect(state().unreadCardIds).toEqual(["b", "d"]);
     // A sighting the owner did not take leaves its card as the owner's last list says.
-    const intent = state().seenIntents[0];
-    if (!intent) throw new Error("The sighting of c is gone");
-    state().unseeUpdate(intent);
+    answers.get("c")?.(false);
+    await settle();
     expect(state().unreadCardIds).toEqual(["b", "c", "d"]);
   });
 

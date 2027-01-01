@@ -265,7 +265,7 @@ describe("the task graph (R1)", () => {
       tasks.graph.link(base.id, task.id, "blocks", "firstmate");
       const row = supervisor.facts.crewStatus(task.id)[0];
       expect(row?.status).toBe("could not start");
-      expect(row?.gate?.split(" · ")[0]).toBe(
+      expect(row?.gate?.split("\u2003")[0]).toBe(
         `Could not start. Claude is not signed in here. Also: Waiting for ${base.key}`,
       );
       expect(await supervisor.moves.requestMove(task.id, { by: "firstmate" })).toEqual({

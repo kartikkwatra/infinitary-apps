@@ -48,7 +48,7 @@ function reachWith(
   return { reach, kept: () => kept, saves };
 }
 
-const USE = { accountId: ACCOUNT, providerId: "openai-codex", account: "Codex · Work" };
+const USE = { accountId: ACCOUNT, providerId: "openai-codex", account: "Codex\u2003Work" };
 
 function bridgeRecorder(pasted?: string) {
   const notices: { kind: string; url?: string }[] = [];

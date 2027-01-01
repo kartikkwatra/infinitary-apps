@@ -25,5 +25,10 @@
   "keyboard.scope.window": "在視窗的任何地方",
   "keyboard.scope.message-field": "在主要訊息和卡片的回覆中",
   "keyboard.scope.main-message": "在主要訊息中",
-  "share.imageAlt": "「你專屬的 AI 工作室」，旁邊是 Infinitary 的大副：一個有兩隻眼睛的發光立方體"
+  "share.imageAlt": "「你專屬的 AI 工作室」，旁邊是 Infinitary 的大副：一個有兩隻眼睛的發光立方體",
+  "notInStable.line": "尚未進入穩定版：{change}。請參閱「{link}」。",
+  "notInStable.several": "尚未進入穩定版（請參閱「{link}」）：",
+  "notInStable.alpha": "{change}（從 {version} 起進入 Alpha 版）",
+  "notInStable.unreleased": "{change}（本頁發布時尚未進入任何版本）",
+  "notInStable.link": "穩定版或 Alpha 版"
 }

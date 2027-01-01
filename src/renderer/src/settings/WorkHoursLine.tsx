@@ -3,6 +3,7 @@ import * as m from "@shared/i18n/messages.generated";
 import type { WorkHours, WorkHoursWindow } from "@shared/workHours";
 import { useEffect, useRef, useState } from "react";
 import { Button, Input } from "../design";
+import { pendingWhile } from "./PressedButton";
 
 const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 /** The editor's first window: weekdays, nine to five, which the person changes before saving. */
@@ -62,14 +63,15 @@ export function WorkHoursLine({
   computerId,
   device,
   hours,
-  onSaved,
+  onSave,
 }: {
   /** The device id, or null for the first mate's own computer. */
   computerId: string | null;
   /** The computer's own name, never "This computer": each language's sentences take a name in place. */
   device: string;
   hours: WorkHours | undefined;
-  onSaved?: () => void;
+  /** Saves the hours, or null for any time; rejects with why it was not. */
+  onSave: (hours: WorkHours | null) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   // Closing the editor returns focus to Change hours, which it replaced.
@@ -87,10 +89,10 @@ export function WorkHoursLine({
         row={row}
         device={device}
         hours={hours}
-        onClose={(saved) => {
+        onSave={onSave}
+        onClose={() => {
           setEditing(false);
           setReturnFocus(true);
-          if (saved) onSaved?.();
         }}
       />
     );
@@ -123,17 +125,19 @@ function WorkHoursEditor({
   row,
   device,
   hours,
+  onSave,
   onClose,
 }: {
   row: string;
   device: string;
   hours: WorkHours | undefined;
-  onClose: (saved: boolean) => void;
+  onSave: (hours: WorkHours | null) => Promise<void>;
+  onClose: () => void;
 }) {
   const zone = hours?.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [windows, setWindows] = useState<WorkHoursWindow[]>(hours?.windows ?? [FIRST_WINDOW]);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"hours" | "any" | null>(null);
   // Opening the editor moves focus to its first day, as the rename field takes it.
   const firstDay = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -144,15 +148,12 @@ function WorkHoursEditor({
     setWindows((all) => all.map((each, at) => (at === index ? { ...each, ...next } : each)));
   };
   const send = (next: WorkHours | null) => {
-    setSaving(true);
+    setSaving(next ? "hours" : "any");
     setRefusal(null);
-    window.infinitary.devices.setHours(row, next).then(
-      () => onClose(true),
-      (caught: unknown) => {
-        setSaving(false);
-        setRefusal(caught instanceof Error ? caught.message : m.settingsSaveFailed());
-      },
-    );
+    onSave(next).then(onClose, (caught: unknown) => {
+      setSaving(null);
+      setRefusal(caught instanceof Error ? caught.message : m.settingsSaveFailed());
+    });
   };
   const noDays = windows.some((each) => each.days.length === 0);
   return (
@@ -162,7 +163,7 @@ function WorkHoursEditor({
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.stopPropagation();
-        onClose(false);
+        onClose();
       }}
       onSubmit={(event) => {
         event.preventDefault();
@@ -261,21 +262,30 @@ function WorkHoursEditor({
             {m.settingsDevicesWorkHoursAdd()}
           </Button>
         )}
-        <Button type="submit" size="sm" pending={saving} data-work-hours-save="">
+        <Button
+          type="submit"
+          size="sm"
+          pending={saving === "hours"}
+          disabled={saving === "any"}
+          data-work-hours-save=""
+        >
           {m.settingsDevicesWorkHoursSave()}
         </Button>
-        {hours && (
+        {/* The row behind already reads any time while this one is saved. */}
+        {(hours || saving === "any") && (
           <Button
             variant="secondary"
             size="sm"
             type="button"
             data-work-hours-any=""
+            {...pendingWhile(saving === "any")}
+            disabled={saving === "hours"}
             onClick={() => send(null)}
           >
             {m.settingsDevicesWorkHoursAnyTime()}
           </Button>
         )}
-        <Button variant="ghost" size="sm" type="button" onClick={() => onClose(false)}>
+        <Button variant="ghost" size="sm" type="button" onClick={onClose}>
           {m.settingsDevicesCancel()}
         </Button>
       </div>

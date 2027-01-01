@@ -1,7 +1,9 @@
 import type { AttachmentRef } from "@shared/attachments";
 import { type CutOff, isAuthFailureMessage } from "@shared/authFailure";
+import type { ReplyRefused } from "@shared/customReplyRules";
 import type { TurnFailureReason } from "@shared/diagnostics";
-import { commandWaitedOn, isRunawayProviderError } from "@shared/plainProblem";
+import { said, saidLine } from "@shared/i18n/said";
+import { commandWaitedOn, isRunawayProviderError, type TypedFailure } from "@shared/plainProblem";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import type { TurnOrigin } from "./askCapture";
 import type { InterruptedRun } from "./firstmateInterrupt";
@@ -23,6 +25,10 @@ export type FirstmateTurn = {
    */
   failed: boolean;
   contextOverflow: boolean;
+  /** Beside `contextOverflow`: the provider refused to summarize the conversation. */
+  summaryRefused?: true;
+  /** The app itself refused the custom connection's reply, or the conversation holding one, by this rule. */
+  replyRefused?: ReplyRefused;
   /** The running turn's failure text, for the ask it files. */
   error?: string;
   /** The coarse kind of this turn's first failure, for Diagnostics; never its text. */
@@ -55,8 +61,13 @@ export type FirstmateTurn = {
   /** The tools the running turn called, for the digest. */
   tools: string[];
   cutOff?: CutOff;
-  /** The provider refused the request, in the words the stuck count compares (`turnRefusalWords`), and how many in a row that makes. `ofConversation`: the model's typed refusal, which says nothing of its account. */
-  refusal?: { words: string; inARow: number; ofConversation: boolean };
+  /**
+   * The turn was refused, in the words the stuck count compares
+   * (`turnRefusalWords`), how many in a row that makes and how many stop the
+   * lane (`refusalsToStop`). `ofConversation`: the model's typed refusal, or
+   * the app's own of the conversation, which says nothing of its account.
+   */
+  refusal?: { words: string; inARow: number; stopsAt: number; ofConversation: boolean };
   /** That cut-off paused the seat: the ladder's card speaks for it. */
   pausing: boolean;
   /** The captain's live words the running turn carries on no inbox row. */
@@ -70,6 +81,8 @@ export function beginTurn(turn: FirstmateTurn): void {
   Object.assign(turn, {
     failed: false,
     contextOverflow: false,
+    summaryRefused: undefined,
+    replyRefused: undefined,
     error: undefined,
     failureKind: undefined,
     closingText: undefined,
@@ -126,10 +139,55 @@ export type TurnEnd =
         cutOff: CutOff | undefined;
         /** Absent when something else explains the failure, such as a cut-off or a full conversation. */
         refusal: FirstmateTurn["refusal"];
+        replyRefused: ReplyRefused | undefined;
+        summaryRefused: true | undefined;
         pausing: boolean;
         recoverContext: boolean;
       };
     };
+
+/** The typed facts a failed turn's line reads beside its words (`plainProblem`), the one that explains it first. */
+export function failureFacts(
+  end: TurnEnd,
+  access: TypedFailure["access"],
+): TypedFailure | undefined {
+  const { cutOff, replyRefused, summaryRefused } = end.failure ?? {};
+  if (cutOff) return { cutOff, ...(access ? { access } : {}) };
+  if (replyRefused) return { replyRefused };
+  return summaryRefused && { summaryRefused };
+}
+
+/**
+ * Whether the turn failed on its conversation, which every later turn in it
+ * would fail on too: it is over the model's context limit, its provider
+ * refused to summarize it, or a custom connection's rules refuse something
+ * it holds. Only a fresh conversation can carry the messages on.
+ */
+export function conversationSpent(
+  turn: Pick<FirstmateTurn, "contextOverflow" | "replyRefused">,
+): boolean {
+  return turn.contextOverflow || turn.replyRefused?.conversation === true;
+}
+
+/** Why a fresh conversation takes over a spent one: what the first mate is told, and the feed's line for one no limit ended. */
+export function spentConversationWords(
+  refused: ReplyRefused | undefined,
+  summaryRefused: true | undefined,
+) {
+  if (summaryRefused)
+    return {
+      // i18n-exempt: served to the first mate model, not shown to a person
+      told: "The provider refused to summarize the previous conversation, so it could not go on.",
+      line: saidLine(said("feedFirstMateConversationUnsummarized")),
+    };
+  // i18n-exempt: served to the first mate model, not shown to a person
+  if (!refused) return { told: "The previous conversation reached the model's context limit." };
+  return {
+    // i18n-exempt: served to the first mate model, not shown to a person
+    told: `The previous conversation held something its custom connection's rules refuse (${refused.rule}), so no more could be sent in it.`,
+    line: saidLine(said("feedFirstMateConversationUnsendable")),
+  };
+}
 
 export function endedTurn(
   turn: FirstmateTurn,
@@ -137,28 +195,36 @@ export function endedTurn(
   recoveryAttempted: boolean,
 ): TurnEnd {
   if (!threw && !turn.failed) return { kind: "clean" };
+  const recoverContext = conversationSpent(turn) && !recoveryAttempted && !threw;
   return {
     kind: threw ? "broke" : "failed",
     failure: {
-      reason: turn.failureKind ?? turnFailureReason(turn.error, turn.failed),
+      reason: turn.failureKind ?? turnFailureReason(turn.error, turn.failed, turn.summaryRefused),
       error: turn.error,
       cutOff: turn.cutOff,
-      refusal: threw || turn.cutOff || turn.contextOverflow ? undefined : turn.refusal,
+      refusal:
+        threw || turn.cutOff || turn.contextOverflow || recoverContext ? undefined : turn.refusal,
+      replyRefused: threw ? undefined : turn.replyRefused,
+      summaryRefused: threw ? undefined : turn.summaryRefused,
       pausing: turn.cutOff !== undefined && turn.pausing,
-      recoverContext: turn.contextOverflow && !recoveryAttempted && !threw,
+      recoverContext,
     },
   };
 }
 
 /**
- * The coarse kind of a failed turn, for Diagnostics: a refused sign-in,
- * the provider's time limit, a provider-failed turn, or anything else that
- * threw. Only the kind leaves; the message never does.
+ * The coarse kind of a failed turn, for Diagnostics and the card it raises: a
+ * refused sign-in, the provider's time limit, a provider-failed turn, or
+ * anything else that threw. Only the kind leaves; the message never does. A
+ * refused summary is the provider's failure whatever its words say: the model
+ * answers on that sign-in.
  */
 export function turnFailureReason(
   error: string | undefined,
   providerFailed: boolean,
+  summaryRefused?: true,
 ): TurnFailureReason {
+  if (summaryRefused) return "provider";
   // Classified from the raw message: the model-labelled one moves a status
   // code out of the position the auth classifier reads.
   const message = error ?? "";

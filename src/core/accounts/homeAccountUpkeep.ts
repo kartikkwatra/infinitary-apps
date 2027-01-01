@@ -121,6 +121,8 @@ export function startHomeAccountUpkeep({
         autoSavedResets.read();
         syncClaudeCards();
         firstmate.onQuotaRefreshed();
+        // This Mac's new reading, or a switch turned, may begin or end what holds its crew work.
+        supervisor.reconcileCutOffs();
         // A start that found no room here, or that this Mac's spent allowance stopped, may route again.
         void supervisor.starts.allowanceRead(LOCAL_MACHINE_ID);
         // A refresh may clear a quota-reset gate (R1).

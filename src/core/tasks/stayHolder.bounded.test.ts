@@ -1,6 +1,7 @@
 import { STAY_ACTORS, type StayActor } from "@shared/stayDoors";
 import type { StayHold, StayTaker } from "@shared/workStay";
 import { describe, expect, it } from "vitest";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { type AppDatabase, openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "./seedTask";
 import { TaskService } from "./taskService";
@@ -45,6 +46,7 @@ const STEPS: readonly Step[] = [
   { kind: "restart" },
 ];
 const BOUND = 4;
+const CASES_PER_DATABASE = 500;
 
 function* sequences(length: number): Generator<Step[]> {
   if (length === 0) {
@@ -119,7 +121,7 @@ async function drain(): Promise<void> {
 
 describe("a task's stay holder (INF-15980)", () => {
   it(`opens, takes, gives back, renews and ends the stay, and every door answers by it, for every sequence of up to ${BOUND} steps (bounded check)`, async () => {
-    const db = openInMemoryDatabase();
+    let db = openInMemoryDatabase();
     let tasks = new TaskService({ db, strict: true, now: () => 1 });
     let cases = 0;
     for (let length = 0; length <= BOUND; length += 1)
@@ -157,7 +159,14 @@ describe("a task's stay holder (INF-15980)", () => {
               expect(answers.get(actor), `${words} ${actor} once let go`).toBe("pass");
         }
         cases += 1;
+        if (cases % CASES_PER_DATABASE === 0) {
+          db.close();
+          db = openInMemoryDatabase();
+          tasks = new TaskService({ db, strict: true, now: () => 1 });
+        }
+        await freeSpentMemory();
       }
+    db.close();
     // 1 + 10 + 10² + 10³ + 10⁴ sequences.
     expect(cases).toBe(11111);
   }, 600_000);

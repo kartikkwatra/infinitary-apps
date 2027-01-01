@@ -1,6 +1,6 @@
 import React from "react";
 const plus=<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M5 12h14M12 5v14"/></svg>;
-const label={fontSize:"var(--text-xs)",fontWeight:500,letterSpacing:"var(--tracking-label)",textTransform:"uppercase",color:"var(--fg-3)",marginRight:2};
+const label={fontSize:"var(--text-xs)",fontWeight:500,color:"var(--fg-3)",marginRight:2};
 export function ConnectChips({providers,accounts=[],busyProviderId=null,variant="foot",onConnect,style}){
   const stage=variant==="stage";
   const connected=new Map();for(const a of accounts){if(!connected.has(a.providerId))connected.set(a.providerId,a);}

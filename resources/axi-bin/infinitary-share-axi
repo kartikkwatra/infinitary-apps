@@ -73,8 +73,23 @@ cap=${INFINITARY_SHELL_CAP_MS:-${FM3000_SHELL_CAP_MS:-}}
 started=${INFINITARY_SHELL_STARTED_MS:-}
 shell=${INFINITARY_SHELL_ID:-}
 # The system's curl, which every command below sends its request with.
+# Git for Windows has no /usr/bin/curl. The curl on its path turns each
+# argument into the ANSI code page, so a letter outside that page never
+# reaches the app. Windows' own curl keeps the letters (issue #2312).
+# Nothing here may start a process: the exit trap that keeps a waiting run in
+# line is not set yet, and bash ends the script at a refused start.
 curl=/usr/bin/curl
-[ -x "$curl" ] || curl=curl
+if [ ! -x "$curl" ]; then
+  curl=curl
+  case ${OSTYPE:-} in
+    msys* | cygwin*)
+      winroot=${SYSTEMROOT:-${WINDIR:-}}
+      if [ -n "$winroot" ] && [ -x "$winroot/System32/curl.exe" ]; then
+        curl=$winroot/System32/curl.exe
+      fi
+      ;;
+  esac
+fi
 # infinitary-axi is the person's own command, not a task's
 # (docs/axi-commands.md, "Infinitary from your terminal"): any program of
 # this user runs it, from any shell, through the app's local door - the

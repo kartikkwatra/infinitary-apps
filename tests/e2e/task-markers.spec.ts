@@ -37,7 +37,7 @@ type Row = {
   matching_markers?: { marker: string; from?: string }[];
 };
 
-/** A tasks answer's rows, a list's or a by-key read's: its heading, then the rows as JSON. */
+/** A tasks list's rows: its heading, then the rows as JSON. */
 function rowsOf(answer: string | undefined): Row[] {
   const start = answer?.indexOf("\n[") ?? -1;
   if (!answer || start < 0) throw new Error(`Not a tasks answer: ${answer}`);
@@ -109,9 +109,10 @@ test("a crewmate's and the first mate's markers find their tasks, carried on thr
           matching_markers: [{ marker: "item:2065" }, { marker: "item:2071" }],
         }),
       ]);
-      expect(rowsOf(byKey)).toEqual([
-        expect.objectContaining({ key: followupKey, markers: ["item:2065", "item:2071"] }),
-      ]);
+      expect(JSON.parse(byKey ?? "")).toMatchObject({
+        key: followupKey,
+        markers: ["item:2065", "item:2071"],
+      });
     });
 
     await test.step("the first mate's exact list and a drop through replaced_by carry the follow-up's markers on", async () => {
@@ -181,11 +182,9 @@ test("a crewmate's markers file and find through its shell commands, a one-row m
   db.close();
 
   const heard: string[][] = [];
-  // The empty setting replaces the hermetic start's `none`, so the crewmate is served commands.
   const launched = await launchApp({
     withMockProvider: true,
     userDataDir,
-    env: { INFINITARY_APP_TOOL_COMMANDS: "" },
     scenarios: [taskMarkerCommands(heard)],
   });
   try {

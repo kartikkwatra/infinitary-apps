@@ -1,22 +1,45 @@
-import type { LoadRun } from "@shared/load";
+import type { LoadDemand, LoadRun, LoadSnapshot } from "@shared/load";
 import type { ComputerResourcesView } from "@shared/resources";
 import { describe, expect, it } from "vitest";
 import type { TaskRecord } from "../storage/taskRecords";
 import { WaitingMoves } from "./waitingMoves";
-import { GIB, MINUTE, OTHER, ROOM, waitingWorld, worldRecord } from "./waitingMovesTestKit";
+import { ALL, GIB, MINUTE, OTHER, ROOM, waitingWorld, worldRecord } from "./waitingMovesTestKit";
 
 /**
  * The rule INF-16603's plan names for its part 3: a task moves for a wait only
  * after 30 minutes, to a computer that may take it and has room, never when
  * its computer was named or kept; and "at most one such move per task per
  * quarter hour. A moved task is moved again only after a new 30-minute wait."
+ * INF-23736's plan, part 2, adds which computer has room: one where no run
+ * waits, with the room its line has left beside its running runs, or, where
+ * that line gives no figure (its scheduler off), an empty line; and never one
+ * whose work hours end within 30 minutes.
  * Checked on the real sweep over every combination of one look's facts, then
  * over every run of four looks at one task. That a move asked mid-turn waits
  * for the turn's end is the move path's, in `taskMoves.waiting.test.ts`.
  */
 const NOW = Date.parse("2026-12-22T10:00:00Z");
-/** Exactly the room `ROOM` gives: 14 processors at 0.8 idle, 0.8 of it given out; 24 GiB less 8 used and 2.4 kept. */
-const ALL = { cpu: 14 * 0.8 * 0.8, memoryBytes: Math.floor(13.6 * GIB) };
+/** What a line says it has left, less than the computer's reading alone would give. */
+const LEFT: LoadDemand = { cpu: 2.5, memoryBytes: 5 * GIB };
+
+const run = (over: Partial<LoadRun>): LoadRun => ({
+  id: "9fd82a8b-7d71-4f44-a0e1-c3f008e55611",
+  taskId: "ledger",
+  demand: { cpu: 1, memoryBytes: GIB },
+  state: "waiting",
+  ahead: 0,
+  ...over,
+});
+const going = run({ taskId: "meter", state: "running", ageMs: 1 });
+const queued = run({ taskId: "meter", ageMs: 1 });
+
+/** The other computer's line, with the most one more run may take there. */
+type Line = { runs: LoadRun[]; room?: LoadDemand; most: LoadDemand; unread?: true };
+const line = (load: LoadSnapshot, more: { unread?: true } = {}): Line => ({
+  ...load,
+  most: load.room ?? ALL,
+  ...more,
+});
 
 /** Each fact's values, the ones that allow a move marked `true`. */
 const FACTS = {
@@ -59,23 +82,27 @@ const FACTS = {
     [true, true],
     [false, false],
   ],
-  inHours: [
-    [true, true],
-    [false, false],
+  hoursLeft: [
+    [30 * MINUTE + 1, true],
+    [30 * MINUTE, false],
   ],
   line: [
-    ["empty", true],
-    ["busy", false],
-    ["unknown", false],
+    [line({ runs: [], room: LEFT }), true],
+    [line({ runs: [going], room: LEFT }), true],
+    [line({ runs: [] }), true],
+    [line({ runs: [going] }), false],
+    [line({ runs: [going, queued], room: LEFT }), false],
+    [line({ runs: [], room: LEFT }, { unread: true }), false],
   ],
   pressure: [
     ["normal", true],
     ["warning", false],
   ],
-  demand: [
-    [ALL, true],
-    [{ ...ALL, cpu: ALL.cpu + 0.01 }, false],
-    [{ ...ALL, memoryBytes: ALL.memoryBytes + 1 }, false],
+  // Past the most one more run may take there.
+  over: [
+    [{ cpu: 0, memoryBytes: 0 }, true],
+    [{ cpu: 0.01, memoryBytes: 0 }, false],
+    [{ cpu: 0, memoryBytes: 1 }, false],
   ],
   able: [
     [true, true],
@@ -109,15 +136,6 @@ function* everyLook(): Generator<{ look: Look; allowed: boolean }> {
   }
 }
 
-const run = (over: Partial<LoadRun>): LoadRun => ({
-  id: "9fd82a8b-7d71-4f44-a0e1-c3f008e55611",
-  taskId: "ledger",
-  demand: { cpu: 1, memoryBytes: GIB },
-  state: "waiting",
-  ahead: 0,
-  ...over,
-});
-
 async function movesOf(look: Look): Promise<(string | null)[]> {
   const record = {
     id: "ledger",
@@ -140,7 +158,13 @@ async function movesOf(look: Look): Promise<(string | null)[]> {
           status: "fresh",
           ...(look.switchOn ? {} : { scheduler: "off" as const }),
           runs: [
-            run({ demand: look.demand, ageMs: look.waited }),
+            run({
+              demand: {
+                cpu: look.line.most.cpu + look.over.cpu,
+                memoryBytes: look.line.most.memoryBytes + look.over.memoryBytes,
+              },
+              ageMs: look.waited,
+            }),
             ...(look.holds === "running"
               ? [run({ id: "2c86558b-74da-425b-a0c3-81ece6074497", state: "running", ageMs: 1 })]
               : []),
@@ -158,8 +182,9 @@ async function movesOf(look: Look): Promise<(string | null)[]> {
           },
         },
         load: {
-          status: look.line === "unknown" ? "unknown" : "fresh",
-          runs: look.line === "busy" ? [run({ taskId: "meter", state: "running", ageMs: 1 })] : [],
+          status: look.line.unread ? "unknown" : "fresh",
+          runs: look.line.runs,
+          ...(look.line.room ? { room: look.line.room } : {}),
         },
       },
     ],
@@ -169,7 +194,7 @@ async function movesOf(look: Look): Promise<(string | null)[]> {
     now: () => NOW,
     snapshot: () => view,
     takesWork: () => look.takesWork,
-    inHours: (id) => id === null || look.inHours,
+    inHours: (id, lastMs = 0) => id === null || look.hoursLeft > lastMs,
     task: (id) => (id === record.id ? record : undefined),
     active: () => [record],
     automatic: () => look.automatic,
@@ -200,9 +225,9 @@ describe("one look at one waiting task", () => {
       if (!right && wrong.length < 3) wrong.push(look);
     }
     expect(wrong).toEqual([]);
-    expect(looks).toBe(2 ** 10 * 3 ** 5);
-    // Every reading of `stays` and `asked` that allows a move: two of each.
-    expect(moved).toBe(4);
+    expect(looks).toBe(2 ** 10 * 3 ** 4 * 6);
+    // Two readings of `stays`, two of `asked` and three lines allow a move.
+    expect(moved).toBe(12);
   }, 120_000);
 });
 
@@ -268,8 +293,10 @@ describe("four looks at one task", () => {
 /** What a move asked before still meets when its crewmate's turn ends, each value with the answer it alone gives. */
 const LANDINGS = {
   hours: [
-    ["open", undefined],
-    ["closed", "destination"],
+    [31, undefined],
+    // Open now, for less than a wait's move needs.
+    [30, "destination"],
+    [0, "destination"],
   ],
   takesWork: [
     [true, undefined],
@@ -283,11 +310,15 @@ const LANDINGS = {
     [false, undefined],
     [true, "kept"],
   ],
-  // Another run fills the line; one the app moved there only takes its room, 2 of 8.96 processors.
+  // A run of another task or one the app moved there, each of 2 of 8.96 processors; `silent` where
+  // the line says no room.
   line: [
     ["empty", undefined],
-    ["busy", "destination"],
-    ["ours", undefined],
+    ["running", undefined],
+    ["running silent", "destination"],
+    ["waiting", "destination"],
+    ["ours waiting", undefined],
+    ["ours running", undefined],
     ["unread", "unread"],
   ],
   demand: [
@@ -312,7 +343,7 @@ describe("a move asked for a wait, once the turn ends", () => {
                   record: shared,
                   overrides: {
                     takesWork: () => takesWork,
-                    inHours: (id) => id === null || hours === "open",
+                    inHours: (id, lastMs = 0) => id === null || hours * MINUTE > lastMs,
                   },
                 });
                 const id = `ledger-${landings}`;
@@ -320,10 +351,13 @@ describe("a move asked for a wait, once the turn ends", () => {
                 const demand = { cpu, memoryBytes: GIB };
                 w.waits({ taskId: id, demand, joined: NOW - 45 * MINUTE });
                 w.tasks.placement.waitMoveAsked(id, demand);
-                if (line === "busy" || line === "ours") {
+                const ours = line.startsWith("ours");
+                const running = line.includes("running");
+                if (running || line.includes("waiting")) {
                   const meter = { cpu: 2, memoryBytes: GIB };
-                  w.waits({ taskId: other, demand: meter, joined: NOW }, OTHER);
-                  if (line === "ours") {
+                  const row = { taskId: other, demand: meter, joined: NOW };
+                  w.waits(running ? { ...row, running } : row, OTHER);
+                  if (ours) {
                     w.tasks.placement.waitMoveAsked(other, meter);
                     const back = {
                       from: OTHER,
@@ -335,12 +369,13 @@ describe("a move asked for a wait, once the turn ends", () => {
                     w.lands(other, { ...back, from: "this-mac", to: OTHER, waited: 40 });
                   }
                 }
+                if (line === "running silent") w.silent.add(OTHER);
                 if (line === "unread") w.unread.add(OTHER);
                 if (kept) w.kept.add(id);
                 if (named) w.named.add(id);
                 const record = w.tasks.get(id);
                 if (!record) throw new Error("The task is gone");
-                const full = line === "ours" && cpu === 7 ? "destination" : undefined;
+                const full = cpu === 7 && line !== "empty" ? "destination" : undefined;
                 const expected =
                   whenKept ??
                   whenNamed ??
@@ -353,10 +388,10 @@ describe("a move asked for a wait, once the turn ends", () => {
                 expect(await w.sweep.landing(record, { to: OTHER, waited: 45 })).toBe(expected);
                 // One asked for the hours reads neither the line nor the room.
                 expect(await w.sweep.landing(record, { to: OTHER })).toBe(
-                  whenKept ?? whenNamed ?? whenHours,
+                  whenKept ?? whenNamed ?? (hours === 0 ? "destination" : undefined),
                 );
                 landings += 1;
               }
-    expect(landings).toBe(2 ** 4 * 4 * 3);
+    expect(landings).toBe(2 ** 3 * 3 * 7 * 3);
   }, 60_000);
 });

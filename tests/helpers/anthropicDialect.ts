@@ -127,7 +127,7 @@ export type StubRequest = {
   n: number;
   body: {
     model?: string;
-    tools?: { name: string }[];
+    tools?: { name: string; description?: string }[];
     system?: { text?: string }[];
     messages?: { role: string; content: unknown }[];
     output_config?: { effort?: string };

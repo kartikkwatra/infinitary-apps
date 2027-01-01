@@ -92,7 +92,7 @@ test("a merge card's after-merge steps end its body and scroll with it, the capt
     REQUIRED_ACTIONS_LEAD,
     AFTER_MERGE_LEAD,
   ]);
-  expect(strip.sections[0]?.words).toContain("Link the skill after merge · your dotfiles");
+  expect(strip.sections[0]?.words).toContain("Link the skill after merge\u2003your dotfiles");
   expect(strip.sections[0]?.words).toContain("The skill is not available until it is linked.");
   expect(strip.sections[1]?.words).toContain("DOT-41 Add the skill to the team's index");
   expect(strip.sections[1]?.words).toContain(AFTER_MERGE_DOER_WORDS.firstmate);
@@ -107,7 +107,7 @@ test("a merge card's after-merge steps end its body and scroll with it, the capt
 
   // Merge is in view, and reading to the end brings the whole strip into the
   // body's view, just above the field and Merge.
-  const merge = page.getByRole("button", { name: "Merge" });
+  const merge = page.getByRole("button", { name: "Merge", exact: true });
   await expect.element(merge).toBeInViewport();
   const scroller = document.querySelector<HTMLElement>(`${SHOWN_ENTRY} [data-card-body]`);
   if (!scroller) throw new Error("The card drew no body scroller");

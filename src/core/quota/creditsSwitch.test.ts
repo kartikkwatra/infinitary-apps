@@ -220,7 +220,7 @@ describe("the feed lines of an account that keeps going", () => {
     const started = watch.observe(snapshotOf([codexRow("Work", 100)], true), NOW);
     expect(started.lines).toHaveLength(1);
     expect(started.lines[0]).toMatch(
-      /^Codex · Work is spending credits now: its allowance is used up until /,
+      /^Codex\sWork is spending credits now: its allowance is used up until /,
     );
 
     const spent = watch.observe(
@@ -228,7 +228,7 @@ describe("the feed lines of an account that keeps going", () => {
       NOW,
     );
     expect(spent.lines).toEqual([
-      "Codex · Work has used up its credits. Work on it waits until its allowance resets.",
+      "Codex\u2003Work has used up its credits. Work on it waits until its allowance resets.",
     ]);
 
     expect(watch.observe(snapshotOf([codexRow("Work", 100)], true), NOW).available).toEqual([
@@ -252,7 +252,7 @@ describe("the crew's run-out card", () => {
     const [offer] = creditsOffers(spent, ["openai-codex"], offered, off, NOW);
     expect(offer).toMatchObject({
       accountId: "Work",
-      name: "Codex · Work",
+      name: "Codex\u2003Work",
       credits: { balance: (body.credits as { balance: string }).balance },
     });
     // Five minutes on, the same reading names a reset five minutes later.
@@ -299,7 +299,7 @@ describe("the crew's run-out card", () => {
     expect(offer?.savedResets).toEqual({ provider: "codex", count: resets.available_count });
     const card = creditsOfferCard(offer as CreditsOffer);
     expect(card.body).toContain(
-      m.cardSavedResetsNow({ account: "Codex · Work", count: resets.available_count as number }),
+      m.cardSavedResetsNow({ account: "Codex\u2003Work", count: resets.available_count as number }),
     );
     expect(card.body).toContain(`<a href="${SAVED_RESETS_PAGE.codex}"`);
     // INF-5478's plan, piece 1: Keep going on credits stays first, and Use a saved reset joins it
@@ -389,7 +389,7 @@ describe("an OpenCode Go account", () => {
     const [offer] = creditsOffers(read(0, {}), ["opencode-go"], new Set(), () => false, NOW);
     const card = creditsOfferCard(offer as CreditsOffer);
     expect(card.title).toContain(
-      `OpenCode Go · Personal has used up its allowance until ${localDay}, `,
+      `OpenCode Go\u2003Personal has used up its allowance until ${localDay}, `,
     );
     expect(wordSaidMarks(card.body)).toContain(
       "OpenCode does not say whether Use balance is on for this account.",
@@ -422,12 +422,12 @@ describe("an OpenCode Go account", () => {
     const paid = { ...on, learnedCredits: () => ({ state: "available" as const, inUse: true }) };
     expect(watch.observe(read(0, paid), NOW).lines).toEqual([
       expect.stringContaining(
-        `OpenCode Go · Personal is spending credits now: its allowance is used up until ${localDay}, `,
+        `OpenCode Go\u2003Personal is spending credits now: its allowance is used up until ${localDay}, `,
       ),
     ]);
     const refused = { learnedCredits: () => ({ state: "spent" as const }) };
     expect(watch.observe(read(0, refused), NOW).lines).toEqual([
-      "OpenCode Go · Personal has used up its credits. Work on it waits until its allowance resets.",
+      "OpenCode Go\u2003Personal has used up its credits. Work on it waits until its allowance resets.",
     ]);
   });
 });

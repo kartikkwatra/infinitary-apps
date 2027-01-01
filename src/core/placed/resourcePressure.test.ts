@@ -115,7 +115,7 @@ describe("accepted load plan pressure notification", () => {
     pressure.observe(view("warning", 4));
     expect(wakes).toHaveLength(1);
     expect(activity).toEqual([
-      "This computer · Memory pressure warning · INF-1629: Processor use unavailable · 44.0 MB resident · 1 process",
+      "This computer\u2003Memory pressure warning\u2003INF-1629: Processor use unavailable\u200344.0 MB resident\u20031 process",
     ]);
     expect(renderWake(wakes[0]!)).toContain("Nothing was killed, paused or slowed");
     expect(wakes[0]?.facts).toMatchObject({
@@ -165,7 +165,7 @@ describe("a memory warning in the feed", () => {
     });
     hold(pressure, clock, () => view("warning", 1, shares, "Kun's Mac mini"));
     expect(activity).toEqual([
-      "Kun's Mac mini · Memory pressure warning · INF-2025 uses the most of 7 tasks: 0.14 processors · 833.8 MB resident · 30 processes",
+      "Kun's Mac mini\u2003Memory pressure warning\u2003INF-2025 uses the most of 7 tasks: 0.14 processors\u2003833.8 MB resident\u200330 processes",
     ]);
     expect(wakes[0]?.facts).toMatchObject({ kind: "resource-pressure" });
     expect(wakes[0]?.facts).toHaveProperty("tasks.length", shares.length);
@@ -195,7 +195,7 @@ describe("a memory warning in the feed", () => {
     ];
     hold(pressure, clock, () => view("warning", 1, held, "Kun's Mac mini"));
     expect(activity).toEqual([
-      "Kun's Mac mini · Memory pressure warning · SCR-3109 uses the most of 2 tasks: 1.50 processors · 36.00 GB memory · 3 processes",
+      "Kun's Mac mini\u2003Memory pressure warning\u2003SCR-3109 uses the most of 2 tasks: 1.50 processors\u200336.00 GB memory\u20033 processes",
     ]);
     expect(wakes[0]?.facts).toMatchObject({
       tasks: [{ taskId: "INF-2025" }, { taskId: "SCR-3109", heldBytes: 36 * 1024 * MB }],
@@ -221,7 +221,7 @@ describe("a memory warning in the feed", () => {
     const outside = { processCount: 977, residentBytes: Math.round(39685.3 * MB), cpuCores: 1.62 };
     hold(pressure, clock, () => view("warning", 1, idle, "Kun's Mac mini", outside));
     expect(activity).toEqual([
-      "Kun's Mac mini · Memory pressure warning · Programs not linked to open tasks use the most: 1.62 processors · 38.76 GB resident · 977 processes",
+      "Kun's Mac mini\u2003Memory pressure warning\u2003Programs not linked to open tasks use the most: 1.62 processors\u200338.76 GB resident\u2003977 processes",
     ]);
   });
 
@@ -241,7 +241,7 @@ describe("a memory warning in the feed", () => {
       hold(pressure, clock, () => view("warning", 1, [task], "Kun's Mac mini")),
     );
     expect(activity).toEqual([
-      "Kun's Mac mini · Memory pressure warning · INF-3060: 0.14 processors · 834.0 MB resident · 30 processes",
+      "Kun's Mac mini\u2003Memory pressure warning\u2003INF-3060: 0.14 processors\u2003834.0 MB resident\u200330 processes",
     ]);
   });
 
@@ -262,7 +262,9 @@ describe("a memory warning in the feed", () => {
       return critical;
     };
     hold(pressure, clock, unsampled, "critical");
-    expect(activity).toEqual(["This computer · Memory pressure critical · Task use unavailable"]);
+    expect(activity).toEqual([
+      "This computer\u2003Memory pressure critical\u2003Task use unavailable",
+    ]);
   });
 });
 
@@ -364,7 +366,7 @@ describe("a memory warning told once", () => {
     const began = clock.now;
     hold(pressure, clock, () => view("warning", 1));
     expect(activity.map((line) => line.text)).toEqual([
-      'This computer · Memory pressure warning · Leftovers recorded at close: INF-1629: stop "scratch machine" failed, sleep survived · Current use unknown',
+      'This computer\u2003Memory pressure warning\u2003Leftovers recorded at close: INF-1629: stop "scratch machine" failed, sleep survived\u2003Current use unknown',
     ]);
     expect(wakes[0]).toMatchObject({
       facts: { recordedLeftovers: [leftover], leftoverUse: "unknown" },
@@ -431,7 +433,7 @@ describe("a memory warning told once", () => {
     });
     expect(renderWake(wakes[1]!)).toContain("Show no card for this.");
     expect(activity[1]).toEqual({
-      text: "This computer · Memory warning ended · Normal for 30 minutes",
+      text: "This computer\u2003Memory warning ended\u2003Normal for 30 minutes",
       pressure: "normal",
     });
     clock.now += MINUTE;
@@ -567,7 +569,7 @@ describe("a memory warning waits for sustained pressure", () => {
     expect(wakes.map((wake) => wake.once)).toEqual([`memory-warning:home:${START}`]);
     expect(wakes[0]?.facts).toMatchObject({ pressure: "critical" });
     expect(activity).toEqual([
-      "This computer · Memory pressure critical · task: Processor use unavailable · 44.0 MB resident · 1 process",
+      "This computer\u2003Memory pressure critical\u2003task: Processor use unavailable\u200344.0 MB resident\u20031 process",
     ]);
   });
 

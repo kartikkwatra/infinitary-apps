@@ -1,10 +1,11 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   type AssistantMessage,
   type Context,
   getCurrentSystemPrompt,
   getCurrentTools,
   isContextOverflow,
+  normalizeContext,
 } from "@earendil-works/pi-ai";
 import {
   type AgentSession,
@@ -39,7 +40,7 @@ import type { ShellCalls } from "../session/shellCalls";
 import { budgetCustomCompaction } from "./compactionBudget";
 import { PI_CONTROL_PROFILE } from "./controlProfile";
 import type { PersistentState } from "./crewPersistent";
-import { withoutCompactedThinking } from "./customCompactedThinking";
+import { withoutStaleThinking } from "./customCompactedThinking";
 import { customPictureContext } from "./customPictureContext";
 import {
   cutShortTurn,
@@ -58,7 +59,14 @@ import { requestClock, sentRequests } from "./requestClock";
 import type { ServedPrefix } from "./servedPrefix";
 import { keepSentEffort, withReportFacts } from "./sessionReportFacts";
 import { type QueuedMessage, steeringQueue } from "./steeringQueue";
-import { SUMMARY_FAILED_TEXT, type SummaryGuard, summaryAtLimit } from "./summaryLimit";
+import {
+  failedTooLarge,
+  SUMMARY_FAILED_TEXT,
+  type SummaryGuard,
+  summaryAtLimit,
+  summaryRefused,
+} from "./summaryLimit";
+import { SummaryRefusals } from "./summaryRefusals";
 import { summaryCrowded } from "./summaryRoom";
 import { typedWordsBlocks } from "./typedWordsBlocks";
 
@@ -84,6 +92,26 @@ export const NO_HISTORY_ROOM_TEXT =
   "This model's context window is too small for these instructions, tools and its output limit together, so no conversation on it has room and the request was not sent. Choose a model with a larger context window, or a smaller output limit.";
 
 /**
+ * A conversation whose provider refuses to summarize it, while the same model
+ * answers it otherwise. The provider's own words follow it in the record.
+ */
+// i18n-exempt: a turn's failure text; a person reads the catalog's line for `summaryRefused`
+export const SUMMARY_REFUSED_TEXT =
+  "The provider refused to summarize this conversation, so it ends here and the request was not sent.";
+
+/**
+ * The smallest ordinary request, sent when a summary the next prompt needs was
+ * refused: its answer says whether the model takes anything on this account.
+ */
+// i18n-exempt: sent to the model, never shown to a person
+const SMALL_QUESTION = { systemPrompt: "Reply with one word.", text: "Reply with OK." } as const;
+
+/** Why a prompt was not sent: the turn's failure, or the small question's own ending in its place. */
+type Unsent =
+  | { error: string; contextOverflow?: true; windowTooSmall?: true; summaryRefused?: true }
+  | { asked: AssistantMessage };
+
+/**
  * A rolling Pi session: one file-backed Pi session in the spec's record
  * dir that survives restarts, compacted by Pi as it grows. It serves the
  * captain's instructions after the base prompt and re-serves a change only
@@ -103,11 +131,19 @@ export class PiRollingSession implements ModelSession {
   private endsNext = false;
   /** The summary before the prompt (`SummaryGuard.early`) is being written; the prompt is not sent yet. */
   private earlySummary = false;
+  /** What the provider refusing a summary means for this conversation; a local session's stays clear. */
+  private readonly refusals: SummaryRefusals;
+  /** Pi's words for the last summary the provider refused, the provider's own inside them. */
+  private refusedWords = "";
+  /** The small question under way (`askSmallQuestion`), which a cut ends with the prompt. */
+  private asking: AbortController | undefined;
   private promptOpen = false;
   /** The prompt's model turns that answered, for the model-turn cap. */
   private modelTurns = 0;
   private readonly unsubscribeTracking: () => void;
   private readonly readListeners = new Set<(event: SessionEvent) => void>();
+  /** Each subscription's reading of a raw Pi event, for one the session makes itself. */
+  private readonly rawListeners = new Set<(event: unknown) => void>();
   /** User messages Pi appended while the current prompt was open, in order. */
   private served: Array<{
     message: object;
@@ -192,6 +228,11 @@ export class PiRollingSession implements ModelSession {
     // Only the first mate's seat is ever cut (`cutForLateTurn`), and it alone is opened watched.
     this.cut = options.stripFailed && piCutUnanswered(session);
     if (options.stripFailed) this.servedPrefix.stripFailedThinking(session.messages);
+    // Pi folds on its own before a response, after a run and to recover an overflow, each a
+    // summary the turn can go without; turned off here, none of them starts.
+    this.refusals = new SummaryRefusals((holds) =>
+      session.settingsManager.applyOverrides({ compaction: { enabled: !holds } }),
+    );
     this.unsubscribeTracking = session.subscribe((event) => this.onPiEvent(event));
     // Pi polls for steers after preparing its next request (where it folds
     // before the next response) only when it holds none already, so an input
@@ -207,7 +248,7 @@ export class PiRollingSession implements ModelSession {
           await convert.call(
             agent,
             isCustomApiProvider(session.model?.provider ?? "")
-              ? withoutCompactedThinking(
+              ? withoutStaleThinking(
                   pictures(messages),
                   session.model,
                   session.thinkingLevel,
@@ -287,20 +328,26 @@ export class PiRollingSession implements ModelSession {
       () => this.modelRef()?.provider,
       requestClock(this.session),
     );
-    const deliver = holdingRecoverableAttempt((event) => {
+    const read = (event: unknown) => {
       const rewritten = rewriteTimedOutTurn(event, this.failure !== undefined, this.failure ?? "");
       for (const sessionEvent of translate(rewritten)) {
+        const told = withReportFacts(
+          sessionEvent,
+          rewritten,
+          (reply) => replyEffort(reply, this.session.modelRuntime, this.sent, this.options.local),
+          this.modelRef(),
+        );
+        // The turn outgrew the window because no summary could be written.
         listener(
-          withReportFacts(
-            sessionEvent,
-            rewritten,
-            (reply) => replyEffort(reply, this.session.modelRuntime, this.sent, this.options.local),
-            this.modelRef(),
-          ),
+          told.type === "turn_failed" && told.contextOverflow && this.refusals.holds
+            ? { ...told, summaryRefused: true }
+            : told,
         );
       }
-    });
+    };
+    const deliver = holdingRecoverableAttempt(read);
     this.readListeners.add(listener);
+    this.rawListeners.add(read);
     const unsubscribe = this.session.subscribe((event) => {
       // Pi may recover an overflow by compacting and retrying. A local session
       // raises no failure card until that recovery has settled; prompt() throws
@@ -319,6 +366,7 @@ export class PiRollingSession implements ModelSession {
     });
     return () => {
       this.readListeners.delete(listener);
+      this.rawListeners.delete(read);
       unsubscribe();
     };
   }
@@ -411,12 +459,18 @@ export class PiRollingSession implements ModelSession {
     // model keeps its own measure above.
     // With no history room a reply gets a token or none and every fold has
     // only its summary to shorten (#1509): end on the limit, sending nothing.
-    const roomFailure = { error: NO_HISTORY_ROOM_TEXT, contextOverflow: true } as const;
+    const roomFailure = {
+      error: NO_HISTORY_ROOM_TEXT,
+      contextOverflow: true,
+      windowTooSmall: true,
+    } as const;
     const fits = this.options.local
       ? true
       : roomless
         ? roomFailure
-        : await this.fitsWindow(text, parts, reserve);
+        : this.refusals.state === "ends"
+          ? this.refusedSummary()
+          : await this.fitsWindow(text, parts, reserve);
     if (this.disposed) throw new Error(ENDED_SESSION_TEXT);
     if (this.failure !== undefined) throw new Error(this.failure);
     // A safe stop came while the prompt was prepared: Pi never takes it,
@@ -543,16 +597,20 @@ export class PiRollingSession implements ModelSession {
    * Pi's next summary would no longer have `reserve` tokens to be
    * written in (`summaryCrowded`); that summary failing fails nothing, since
    * the prompt fits without it, and one failing at the limit ends the
-   * conversation at the next prompt instead (`SummaryGuard.early`). True when it fits; otherwise the turn's
-   * failure: the context limit, also when the summary could not be written
-   * at it (`summaryAtLimit`), or the summary request's own error when the
-   * provider failed it otherwise, which says nothing about the window.
+   * conversation at the next prompt instead (`SummaryGuard.early`). While a
+   * refused summary stands (`SummaryRefusals`) a prompt that fits goes without
+   * one, and a prompt that does not is preceded by the small question that
+   * says whether the model takes anything (`askSmallQuestion`). True when it
+   * fits; otherwise the turn's failure: the context limit, also when the
+   * summary could not be written at it (`summaryAtLimit`) or the provider
+   * refuses the summary alone, or the failed request's own error, which says
+   * nothing about the window.
    */
   private async fitsWindow(
     text: string,
     parts: PromptParts,
     reserve: number,
-  ): Promise<true | { error: string; contextOverflow?: true }> {
+  ): Promise<true | Unsent> {
     const window = this.session.model?.contextWindow ?? 0;
     if (window <= 0) return true;
     const room = window - Math.min(reserve, DEFAULT_COMPACTION_SETTINGS.reserveTokens);
@@ -565,7 +623,7 @@ export class PiRollingSession implements ModelSession {
     const pastWindow = { error: PAST_WINDOW_TEXT, contextOverflow: true } as const;
     const first = await measure();
     if (first.total <= room) {
-      if (await summaryCrowded(this.session, reserve)) {
+      if (!this.refusals.holds && (await summaryCrowded(this.session, reserve))) {
         // The prompt fits as it is, so a summary failing here fails nothing. One that failed
         // at the limit, or that the request bound cuts (`cutSummary`), would only fail again before
         // every later prompt: the next prompt ends the conversation instead (`summaryAtLimit`).
@@ -583,10 +641,19 @@ export class PiRollingSession implements ModelSession {
       return true;
     }
     if (first.conversation > window) return pastWindow;
+    if (this.refusals.holds) {
+      const unsent = await this.askSmallQuestion();
+      if (unsent) return unsent;
+    }
     const sentBefore = sentRequests.get(this.session)?.at(-1)?.seq ?? -1;
     try {
       await this.session.compact();
     } catch (caught) {
+      // The refusal alone does not say whether the model still takes this conversation's requests.
+      if (this.refusals.holds) {
+        const unsent = await this.askSmallQuestion();
+        if (unsent) return unsent;
+      }
       const error = caught instanceof Error ? caught.message : String(caught);
       // Pi's two refusals before any request: nothing older to fold, so no shortening can help.
       if (error === "Nothing to compact (session too small)" || error === "Already compacted")
@@ -610,15 +677,75 @@ export class PiRollingSession implements ModelSession {
   }
 
   /**
-   * The turn ends with no request sent, as a provider's failure would end
-   * it: past the window it is the context limit and its owner opens a fresh
-   * conversation (`CrewTurns.endTurn`); a failed summary request goes to the
-   * same retry as any other provider failure.
+   * After a refused summary, whether the model takes a request at all: an
+   * ordinary one, the smallest there is, with the conversation's own model and
+   * effort. Answered, the summary alone is refused and the conversation ends,
+   * or, when the model had refused everything before, a summary may be tried
+   * again and there is nothing unsent. Failed or cut, it ends the turn as any
+   * request of the conversation would, which keeps the conversation.
    */
-  private failUnsent(failure: { error: string; contextOverflow?: true }): void {
+  private async askSmallQuestion(): Promise<Unsent | undefined> {
+    const { agent, model, thinkingLevel } = this.session;
+    if (!model) return undefined;
+    const asking = new AbortController();
+    this.asking = asking;
+    this.tell({ type: "request_started" });
+    let reply: AssistantMessage;
+    try {
+      const { systemPrompt, text } = SMALL_QUESTION;
+      const sent = await agent.streamFunction(
+        model,
+        normalizeContext({
+          systemPrompt,
+          messages: [{ role: "user", content: [{ type: "text", text }], timestamp: Date.now() }],
+        }),
+        {
+          signal: asking.signal,
+          // The session's own id would move its cached prefix and its cache warmer to this request.
+          sessionId: randomUUID(),
+          ...(thinkingLevel === "off" ? {} : { reasoning: thinkingLevel }),
+        },
+      );
+      reply = await sent.result();
+    } catch (caught) {
+      // The stream reports a failed request itself; this is one that never started, such as an unreadable key.
+      this.refusals.failed();
+      return { error: caught instanceof Error ? caught.message : String(caught) };
+    } finally {
+      this.asking = undefined;
+    }
+    if (reply.stopReason === "error" || reply.stopReason === "aborted") {
+      if (reply.stopReason === "error") this.refusals.failed();
+      return { asked: reply };
+    }
+    this.refusals.answered();
+    for (const read of [...this.rawListeners])
+      preserveMeasuredUsage(read, { type: "turn_end", message: reply });
+    return this.refusals.state === "ends" ? this.refusedSummary() : undefined;
+  }
+
+  private refusedSummary(): Unsent {
+    return {
+      error: `${SUMMARY_REFUSED_TEXT} ${this.refusedWords}`.trim(),
+      contextOverflow: true,
+      summaryRefused: true,
+    };
+  }
+
+  /**
+   * The turn ends with no request of its own sent, as a provider's failure
+   * would end it: past the window, or with a summary the provider refuses, its
+   * owner opens a fresh conversation (`CrewTurns.endTurn`); a request that
+   * failed before it goes to the same retry as any other provider failure.
+   */
+  private failUnsent(unsent: Unsent): void {
+    if ("asked" in unsent) {
+      for (const read of [...this.rawListeners]) read({ type: "turn_end", message: unsent.asked });
+      return;
+    }
     const taskId = this.options.owner;
     for (const listener of [...this.readListeners]) {
-      listener({ type: "turn_failed", taskId, ...failure });
+      listener({ type: "turn_failed", taskId, ...unsent });
       listener({ type: "turn_end", taskId });
     }
   }
@@ -734,6 +861,7 @@ export class PiRollingSession implements ModelSession {
       summaries?.stop();
       this.failure = summaries ? SUMMARY_FAILED_TEXT : failure;
     }
+    this.asking?.abort();
     if (this.options.local) this.session.abortCompaction();
     // Pi reads its queue once more after a running tool returns, and would
     // write the steers it holds into the turn being cut, where no request
@@ -802,6 +930,7 @@ export class PiRollingSession implements ModelSession {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.asking?.abort();
     // abort() waits for Pi's run (including noncancellable callbacks), unlike
     // dispose(), which immediately disconnects the transcript writer.
     void this.session
@@ -821,6 +950,7 @@ export class PiRollingSession implements ModelSession {
     this.disposed = true;
     if (this.letGo) return;
     this.letGo = true;
+    this.asking?.abort();
     void this.session.abort().catch(() => {});
     this.release();
   }
@@ -871,6 +1001,7 @@ export class PiRollingSession implements ModelSession {
       const message = (event as { message?: AssistantMessage }).message;
       if (message?.role === "assistant") {
         this.lastAssistant = message;
+        this.noteOrdinary(message);
         if (this.cut && message.stopReason !== "error" && message.stopReason !== "aborted") {
           this.cut = false;
           this.tell({ type: "late_cut", outcome: "answered" });
@@ -888,14 +1019,28 @@ export class PiRollingSession implements ModelSession {
     }
   }
 
-  /** A failed summary with a try at the limit (`summaryAtLimit`) ends the conversation. */
+  /** What a request of the conversation says of a summary refused before it; a cut one says nothing. */
+  private noteOrdinary(message: AssistantMessage): void {
+    if (message.stopReason === "aborted" || this.failure !== undefined) return;
+    if (message.stopReason !== "error" || failedTooLarge(message)) this.refusals.answered();
+    else this.refusals.failed();
+  }
+
+  /**
+   * A failed summary with a try at the limit (`summaryAtLimit`) ends the
+   * conversation; one the provider refused otherwise is held (`SummaryRefusals`).
+   */
   private summaryEnded(event: unknown): void {
     const from = this.summaryFrom;
     this.summaryFrom = undefined;
-    if (from === undefined || !(event as { errorMessage?: unknown }).errorMessage) return;
-    const sent = sentRequests.get(this.session) ?? [];
-    if (sent.some((call) => call.seq >= from && summaryAtLimit(call)))
-      this.options.summaries?.stop();
+    const words = (event as { errorMessage?: unknown }).errorMessage;
+    if (from === undefined || !words) return;
+    const calls = (sentRequests.get(this.session) ?? []).filter((call) => call.seq >= from);
+    if (calls.some(summaryAtLimit)) this.options.summaries?.stop();
+    else if (!this.options.local && calls.some(summaryRefused)) {
+      this.refusedWords = String(words);
+      this.refusals.refused();
+    }
   }
 
   /**

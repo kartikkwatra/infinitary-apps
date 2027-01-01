@@ -11,11 +11,13 @@ import {
   vitestRunNeeds,
   wholeCoreFiles,
 } from "../../scripts/heavy-run-place";
+import { phoneFilesWhole, writePhoneFiles } from "../../scripts/phone-files";
 import { FOCUSED_RUN_ENV } from "../../scripts/vitest-run";
 import { AXI_PROCESS_RUN_DIR } from "./axiProcessRunBundle";
 import { closeChromiumTemp, openChromiumTemp } from "./browserChromiumTemp";
 import { closeRun } from "./closedRun";
 import { MIGRATED_DATABASE_FILE } from "./migratedDatabaseFile";
+import { readPhoneFiles } from "./phoneFiles";
 import { holdRunnerGitSettings } from "./runnerGitSettings";
 import { leaveRunnerSession } from "./runnerSession";
 import { closeRunTempRoot, leakReport, openRunTempRoot } from "./runTempRoot";
@@ -83,6 +85,10 @@ export default async function setup(project: TestProject): Promise<() => Promise
     }
     if (runPlace.hold) Object.assign(process.env, passHold(runPlace.hold));
   }
+  // Before the workers start, once for all of them, and inside the run's place, since the generators
+  // take a minute of a processor or more (docs/testing/phone-files.md).
+  if (!phoneFilesWhole() && readPhoneFiles(paths))
+    writePhoneFiles(undefined, "inherit", { unlessWhole: true });
   // Set only once the place is taken: a run started again as its hold's program inherits this environment.
   process.env[OWNED] = "1";
   const run = await openRunTempRoot("unit");

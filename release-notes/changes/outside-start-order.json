@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-start-order",
+      "reason": "Internal: the GitHub workflow that starts a reviewed outside pull request's checks takes the one whose review passed first, instead of the lowest pull request number. What may start is unchanged, and nothing a person using the app sees changes."
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { BROWSER_FRAME_BASE_GLOBAL, browserFrameBase } from "@shared/browserFrames";
+import { onAskedToTry, tellOpening } from "@shared/browserOpening";
 import {
   BROWSER_LINK_PATH,
   BROWSER_PAIR_PATH,
@@ -24,6 +25,7 @@ import { type DoorContact, DoorLink, type DoorWelcome } from "./doorLink";
 import { answerDoorAsk, FilePicks } from "./filePicks";
 import { HomePages, PAGE_PUSHES } from "./homePages";
 import { askForLink, onHomeScreen } from "./homeScreen";
+import { inOpeningLanguage, startOpening } from "./openingScreen";
 import { cardInAddress, onPressedCard, PageNotifications } from "./pageNotifications";
 import { PagePresence } from "./pagePresence";
 import { answerHere, installedKeymap, type StandInContext } from "./standIns";
@@ -52,35 +54,24 @@ function browserPlatform(): string {
   return "linux";
 }
 
-function lineOf(words: string): HTMLElement {
-  const line = document.createElement("p");
-  line.className = "inf-browser-page-line";
-  line.textContent = words;
-  return line;
+/** One line on the opening screen while the bridge works. */
+function say(word: () => string): void {
+  tellOpening({ t: "says", words: inOpeningLanguage(word) });
 }
 
-/** One line in place of the window, until the window loads. */
-function say(words: string): void {
-  document.getElementById("root")?.replaceChildren(lineOf(words));
+/** The page's last words, which take the window's place where it stands already. */
+function endWith(word: () => string): void {
+  tellOpening({ t: "ends", words: inOpeningLanguage(word) });
 }
 
-/**
- * The page's last words. The place the window draws in goes with everything
- * else, since the window's scripts may still be loading and would draw over
- * a line left inside it.
- */
-function endWith(words: string): void {
-  document.body.replaceChildren(lineOf(words));
-}
-
-/** Pairs this browser with a link's code; answers why it could not, or null once it is paired. */
-async function pair(code: string): Promise<string | null> {
-  say(m.devicesBrowserPagePairing());
+/** Pairs this browser with a link's code; answers the words of why it could not, or null once it is paired. */
+async function pair(code: string): Promise<(() => string) | null> {
+  say(m.devicesBrowserPagePairing);
   let keys: CryptoKeyPair;
   try {
     keys = await newKeys();
   } catch {
-    return m.devicesBrowserPageNoKeys();
+    return m.devicesBrowserPageNoKeys;
   }
   const answer = await fetch(BROWSER_PAIR_PATH, {
     method: "POST",
@@ -99,15 +90,15 @@ async function pair(code: string): Promise<string | null> {
     const refusal = browserPairRefusalSchema.safeParse(body);
     const refused = refusal.success ? refusal.data.refused : "unknown";
     return refused === "used" || refused === "paired"
-      ? m.devicesBrowserPageUsed()
+      ? m.devicesBrowserPageUsed
       : refused === "expired"
-        ? m.devicesBrowserPageExpired()
-        : m.devicesBrowserPageUnknown();
+        ? m.devicesBrowserPageExpired
+        : m.devicesBrowserPageUnknown;
   }
   try {
     await keepKey({ browserId: grant.data.browserId, keys });
   } catch {
-    return m.devicesBrowserPageNoKeys();
+    return m.devicesBrowserPageNoKeys;
   }
   return null;
 }
@@ -127,6 +118,7 @@ function pressOf(event: KeyboardEvent): KeyPress {
 }
 
 async function start(): Promise<void> {
+  startOpening();
   const page = facts();
   const platform = browserPlatform();
   const system = desktopConventions(platform).keys;
@@ -144,16 +136,16 @@ async function start(): Promise<void> {
     // The code leaves the address bar and history before anything else runs.
     history.replaceState(null, "", "/");
     const problem = await pair(code);
-    if (problem !== null) return say(problem);
+    if (problem !== null) return endWith(problem);
   }
   let notified = cardInAddress();
   let key = await keptKey().catch(() => null);
   // No link opens a page on a Home Screen, so it takes one pasted, until one pairs it.
-  for (let problem: string | null = null; !key && onHomeScreen(); ) {
+  for (let problem: (() => string) | null = null; !key && onHomeScreen(); ) {
     problem = await pair(await askForLink(problem ?? undefined));
     if (problem === null) key = await keptKey().catch(() => null);
   }
-  if (!key) return say(m.devicesBrowserPageNotPaired());
+  if (!key) return endWith(m.devicesBrowserPageNotPaired);
   const { browserId } = key;
 
   const handlers = new Map<string, Set<Handler>>();
@@ -167,6 +159,7 @@ async function start(): Promise<void> {
   let linkBack = 0;
   let welcomes = 0;
   let controlOff = false;
+  let behind = false;
   const thisMac = () =>
     browserThisMac({
       browserId,
@@ -178,6 +171,7 @@ async function start(): Promise<void> {
       heardAt,
       caughtUp,
       linkBack,
+      behind,
       signIn: pages.waiting(),
     });
   const blocked = (url: string) => void showBlockedPage(url);
@@ -203,6 +197,7 @@ async function start(): Promise<void> {
       if (PAGE_PUSHES.has(channel as never)) return pages.heard(channel, payload, replayed);
       if (channel === "inf:browser:frame") return watches.show(payload);
       if (channel === "inf:call:live") return calls.heard(payload);
+      if (channel === "inf:call:now") calls.heardNow(payload);
       if (channel !== WINDOW_ASK_LIVE) {
         if (!replayedPointing(channel, payload, replayed)) push(channel, payload);
         return;
@@ -213,6 +208,11 @@ async function start(): Promise<void> {
     },
     onContact: (now, said) => {
       contact = now;
+      tellOpening({
+        t: "contact",
+        contact: now === "in-reach" ? "in-reach" : "reaching",
+        name: said?.name,
+      });
       if (said) {
         controlOff = false;
         welcome = said;
@@ -235,20 +235,25 @@ async function start(): Promise<void> {
       presence.connected();
       notifications.connected();
     },
+    onBehind: (now) => {
+      behind = now;
+      push("inf:devices:this-mac", thisMac());
+    },
     onDropped: () => calls.dropped(),
     onEnding: (ending) => {
+      tellOpening({ t: "forget" });
       void Promise.allSettled([forgetKey(), notifications.end()]).then(() =>
-        endWith(
-          ending === "removed" ? m.devicesBrowserPageRemoved() : m.devicesBrowserPageNotPaired(),
-        ),
+        endWith(ending === "removed" ? m.devicesBrowserPageRemoved : m.devicesBrowserPageNotPaired),
       );
     },
     // The home still lists this browser and waits for a yes there, so the key stays and the
     // window says Can control is off, as a computer's window does.
     onControlOff: () => {
       controlOff = true;
+      tellOpening({ t: "control-off" });
       push("inf:devices:this-mac", thisMac());
     },
+    notSent: () => m.phoneCardsSwipeNotSentOutOfReach({ computer: thisMac().name }),
   });
   const notifications = new PageNotifications((channel, args) => link.invoke(channel, args));
   const presence = new PagePresence((here) => link.invoke("inf:window:someone-here", [here]));
@@ -263,6 +268,7 @@ async function start(): Promise<void> {
     appVersion: page.appVersion,
     leave: () => {
       link.leave();
+      tellOpening({ t: "forget" });
       void Promise.allSettled([forgetKey(), notifications.end()]).then(() => location.reload());
     },
     ask: (channel, args) => link.invoke(channel, args),
@@ -293,8 +299,8 @@ async function start(): Promise<void> {
         if (here) return here.value;
         if (isBrowserWatchChannel(channel)) return watches.view(channel, args, thisWindow);
         if (channel === "inf:call:start")
-          return calls.start(() => link.invoke(channel, args), thisWindow);
-        return link.invoke(channel, args);
+          return calls.start(() => link.ask(channel, args), thisWindow);
+        return link.ask(channel, args);
       },
       on: (channel, handler) => {
         const set = handlers.get(channel) ?? new Set();
@@ -328,6 +334,7 @@ async function start(): Promise<void> {
     { capture: true },
   );
 
+  onAskedToTry(() => link.tryNow());
   link.start();
   for (const href of page.styles) {
     const sheet = document.createElement("link");
@@ -335,7 +342,6 @@ async function start(): Promise<void> {
     sheet.href = href;
     document.head.append(sheet);
   }
-  document.getElementById("root")?.replaceChildren();
   for (const src of page.scripts) {
     const script = document.createElement("script");
     script.type = "module";

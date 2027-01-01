@@ -45,6 +45,17 @@ export type ListingPull = {
   openedAt: number;
 };
 
+/** One commit as a shared copy's line tells it. */
+export type SharedCommit = {
+  sha: string;
+  message: string;
+  at: number;
+  author: string;
+  url: string;
+  /** It only joins two histories, whose own commits say what changed. */
+  joins: boolean;
+};
+
 export type Comment = { author: Account; body: string };
 
 const PAGE = 100;
@@ -101,6 +112,69 @@ export class ShareGitHub {
   async repositoryById(id: number): Promise<Repository | undefined> {
     const row = await this.read(`/repositories/${id}`);
     return row && repositoryOf(row);
+  }
+
+  /** A branch's newest commit, or the commit a name stands for. */
+  async commitAt(id: number, name: string): Promise<SharedCommit | undefined> {
+    const row = await this.read(`/repositories/${id}/commits/${encodeURIComponent(name)}`);
+    return row && commitOf(row);
+  }
+
+  /** Every file under `folder` at a commit, by its path there, with git's hash of it. */
+  async filesAt(
+    id: number,
+    commit: string,
+    folder?: string,
+  ): Promise<Record<string, string> | undefined> {
+    const said = await this.read(`/repositories/${id}/git/trees/${commit}?recursive=1`);
+    if (!said) return undefined;
+    // Files missing from a cut answer would read as taken away.
+    if (said.truncated === true)
+      throw new ShareGitHubError("GitHub's list of files is longer than it answers.", 0);
+    const prefix = folder ? `${folder}/` : "";
+    const files: Record<string, string> = {};
+    for (const { type, path, sha } of (said.tree as Json[] | undefined) ?? [])
+      if (type === "blob" && String(path).startsWith(prefix))
+        files[String(path).slice(prefix.length)] = String(sha);
+    return files;
+  }
+
+  /**
+   * The commits a branch gained since `from`, oldest first and at most the
+   * newest page; none when GitHub no longer relates the two.
+   */
+  async commitsSince(id: number, from: string, to: string): Promise<SharedCommit[]> {
+    const path = `/repositories/${id}/compare/${from}...${to}?per_page=${PAGE}`;
+    let said = await this.read(path);
+    const last = Math.ceil(Number(said?.total_commits ?? 0) / PAGE);
+    if (last > 1) said = await this.read(`${path}&page=${last}`);
+    return ((said?.commits as Json[] | undefined) ?? []).map(commitOf);
+  }
+
+  /** The newest commits up to `to` that changed anything under `folder`. */
+  async commitsIn(id: number, to: string, folder: string): Promise<Set<string>> {
+    const path = encodeURIComponent(folder);
+    const rows = await this.read<Json[]>(
+      `/repositories/${id}/commits?sha=${to}&path=${path}&per_page=${PAGE}`,
+    );
+    return new Set((rows ?? []).map((row) => String(row.sha)));
+  }
+
+  /** The pull requests open into a branch, newest first, at most a page of them. */
+  async openPulls(id: number, branch: string): Promise<{ number: number; url: string }[]> {
+    const base = encodeURIComponent(branch);
+    const rows = await this.read<Json[]>(
+      `/repositories/${id}/pulls?state=open&base=${base}&per_page=${PAGE}`,
+    );
+    return (rows ?? []).map(pullOf).map(({ number, url }) => ({ number, url }));
+  }
+
+  /** The files one pull request changes, at most a page of them. */
+  async pullFiles(id: number, number: number): Promise<string[]> {
+    const rows = await this.read<Json[]>(
+      `/repositories/${id}/pulls/${number}/files?per_page=${PAGE}`,
+    );
+    return (rows ?? []).map((row) => String(row.filename));
   }
 
   async createRepository(name: string, description: string): Promise<Repository> {
@@ -239,6 +313,19 @@ function parsed<T = Json>(answer: ForgeApiResponse, method: string, path: string
 function accountOf(value: unknown): Account {
   const row = (value ?? {}) as Json;
   return { id: Number(row.id ?? 0), login: String(row.login ?? "") };
+}
+
+function commitOf(row: Json): SharedCommit {
+  const said = (row.commit ?? {}) as { message?: unknown; author?: Json; committer?: Json };
+  const login = (row.author as Json | null | undefined)?.login;
+  return {
+    sha: String(row.sha),
+    message: String(said.message ?? ""),
+    at: Date.parse(String(said.committer?.date ?? said.author?.date ?? "")) || 0,
+    author: typeof login === "string" ? login : String(said.author?.name ?? ""),
+    url: String(row.html_url ?? ""),
+    joins: Array.isArray(row.parents) && row.parents.length > 1,
+  };
 }
 
 function repositoryOf(row: Json): Repository {

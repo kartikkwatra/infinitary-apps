@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { agyServedTool, agyTokens } from "../../src/core/antigravity/toolBudget.ts";
-import { crewmateToolsFor } from "../../src/core/pi/crewmateTaskTools.ts";
+import { CREWMATE_TOOLS } from "../../src/core/pi/crewmateTaskTools.ts";
 import { type BoundTool, bindTools, type ToolOutput } from "../../src/core/session/tools.ts";
 import { crewmateToolDelegate } from "../../tests/helpers/crewmateToolDelegate.ts";
 import type { ApprovalCase } from "./approvalHandoff.ts";
@@ -102,6 +102,8 @@ export function crewCases(root: string, runs = RUNS): CrewCase[] {
             key: "BUILD",
             title: (kind === "largest-tool" ? "Call the largest tool and emit_card" : ASKS[kind]).slice(0, 64),
             status: "open",
+            // An answer reads the full instructions, a change a builder's short text, as in the app.
+            kind: KIND_KIND[kind] === "answer" ? "research" : "implement",
             autonomy: false,
             blocked_by: [],
           },
@@ -130,7 +132,7 @@ export const NOT_CONNECTED = "Not connected in this evaluation: nothing was read
  */
 export function wholeCrewList(served: readonly BoundTool[]): BoundTool[] {
   const connected = new Map(served.map((tool) => [tool.name, tool]));
-  return bindTools(crewmateToolsFor(), crewmateToolDelegate()).map(
+  return bindTools(CREWMATE_TOOLS, crewmateToolDelegate()).map(
     (tool) => connected.get(tool.name) ?? { ...tool, run: async () => ({ text: NOT_CONNECTED }) },
   );
 }

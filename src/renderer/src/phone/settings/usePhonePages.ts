@@ -1,5 +1,6 @@
 import type { AutomationList, AutomationRun } from "@shared/automation";
-import type { UsagePeriod, UsageSummary, UsageUnit } from "@shared/usage";
+import type { UsageSummary, UsageUnit } from "@shared/usage";
+import type { UsagePeriod } from "@shared/usageReadArgs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useShellStore } from "../../app/store";
 import { changesOff, type ViewMac } from "../../devices/viewWords";
@@ -83,13 +84,14 @@ export function usePhonePages(mac: ViewMac) {
   if (usage && usage !== lastUsage) setLastUsage(usage);
 
   const { refresh: readRepos } = repos;
+  const { events } = api;
   useEffect(
     () =>
-      api.events.on((event) => {
+      events.on((event) => {
         if (/^repo_(setup|unregistered|configured|runs_on|batch)$/.test(event.type))
           void readRepos();
       }),
-    [readRepos],
+    [events, readRepos],
   );
 
   return {

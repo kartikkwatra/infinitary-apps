@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forgeAuthRequired } from "./forgeAuth";
+import { forgeAuthRequired, projectRefused } from "./forgeAuth";
 
 describe("forgeAuthRequired", () => {
   // Git's words with no credential helper for a host the app signs in to
@@ -11,6 +11,25 @@ describe("forgeAuthRequired", () => {
           "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
       }),
     ).toMatchObject({ host: "github.com", name: "ForgeAuthRequiredError" });
+  });
+
+  // Outside issue #3221: git asks for a password alone when the address names the user.
+  it("classifies git's password refusal for an address with a user name", () => {
+    expect(
+      forgeAuthRequired("https://octo@github.com/acme/project.git", {
+        stderr:
+          "Infinitary has no sign-in for github.com on this computer. Sign in to it in Infinitary, under Settings, Integrations.\nfatal: could not read Password for 'https://octo@github.com': terminal prompts disabled",
+      }),
+    ).toMatchObject({ host: "github.com", name: "ForgeAuthRequiredError" });
+  });
+
+  it("asks for no sign-in when git refused the address of a host already signed in to", () => {
+    expect(
+      forgeAuthRequired("https://someone@github.com/acme/project.git", {
+        stderr:
+          "Infinitary does not sign in at this address. Use https://github.com/OWNER/REPO, in lower case and with no user name, and remove any insteadOf rule in the git settings that changes it.\nfatal: could not read Password for 'https://someone@github.com': terminal prompts disabled",
+      }),
+    ).toBeUndefined();
   });
 
   // The host refused the sign-in the app's git endpoint added: git names the endpoint's address for it.
@@ -128,5 +147,50 @@ describe("forgeAuthRequired", () => {
         stderr: "fatal: Authentication failed for 'https://octo.ghe.com/acme/project.git/'",
       }),
     ).toMatchObject({ host: "octo.ghe.com" });
+  });
+});
+
+// Outside issue #679: GitHub hides a private project of an organization that has not approved the
+// app behind the words it uses for one that does not exist, so those words alone lead to its API.
+describe("projectRefused", () => {
+  const origin = "https://github.com/acme/project.git";
+  it.each([
+    [
+      "GitHub's words for a hidden project",
+      "remote: Repository not found.\nfatal: repository 'https://github.com/acme/project.git/' not found",
+      true,
+    ],
+    [
+      "the same through the app's git endpoint",
+      "remote: Repository not found.\nfatal: repository 'http://127.0.0.1:52811/forge/github.com/acme/project.git/' not found",
+      true,
+    ],
+    [
+      "a 403",
+      "fatal: unable to access 'https://github.com/acme/project.git/': The requested URL returned error: 403",
+      true,
+    ],
+    [
+      "a lost connection",
+      "fatal: unable to access 'https://github.com/acme/project.git/': Could not resolve host: github.com",
+      false,
+    ],
+    [
+      "a missing sign-in, which has a hold of its own",
+      "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+      false,
+    ],
+    [
+      "an SSH key's refusal",
+      "ERROR: Repository not found.\nfatal: Could not read from remote repository.",
+      false,
+    ],
+    [
+      "another host's project, such as a submodule's",
+      "remote: Repository not found.\nfatal: repository 'https://gitlab.com/acme/fonts.git/' not found",
+      false,
+    ],
+  ])("reads %s", (_name, stderr, refused) => {
+    expect(projectRefused(origin, { stderr })).toBe(refused);
   });
 });

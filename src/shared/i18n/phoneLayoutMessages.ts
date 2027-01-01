@@ -1,6 +1,6 @@
 /**
- * The phone apps' own messages the window draws too, on its phone layout
- * (docs/i18n/phone-layout-words.md). The rest compile into the phone's
+ * The phone apps' own messages the window draws too, on its phone layout and
+ * for a press under way or not made (docs/i18n/phone-layout-words.md). The rest compile into the phone's
  * files alone, so every window's first load stays free of them.
  */
 export const PHONE_LAYOUT_MESSAGES: readonly string[] = [
@@ -8,7 +8,9 @@ export const PHONE_LAYOUT_MESSAGES: readonly string[] = [
   "phoneActivityOpenTaskHint",
   "phoneCardRisk",
   "phoneCardsPagerPosition",
+  "phoneCardsSwipeNotSentOutOfReach",
   "phoneCommonDone",
+  "phoneCommonSendingEllipsis",
   "phoneCommonSettings",
   "phoneComposerAskPlaceholder",
   "phoneComposerPlaceholder",
@@ -17,6 +19,7 @@ export const PHONE_LAYOUT_MESSAGES: readonly string[] = [
   "phoneFilterProject",
   "phoneFilterTitle",
   "phoneFilterWaitingElsewhere",
+  "phoneJoinUnconfirmed",
   "phoneReachCatchingUp",
   "phoneReachChangesOff",
   "phoneReachLineSince",

@@ -474,7 +474,12 @@ export async function launchdKeeps(
   job: string,
   bootout: LaunchctlResult,
 ): Promise<boolean> {
-  return !bootout.ok && (await launchctl(["print", job])).code !== LAUNCHD_NO_SUCH_SERVICE;
+  return !bootout.ok && (await launchdHolds(launchctl, job));
+}
+
+/** Whether launchd holds the job, one it cannot say about included. */
+async function launchdHolds(launchctl: Launchctl, job: string): Promise<boolean> {
+  return (await launchctl(["print", job])).code !== LAUNCHD_NO_SUCH_SERVICE;
 }
 
 /** Writes a Mac agent's file; launchd reads `~/Library/LaunchAgents` at every login by itself. */
@@ -548,6 +553,8 @@ export function launchdLifecycle(launchctl: Launchctl, uid: number) {
       const out = await launchctl(["bootout", job(label)]);
       return { kept: await launchdKeeps(launchctl, job(label), out), said: out.output };
     },
+    /** Whether launchd may still hold the job, a run it is ending included. */
+    holds: (label: string) => launchdHolds(launchctl, job(label)),
     /** Asks launchd to start the job's run, without `-k`, so a run going is left alone. */
     async start(label: string): Promise<boolean> {
       return (await launchctl(["kickstart", job(label)])).ok;

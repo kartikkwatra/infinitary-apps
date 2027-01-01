@@ -1,9 +1,11 @@
 import { type Card, cardSchema } from "@shared/cards";
 import { PROTOCOL_VERSION } from "@shared/ipc";
+import { CLOUD } from "@shared/runsIn";
 import { SECRET_BRING_CARD_WORDS } from "@shared/secretBring";
 import { SECRET_GIVE_WORDS } from "@shared/secretGive";
 import type { IntegrationAsk } from "@shared/writeAsk";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { cloudCrew } from "../../../tests/helpers/cloudCrew";
 import { connectClient } from "../../../tests/helpers/connectionClient";
 import { home } from "../../../tests/helpers/connectionHome";
 import { eventScreenOfferCard } from "../decisions/eventScreenOffer";
@@ -12,13 +14,19 @@ import {
   creditsOfferCard,
   firstmateMoveBackCard,
   firstmatePauseCard,
+  firstmateQuietCard,
   hostCard,
 } from "../orchestrator/hostCards";
 import { integrationApprovalCard } from "../orchestrator/integrationApprovalCard";
 import { SettingPressCards } from "../orchestrator/settingPressCards";
 import { bringCardBody } from "../secrets/bringCard";
 import { secretGiveBody } from "../secrets/giveCard";
-import { frameWithoutTaskAllow, readsTaskAllow } from "./taskAllow";
+import {
+  actionReadsFor,
+  frameWithoutTaskAllow,
+  frameWithoutUnreadActions,
+  readsTaskAllow,
+} from "./taskAllow";
 
 // INF-2993: a view that does not list `integration-task-allow` reads a
 // request_write's choices strictly, so the home leaves Allow for the rest of
@@ -555,6 +563,105 @@ it("sends the move-back card's Stay button only to views that read it", async ()
   const oldPush = await old.push((push) => push.channel === "inf:cards");
   expect(ids((oldPush.payload as unknown[])[0])).toEqual(["move-flagship"]);
   for (const view of [old, oldPhone, current]) await view.close();
+});
+
+// Intent: the approved plan gives the first mate's quiet card an Interrupt
+// button (`interrupt-first-mate.md`); an older desktop view reads host
+// operations strictly, so it gets the button without its effect and the
+// card is still read there.
+it("strips the quiet card's interrupt effect for desktop views without it while keeping the button", async () => {
+  const card = cardSchema.parse({
+    ...firstmateQuietCard("Your first mate has said nothing for 20 minutes.", "turn-1"),
+    createdAt: 1000,
+  });
+  const at = await home({
+    dispatch: (async (channel) => {
+      if (channel === "inf:cards:list") return [card];
+      throw new Error("Unexpected request");
+    }) as CoreDispatch,
+  });
+  const grant = await at.join();
+  const old = await connectClient(grant, { protocolVersion: PROTOCOL_VERSION, changes: [] });
+  const oldPhone = await connectClient(grant, { system: { system: "ios" }, changes: [] });
+  const current = await connectClient(grant, {
+    protocolVersion: PROTOCOL_VERSION,
+    changes: ["interrupt-first-mate"],
+  });
+  const oldCard = (await old.invoke("inf:cards:list", []))[0] as {
+    actions: { id: string; effect?: unknown }[];
+  };
+  expect(oldCard.actions.map((action) => action.id)).toEqual(["interrupt-firstmate"]);
+  expect(oldCard.actions[0]?.effect).toBeUndefined();
+  expect((await oldPhone.invoke("inf:cards:list", []))[0]).toEqual(card);
+  expect((await current.invoke("inf:cards:list", []))[0]).toEqual(card);
+  for (const view of [old, oldPhone, current]) await view.close();
+});
+
+// Intent: `runs-on-cloud.md` - "Its card draws both buttons without what they do, and the click acts at
+// the home", for a desktop view from before Runs on named a cloud sandbox.
+it("strips both effects of the card that asks before code goes to a cloud account for desktop views without runs-on-cloud", async () => {
+  const h = cloudCrew();
+  h.queue("links", "Repair links in the docs", CLOUD);
+  void h.supervisor.starts.dispatchQueuedTask("links");
+  const card = await vi.waitFor(() => cardSchema.parse(h.ask()));
+  await h.supervisor.disposeAll();
+  const at = await home({
+    dispatch: (async (channel) => {
+      if (channel === "inf:cards:list") return [card];
+      throw new Error("Unexpected request");
+    }) as CoreDispatch,
+  });
+  const grant = await at.join();
+  const old = await connectClient(grant, { protocolVersion: PROTOCOL_VERSION, changes: [] });
+  const oldPhone = await connectClient(grant, { system: { system: "ios" }, changes: [] });
+  const current = await connectClient(grant, {
+    protocolVersion: PROTOCOL_VERSION,
+    changes: ["runs-on-cloud"],
+  });
+  const buttons = (value: unknown) =>
+    (value as { actions: { label: string; effect?: { op: string } }[] }).actions.map(
+      ({ label, effect }) => [label, effect?.op],
+    );
+  const whole = [
+    ["Allow", "allow-cloud"],
+    ["Run on a computer", "cloud-to-computer"],
+  ];
+  const bare = [
+    ["Allow", undefined],
+    ["Run on a computer", undefined],
+  ];
+  expect(buttons((await old.invoke("inf:cards:list", []))[0])).toEqual(bare);
+  expect(buttons((await oldPhone.invoke("inf:cards:list", []))[0])).toEqual(whole);
+  expect(buttons((await current.invoke("inf:cards:list", []))[0])).toEqual(whole);
+  at.events.emit("inf:cards", [card]);
+  const pushed = await old.push((push) => push.channel === "inf:cards");
+  expect(buttons((pushed.payload as unknown[])[0])).toEqual(bare);
+  for (const view of [old, oldPhone, current]) await view.close();
+});
+
+// Intent: `leave-sandbox.md` - "A view without this change draws that card's two buttons without what
+// they do, and the click acts at the home."
+it("strips both effects of the card that asks before a task leaves its cloud sandbox for desktop views without leave-sandbox", () => {
+  const card = {
+    actions: [
+      {
+        id: "move",
+        label: "Move to a computer",
+        effect: { kind: "host", op: "leave-sandbox", arg: "t1" },
+      },
+      {
+        id: "stay",
+        label: "Keep it there",
+        effect: { kind: "host", op: "keep-sandbox", arg: "t1" },
+      },
+    ],
+  };
+  const read = (hello: Parameters<typeof actionReadsFor>[0]) =>
+    JSON.parse(frameWithoutUnreadActions(JSON.stringify(card), actionReadsFor(hello)));
+  const bare = { actions: card.actions.map(({ id, label }) => ({ id, label })) };
+  expect(read({ protocolVersion: PROTOCOL_VERSION, changes: ["runs-on-cloud"] })).toEqual(bare);
+  expect(read({ protocolVersion: PROTOCOL_VERSION, changes: ["leave-sandbox"] })).toEqual(card);
+  expect(read({ protocolVersion: PROTOCOL_VERSION, system: "ios", changes: [] })).toEqual(card);
 });
 
 // Intent: INF-9313 part 2 (`offer-answers.md`) — an older desktop view reads

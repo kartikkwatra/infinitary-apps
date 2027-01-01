@@ -1,0 +1,65 @@
+{
+  "unit": [
+    {
+      "fault": "INF-16311",
+      "path": "src/core/orchestrator/cardEmit.ts",
+      "readers": ["src/core/orchestrator/cardActions.settle.test.ts"]
+    },
+    {
+      "fault": "INF-16091",
+      "path": "src/core/orchestrator/computerMoveEligibility.ts",
+      "readers": ["src/core/orchestrator/firstmateAgent.turns.test.ts"]
+    },
+    {
+      "fault": "INF-16587",
+      "path": "tests/helpers/vitestGlobalSetup.ts",
+      "readers": ["tests/electron-builder-tools.test.ts", "tests/ensure-electron-installed.test.ts"]
+    },
+    {
+      "fault": "INF-19650",
+      "path": "src/core/orchestrator/settleService.ts",
+      "readers": ["src/core/orchestrator/settleOwners.discard.test.ts"]
+    },
+    {
+      "fault": "INF-19193",
+      "path": "src/core/orchestrator/crewSessions.ts",
+      "readers": [
+        "src/core/orchestrator/crewSessions.reopen.test.ts",
+        "src/core/orchestrator/idleLadder.reminders.test.ts",
+        "src/core/orchestrator/idleLadder.turns.test.ts"
+      ]
+    }
+  ],
+  "windows": [
+    {
+      "path": "src/main/crashFile.ts",
+      "reader": "src/main/crashFile.windows.integration.test.ts"
+    },
+    {
+      "path": "src/main/crashFiles.ts",
+      "reader": "src/main/crashFile.windows.integration.test.ts"
+    },
+    {
+      "path": "src/core/removeWhole.ts",
+      "reader": "src/main/crashFile.windows.integration.test.ts"
+    },
+    {
+      "path": "src/main/host/panelCapture.ts",
+      "reader": "src/main/host/panelCapture.windows.integration.test.ts"
+    },
+    {
+      "path": "src/main/windows.ts",
+      "reader": "src/main/host/panelCapture.windows.integration.test.ts"
+    },
+    {
+      "path": "src/main/windowsFront.ts",
+      "reader": "src/main/host/panelCapture.windows.integration.test.ts"
+    }
+  ],
+  "catalog": {
+    "path": "src/shared/i18n/messages/de/settings.json",
+    "header": "diff --git a/src/shared/i18n/messages/de/settings.json b/src/shared/i18n/messages/de/settings.json\nindex 3f9aa76fa60..7491436bed1 100644\n--- a/src/shared/i18n/messages/de/settings.json\n+++ b/src/shared/i18n/messages/de/settings.json\n",
+    "event": "@@ -176 +176 @@\n-  \"settingsAutomationEventDiscordMessagePosted\": \"Eine Nachricht wird in einem Kanal oder Thread gepostet\",\n+  \"settingsAutomationEventDiscordMessagePosted\": \"Eine Nachricht wird in einem Kanal, Thread oder Forum gepostet\",\n",
+    "field": "@@ -190 +190 @@\n-  \"settingsAutomationFilterDiscordChannel\": \"Kanal oder Thread (die ID oder ein Link dorthin)\",\n+  \"settingsAutomationFilterDiscordChannel\": \"Kanal, Thread oder Forum (die ID oder ein Link dorthin)\",\n"
+  }
+}

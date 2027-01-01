@@ -127,8 +127,8 @@ export function CommandStopped({
               <span
                 style={{
                   display: "block",
-                  fontFamily: "var(--font-mono)",
-                  fontSize: "var(--text-xs)",
+                  fontFamily: "var(--font-ui)",
+                  fontSize: "var(--text-sm)",
                   marginBlock: "var(--space-2)",
                 }}
               >

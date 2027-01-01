@@ -5,13 +5,15 @@ import { parseApiRequest } from "../../src/core/forge";
 import { WRITE_ANSWERED_LEAD } from "../../src/core/orchestrator/deliveryWakes";
 import { FOLLOWUP_PROVENANCE_OPENING } from "../../src/core/orchestrator/intentBrief";
 import { UNSAFE_DATA_READER_ANSWERS } from "../../src/core/orchestrator/workShape";
+import * as m from "../../src/shared/i18n/messages.generated";
 import {
   cardReaderUnsafeData,
   cardReaderWritesTitle,
   feedUnsafeDataReaderReported,
 } from "../../src/shared/i18n/messages.generated";
-import { ASK_ROW_WORDS, INTEGRATION_APPROVAL_WORDS } from "../../src/shared/integrations";
+import { INTEGRATION_APPROVAL_WORDS } from "../../src/shared/integrations";
 import type { ScriptedCall } from "../helpers/scriptedCalls";
+import { pressAllow } from "./allowMenu";
 import {
   PAGED_REPOSITORY,
   READS_ANYWHERE_MARKER,
@@ -65,6 +67,8 @@ import { readSavedData } from "./savedData";
 import { continueChange } from "./scenarios/continueChange";
 import {
   forgeSignin,
+  RUN_WATCH_ASK,
+  RUN_WATCH_MARKER,
   WORKFLOW_DISPATCH_MARKER,
   WORKFLOW_EVIDENCE_MARKER,
 } from "./scenarios/forgeSignin";
@@ -201,10 +205,7 @@ async function writeAskJourney(title: string, evidenceName: string): Promise<str
     await resizeWindow(launched.app, page, { width: 1100, height: 860 });
     await page.screenshot({ path: join(evidence, `${evidenceName}.png`) });
   }
-  await pressKey(
-    card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.once, exact: true }),
-    "Enter",
-  );
+  await pressAllow(card, "once");
   await expect.poll(sent, { timeout: 20_000 }).toEqual([request]);
   let id = "";
   await expect
@@ -301,7 +302,7 @@ for (const runtime of READER_RUNTIMES) {
     await expect(rows).toHaveCount(2, { timeout: 45_000 });
     await expect(rows.nth(0)).toContainText(issue as string);
     await expect(rows.nth(1)).toContainText(dispatch as string);
-    await expect(rows.nth(1)).toContainText(ASK_ROW_WORDS.joined);
+    await expect(rows.nth(1)).toContainText(m.secretsRowsJoined());
     for (const row of [0, 1]) await expect(rows.nth(row).getByRole("checkbox")).toBeChecked();
     await expectBuildRowShown(page, cardBody(page, cardTitle));
     const shown = (await page.evaluate(() => window.infinitary.cards.list())).filter(
@@ -668,6 +669,86 @@ test("a crewmate reads a failed job and downloads measurement evidence with the 
       .requests()
       .some((request) => request.startsWith("POST /repos/") || request.startsWith("PUT /repos/")),
   ).toBe(false);
+});
+
+/**
+ * Sends a crewmate to read the stand-in's running runs and answers its report, with the
+ * runs the app then watches for it.
+ */
+async function readRunningRuns(title: string): Promise<{ outcome: string; watched: number[] }> {
+  const headSha = git("-C", bare, "rev-parse", "main");
+  const branchOf = () =>
+    readSavedData(
+      userDataDir,
+      (db) =>
+        db.prepare("SELECT branch FROM tasks WHERE title = ?").get(title) as
+          | { branch: string }
+          | undefined,
+    )?.branch ?? "";
+  github.serveWorkflowEvidence(headSha, { ownBranch: branchOf });
+  await send(launched.page, `${SPAWN_PROMPT_MARKER} ${title}`);
+  let id = "";
+  let outcome = "";
+  await expect
+    .poll(
+      async () => {
+        const task = (
+          await launched.page.evaluate(() => window.infinitary.tasks.board())
+        ).tasks.find((row) => row.title === title);
+        id = task?.id ?? "";
+        if (!id) return "";
+        const detail = await launched.page.evaluate(
+          (taskId) => window.infinitary.tasks.detail(taskId),
+          id,
+        );
+        outcome = detail?.outcome ?? "";
+        return outcome;
+      },
+      { timeout: 45_000 },
+    )
+    .toContain("Run 10:");
+  const evidence = readSavedData(
+    userDataDir,
+    (db) =>
+      db
+        .prepare("SELECT evidence_json AS json FROM task_delivery_evidence WHERE task_id = ?")
+        .get(id) as { json: string | null } | undefined,
+  );
+  const watches: { runId: number }[] = JSON.parse(evidence?.json ?? "{}").runWatches ?? [];
+  return { outcome, watched: watches.map((watch) => watch.runId) };
+}
+
+test("a crewmate's short read watches its own running run and leaves the default branch's", async ({
+  browserName: _browserName,
+}, testInfo) => {
+  await arrange({ signedIn: true });
+  const { outcome, watched } = await readRunningRuns(`meterlab ${RUN_WATCH_MARKER}`);
+  const [main, own] = outcome.split("\n\nRun 11: ");
+  expect(main).toContain(
+    "Not watched: this run is on branch main, no branch of this task, and this task did not start it",
+  );
+  expect(own).toContain("The app watches this run for up to 3 hours");
+  expect(watched).toEqual([11]);
+  await testInfo.attach("run-watch-reads", {
+    body: `${outcome}\n\nWatched runs: ${JSON.stringify(watched)}`,
+    contentType: "text/plain",
+  });
+});
+
+test("a crewmate's short read with watch true watches the default branch's running run", async ({
+  browserName: _browserName,
+}, testInfo) => {
+  await arrange({ signedIn: true });
+  const { outcome, watched } = await readRunningRuns(
+    `meterlab ${RUN_WATCH_MARKER} ${RUN_WATCH_ASK}`,
+  );
+  expect(outcome).toContain("The app watches this run for up to 3 hours");
+  expect(outcome).not.toContain("Not watched");
+  expect(watched).toEqual([10]);
+  await testInfo.attach("run-watch-asked", {
+    body: `${outcome}\n\nWatched runs: ${JSON.stringify(watched)}`,
+    contentType: "text/plain",
+  });
 });
 
 test("workflow evidence without the app's GitHub sign-in reports a blocker without contacting GitHub", async ({

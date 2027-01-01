@@ -101,6 +101,14 @@ export function updateStep(
     return { state: "unknown", line: statusProblem, problem: true, primary: releasesPage() };
   const install = status.install;
   const installLabel = install?.restarts ? UPDATE_WORDS.restart : m.shellUpdateInstall();
+  if (status.work?.state === "saving" && status.work.words)
+    return {
+      state: "saving",
+      line: UPDATE_WORK_WORDS.words,
+      problem: false,
+      primary: { action: "install", label: installLabel, pending: UPDATE_WORDS.waiting },
+      secondary: { action: "later", label: UPDATE_WORDS.later },
+    };
   if (status.work?.state === "saving")
     return {
       state: "saving",
@@ -261,11 +269,17 @@ function offeredStep(
       primary: { action: "copy", label: UPDATE_WORDS.copy },
       secondary: check,
     };
-  // A copy run from source says why it cannot move forward to what it found.
+  // With no step to offer, the line says what takes one: a Nix configuration's
+  // own rebuild, or whatever keeps a copy run from source from moving forward.
   const held = status.source?.held;
+  const elsewhere = held
+    ? SOURCE_HELD[held](status.source?.branch ?? "")
+    : status.nixConfiguration
+      ? UPDATE_STEP_WORDS.nixConfiguration
+      : null;
   return {
     state: "available",
-    line: held ? `${found} ${SOURCE_HELD[held](status.source?.branch ?? "")}` : found,
+    line: elsewhere ? `${found} ${elsewhere}` : found,
     problem: checkFailed,
     ...linked,
     primary: check,

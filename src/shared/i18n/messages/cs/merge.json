@@ -1,4 +1,5 @@
 {
+  "mergeApprovalEnded": "Schválení tohoto sloučení od aplikace skončilo: {why}.",
   "mergeButtonAfterFixing": "Sloučit po opravě chyb",
   "mergeButtonAnyway": "Přesto sloučit",
   "mergeButtonBatch": "Sloučit v další dávce",
@@ -11,6 +12,7 @@
   "mergeButtonSendForReview": "Odeslat k posouzení",
   "mergeButtonSkippingRules": "Sloučit s obejitím pravidel",
   "mergeButtonWhenChecksPass": "Sloučit, až kontroly projdou",
+  "mergeButtonWithoutApproval": "Sloučit bez schválení",
   "mergeContinues": "Úkol po tomto sloučení pokračuje.",
   "mergeDirectionAsk": "Vaše zásada {id} nechává toto sloučení na vás.",
   "mergeDirectionAtVersion": "Verze {head}: {answer}",
@@ -20,7 +22,7 @@
   "mergeDirectionNone": "Na toto sloučení se nevztahuje žádná trvalá zásada.",
   "mergeDirectionPermit": "Vaše zásada {id} toto sloučení povoluje.",
   "mergeDirectionReadingStopped": "Vaše zásada {id} by se na toto sloučení vztahovala, ale model pro rozhodování nedokázal jasně přečíst, co říká o slučování, takže se vás toto sloučení zeptá.",
-  "mergeDirectionSource": "Podle vaší zásady {id}: „{words}“",
+  "mergeDirectionSource": "Podle vaší zásady {id}.",
   "mergeDirectionStale": "Toto sloučení potřebuje novou nabídku, protože se změnila verze nebo její schválení.",
   "mergeDirectionUnread": "Model pro rozhodování nedokázal jasně přečíst, co vaše zásada {id} říká o slučování, takže se vás toto sloučení zeptá.",
   "mergeDirectionUnsure": "Model pro rozhodování nedokázal určit, zda se na toto sloučení vztahuje některá zásada.",

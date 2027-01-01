@@ -75,11 +75,21 @@ const TARGETS = [
   target(227, "check-file-flag", "Pull request · Check-file flag"),
 ];
 
+/** The run of `ci` at the newest other pull request's version. */
+const CI = {
+  ...target(310, "ci", "browser tests").run,
+  event: "pull_request",
+  head_branch: "inf/earlier-change",
+  head_sha: "1a7d0c55e0a94f0c8b1b9d6a4c3e2f1009b8c7d6",
+};
+
 type Scenario = {
   /** GitHub's `mergeable` and `mergeable_state`: false and dirty for #1825. */
   mergeable: boolean;
   mergeableState: string;
   runs: typeof TARGETS;
+  /** The project's newest other pull request ran its `ci` workflow. */
+  usualCi?: true;
 };
 
 const cleanup: (() => Promise<void> | void)[] = [];
@@ -90,7 +100,8 @@ afterEach(async () => {
 async function github(scenario: Scenario) {
   const server = createServer(async (req, res) => {
     for await (const _ of req);
-    const path = new URL(req.url ?? "/", "http://github").pathname;
+    const url = new URL(req.url ?? "/", "http://github");
+    const path = url.pathname;
     const json = (value: unknown, status = 200) => {
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(value));
@@ -123,6 +134,12 @@ async function github(scenario: Scenario) {
       });
     else if (req.method === "GET" && path === `${PROJECT}/commits/${HEAD}/status`)
       json({ state: "pending", total_count: 0, statuses: [] });
+    else if (
+      req.method === "GET" &&
+      path === `${PROJECT}/actions/runs` &&
+      url.searchParams.get("event") === "pull_request"
+    )
+      json({ total_count: scenario.usualCi ? 1 : 0, workflow_runs: scenario.usualCi ? [CI] : [] });
     else if (req.method === "GET" && path === `${PROJECT}/actions/runs`)
       json({
         total_count: scenario.runs.length,
@@ -234,7 +251,7 @@ describe("a pull request GitHub reads as conflicting with its base (#544, #1757)
     );
     expect(cell(tasks)).toMatchObject({
       overall: "pending",
-      words: "conflicts with newer work · 3 passed",
+      words: "conflicts with newer work\u20033 passed",
       dot: "warn",
     });
     const refusal = await gate();
@@ -249,6 +266,34 @@ describe("a pull request GitHub reads as conflicting with its base (#544, #1757)
     expect((await delivery.checks.run("t1")).text).toContain(
       "Conflict: GitHub reads this pull request as conflicting with main",
     );
+  });
+
+  // A test run not created yet reads pending (INF-20653), and a conflict is why none will come.
+  it("tells the crewmate of the conflict at once while the usual test run is still waited for", async () => {
+    const { db, tasks, delivery, clock, advance } = await github({
+      mergeable: false,
+      mergeableState: "dirty",
+      runs: TARGETS,
+      usualCi: true,
+    });
+    expect(await delivery.checkTool.checkForCrew("t1")).toContain("ci (not started)");
+    expect(tasks.get("t1")?.delivery?.ciWatch).toBeUndefined();
+    // A watch armed at the push ends at its next read.
+    seedDelivery(tasks, "t1", { headSha: HEAD, ciWatch: armWatch(undefined, HEAD, clock()) });
+    const steers: TypedWake[] = [];
+    const watcher = new CheckWatcher({
+      tasks,
+      inbox: new InboxStore(db, { now: clock }),
+      read: (taskId, afterTurn) => delivery.checks.readWatched(taskId, afterTurn),
+      steer: async (_taskId, wake) => {
+        steers.push(wake);
+      },
+    });
+    advance(30_000);
+    await watcher.poll(clock());
+    expect(steers.map((wake) => wake.facts)).toMatchObject([
+      { kind: "checks-settled", outcome: "conflict", head: HEAD },
+    ]);
   });
 
   it("lets the same checks up once GitHub reads the pull request as mergeable", async () => {

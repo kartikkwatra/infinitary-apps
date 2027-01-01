@@ -3,7 +3,7 @@ import { MAC_WINDOW_BUTTONS } from "@shared/macWindowButtons";
 import type { ReleaseNotesView } from "@shared/releaseTracking";
 import { SMALLEST_WINDOW } from "@shared/smallestWindow";
 import { checksUpdates } from "@shared/update";
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, screen } from "electron";
 import { hostDesktop, hostPlatform } from "../core/platform";
 import { installAppMenu, resetAllKeysAfterAsking } from "./appMenu";
 import { followWindowMenu } from "./browserMenu";
@@ -12,6 +12,7 @@ import { broadcast } from "./ipc";
 import { followWindowCommands, moveCommands, shellCommands } from "./keyboard";
 import type { KeyReminderStore } from "./keyReminders";
 import { launchMarks } from "./launchMarks";
+import { followParkedWindow } from "./parkedWindow";
 import { followPresence } from "./presence";
 import { followRendererRecovery } from "./rendererRecovery";
 import { bringWindowForward } from "./runCommand";
@@ -21,7 +22,7 @@ import type { RendererSourceOptions } from "./security/rendererSource";
 import type { Shell } from "./shell";
 import { showWhenReady } from "./showWhenReady";
 import { followWindowState } from "./windowControls";
-import { mainWindowMaterial, windowMaterialOptions } from "./windowMaterial";
+import { followWindowMaterial, mainWindowMaterial, windowMaterialOptions } from "./windowMaterial";
 import { followWindowSize } from "./windowSize";
 import {
   appWindows,
@@ -30,6 +31,7 @@ import {
   markMainWindow,
   openMainWindows,
 } from "./windows";
+import type { WindowWaits } from "./windowWaits";
 
 /**
  * The app's main window (docs/translucent-window.md, docs/keyboard.md): how
@@ -59,6 +61,8 @@ export type MainWindowStart = {
   /** What every app page learns from its preload's argv before its first paint. */
   pageArguments: () => string[];
   keyReminders: KeyReminderStore;
+  /** Notes when the window's page stops answering (docs/freeze-recorder.md, "A window's own waits"). */
+  waits: Pick<WindowWaits, "watchPage">;
 };
 
 function createMainWindow(start: MainWindowStart): BrowserWindow {
@@ -72,6 +76,7 @@ function createMainWindow(start: MainWindowStart): BrowserWindow {
     isRelease,
     pageArguments,
     keyReminders,
+    waits,
   } = start;
   const windowMaterial = mainWindowMaterial({
     platform: hostPlatform(),
@@ -108,11 +113,17 @@ function createMainWindow(start: MainWindowStart): BrowserWindow {
     },
   });
 
+  const chromiumPlatform = app.commandLine.getSwitchValue("ozone-platform");
   launchMarks.mark("windowCreated");
   followRendererRecovery(win.webContents);
+  waits.watchPage(win.webContents);
   followWindowSize(win, shell.preferences);
+  if (windowMaterial.kind === "translucent") followWindowMaterial(win, shell.preferences);
   if (desktop.windowControls === "app") followWindowState(win);
   followPresence(win);
+  followParkedWindow(win, screen, chromiumPlatform, (parked) => {
+    if (!win.webContents.isDestroyed()) win.webContents.send("inf:window:parked", parked);
+  });
   followWindowMenu(win);
   const { panel: panelCommand, ...pageCommands } = shellCommands(win);
   followWindowCommands(
@@ -131,7 +142,7 @@ function createMainWindow(start: MainWindowStart): BrowserWindow {
   win.once("ready-to-show", () => launchMarks.mark("firstFrame"));
   // E2E runs (isolated userData) stay hidden: the tests only need the
   // page, DOM, and IPC, and a flashing window disrupts the desktop.
-  if (!hideWindow) showWhenReady(win, app.commandLine.getSwitchValue("ozone-platform"));
+  if (!hideWindow) showWhenReady(win, chromiumPlatform);
 
   win.webContents.once("did-finish-load", () => {
     void assertSecurityBaseline(win, isDev);

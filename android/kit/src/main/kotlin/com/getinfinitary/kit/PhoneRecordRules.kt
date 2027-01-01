@@ -8,7 +8,7 @@ import kotlin.math.max
 
 /**
  * INF-2935 (INF-2928 piece 2): the Mac's task record, read the way its record reads it - the bar (`recordBarOf`,
- * src/shared/recordBar.ts), the pill's tone and status reason (src/renderer/src/cards/recordFooter.ts, RecordCard.tsx,
+ * src/shared/recordBarRule.ts), the pill's tone and status reason (src/renderer/src/cards/recordFooter.ts, RecordCard.tsx,
  * src/shared/taskWaits.ts), the tabs (src/renderer/src/cards/taskTabs.ts), the attention sentence and closed line
  * (src/shared/recordAttention.ts), the captain's words folded under the goal (RecordHead.tsx), Drop task's question
  * (src/shared/recordDrop.ts), the Crewmate tab's state (crewmateState.ts) and the More row (the record frame's
@@ -23,16 +23,17 @@ object PhoneRecord {
 
     /** The next slot, at the bar's trailing edge. */
     enum class Next(val raw: String) {
-        start("start"), tryAgain("try-again"), starting("starting"), startAgain("start-again"), `continue`("continue"),
-        showCard("show-card"), answerDone("answer-done");
+        start("start"), reopenPlan("reopen-plan"), tryAgain("try-again"), starting("starting"), startAgain("start-again"),
+        startAnyway("start-anyway"), `continue`("continue"), showCard("show-card"), answerDone("answer-done");
 
         val label: String get() = PhoneRecordWords.next[raw] ?: raw
 
         /** The host's move the button runs; Starting runs none and Show the card is its own. */
         val move: String?
             get() = when (this) {
-                start, tryAgain -> "start-task"
+                start, reopenPlan, tryAgain -> "start-task"
                 startAgain -> "start-again"
+                startAnyway -> "start-anyway"
                 `continue` -> "continue-task"
                 answerDone -> "answer-done"
                 starting, showCard -> null
@@ -100,13 +101,23 @@ object PhoneRecord {
             task.awayCardId != null -> Next.showCard
             mark == "starting" -> Next.starting
             !work -> null
-            startable -> if (task.startNotice != null) Next.tryAgain else Next.start
+            startable -> if (task.startNotice != null) Next.tryAgain else if (task.savedPlan == true) Next.reopenPlan else Next.start
+            // Queued work that waits only for a computer with room starts there anyway, asked once (`startAnywayAsk`).
+            task.status == "open" && task.startPolicy == "when-ready" && !parent && task.queueWait?.startNow != null -> Next.startAnyway
             // A held turn crashed the app twice: Continue would replay it, as the Mac's `recordBarOf` says.
             mark == "interrupted" && task.workPosture?.crashHeld != true -> Next.`continue`
             else -> null
         }
         return Bar(if (mark == "starting") null else end, next,
             next == Next.starting || ((next == Next.start || next == Next.tryAgain) && blocked))
+    }
+
+    /** What Start now asks once on a task that waits for room (`startAnywayAsk`). */
+    fun startAnywayAsk(start: PhoneTask.RoomStart): String = when (start.short) {
+        PhoneTask.RoomStart.Short.critical -> PhoneMessages.taskStartAnywayCritical(computer = start.computer)
+        PhoneTask.RoomStart.Short.warning -> PhoneMessages.taskStartAnywayWarning(computer = start.computer)
+        PhoneTask.RoomStart.Short.memory -> PhoneMessages.taskStartAnywayMemory(computer = start.computer)
+        PhoneTask.RoomStart.Short.processor -> PhoneMessages.taskStartAnywayProcessor(computer = start.computer)
     }
 
     // MARK: The top row
@@ -159,7 +170,7 @@ object PhoneRecord {
         val waits = task.waits
         if (waits.isNullOrEmpty() || reading.mark == "done" || reading.mark == "dropped") return reading
         val owned = attentionWaits(task).map { it.id }.toSet()
-        val remaining = waits.filter { !checksWait(it) && it.id !in owned && !noticeOwns(it, task) }
+        val remaining = waits.filter { !checksWait(it) && it.id !in owned && !saidElsewhere(it, task) }
         val reason = remaining.joinToString("; ") { wait ->
             val named = if (wait.kind == "decision" && reading.mark == "waiting" && reading.reason.isNotEmpty()) wait.copy(label = reading.reason) else wait
             waitText(named, now, zone)
@@ -170,22 +181,23 @@ object PhoneRecord {
             (posture == "captain" && waits.any { it.id in owned && it.kind == "decision" }) ||
             posture == "timed-wait" || (posture == "access" && task.workPosture?.hold?.`class` == "no_headroom") ||
             task.status == "open"
-        val warning = reading.outOfReach || reading.mark in listOf("starting", "interrupted", "waiting") || task.startNotice != null
+        val warning = reading.outOfReach || reading.mark in listOf("starting", "interrupted", "waiting") || task.startNotice != null ||
+            task.savedPlan == true
         if (!warning && represented) return reading.with(reason)
-        return if (reason.isEmpty()) reading else reading.with(listOf(reading.reason, reason).filter { it.isNotEmpty() }.joinToString(" · "))
+        return if (reason.isEmpty()) reading else reading.with(listOf(reading.reason, reason).filter { it.isNotEmpty() }.joinToString(FACT_GAP))
     }
 
     internal fun checksWait(wait: PhoneTask.Wait): Boolean = wait.kind == "checks" || wait.kind == "run"
 
-    /** `noticeOwns`: a failed start's Could not start notice owns its Waiting for Start wait, as on the Mac. */
-    internal fun noticeOwns(wait: PhoneTask.Wait, task: PhoneTask): Boolean = wait.kind == "backlog" && task.startNotice != null
+    /** `saidElsewhere`: a failed start's Could not start notice says what its backlog wait would, and a saved plan's status does, as on the Mac. */
+    internal fun saidElsewhere(wait: PhoneTask.Wait, task: PhoneTask): Boolean = wait.kind == "backlog" && (task.startNotice != null || task.savedPlan == true)
 
     /**
      * The waits the attention sentence says: all but checks, a decision whose card is up, and a failed start's Waiting
      * for Start, which its notice owns, once the box shows.
      */
     fun attentionWaits(task: PhoneTask): List<PhoneTask.Wait> {
-        val waits = task.waits.orEmpty().filter { !checksWait(it) && !noticeOwns(it, task) && (it.kind != "decision" || task.waitingCardId == null) }
+        val waits = task.waits.orEmpty().filter { !checksWait(it) && !saidElsewhere(it, task) && (it.kind != "decision" || task.waitingCardId == null) }
         val box = task.hold != null || task.queueWait != null || task.blockedBy.isNotEmpty() || task.activity == "interrupted" ||
             waits.any { it.kind != "job" }
         return if (box) waits else emptyList()
@@ -196,8 +208,10 @@ object PhoneRecord {
      * next event says nothing of time, except background work, which says when it started, and a task wait's bare key
      * reads Waiting on it.
      */
-    fun waitText(wait: PhoneTask.Wait, now: Double, zone: ZoneId = ZoneId.systemDefault()): String {
-        val label = if (wait.kind == "dependency") PhoneMessages.taskWaitOn(on = wait.label) else wait.label
+    fun waitText(wait: PhoneTask.Wait, now: Double, zone: ZoneId = ZoneId.systemDefault()): String =
+        waitToldAs(if (wait.kind == "dependency") PhoneMessages.taskWaitOn(on = wait.label) else wait.label, wait, now, zone)
+
+    private fun waitToldAs(label: String, wait: PhoneTask.Wait, now: Double, zone: ZoneId): String {
         val next = wait.next
         if (next == null) {
             val since = wait.since ?: return label
@@ -210,6 +224,25 @@ object PhoneRecord {
         val event = if (next.at <= now) waitDue(next.kind, time) else waitNext(next.kind, time)
         return wait.since?.let { PhoneMessages.phoneRecordWaitLineRecorded(event = event, label = label, time = clock(it, now, zone)) }
             ?: PhoneMessages.phoneRecordWaitLine(event = event, label = label)
+    }
+
+    /**
+     * The Mac's `waitsLine`: up to three waits are each told whole; past that the tasks waited on are named together and
+     * each other wait keeps its own words while there are three or fewer. The rows hold only a list the sentence cut,
+     * and a task's row starts at its key (`taskWaitRow`).
+     */
+    internal fun waitsLine(waits: List<PhoneTask.Wait>, now: Double, zone: ZoneId): PhoneNamedLine {
+        if (waits.size <= PhoneContract.namesInSentence) return PhoneNamedLine(waits.joinToString("; ") { waitText(it, now, zone) })
+        val (tasks, others) = waits.partition { it.kind == "dependency" }
+        val lines = listOfNotNull(
+            tasks.takeIf { it.isNotEmpty() }?.let {
+                PhoneNamedLine.naming(it.map { wait -> wait.label }, it.map { wait -> waitToldAs(wait.label, wait, now, zone) }) { on ->
+                    PhoneMessages.taskWaitOn(on = on)
+                }
+            },
+            others.takeIf { it.isNotEmpty() }?.let { PhoneNamedLine.sentences(it.map { wait -> waitText(wait, now, zone) }, "; ") },
+        )
+        return PhoneNamedLine(lines.joinToString("; ") { it.text }, lines.flatMap { it.rows })
     }
 
     internal fun waitNext(kind: String, time: String): String = when (kind) {
@@ -240,6 +273,7 @@ object PhoneRecord {
         data class files(val number: Int) : Tab
         data object activity : Tab
         data object crewmate : Tab
+        data object browser : Tab
 
         val label: String
             get() = when (this) {
@@ -249,6 +283,7 @@ object PhoneRecord {
                 is files -> PhoneMessages.taskTabFiles()
                 activity -> PhoneRecordWords.activity
                 crewmate -> PhoneRecordWords.crewmate
+                browser -> PhoneMessages.phoneCardBrowser()
             }
         val id: String
             get() = when (this) {
@@ -258,6 +293,7 @@ object PhoneRecord {
                 is files -> "files"
                 activity -> "activity"
                 crewmate -> "crewmate"
+                browser -> "browser"
             }
         /** The number beside a tab's name: Cards' and Files'. */
         val count: Int?
@@ -271,10 +307,10 @@ object PhoneRecord {
     /**
      * Info, then Timeline once the record has an Activity line and the computer sent where its time went, Cards with its
      * count once the task showed one, Files with its count once a card held a file, picture, recording or sound clip,
-     * Activity once it has a line, Crewmate once a crewmate ran it; none while there is only Info. The captain placed
-     * Files on INF-9315: "Info, Cards, Files, Activity, Crewmate, Browser", and Timeline next to Info on the plan for
-     * outside request #457. A computer on an older app sends no time, so its records show no Timeline. `files` is the
-     * Files tab's count, `PhoneTaskFiles.list(task.cards).count`.
+     * Activity once it has a line, Crewmate once a crewmate ran it, Browser once its crewmate opened one; none while there
+     * is only Info. The captain placed Files on INF-9315: "Info, Cards, Files, Activity, Crewmate, Browser", and Timeline
+     * next to Info on the plan for outside request #457. A computer on an older app sends no time, so its records show no
+     * Timeline. `files` is the Files tab's count, `PhoneTaskFiles.list(task.cards).count`.
      */
     fun tabs(task: PhoneTask, files: Int): List<Tab> {
         val tabs = mutableListOf<Tab>(Tab.info)
@@ -285,6 +321,7 @@ object PhoneRecord {
         if (files > 0) tabs += Tab.files(files)
         if (activity) tabs += Tab.activity
         if (task.startedAt != null) tabs += Tab.crewmate
+        if (task.browser != null) tabs += Tab.browser
         return if (tabs.size > 1) tabs else emptyList()
     }
 
@@ -297,11 +334,14 @@ object PhoneRecord {
         val urgent: Boolean,
         /** A failure or an interruption. */
         val danger: Boolean,
+        /** Everything the task waits on, one a row, when the sentence leaves some out. */
+        val rows: List<String> = emptyList(),
     )
 
     fun attention(task: PhoneTask, now: Double, zone: ZoneId = ZoneId.systemDefault()): Attention? {
         val live = task.status != "done" && task.status != "dropped"
         var title = ""; var guidance = ""; var urgent = false; var danger = false
+        var rows = emptyList<String>()
         // As the Mac's `recordAttentionOf`: a lane held after the app stopped under
         // its turn twice was left interrupted by the second stop, and the hold says why.
         val crashHeld = live && task.workPosture?.crashHeld == true
@@ -321,7 +361,9 @@ object PhoneRecord {
             guidance = task.hold?.text ?: ""
             urgent = task.flags?.blocked == true
         } else if (live && task.blockedBy.isNotEmpty()) {
-            title = PhoneMessages.phoneRecordAttentionWaitingOn(keys = task.blockedBy.joinToString(", "))
+            val line = PhoneNamedLine.naming(task.blockedBy) { PhoneMessages.phoneRecordAttentionWaitingOn(keys = it) }
+            title = line.text
+            rows = line.rows
             guidance = PhoneMessages.phoneRecordAttentionBlockedGuidance()
             urgent = true
         } else if (live && task.waitingCardId != null) {
@@ -347,13 +389,14 @@ object PhoneRecord {
         }
         val waits = attentionWaits(task)
         if (waits.isNotEmpty()) {
-            val words = waits.joinToString("; ") { waitText(it, now, zone) }
-            if (danger) guidance = "$guidance $words" else {
-                title = words
+            val line = waitsLine(waits, now, zone)
+            rows = line.rows
+            if (danger) guidance = "$guidance ${line.text}" else {
+                title = line.text
                 if (waits.any { it.kind == "start" }) guidance = PhoneMessages.phoneRecordAttentionStartTime()
             }
         }
-        return if (title.isEmpty()) null else Attention(title, guidance, urgent, danger)
+        return if (title.isEmpty()) null else Attention(title, guidance, urgent, danger, rows)
     }
 
     /**
@@ -519,7 +562,7 @@ object PhoneRecord {
         return listOfNotNull(
             mode?.let { deliveryNames[it] ?: it },
             care?.let { PhoneMessages.phoneRecordDeliveryRigor(care = PhoneRecordWords.care[it] ?: it) },
-        ).joinToString(" · ")
+        ).joinToString(FACT_GAP)
     }
 
     data class Fact(
@@ -569,7 +612,7 @@ object PhoneRecord {
                 if (policies.autonomy.value) PhoneRecordWords.policyMergesOn else PhoneRecordWords.policyMergesOff, policies.autonomy.source)
             fact("care", PhoneMessages.phoneRecordFactRigor(), PhoneRecordWords.care[policies.rigor.value] ?: policies.rigor.value,
                 policies.rigor.source)
-        } else if (lands.isNotEmpty()) fact("delivery", PhoneMessages.phoneRecordFactDelivery(), lands.joinToString(" · "))
+        } else if (lands.isNotEmpty()) fact("delivery", PhoneMessages.phoneRecordFactDelivery(), lands.joinToString(FACT_GAP))
         task.runsOn?.let { runsOn ->
             fact("runs-on", PhoneMessages.phoneRecordFactRunsOn(), runsOn.label, runsOn.source)
             runsOn.reason?.let { fact("computer-choice", PhoneMessages.phoneRecordFactComputerChoice(), it) }
@@ -585,7 +628,7 @@ object PhoneRecord {
             task.repo?.branch?.let { if (it.isEmpty()) null else PhoneMessages.phoneRecordMorePreviewBranch() },
             if (task.runsOn?.reason != null) PhoneMessages.phoneRecordMorePreviewComputerChoice() else null,
             if (policies != null || lands.isNotEmpty()) PhoneMessages.phoneRecordMorePreviewDelivery() else null,
-        ).joinToString(" · ")
+        ).joinToString(FACT_GAP)
         return More(facts, helper.joinToString(" "), preview)
     }
 
@@ -598,41 +641,38 @@ object PhoneRecord {
     }
 
     /**
-     * Drop task's one question: whether unfinished work is kept, then the cards it takes down unanswered, its parts, who still waits on it and what keeps
-     * working.
+     * Drop task's one question (`dropQuestionOf`): whether unfinished work is kept, then the cards it takes down unanswered,
+     * its parts, who still waits on it and what keeps working, each a sentence whose view opens the names it leaves out.
      */
-    fun dropQuestion(task: PhoneTask, end: End): String {
-        val effects = if (end == End.dropTask) task.dropEffects else null
+    fun dropQuestion(task: PhoneTask, end: End): List<PhoneNamedLine> =
+        dropQuestion(task.key, started = end == End.stopTask, if (end == End.dropTask) task.dropEffects else null, task.openQuestions)
+
+    internal fun dropQuestion(key: String, started: Boolean, effects: PhoneTask.DropEffects?, questions: List<PhoneTask.OpenQuestion>?): List<PhoneNamedLine> {
+        val (going, planned) = effects?.parts.orEmpty().partition { it.started == true }
+        val waiting = effects?.waiting.orEmpty(); val underway = effects?.underway.orEmpty()
         return listOfNotNull(
-            dropLead(task.key, started = end == End.stopTask), dropOpenCards(task.openQuestions), effects?.let { dropParts(it.parts) },
-            effects?.let { dropWaiting(it.waiting.map { named -> named.key }) },
-            effects?.let { dropUnderway(it.underway.map { named -> named.key }) },
-        ).joinToString(" ")
+            PhoneNamedLine(dropLead(key, started)), dropOpenCards(questions),
+            dropTasks(planned.map { it.key to it.title }) { PhoneMessages.recordDropPartsPlanned(count = planned.size, keys = it) },
+            dropTasks(going.map { it.key to it.title }) { PhoneMessages.recordDropPartsStarted(count = going.size, keys = it) },
+            dropTasks(waiting.map { it.key to it.title }) { PhoneMessages.recordDropWaiting(count = waiting.size, keys = it) },
+            dropTasks(underway.map { it.key to it.title }) { PhoneMessages.recordDropUnderway(count = underway.size, keys = it) },
+        )
     }
 
     internal fun dropLead(key: String, started: Boolean): String =
-        if (started) PhoneMessages.phoneRecordDropStarted(key = key) else PhoneMessages.phoneRecordDropUnstarted(key = key)
+        if (started) PhoneMessages.recordDropStarted(key = key) else PhoneMessages.recordDropUnstarted(key = key)
 
-    /** The cards the drop takes down unanswered, one sentence each (`dropOpenCardsLine`). */
-    internal fun dropOpenCards(questions: List<PhoneTask.OpenQuestion>?): String? =
-        if (questions.isNullOrEmpty()) null else questions.joinToString(" ") { PhoneMessages.phoneRecordDropOpenCard(title = it.title) }
-
-    internal fun dropWaiting(keys: List<String>): String? =
-        if (keys.isEmpty()) null else PhoneMessages.phoneRecordDropWaiting(count = keys.size, keys = keys.joinToString(", "))
-
-    internal fun dropUnderway(keys: List<String>): String? =
-        if (keys.isEmpty()) null else PhoneMessages.phoneRecordDropUnderway(count = keys.size, keys = keys.joinToString(", "))
-
-    /** What the one drop does to open parts: they stay planned, and one that started keeps working (`dropPartsLine`). */
-    internal fun dropParts(parts: List<PhoneTask.DropEffects.Part>): String? {
-        if (parts.isEmpty()) return null
-        val started = parts.filter { it.started == true }.map { it.key }
-        val planned = parts.filter { it.started != true }.map { it.key }
-        val lines = mutableListOf<String>()
-        if (planned.isNotEmpty()) lines += PhoneMessages.phoneRecordDropPartsPlanned(count = planned.size, keys = planned.joinToString(", "))
-        if (started.isNotEmpty()) lines += PhoneMessages.phoneRecordDropPartsStarted(count = started.size, keys = started.joinToString(", "))
-        return lines.joinToString(" ")
+    /** The cards the drop takes down unanswered (`openCardsLine`): one sentence each, and one for all of them past three. */
+    private fun dropOpenCards(questions: List<PhoneTask.OpenQuestion>?): PhoneNamedLine? {
+        val titles = questions.orEmpty().map { it.title }
+        if (titles.isEmpty()) return null
+        if (titles.size <= PhoneContract.namesInSentence) return PhoneNamedLine(titles.joinToString(" ") { PhoneMessages.recordDropOpenCard(title = it) })
+        return PhoneNamedLine.naming(titles) { PhoneMessages.recordDropOpenCards(count = titles.size, titles = it) }
     }
+
+    /** A sentence naming tasks by key, whose rows say each one's title too (`taskLine`). */
+    private fun dropTasks(tasks: List<Pair<String, String>>, say: (String) -> String): PhoneNamedLine? =
+        if (tasks.isEmpty()) null else PhoneNamedLine.naming(tasks.map { it.first }, tasks.map { (key, title) -> "$key $title" }, say)
 
     // MARK: A card's browser strip
 
@@ -662,12 +702,7 @@ object PhoneRecord {
         if (fact.isNull || fact["session"] != attachment["session"] || fact["generation"] != attachment["generation"]) return BrowserLine.Stale
         val site = fact["site"].text
         if (fact["state"].text == "stopped") return BrowserLine.Stopped(site, fact["stopped"].text ?: "")
-        val posture = detail["workPosture"]
-        val driver = fact["control"].text
-            ?: if (!posture.isNull) {
-                if (posture["state"].text == "active" && posture["reason"].text == "turn") "crewmate" else "nobody"
-            } else if (detail["activity"].text == "running" || detail["activity"].text == "starting") "crewmate" else "nobody"
-        return BrowserLine.Driven(site, driver)
+        return BrowserLine.Driven(site, PhoneBrowserFact.driver(detail))
     }
 
     // MARK: The Crewmate tab

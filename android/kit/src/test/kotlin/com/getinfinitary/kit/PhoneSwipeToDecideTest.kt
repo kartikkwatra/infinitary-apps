@@ -55,16 +55,23 @@ class PhoneSwipeToDecideTest {
         assertFalse(PhoneSwipeToDecide.saved(saved))
     }
 
-    /** INF-9611's swipe-settings: 40% of the card, at most 160, or an 800-a-second flick with 10% travel the same way. */
+    /**
+     * INF-20912, the captain: "right now it takes too much finger movement to trigger". 30% of the card, at most 120, or
+     * INF-9611's flick of 800 a second with 10% travel the same way. A 402 dp wide phone's card is 370 wide.
+     */
     @Test fun aThrowDecidesPastTheLineOrOnAFlick() {
-        assertEquals(128.0, PhoneSwipeDecideMotion.decideDistance(320.0), 0.0)
-        assertEquals(160.0, PhoneSwipeDecideMotion.decideDistance(560.0), 0.0)
-        assertTrue(PhoneSwipeDecideMotion.decides(128.0, 0.0, 320.0))
-        assertFalse(PhoneSwipeDecideMotion.decides(127.0, 0.0, 320.0))
-        assertTrue(PhoneSwipeDecideMotion.decides(32.0, 800.0, 320.0))
-        assertFalse(PhoneSwipeDecideMotion.decides(31.0, 1200.0, 320.0))
-        assertFalse(PhoneSwipeDecideMotion.decides(40.0, -1000.0, 320.0))
-        assertFalse(PhoneSwipeDecideMotion.decides(100.0, null, 320.0))
+        assertEquals(111.0, PhoneSwipeDecideMotion.decideDistance(370.0), 1e-9)
+        assertEquals(120.0, PhoneSwipeDecideMotion.decideDistance(560.0), 0.0)
+        assertTrue(PhoneSwipeDecideMotion.decides(111.0, 0.0, 370.0))
+        assertTrue(PhoneSwipeDecideMotion.decides(-120.0, 0.0, 560.0))
+        // A hesitant drag let go early, however near the line.
+        assertFalse(PhoneSwipeDecideMotion.decides(110.0, 799.0, 370.0))
+        assertFalse(PhoneSwipeDecideMotion.decides(-119.0, -799.0, 560.0))
+        assertTrue(PhoneSwipeDecideMotion.decides(37.0, 800.0, 370.0))
+        assertFalse(PhoneSwipeDecideMotion.decides(36.0, 1200.0, 370.0))
+        // Thrown back toward rest, and cancelled.
+        assertFalse(PhoneSwipeDecideMotion.decides(60.0, -1000.0, 370.0))
+        assertFalse(PhoneSwipeDecideMotion.decides(100.0, null, 370.0))
     }
 
     /**
@@ -149,6 +156,17 @@ class PhoneSwipeToDecideTest {
         assertEquals(PhoneSwipeOutcome.PutAside, PhoneSwipeDecision.resolve(note, other, PhoneSwipeCardState()))
     }
 
+    /**
+     * Intent (docs/card-authoring.md, "What you left on a card that ended"): what the person left unsent goes only when they
+     * send it or press Close, so no throw closes the card over it.
+     */
+    @Test fun anEndedCardHoldingUnsentAnswersTakesNoThrow() {
+        val ended = card(noteDone = "Close")
+        val stays = PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.TakesATap)
+        assertEquals(stays, PhoneSwipeDecision.resolve(ended, main, PhoneSwipeCardState(unsentAnswers = true)))
+        assertEquals(stays, PhoneSwipeDecision.resolve(ended, other, PhoneSwipeCardState(unsentAnswers = true)))
+    }
+
     /** INF-14156: a note's button takes no press until its body draws, so a throw toward it waits too and says why. */
     @Test fun aNoteThrowWaitsForItsBody() {
         val note = card(noteDone = "Got it")
@@ -182,6 +200,20 @@ class PhoneSwipeToDecideTest {
         val opens = card(author = "host", actions = listOf(notNow, open))
         assertEquals(PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.OnComputer), PhoneSwipeDecision.resolve(opens, main, PhoneSwipeCardState()))
         assertEquals(PhoneSwipeOutcome.PressAction(notNow), PhoneSwipeDecision.resolve(opens, other, PhoneSwipeCardState()))
+    }
+
+    /** The captain's answer on INF-18544's plan: the phone asks for a check at each take, so no throw opens the page. */
+    @Test fun aThrowNeverOpensTheTasksBrowser() {
+        val opensPage = mapOf("kind" to "open", "target" to "browser")
+        val waiting = action("later", "Leave waiting", declines = true)
+        val open = action("open", "Open browser and sign in", default = true, effect = opensPage)
+        assertEquals(PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.TakesATap),
+            PhoneSwipeDecision.resolve(card(actions = listOf(waiting, open)), main, PhoneSwipeCardState()))
+
+        val approve = action("ok", "Approve", default = true)
+        val beside = action("open", "Open browser", effect = opensPage)
+        assertEquals(PhoneSwipeOutcome.OpenMenu(listOf(PhoneSwipeMenuRow(beside, false))),
+            PhoneSwipeDecision.resolve(card(actions = listOf(beside, approve)), other, PhoneSwipeCardState()))
     }
 
     /** The real `appDeclineOf` shape (cardDecline.ts): the app's Decline goes on a throw; the default waits for answers. */

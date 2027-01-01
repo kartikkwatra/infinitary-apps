@@ -40,6 +40,7 @@ import {
   homeMoveOrders,
   type RecordFile,
 } from "@shared/homeMove";
+import type { z } from "zod";
 import { readLocalDoor } from "../connection/localDoor";
 import { HOME_NUMBER_FILE, readHomeNumber, writeHomeNumber } from "../devices/homeNumber";
 import { writePrivate } from "../devices/identity";
@@ -50,11 +51,23 @@ import { rewriteDatabases } from "../folderMove/rewrite";
 import { hostEnv } from "../hostEnv";
 import { findProgram } from "../integrations/providers/mcp/program";
 import { pathExists } from "../plainFs";
+import { removeTreeSync } from "../removeWhole";
 import type { SecretCustody } from "../secrets/custody";
 import { keepHalf, keepStandbyLock, readStandbyLock } from "../standby/lock";
 import { git, placeMovedPushes } from "../workspace/git";
 import { initRepository } from "../workspace/objectFormat";
-import { type CopyingGit, endCopyingGit } from "./copyingGit";
+import {
+  ARRIVED_FILE,
+  ARRIVING_FILE,
+  type Arriving,
+  keepArriving,
+  mayBeWrittenOn,
+  mayHaveOpened,
+  movesIn,
+  OPENED_FILE,
+  readArriving,
+} from "./arrivingState";
+import { endCopyingGit } from "./copyingGit";
 import {
   finishHandOver,
   HANDED_OVER_FILE,
@@ -68,6 +81,7 @@ import {
   HandOverStepLog,
   undoHandOver,
 } from "./handOverJournal";
+import { heldFile, heldIn } from "./heldFile";
 import { forgetMoved, keepMovedToTell } from "./movedToTell";
 import {
   type ManifestReader,
@@ -81,47 +95,23 @@ import {
 } from "./packs";
 import {
   ARRIVING_FILES,
+  DATABASE_ROOT,
   firstMateLivesIn,
-  HOME_ARRIVING_DIR,
   hashFile,
   landingOf,
+  MOVED_AWAY_DIR,
   removePlaced,
   restoreAside,
   setAsideRecord,
+  setPlacedAside,
+  signInStays,
 } from "./record";
-import { keepSignInsToAsk } from "./signInAgain";
+import { keepSignInsToAsk, SIGN_IN_AGAIN_FILE } from "./signInAgain";
 import { type FreeBytes, freeAt, oneDisk } from "./space";
+import { clearCutWrites, setFileAside, setProjectAside } from "./undoPlaced";
 
+export { ARRIVED_FILE, ARRIVING_FILE, arriveNeeds, arriveUnderWay } from "./arrivingState";
 export { HOME_ARRIVING_DIR } from "./record";
-/** A move's arrival in its folder, which every later ask of it answers (`arrived`). */
-export const ARRIVED_FILE = "arrived.json";
-/** Written before the destination changes anything of its own, and gone once the arrive finished or was undone. */
-export const ARRIVING_FILE = "arriving.json";
-
-/** Whether an arrive in the work folder `workDir` has begun and not yet finished or been undone. */
-export function arriveUnderWay(workDir: string): boolean {
-  const dir = join(workDir, HOME_ARRIVING_DIR);
-  let moves: string[];
-  try {
-    moves = readdirSync(dir);
-  } catch {
-    return false;
-  }
-  return moves.some((move) => existsSync(join(dir, move, ARRIVING_FILE)));
-}
-
-/**
- * Whether `move`'s arrive in the work folder `workDir` may still be undone,
- * which puts back what it set aside: it began and has not arrived. A stop
- * between the arrival and the end of its note leaves both, and an arrival is
- * never undone.
- */
-export async function arriveNeeds(workDir: string, move: string): Promise<boolean> {
-  const dir = join(workDir, HOME_ARRIVING_DIR, move);
-  return (
-    (await pathExists(join(dir, ARRIVING_FILE))) && !(await pathExists(join(dir, ARRIVED_FILE)))
-  );
-}
 
 /**
  * The hand-over's step log (`HandOverStepLog`): a line for each step before
@@ -147,30 +137,35 @@ const RECEIVED_FILE = "received.db";
 /** What the destination's data folder holds of its own beside the record, set aside with it. */
 const ALSO_ASIDE = ["joined", "default-workspace"] as const;
 const ADDED_ADDRESS_PATH = `devices/${ADDED_ADDRESSES_FILE}`;
+/** What a move writes in the data folder file by file, beside the record it places whole. */
+const WRITTEN_ALONE = [
+  SIGN_IN_AGAIN_FILE,
+  `devices/${HOME_NUMBER_FILE}`,
+  ADDED_ADDRESS_PATH,
+] as const;
+/** Kept once this computer undid a move with nobody asking (`undoOwed`), for the old home's next ask of it. */
+const UNDONE_FILE = "undone.json";
+/**
+ * How long an undo that is not done waits before this computer tries it
+ * again with nobody asking. An old home in reach asks every two seconds, so
+ * this is for one that is off or gone.
+ */
+const UNDO_AGAIN_MS = 15_000;
+// i18n-exempt: a refusal's cause, crossing to a home that words the refusal itself
+const CUT_SHORT = "The move was cut short here and is undone. Move your first mate again.";
+/**
+ * How an arrive is refused while the undo goes on. The old home tells it by
+ * these words from why the move failed, so changing them makes two versions
+ * misread each other.
+ */
+// i18n-exempt: a refusal another version of the app reads
+export const STILL_UNDOING =
+  "This computer is still putting back the work it took over, and tries again when asked.";
 
-/** How far an arrive went, kept so an arrive cut short, even by a restart, is undone. */
-type Arriving = {
-  aside: boolean;
-  homeNumber: number | null;
-  clones: string[];
-  /** The last git that copied a project here, which may outlive an app that stopped meanwhile. */
-  copying?: CopyingGit;
-  /** Set before the first mate is started here: from then on it may run on the placed record. */
-  starting?: boolean;
-  addresses?: string[];
-  addingAddress?: true;
-  /**
-   * Set before Start at login here is: what it was, which an undo puts back,
-   * and what the move asked, absent when it asked nothing.
-   */
-  login?: { was: boolean; asked?: boolean };
-  /**
-   * The hand-over of this computer's own work began: what it changed is noted
-   * before each change in `HAND_OVER_STEPS_FILE` (`HandOverJournal`), and
-   * `steps` holds only what an earlier version noted here, or an undo left.
-   */
-  handOver?: { steps: HandOverStep[] };
-};
+/** How an undo ended: done, or with something left, and what the system would not let go of. */
+type Undone = { done: true } | { done: false; held?: string };
+/** As `inf:home:abandon` answers. */
+type Abandoned = z.infer<(typeof homeMoveOrders)[typeof HOME_ABANDON_ORDER]["response"]>;
 
 export type IncomingHomeMoveOptions = {
   remoteAccessSignal?: () => AbortSignal;
@@ -207,6 +202,8 @@ export type IncomingHomeMoveOptions = {
   free?: FreeBytes;
   /** Starts the first mate here in the background; answers whether it started. */
   startHome: () => Promise<boolean>;
+  /** How long an undo not done waits for its next try; `UNDO_AGAIN_MS` unless a test shortens it. */
+  undoAgainMs?: number;
   /**
    * Start at login for a first mate here, read and set as its own computer's
    * Settings does; absent where nothing here can start one at login.
@@ -281,7 +278,12 @@ export class IncomingHomeMove {
   /** Where each running arrive stands, by move, as `inf:home:arrive-steps` answers it. */
   private readonly steps = new Map<string, HomeArriveStep>();
   /** Each move's abandon while it runs, so a re-ask or an arrive never settles it twice. */
-  private readonly abandoning = new Map<string, Promise<{ dropped: boolean }>>();
+  private readonly abandoning = new Map<string, Promise<Abandoned>>();
+  /** Each move's undo while it runs, whoever asked: a second ask waits for it. */
+  private readonly undoing = new Map<string, Promise<Undone>>();
+  /** The next try at the undos nobody may ask after (`watchUndos`). */
+  private undoTimer: NodeJS.Timeout | undefined;
+  private drained = false;
   /** The takeovers among the arrives: each project is cloned again from where it lives. */
   private readonly fromCopy = new Set<string>();
   /** Takeovers laying out their files here, which no move may take from or remove. */
@@ -362,7 +364,13 @@ export class IncomingHomeMove {
   }
 
   async drain(): Promise<void> {
-    await Promise.allSettled([...this.arriving.values(), ...this.abandoning.values()]);
+    this.drained = true;
+    clearTimeout(this.undoTimer);
+    await Promise.allSettled([
+      ...this.arriving.values(),
+      ...this.abandoning.values(),
+      ...this.undoing.values(),
+    ]);
   }
 
   /**
@@ -454,7 +462,7 @@ export class IncomingHomeMove {
         homeNumber: readHomeNumber(join(this.options.homeData, "devices")),
       };
     signal?.throwIfAborted();
-    if (!(await this.undo(move))) return null;
+    if (!(await this.undo(move)).done) return null;
     this.closeReceived(move);
     rmSync(dir, { recursive: true, force: true });
     return null;
@@ -476,11 +484,7 @@ export class IncomingHomeMove {
    * An arrive cut short while the first mate started is settled first: a
    * first mate running here keeps the move.
    */
-  private abandon(
-    move: string,
-    cancelled = false,
-    signal?: AbortSignal,
-  ): Promise<{ dropped: boolean }> {
+  private abandon(move: string, cancelled = false, signal?: AbortSignal): Promise<Abandoned> {
     const running = this.abandoning.get(move);
     if (running) return running;
     const abandoned = this.abandonOnce(move, signal)
@@ -489,22 +493,88 @@ export class IncomingHomeMove {
         if (!signal?.aborted && answer.dropped && cancelled) void this.dropUnfinished(move);
         return answer;
       })
-      .finally(() => this.abandoning.delete(move));
+      .finally(() => {
+        this.abandoning.delete(move);
+        this.watchUndos();
+      });
     this.abandoning.set(move, abandoned);
     return abandoned;
   }
 
-  private async abandonOnce(move: string, signal?: AbortSignal): Promise<{ dropped: boolean }> {
+  private async abandonOnce(move: string, signal?: AbortSignal): Promise<Abandoned> {
     const dir = this.dirOf(move);
     if (this.arriving.has(move) || existsSync(join(dir, ARRIVED_FILE))) return { dropped: false };
     if (await this.settleStarting(move, true, signal)) return { dropped: false };
     signal?.throwIfAborted();
-    if (!(await this.undo(move))) return { dropped: false };
+    const undone = await this.undo(move);
+    if (!undone.done)
+      return { dropped: false, ...(undone.held ? { held: { path: undone.held } } : {}) };
     await this.dropLockMade(move);
     this.closeReceived(move);
     this.closeEarlier(move);
     rmSync(dir, { recursive: true, force: true });
-    return { dropped: true };
+    // Read from the disk, not from this undo: an earlier ask, or this computer alone, may have done it.
+    const kept = join(this.options.homeData, MOVED_AWAY_DIR, move);
+    return { dropped: true, kept: (await pathExists(kept)) ? { dir: kept } : null };
+  }
+
+  /**
+   * Tries each undo this computer still owes again after a while, until none
+   * is left. The app here starts no first mate meanwhile (`arrivingHere`), so
+   * an undo never waits for an old home that may be off or gone.
+   */
+  watchUndos(): void {
+    if (this.drained || this.undoTimer || !this.owed().length) return;
+    this.undoTimer = setTimeout(() => {
+      this.undoTimer = undefined;
+      void this.undoOwed().finally(() => this.watchUndos());
+    }, this.options.undoAgainMs ?? UNDO_AGAIN_MS);
+    this.undoTimer.unref();
+  }
+
+  /**
+   * The moves here that can only be undone: an undo began, or a restart cut
+   * their arrive short before it started the first mate. One that may have
+   * started it is its old home's to settle (`settleStarting`). One whose mark
+   * cannot be read is owed too: its undo refuses by naming the mark, so no
+   * later move is placed over it, and goes on once the mark reads again.
+   */
+  private owed(): string[] {
+    return this.moves().filter((move) => {
+      const dir = this.dirOf(move);
+      if (this.arriving.has(move) || existsSync(join(dir, ARRIVED_FILE))) return false;
+      if (!existsSync(join(dir, ARRIVING_FILE))) return false;
+      const state = this.stateOf(move);
+      return !state || state.undoing === true || !state.starting;
+    });
+  }
+
+  private async undoOwed(): Promise<void> {
+    for (const move of this.owed())
+      try {
+        const alone = this.stateOf(move)?.takeover === true;
+        if (!(await this.undo(move)).done) continue;
+        // No old home asks after a takeover; a move's is told the next time it asks.
+        if (alone) await rm(this.dirOf(move), { recursive: true, force: true });
+        else writePrivate(join(this.dirOf(move), UNDONE_FILE), "{}\n");
+      } catch (caught) {
+        // i18n-exempt: a line of the work log, never shown
+        this.options.log(`could not undo a move yet: ${String(caught)}`);
+      }
+  }
+
+  /** Each move that ever left a folder here. */
+  private moves(): string[] {
+    return movesIn(this.options.arrivingDir);
+  }
+
+  /** How far `move`'s arrive went, or null where its mark is gone or cannot be read. */
+  private stateOf(move: string): Arriving | null {
+    try {
+      return readArriving(this.dirOf(move));
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -522,10 +592,10 @@ export class IncomingHomeMove {
   ): Promise<Arrived | null> {
     signal?.throwIfAborted();
     const dir = this.dirOf(move);
-    const arrivingFile = join(dir, ARRIVING_FILE);
-    if (!existsSync(arrivingFile)) return null;
-    const state = JSON.parse(readFileSync(arrivingFile, "utf8")) as Arriving;
-    if (!state.starting || !state.addresses?.length) return null;
+    if (!existsSync(join(dir, ARRIVING_FILE))) return null;
+    const state = readArriving(dir);
+    // Once an undo began, the record here may be half gone: no first mate starts on it again.
+    if (!state.starting || state.undoing || !state.addresses?.length) return null;
     this.steps.set(move, { phase: "starting" });
     let started = await firstMateAnswers(join(this.options.homeData, LOCAL_DOOR_FOLDER));
     try {
@@ -587,9 +657,10 @@ export class IncomingHomeMove {
     // Before the arrival: a restart between the two never takes the last step unheard.
     if (handedOver && oldHome !== null)
       writePrivate(join(dir, UNHEARD_FILE), `${JSON.stringify({ homeNumber: oldHome })}\n`);
-    writePrivate(join(dir, ARRIVED_FILE), `${JSON.stringify(arrived)}\n`);
-    rmSync(join(dir, ARRIVING_FILE), { force: true });
-    rmSync(join(dir, HAND_OVER_STEPS_FILE), { force: true });
+    // On the drive before the mark goes: from then on only this says where the first mate is.
+    writePrivate(join(dir, ARRIVED_FILE), `${JSON.stringify(arrived)}\n`, { flush: true });
+    for (const file of [ARRIVING_FILE, OPENED_FILE, HAND_OVER_STEPS_FILE])
+      rmSync(join(dir, file), { force: true });
     rmSync(join(dir, ARRIVING_FILES), { recursive: true, force: true });
     this.closeReceived(move);
     this.closeEarlier(move);
@@ -668,44 +739,37 @@ export class IncomingHomeMove {
    * whether it holds.
    */
   holdsHandOver(): boolean {
-    let names: string[];
-    try {
-      names = readdirSync(this.options.arrivingDir);
-    } catch {
-      return false;
-    }
     let holds = false;
-    for (const move of names) {
+    for (const move of this.moves()) {
       const dir = this.dirOf(move);
-      const arrivingFile = join(dir, ARRIVING_FILE);
       if (existsSync(join(dir, ARRIVED_FILE))) {
         if (existsSync(join(dir, UNHEARD_FILE))) holds = true;
         continue;
       }
-      if (!existsSync(arrivingFile)) continue;
-      let state: Arriving;
-      try {
-        state = JSON.parse(readFileSync(arrivingFile, "utf8")) as Arriving;
-      } catch {
-        continue;
-      }
-      if (!state.handOver) continue;
-      if (state.starting) {
+      const state = this.stateOf(move);
+      if (!state?.handOver) continue;
+      if (state.starting && !state.undoing) {
         holds = true;
         continue;
       }
-      // The rest of the arrive waits for the old home's next ask, which undoes it.
-      const left = this.takeBackHandOver(move, state.handOver.steps);
-      if (!left) {
+      if (!state.undoing) {
+        state.undoing = true;
+        keepArriving(dir, state);
+      }
+      state.written ??= mayHaveOpened(state, existsSync(join(dir, OPENED_FILE)));
+      // The rest of the arrive waits for the old home's next ask, which undoes it, or for `watchUndos`.
+      const back = this.takeBackHandOver(move, state);
+      if (!back) {
         holds = true;
         continue;
       }
+      const { left } = back;
       if (left.length) {
         // What it could not take back is tried again at the next start; meanwhile the work stays handed over.
         state.handOver = { ...state.handOver, steps: left };
         holds = true;
       } else delete state.handOver;
-      writePrivate(arrivingFile, `${JSON.stringify(state)}\n`);
+      keepArriving(dir, state);
       rmSync(join(dir, HAND_OVER_STEPS_FILE), { force: true });
       // i18n-exempt: a line of the work log, never shown
       this.options.log(
@@ -719,23 +783,40 @@ export class IncomingHomeMove {
 
   /**
    * Takes the hand-over's steps back, newest first, each marked in its step
-   * log once it is back (`HAND_OVER_STEPS_FILE`), which starts from `steps`
-   * when there is none. Answers the steps it could not take back, or null,
-   * taking nothing back, when the log cannot be read.
+   * log once it is back (`HAND_OVER_STEPS_FILE`), which starts from the
+   * steps `state` keeps when there is none. What a first mate may have
+   * written since goes aside first (`mayBeWrittenOn`). Answers the steps it
+   * could not take back, with what kept the first of them, or null, taking
+   * nothing back, when the log cannot be read.
    */
-  private takeBackHandOver(move: string, steps: HandOverStep[]): HandOverStep[] | null {
+  private takeBackHandOver(
+    move: string,
+    state: Arriving,
+  ): { left: HandOverStep[]; held: string | null } | null {
     const log = new HandOverStepLog(join(this.dirOf(move), HAND_OVER_STEPS_FILE));
-    if (!existsSync(log.path)) log.start(steps);
-    const left = log.read();
-    if (!left) {
+    if (!existsSync(log.path)) log.start(state.handOver?.steps ?? []);
+    const steps = log.read();
+    if (!steps) {
       // i18n-exempt: a line of the work log, never shown
       this.options.log(`could not read how far an undo of a move's hand-over went: ${move}`);
       return null;
     }
-    return undoHandOver(left, madeSinceOf(this.options.homeData, move), this.options.log, 0, {
-      before: this.options.handOver?.beforeUndo,
-      undone: (step) => log.undone(step),
-    });
+    let held: string | null = null;
+    const left = undoHandOver(
+      steps,
+      madeSinceOf(this.options.homeData, move),
+      this.options.log,
+      0,
+      {
+        before: this.options.handOver?.beforeUndo,
+        undone: (step) => log.undone(step),
+        failed: (caught) => {
+          held ??= heldIn(caught);
+        },
+        keepMade: mayBeWrittenOn(state),
+      },
+    );
+    return { left, held };
   }
 
   /**
@@ -744,13 +825,7 @@ export class IncomingHomeMove {
    * heard it yet waits for `oldHomeHeard`.
    */
   finishHandOvers(): boolean {
-    let names: string[];
-    try {
-      names = readdirSync(this.options.arrivingDir);
-    } catch {
-      return false;
-    }
-    const handed = names.filter(
+    const handed = this.moves().filter(
       (name) =>
         existsSync(join(this.dirOf(name), HANDED_OVER_FILE)) &&
         existsSync(join(this.dirOf(name), ARRIVED_FILE)) &&
@@ -769,14 +844,8 @@ export class IncomingHomeMove {
    * Answers whether one did.
    */
   oldHomeHeard(homeNumber?: number): boolean {
-    let names: string[];
-    try {
-      names = readdirSync(this.options.arrivingDir);
-    } catch {
-      return false;
-    }
     let heard = false;
-    for (const move of names) {
+    for (const move of this.moves()) {
       const unheard = join(this.dirOf(move), UNHEARD_FILE);
       if (!existsSync(unheard)) continue;
       if (homeNumber !== undefined && homeNumber < numberUnheard(unheard)) continue;
@@ -797,13 +866,7 @@ export class IncomingHomeMove {
    * to it decides whether the first mate starts again there.
    */
   private unfinished(except: string): string[] {
-    let names: string[];
-    try {
-      names = readdirSync(this.options.arrivingDir);
-    } catch {
-      return [];
-    }
-    return names.filter((name) => {
+    return this.moves().filter((name) => {
       if (name === except || !homeMoveIdSchema.safeParse(name).success) return false;
       if (
         this.arriving.has(name) ||
@@ -932,65 +995,130 @@ export class IncomingHomeMove {
 
   /**
    * Undoes an arrive that stopped part way, from what it kept of how far it
-   * went. Answers false, keeping the move's folder, when a git still copies
-   * a project here or a step of the hand-over could not be taken back: the
-   * next undo tries it again.
+   * went. Not done, keeping the move's folder, when a git still copies a
+   * project here, a step of the hand-over could not be taken back, or the
+   * system would not let go of a file, which it then names: the next undo
+   * tries the rest again.
    */
-  private async undo(move: string): Promise<boolean> {
+  private undo(move: string): Promise<Undone> {
+    const running = this.undoing.get(move);
+    if (running) return running;
+    const undone = this.undoOnce(move).finally(() => this.undoing.delete(move));
+    this.undoing.set(move, undone);
+    return undone;
+  }
+
+  private async undoOnce(move: string): Promise<Undone> {
     const dir = this.dirOf(move);
-    const arrivingFile = join(dir, ARRIVING_FILE);
-    if (!existsSync(arrivingFile)) return true;
+    if (!existsSync(join(dir, ARRIVING_FILE))) return { done: true };
+    const state = readArriving(dir);
+    const keep = () => keepArriving(dir, state);
+    // Written before the look: a start that opens the record now is told so (`openArriving`).
+    if (!state.undoing) {
+      state.undoing = true;
+      keep();
+    }
+    if (state.written === undefined) {
+      state.written = mayHaveOpened(state, await pathExists(join(dir, OPENED_FILE)));
+      keep();
+    }
+    let at: string | null;
+    try {
+      const left = await this.takeBack(move, state, keep);
+      if (left === "none") return { done: true };
+      if (left === "some") return { done: false };
+      at = left.held;
+    } catch (caught) {
+      at = heldIn(caught);
+      if (!at) throw caught;
+      // i18n-exempt: a line of the work log, never shown
+      this.options.log(`could not undo a move yet: ${move}: ${String(caught)}`);
+    }
+    const held = await heldFile(at, state.held);
+    if (state.held !== held) {
+      state.held = held;
+      keep();
+    }
+    return { done: false, held };
+  }
+
+  /**
+   * Takes everything back, each part kept as gone before the next, so an
+   * undo cut short anywhere goes on where it stopped and never touches what
+   * is already this computer's own again. Answers what is left.
+   */
+  private async takeBack(
+    move: string,
+    state: Arriving,
+    keep: () => void,
+  ): Promise<"none" | "some" | { held: string }> {
+    const dir = this.dirOf(move);
     const { homeData, homeDir, claudeDir } = this.options;
-    const state = JSON.parse(readFileSync(arrivingFile, "utf8")) as Arriving;
     // Before anything is taken back: a git still writing in a project's folder keeps it from going.
     if (state.copying && (await endCopyingGit(state.copying)) === "running") {
       // i18n-exempt: a line of the work log, never shown
       this.options.log(`could not end the git still copying a project of a move: ${move}`);
-      return false;
+      return "some";
     }
     if (state.login) {
       void this.setAtLogin(state.login.was);
       forgetMoved(homeData);
     }
+    // What a first mate wrote here is nowhere else; what only the move wrote, the old home still has.
+    const written = mayBeWrittenOn(state);
+    // Its database first: one a first mate still has open stays, and then so does all it works on.
+    if (state.aside && written) setPlacedAside(homeData, move, [DATABASE_ROOT]);
     // The hand-over moved files into the placed record's folders: they go
     // back before what was placed is removed.
     if (state.handOver) {
-      const left = this.takeBackHandOver(move, state.handOver.steps);
-      if (!left) return false;
-      if (left.length) {
+      const back = this.takeBackHandOver(move, state);
+      if (!back) return "some";
+      if (back.left.length) {
         // The record's folders may hold all that is left of what those steps
         // moved, sessions included: they stay, with the steps, for the next undo.
-        state.handOver = { ...state.handOver, steps: left };
-        writePrivate(arrivingFile, `${JSON.stringify(state)}\n`);
+        state.handOver = { ...state.handOver, steps: back.left };
+        keep();
         rmSync(join(dir, HAND_OVER_STEPS_FILE), { force: true });
         // i18n-exempt: a line of the work log, never shown
         this.options.log(
-          `could not take back ${left.length} step(s) of a move's hand-over: ${move}`,
+          `could not take back ${back.left.length} step(s) of a move's hand-over: ${move}`,
         );
-        return false;
+        return back.held ? { held: back.held } : "some";
       }
+      delete state.handOver;
+      keep();
       this.options.handOver?.resume();
     }
     if (state.aside) {
-      removePlaced(homeData, state.addingAddress ? [ADDED_ADDRESS_PATH] : []);
-      const manifest = this.manifestOf(move);
-      if (manifest) {
-        for (const file of manifest.files()) {
-          if (!file.path.startsWith("claude/")) continue;
-          const landing = landingOf(file.path, homeData, claudeDir ?? join(homeDir, ".claude"));
-          if (landing) rmSync(landing, { force: true });
-        }
+      const added = state.addingAddress ? [ADDED_ADDRESS_PATH] : [];
+      if (written) {
+        setPlacedAside(homeData, move);
+        setPlacedAside(homeData, move, added);
+      } else removePlaced(homeData, added);
+      for (const file of this.manifestOf(move)?.files() ?? []) {
+        if (!file.path.startsWith("claude/")) continue;
+        const landing = landingOf(file.path, homeData, claudeDir ?? join(homeDir, ".claude"));
+        if (!landing) continue;
+        if (written) await setFileAside(homeData, move, file.path, landing);
+        else rmSync(landing, { force: true });
       }
-      for (const clone of state.clones) rmSync(clone, { recursive: true, force: true });
+      for (const clone of state.clones)
+        if (written) await setProjectAside(homeData, move, clone);
+        else removeTreeSync(clone);
       const numberFile = join(homeData, "devices", HOME_NUMBER_FILE);
       if (state.homeNumber === null) rmSync(numberFile, { force: true });
       else writeHomeNumber(join(homeData, "devices"), state.homeNumber);
+      await clearCutWrites(homeData, move, WRITTEN_ALONE, written);
+      // From here on what stands at the record's places is this computer's own.
+      state.aside = false;
+      keep();
     }
     restoreAside(homeData, move, [...ALSO_ASIDE, ADDED_ADDRESS_PATH]);
-    rmSync(arrivingFile, { force: true });
+    rmSync(join(dir, ARRIVING_FILE), { force: true });
     rmSync(join(dir, HAND_OVER_STEPS_FILE), { force: true });
+    rmSync(join(dir, OPENED_FILE), { force: true });
     this.options.log(`undid a move that did not finish: ${move}`);
-    return true;
+    return "none";
   }
 
   private dirOf(move: string): string {
@@ -1151,6 +1279,7 @@ export class IncomingHomeMove {
       .finally(() => {
         this.arriving.delete(order.move);
         this.steps.delete(order.move);
+        this.watchUndos();
       });
     this.arriving.set(order.move, arrived);
     return arrived;
@@ -1182,12 +1311,10 @@ export class IncomingHomeMove {
       const settled = await this.settleStarting(order.move, !this.fromCopy.has(order.move), signal);
       if (settled) return settled;
       signal?.throwIfAborted();
-      if (!(await this.undo(order.move)))
-        throw new Error(
-          "This computer is still putting back the work it took over, and tries again when asked.",
-        );
-      throw new Error("The move was cut short here and is undone. Move your first mate again.");
+      if (!(await this.undo(order.move)).done) throw new Error(STILL_UNDOING);
+      throw new Error(CUT_SHORT);
     }
+    if (await pathExists(join(dir, UNDONE_FILE))) throw new Error(CUT_SHORT);
     const files = join(dir, ARRIVING_FILES);
     const linesFile = join(files, HOME_MOVE_MANIFEST_LINES);
     const manifestFile = existsSync(linesFile) ? linesFile : join(files, HOME_MOVE_MANIFEST);
@@ -1207,12 +1334,17 @@ export class IncomingHomeMove {
     const step: HomeArriveStep = { phase: "check", done: 0, total };
     this.steps.set(order.move, step);
     for (const file of reader.files()) {
-      if (!(await this.whole(order.move, files, file)))
+      // No sign-in is placed below, and a start may have cleared one from here (`clearArrivingSignIns`).
+      if (!signInStays(file.path) && !(await this.whole(order.move, files, file)))
         throw new Error(`${file.path} did not arrive whole.`);
       step.done = (step.done ?? 0) + 1;
       await turn();
       signal?.throwIfAborted();
     }
+    // What an earlier move left here is not this computer's own record: that one goes back first.
+    for (const earlier of this.owed())
+      if (earlier !== order.move && !(await this.undo(earlier)).done)
+        throw new Error("This computer is still putting back what an earlier move changed.");
     const { homeData, homeDir, claudeDir } = this.options;
     const ownAddresses = this.options.addresses();
     const checked = manifest.checkedAddress;
@@ -1228,8 +1360,10 @@ export class IncomingHomeMove {
         : null,
       clones: [],
       addresses,
+      guarded: true,
+      ...(this.fromCopy.has(order.move) ? { takeover: true as const } : {}),
     };
-    const keep = () => writePrivate(join(dir, ARRIVING_FILE), `${JSON.stringify(state)}\n`);
+    const keep = () => keepArriving(dir, state);
     // From the arrival mark onward, finish or undo this local install even if reach closes.
     signal?.throwIfAborted();
     keep();
@@ -1248,6 +1382,7 @@ export class IncomingHomeMove {
       this.steps.set(order.move, placing);
       for (const file of reader.files()) {
         placing.done = (placing.done ?? 0) + 1;
+        if (signInStays(file.path)) continue;
         const landing = landingOf(file.path, homeData, claudeDir ?? join(homeDir, ".claude"));
         if (!landing || (file.path.startsWith("claude/") && !claudeDir)) continue;
         place(join(files, ...file.path.split("/")), landing);

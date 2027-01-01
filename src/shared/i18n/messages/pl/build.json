@@ -1,0 +1,23 @@
+{
+  "buildMenuAsProject": "Tak jak ten projekt",
+  "buildMenuAsSoonAsItCan": "Jak najszybciej",
+  "buildMenuAsksFirstDetail": "Nawet gdy twoja reguła pozwoliłaby mu scalić",
+  "buildMenuAt": "O",
+  "buildMenuAutomatic": "Automatycznie",
+  "buildMenuChevron": "Wybierz ustawienia dla: {button}",
+  "buildMenuChevronPicked": "Wybierz ustawienia dla: {button}, teraz {picks}. Delete je usuwa",
+  "buildMenuComputer": "Komputer",
+  "buildMenuHead": "{button}, ustawienia",
+  "buildMenuHighPriority": "Wysoki priorytet",
+  "buildMenuLowPriority": "Niski priorytet",
+  "buildMenuMergesOnItsOwnDetail": "Gdy przejdą jego testy, przy każdym ryzyku",
+  "buildMenuMerging": "Scalanie",
+  "buildMenuNone": "Ten przycisk nie ma teraz ustawień",
+  "buildMenuReading": "Odczytywanie ustawień",
+  "buildMenuSet": "Ustaw",
+  "buildMenuStart": "Start",
+  "buildMenuStartTime": "Godzina startu",
+  "buildMenuStartsAt": "Zaczyna o {time}",
+  "buildMenuUnread": "Nie udało się odczytać ustawień",
+  "buildMenuUsual": "Zwykłe ustawienia"
+}

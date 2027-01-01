@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { allowanceReaderCommandSchema } from "./allowanceReader";
 import { HERE } from "./deviceNames";
+import { FACT_GAP } from "./factGap.ts";
 import { formatNumber } from "./i18n/format.ts";
 
 export const CUSTOM_TOKEN_FAILURE = {
@@ -262,11 +263,11 @@ export const CUSTOM_RESERVED_REQUEST_KEYS = [
   "prompt_cache_retention",
 ] as const;
 /**
- * Request keys the request policy removes from every request but a saved
- * connection may still hold: a connection file's sampling fields could set
- * them before they were reserved, and refusing them here would stop that saved
- * connection from loading. A connection file's reader drops them as it drops
- * the reserved keys.
+ * Request keys a saved connection may still hold in its sampling fields: a
+ * connection file could set them before they were reserved, and refusing them
+ * here would stop that saved connection from loading. The file's reader and
+ * `customPiModel` drop them from sampling fields; the request policy keeps the
+ * one Pi builds itself, except at no caching.
  */
 export const CUSTOM_REMOVED_REQUEST_KEYS = ["prompt_cache_options"] as const;
 const customRequestParamsSchema = z
@@ -443,9 +444,10 @@ type CustomModelLimits = Pick<z.infer<typeof customModelInputSchema>, "id" | "co
 const tokens = (count: number) => formatNumber(count);
 /** A model's limits in words. Zero or absent is unknown, never a measured limit. */
 export function customLimitsText(context?: number, output?: number): string {
-  if (context && output) return `${tokens(context)} context · ${tokens(output)} output tokens`;
-  if (context) return `${tokens(context)} context tokens · output limit unknown`;
-  if (output) return `${tokens(output)} output tokens · context limit unknown`;
+  if (context && output)
+    return `${tokens(context)} context${FACT_GAP}${tokens(output)} output tokens`;
+  if (context) return `${tokens(context)} context tokens${FACT_GAP}output limit unknown`;
+  if (output) return `${tokens(output)} output tokens${FACT_GAP}context limit unknown`;
   return "Limits unknown";
 }
 

@@ -9,7 +9,7 @@ import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { hostEnv } from "./hostEnv";
 import { execFailure } from "./placed/execFailure";
 import { readLsof } from "./placed/openFiles";
-import { programOutput, programsStarted, startProgram } from "./programThread";
+import { programOutput, programsStarted, startProgram, startProgramInline } from "./programThread";
 import { git } from "./workspace/git";
 import { runGitProcess } from "./workspace/gitProcess";
 
@@ -114,6 +114,32 @@ describe("a git or lsof the app runs", () => {
       "could not start (ENOENT)",
       "answered",
     ]);
+  });
+});
+
+/**
+ * Outside issue #1770: where programs start slowly, the start of one holds the
+ * thread that runs them all. A program that ended meanwhile did so in time,
+ * however late that thread hears of it.
+ */
+describe("a program's own time limit", () => {
+  const limitMs = 2_000;
+  const hold = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const version = () => ({ file: "git", args: ["--version"], env: hostEnv(), maxBuffer: 1024 });
+
+  it("keeps the answer of a program that ended while the thread it runs on was held", async () => {
+    const run = startProgramInline({ ...version(), limitMs });
+    hold(limitMs + 500);
+    expect(await run.ended).toMatchObject({ code: 0, stopped: false });
+  });
+
+  it("stops a git that does not answer within it, and says so", async () => {
+    await expect(
+      runGitProcess("/bin/sh", ["-c", "sleep 600"], { ...version(), limitMs: 50 }),
+    ).rejects.toMatchObject({
+      name: "GitTookTooLong",
+      message: "Git took too long to answer, so Infinitary stopped it.",
+    });
   });
 });
 

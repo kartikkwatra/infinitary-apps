@@ -16,6 +16,7 @@ import {
 import { CHOICE_ATTACHMENTS } from "@shared/choiceCarried";
 import { OWN_SPELLING } from "@shared/codeNames";
 import { setCurrentLanguage } from "@shared/i18n/current";
+import { PROTOCOL_VERSION } from "@shared/protocolVersion";
 import { THROUGH_THE_COMMAND } from "@shared/through";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -40,6 +41,7 @@ import {
   threadLinesFor,
   withoutFileKinds,
 } from "./cardCompatibility";
+import { cardReadsFor } from "./viewHello";
 
 /** Intent: the approved desktop annotation must not break strict older desktop readers or leave phone replies blank. */
 function thread() {
@@ -1242,5 +1244,85 @@ describe("app note compatibility", () => {
       JSON.parse(cardPushFor(entry, OWN_SPELLING, { ...reads, appNote })).payload;
     expect(pushed(false)).toEqual([unmarked]);
     expect(pushed(true)).toEqual([note]);
+  });
+});
+
+// INF-24026 (`card-has-thread.md`): the list says whether a card has a thread, and an older desktop
+// view reads a card strictly, so a home sends it the card without that word.
+describe("whether a card has a thread", () => {
+  it("is left out of a listed card for a view without the change, and kept for one with it", () => {
+    const listed = [
+      { id: "card-t1-berth", actions: [], hasThread: false },
+      { id: "card-t1-tide", actions: [], hasThread: true },
+    ];
+    const reads = (changes: string[]) =>
+      cardReadsFor({ protocolVersion: PROTOCOL_VERSION, changes });
+    const without = legacyCardSnapshot(listed, reads([])) as object[];
+    expect(without.map((card) => "hasThread" in card)).toEqual([false, false]);
+    expect(legacyCardSnapshot(listed, reads(["card-has-thread"]))).toMatchObject(listed);
+  });
+});
+
+// A question its task's close took down (`card-ended-by-app.md`) is ended by
+// the app, `host`, which an older desktop's closed set of enders refuses, and
+// a refused card would take the whole stack down with it.
+describe("a card the app ended", () => {
+  const card = cardSchema.parse({
+    id: "card-t1-public",
+    taskId: "t1",
+    author: "crewmate",
+    priority: 30,
+    title: "Make the charts repository public?",
+    meta: "now",
+    body: "<p>The charts are ready to share.</p>",
+    actions: [],
+    status: "ready",
+    createdAt: 1,
+    seen: true,
+    ended: {
+      by: "host",
+      at: 2,
+      note: true,
+      line: "INF-12 failed before you answered, so nothing here was done.",
+      said: { m: "cardEndedTaskFailed", a: { task: "INF-12" } },
+    },
+  });
+  const reads = {
+    updates: true,
+    ended: true,
+    annotations: true,
+    files: true,
+    fileOrigins: true,
+    through: true,
+    skipped: true,
+    places: true,
+    liveReads: true,
+    answeredByCrewmate: true,
+    sent: true,
+    planSteps: true,
+  };
+
+  it("reaches a view without the change as one the first mate ended, its line whole, and one with it as it is", () => {
+    // Who can end a card, as a desktop from before the change reads it.
+    const olderEnder = z.enum(["crewmate", "firstmate"]);
+    const entry = {
+      seq: 1,
+      channel: "inf:cards",
+      frame: JSON.stringify({ t: "push", seq: 1, channel: "inf:cards", payload: [card] }),
+    };
+    const pushed = (endedByApp: boolean) =>
+      cardSchema.parse(
+        JSON.parse(cardPushFor(entry, OWN_SPELLING, { ...reads, endedByApp })).payload[0],
+      );
+    const [listed] = legacyCardSnapshot([card], { ...reads, endedByApp: false }) as Card[];
+    for (const older of [listed, pushed(false)]) {
+      expect(olderEnder.parse(older?.ended?.by)).toBe("firstmate");
+      expect(older?.ended).not.toHaveProperty("note");
+      expect(older?.ended?.line).toBe(
+        "INF-12 failed before you answered, so nothing here was done.",
+      );
+    }
+    expect(legacyCardSnapshot([card], { ...reads, endedByApp: true })).toEqual([card]);
+    expect(pushed(true)).toEqual(card);
   });
 });

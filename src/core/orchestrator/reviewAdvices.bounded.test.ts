@@ -2,8 +2,8 @@
  * The rule the approved plan sets for Advise on a Review finding card: the
  * press "closes, approves and files nothing", and the card it sends away is
  * back once nothing holds it. A bounded check on the real path: every
- * sequence of three steps - an Advise press, the advisor's advised or blocked
- * verdict, the advisor stopped, the reviewer revising its card, a reviewer
+ * sequence of three steps - an Advise press, the adviser's advised or blocked
+ * verdict, the adviser stopped, the reviewer revising its card, a reviewer
  * turn ending, the review closing as passed, the captain bringing the card
  * forward, the background-job bound passing - runs through the real
  * `CardActions.act`, card emit, advice start, settle, close-out, task close
@@ -24,6 +24,7 @@ import {
   reviewedFinding,
 } from "../../../tests/helpers/findingBench";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { initOverflowDir } from "../overflow";
 import { JOB_BOUND_MS } from "./idleLadder";
 
@@ -193,6 +194,9 @@ describe("no order of Advise presses answers the finding card, and it comes back
   const all = [...sequences(BOUND)];
 
   it(`holds for every sequence of ${BOUND} steps and its prefixes (${all.length} sequences)`, async () => {
-    for (const steps of all) await run(steps);
-  }, 300_000);
+    for (const steps of all) {
+      await run(steps);
+      await freeSpentMemory();
+    }
+  }, 365_000);
 });

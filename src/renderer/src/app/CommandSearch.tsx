@@ -285,7 +285,7 @@ function SearchPanel({
       if (row.refusal !== null) return;
       const now = useShellStore.getState();
       const card = now.cards.find((candidate) => candidate.id === row.brings);
-      if (!card || card.ended) return;
+      if (!card || (card.ended && !card.minimized)) return;
       if (row.release) {
         closeCommandSearch();
         if (now.view !== "home") now.setView("home");
@@ -450,10 +450,8 @@ function SearchPanel({
                   data-command-settings={setting ? "" : undefined}
                   style={{
                     padding: "var(--space-2) var(--space-3) 0",
-                    fontSize: "var(--text-xs)",
+                    fontSize: "var(--text-sm)",
                     fontWeight: 500,
-                    letterSpacing: "var(--tracking-label)",
-                    textTransform: "uppercase",
                     color: "var(--fg-3)",
                   }}
                 >

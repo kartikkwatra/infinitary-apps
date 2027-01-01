@@ -55,7 +55,8 @@ test("remove what finished moves set aside, from the keyboard", async () => {
     await expect(work).toHaveCount(0);
     const removeRecord = record.getByRole("button");
     await expect(removeRecord).toBeFocused();
-    expect([existsSync(joined), existsSync(returned)]).toEqual([false, true]);
+    // A row goes at the press; its copy leaves the disk once the computer has answered.
+    await expect.poll(() => [existsSync(joined), existsSync(returned)]).toEqual([false, true]);
 
     // The last one says it holds a first mate's record; the row then says it is gone, with focus on it.
     await pressKey(removeRecord, "Enter");
@@ -65,7 +66,7 @@ test("remove what finished moves set aside, from the keyboard", async () => {
     await pressKey(confirm, "Enter");
     await expect(record).toHaveCount(0);
     await expect(row.getByRole("status")).toBeFocused();
-    expect(existsSync(returned)).toBe(false);
+    await expect.poll(() => existsSync(returned)).toBe(false);
     // The first mate living here keeps its own record, and the deleted files leave the disk.
     expect(existsSync(join(userDataDir, "firstmate.db"))).toBe(true);
     await expect

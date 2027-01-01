@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "install-skips-sqlite-build",
+      "reason": "Development install fix: installing the project no longer runs better-sqlite3's empty native build, which failed the install on a computer whose node-gyp header cache was unusable; the app loads the same ready-made SQLite build as before."
+    }
+  ]
+}

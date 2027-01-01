@@ -715,7 +715,7 @@ describe("CardService", () => {
     seedDelivery(tasks, "builder", { headSha, ci: "red", ciAt: now, checks });
     const facts = vi.fn((taskId: string) => {
       const delivery = tasks.get(taskId)?.delivery;
-      return `${SETTLE_FACTS_OPEN}${delivery ? currentCheckSummary(delivery)?.words : "unknown"} · observed at ${now}</div>`;
+      return `${SETTLE_FACTS_OPEN}${delivery ? currentCheckSummary(delivery)?.words : "unknown"}\u2003observed at ${now}</div>`;
     });
     const cards = make(facts);
     const input = {

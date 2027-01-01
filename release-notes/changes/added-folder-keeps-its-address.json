@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "added-folder-keeps-its-address",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A folder added from another computer keeps its own GitHub address",
+      "body": "When the computer a folder was on was signed in to GitHub or another code host, the project made from it could get an address that only that computer could reach, so nothing could be fetched, pushed or opened as a pull request. The copy and its project now get the address the folder itself has. For a project already added with the wrong address, ask your first mate to correct it.",
+      "noPicture": "The project page looks the same; only the address it saves is right.",
+      "noDocsSite": "The projects page says how to add a folder from another computer and that the copy brings everything; no page describes the address the copy saves.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

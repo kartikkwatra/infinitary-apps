@@ -102,6 +102,8 @@ export const APP_TOOL_COMMANDS = [
         shows: ["short_title"],
         showsWhenNeeded: ["priority"],
         rulesUnder: [
+          // A crewmate files from the template with no help read, so the rule on names sits under it.
+          { field: "goal", opens: "The code and its comments may misname" },
           // Nobody weeds repeats among normal filings, so the search is told before the first call.
           { opens: "Search " },
           // Its opening sentence alone names no case, so a crewmate reading it would file normal.
@@ -240,7 +242,7 @@ export const APP_TOOL_COMMANDS = [
   {
     command: PANEL_AXI_COMMAND,
     // i18n-exempt: served to the crew in English
-    description: "Lint, place, and capture live side panels in the personal workspace (home only).",
+    description: "Lint, place, and photograph side panels (home only).",
     // i18n-exempt: served to the crew in English
     verbs: [
       {
@@ -256,7 +258,8 @@ export const APP_TOOL_COMMANDS = [
       {
         verb: "capture",
         tool: "capture_panel",
-        does: "capture live side panels in the personal workspace (home only)",
+        does: "photograph a side panel, live or from made-up answers (home only)",
+        showsWhenNeeded: ["id"],
       },
     ],
   },
@@ -297,6 +300,8 @@ export type AppToolTable = {
   readonly byTool: ReadonlyMap<string, { command: string; verb: string }>;
   /** Whether a flag may name a file: a seat with no file access is offered no such form. */
   readonly files: boolean;
+  /** Its help calls may name one option and get that option's words alone: the first mate's only. */
+  readonly optionHelp?: true;
 };
 
 export function appToolTable(commands: readonly AppToolCommandDef[], files: boolean): AppToolTable {

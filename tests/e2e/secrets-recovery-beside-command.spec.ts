@@ -5,7 +5,7 @@ import { SECRETS_RECOVERY_WORDS, SECRETS_WORDS } from "../../src/shared/secrets"
 import { scratchDir } from "../helpers/scratchDirs";
 import { endCommands, run, runEnv } from "./commandRun";
 import { launchApp } from "./launch";
-import { secretsArea, secretsEntry } from "./secretsHarness";
+import { secretsArea, secretsEntry, secretsStatus } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { pressKey, runFromSearch } from "./windowKeys";
 
@@ -73,7 +73,7 @@ test("beside a command, Save encrypted backup and Restore from backup use the wi
     await section.getByLabel(SECRETS_WORDS.name, { exact: true }).fill(LABEL);
     await section.getByLabel(SECRETS_WORDS.value, { exact: true }).fill(TOKEN);
     await pressKey(section.getByRole("button", { name: SECRETS_WORDS.save, exact: true }), "Enter");
-    const status = section.getByRole("status");
+    const status = secretsStatus(section);
     await expect(status).toHaveText(SECRETS_WORDS.saved);
 
     await secretsArea(page, "copy");

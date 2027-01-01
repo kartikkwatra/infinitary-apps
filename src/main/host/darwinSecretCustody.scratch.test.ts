@@ -85,7 +85,8 @@ it.skipIf(!enabled)(
     );
 
     security("lock-keychain", keychainPath);
-    expect(await custody.read("root")).toEqual({ kind: "locked" });
+    // The lock's own reading answers, never the item: macOS says -25293 here.
+    expect(await custody.read("root")).toEqual({ kind: "locked", status: -25308 });
     expect(await custody.write("root", Buffer.alloc(32))).toBe("locked");
     security("unlock-keychain", "-p", SCRATCH_PASSWORD, keychainPath);
     expect(await custody.read("root")).toEqual({ kind: "value", bytes: root });

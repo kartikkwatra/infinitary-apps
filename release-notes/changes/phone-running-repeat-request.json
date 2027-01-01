@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-running-repeat-request",
+      "reason": "The project's phone and Android check requests now refuse a whole request that repeats one still running at the same version, instead of cancelling the running one; this changes only how the project's own checks run, not the app."
+    }
+  ]
+}

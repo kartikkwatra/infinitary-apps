@@ -35,7 +35,7 @@ describe("FirstmateAgent taking back a message", () => {
   const createTask = (f: Fixture, params: Record<string, unknown>) =>
     toolsOf(f.specs)
       .get("create_task")
-      ?.execute("t", { goal: `${params.title} is done.`, ...params });
+      ?.execute("t", { goal: `${params.title} is done.`, ...params, kind: "fix" });
   const textOf = (result: { content: { text?: string }[] } | undefined) =>
     result?.content[0]?.text ?? "";
   const lane = (f: Fixture) => new InboxStore(f.db).allFor(FIRSTMATE_RECIPIENT);

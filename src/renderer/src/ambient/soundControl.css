@@ -205,8 +205,6 @@
   padding: 8px 0 0 8px;
   color: var(--fg-3);
   font: 500 var(--text-xs) / 1.2 var(--font-ui);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
 }
 
 .ambient-style-rows {

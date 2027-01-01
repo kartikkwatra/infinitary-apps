@@ -1,5 +1,5 @@
 {
-  "pastedFileMeta": "soubor · {lines} · {kilobytes} kB",
+  "pastedFileMeta": "soubor\u2003{lines}\u2003{kilobytes} kB",
   "pastedFileRemove": "Odebrat soubor, {lines}",
   "pastedFileRemoveNamed": "Odebrat soubor {name}"
 }

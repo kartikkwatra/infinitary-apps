@@ -30,12 +30,14 @@ test("cursor transitions to visual via v and Shift+Arrow, returns on Esc/v/y, an
   await expect.poll(() => cursorDrawn()).toBe(true);
   await expect.poll(() => cursorChar()).toBe("c");
   scroller.style.maxHeight = "60px";
-  scroller.scrollTo({ top: 120 });
-  expect(scroller.scrollTop).toBeGreaterThan(40);
+  // The words start under the title's rows, which open the same scroller (docs/renderer.md, "Short windows").
+  const words = (inShown("[data-card-lead]") as HTMLElement).offsetHeight;
+  scroller.scrollTo({ top: words + 120 });
+  expect(scroller.scrollTop).toBeGreaterThan(words + 40);
   command(bridge, "cards.select-words");
   await expect.poll(caretDrawn).toBe(true);
   await expect.poll(selected).toBe("c");
-  await expect.poll(() => scroller.scrollTop).toBeLessThan(20);
+  await expect.poll(() => scroller.scrollTop).toBeLessThan(words + 20);
   scroller.style.maxHeight = "";
   await expect.poll(() => strip()?.getAttribute("data-visual-keys")).toBe("visual");
   expect(strip()?.textContent).toContain("Back to the cursor");

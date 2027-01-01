@@ -25,5 +25,10 @@
   "keyboard.scope.window": "в любом месте окна",
   "keyboard.scope.message-field": "в главном сообщении и в ответе на карточку",
   "keyboard.scope.main-message": "в главном сообщении",
-  "share.imageAlt": "Надпись «Ваша собственная ИИ-студия» рядом со старпомом Infinitary — светящимся кубом с двумя глазами"
+  "share.imageAlt": "Надпись «Ваша собственная ИИ-студия» рядом со старпомом Infinitary — светящимся кубом с двумя глазами",
+  "notInStable.line": "Пока нет ни в одной стабильной версии: {change}. См. «{link}».",
+  "notInStable.several": "Пока нет ни в одной стабильной версии (см. «{link}»):",
+  "notInStable.alpha": "{change} (в Alpha начиная с {version})",
+  "notInStable.unreleased": "{change} (на момент публикации этой страницы не было ни в одной версии)",
+  "notInStable.link": "Stable или Alpha"
 }

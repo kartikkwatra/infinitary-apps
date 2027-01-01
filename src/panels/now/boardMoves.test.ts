@@ -6,13 +6,14 @@ import {
   type BoardMenuEntry,
   type BoardMoveContext,
   type BoardTarget,
+  boardDoneText,
   boardMenuOf,
   boardMovable,
   boardMoveOf,
   dropAskOf,
   moveContextOf,
   STARTED_BACKLOG_TEXT,
-  stopSentenceOf,
+  stopLinesOf,
 } from "./boardMoves";
 import { type BoardLane, boardLaneOf } from "./boardTiles";
 
@@ -90,7 +91,7 @@ describe("the task board's moves", () => {
       kind: "ask",
       op: "queue-task",
       confirm: "Queue it",
-      sentence: expect.stringContaining("can begin at once"),
+      lines: [{ text: expect.stringContaining("can begin at once") }],
     });
     // While a blocker or hold stands it queues at once, keeping either.
     expect(move(blocked, "queued")).toMatchObject({
@@ -124,6 +125,15 @@ describe("the task board's moves", () => {
     expect(move(waiting, "working").kind).toBe("refused");
   });
 
+  // The ask: a long list shows a few names and a count (docs/named-lists.md).
+  it("names three of a long list of blockers and counts the rest", () => {
+    const many = task({ ...blocked, blockedBy: ["FI3-3", "FI3-4", "FI3-5", "FI3-6", "FI3-7"] });
+    expect(move(many, "working")).toEqual({
+      kind: "refused",
+      text: "FI3-3, FI3-4, FI3-5 and 2 more must finish first. The dependencies stay.",
+    });
+  });
+
   it("never takes a drop on Waiting on you, never queues started work, and a lane's own drop changes nothing", () => {
     for (const row of [backlog, queued, working]) {
       expect(move(row, "waiting")).toMatchObject({ kind: "refused" });
@@ -153,7 +163,7 @@ describe("the task board's moves", () => {
     expect(move(parked, "working")).toMatchObject({
       kind: "ask",
       op: "start-task",
-      sentence: expect.stringContaining("same conversation"),
+      lines: [{ text: expect.stringContaining("same conversation") }],
     });
     expect(move(parked, "queued")).toMatchObject({
       kind: "refused",
@@ -161,6 +171,29 @@ describe("the task board's moves", () => {
     });
     expect(move(parked, "backlog").kind).toBe("none");
     expect(labels(boardMenuOf(parked, "backlog", NO_CARD))).not.toContain("Back to backlog");
+  });
+
+  // The captain, 2026-12-29: starting a saved plan reactivates its own task and builds nothing.
+  it("says a saved plan reopens, where other started work would start building", () => {
+    const saved = task({ ...working, activity: "idle", backlogSince: 9, savedPlan: true });
+    expect(move(saved, "working")).toEqual({
+      kind: "ask",
+      op: "start-task",
+      lines: [
+        {
+          text: "Reopen the plan of FI3-12? Its card comes back with your earlier picks. Nothing is built until you choose on it.",
+        },
+      ],
+      confirm: "Reopen the plan",
+    });
+    expect(move(saved, "queued")).toEqual({
+      kind: "refused",
+      text: "This plan is saved. Reopen the plan to go on with it.",
+    });
+    const entries = labels(boardMenuOf(saved, "backlog", NO_CARD));
+    expect(entries).toContain("Reopen the plan");
+    expect(entries).not.toContain("Start now");
+    expect(boardDoneText(saved, "start-task")).toBe("FI3-12 is reopened. Its card is coming back.");
   });
 
   it("reads its completion card off the row: a waiting card that settles with a merge", () => {
@@ -186,13 +219,13 @@ describe("the task board's moves", () => {
     expect(move(backlog, "drop")).toEqual({
       kind: "ask",
       op: "drop-task",
-      sentence: dropConfirmLead("FI3-12"),
+      lines: [{ text: dropConfirmLead("FI3-12") }],
       confirm: DROP_TASK_LABEL,
     });
     expect(move(working, "drop")).toEqual({
       kind: "ask",
       op: "stop-task",
-      sentence: dropConfirmLead("FI3-12", true),
+      lines: [{ text: dropConfirmLead("FI3-12", true) }],
       confirm: DROP_TASK_LABEL,
     });
     expect(move(waiting, "drop")).toMatchObject({ kind: "ask", op: "stop-task" });
@@ -206,13 +239,16 @@ describe("the task board's moves", () => {
     };
     expect(dropAskOf("FI3-12", effects)).toEqual({
       kind: "ask",
-      sentence: `${dropConfirmLead("FI3-12")} FI3-20 is still waiting on this work. Dropping this task will not start it.`,
+      lines: [
+        { text: dropConfirmLead("FI3-12") },
+        { text: "FI3-20 is still waiting on this work. Dropping this task will not start it." },
+      ],
       review: { parts: [], waiting: ["FI3-20"], underway: [] },
     });
     const parts = [{ key: "FI3-13", title: "A part", started: false }];
     expect(dropAskOf("FI3-12", { parts, waiting: [], underway: [] })).toEqual({
       kind: "ask",
-      sentence: `${dropConfirmLead("FI3-12")} Its part FI3-13 stays planned.`,
+      lines: [{ text: dropConfirmLead("FI3-12") }, { text: "Its part FI3-13 stays planned." }],
       review: { parts: ["FI3-13"], waiting: [], underway: [] },
     });
   });
@@ -220,13 +256,19 @@ describe("the task board's moves", () => {
   it("names the cards still asking before a drop, on work started or not", () => {
     const questions = [{ id: "card-1", title: "Make the charts public?" }];
     const named =
-      ' Its card "Make the charts public?" still waits for your answer and goes away with it.';
+      'Its card "Make the charts public?" still waits for your answer and goes away with it.';
     expect(dropAskOf("FI3-12", { parts: [], waiting: [], underway: [] }, questions)).toMatchObject({
-      sentence: `Drop FI3-12? It won't start, and there is no unfinished work to keep. Its record stays.${named}`,
+      lines: [
+        {
+          text: "Drop FI3-12? It won't start, and there is no unfinished work to keep. Its record stays.",
+        },
+        { text: named },
+      ],
     });
-    expect(stopSentenceOf("FI3-12", questions)).toBe(
-      `Drop FI3-12? It ends the task and keeps a copy of its unfinished work.${named}`,
-    );
+    expect(stopLinesOf("FI3-12", questions)).toEqual([
+      { text: "Drop FI3-12? It ends the task and keeps a copy of its unfinished work." },
+      { text: named },
+    ]);
   });
 
   it("never picks up Done or Dropped tiles", () => {
@@ -252,12 +294,12 @@ describe("a tile's ⋯ menu", () => {
       "Drop task",
     ]);
     expect(entries[1]).toMatchObject({
-      detail: "May start at once · asks once",
+      detail: "May start at once\u2003asks once",
       target: "queued",
       disabled: false,
     });
     expect(entries[2]).toMatchObject({
-      detail: "Asks once · the record's Start",
+      detail: "Asks once\u2003the record's Start",
       target: "working",
     });
     expect(entries.at(-1)).toMatchObject({ danger: true, target: "drop", detail: "Asks once" });
@@ -267,7 +309,7 @@ describe("a tile's ⋯ menu", () => {
     const entries = boardMenuOf(blocked, "backlog", NO_CARD);
     expect(entries[1]).toMatchObject({
       label: "Queue it",
-      detail: "Starts by itself once FI3-3 is done · at once",
+      detail: "Starts by itself once FI3-3 is done\u2003at once",
       disabled: false,
     });
     expect(entries[2]).toMatchObject({
@@ -284,12 +326,34 @@ describe("a tile's ⋯ menu", () => {
       "---",
       "Drop task",
     ]);
-    expect(queuedEntries[1]).toMatchObject({ detail: "Waits for your word again · at once" });
+    expect(queuedEntries[1]).toMatchObject({ detail: "Waits for your word again\u2003at once" });
     expect(queuedEntries[2]).toMatchObject({ disabled: true });
     // A parent's Drop task runs with its parts open, which stay planned (INF-3169's one drop).
     expect(boardMenuOf(parent, "backlog", NO_CARD).at(-1)).toMatchObject({
       label: "Drop task",
       disabled: false,
+    });
+  });
+
+  // Intent: INF-18586's goal: the board menu of "a task whose current wait is for room" offers
+  // Start now, and asks once, "naming the computer and its memory level".
+  it("offers Start now on queued work that waits for room, asking once with the computer named", () => {
+    const waits = task({
+      startPolicy: "when-ready",
+      queueWait: {
+        line: "Waiting for a computer with enough spare memory",
+        startNow: { computer: "Kun's Mac mini", short: "warning" },
+      },
+    });
+    const entry = boardMenuOf(waits, "queued", NO_CARD).find(
+      (each) => "id" in each && each.id === "start",
+    );
+    expect(entry).toMatchObject({ label: "Start now", target: "working", disabled: false });
+    expect(move(waits, "working")).toEqual({
+      kind: "ask",
+      op: "start-anyway",
+      lines: [{ text: "Kun's Mac mini is low on memory. Starting this task can slow it down." }],
+      confirm: "Start now",
     });
   });
 
@@ -345,12 +409,12 @@ describe("a tile's ⋯ menu", () => {
     expect(pinOf(boardMenuOf(backlog, "backlog", NO_CARD))).toMatchObject({
       id: "pin",
       label: "Pin",
-      detail: "Keeps it at the top of Tasks · at once",
+      detail: "Keeps it at the top of Tasks\u2003at once",
     });
     expect(pinOf(boardMenuOf({ ...working, pinnedAt: 7 }, "working", NO_CARD))).toMatchObject({
       id: "pin",
       label: "Unpin",
-      detail: "Lists it under its state in Tasks again · at once",
+      detail: "Lists it under its state in Tasks again\u2003at once",
     });
   });
 });

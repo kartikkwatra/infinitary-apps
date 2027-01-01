@@ -6,6 +6,8 @@
  * runner reads the file once the run is done and writes the class's JUnit report from it (`instrumentReport`).
  */
 
+import { CLAIMED_PORTS } from "../tests/helpers/claimedPort.ts";
+
 /** The emulator folder a class's run keeps its state in, cleared before each class. */
 export const DEVICE_RUN = "/data/local/tmp/journey";
 /** Where the instrumented test APK is pushed for the bridge to run from, once per job. */
@@ -15,13 +17,17 @@ export const COMPUTER_FROM_EMULATOR = "10.0.2.2";
 const RUNNER = "com.getinfinitary.app.test/androidx.test.runner.AndroidJUnitRunner";
 const BRIDGE = "com.getinfinitary.kit.EmulatorLoopbackBridge";
 
+/** What a class's output opens with when its bridge ended before it listened; the bridge's own log follows. */
+const BRIDGE_ENDED = "The bridge ended before it listened";
+
 /** One word for the emulator's `sh`, quoted whole. */
 const quoted = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`;
 
 /**
  * The emulator-side script for one class. `mkdir started` refuses a second start, so a start the runner sent again
  * after a drop it could not tell from a refusal runs the class once. The bridge must listen before the class dials its
- * home, so the class starts once the bridge writes its ready file, and a bridge that ended first ends the run.
+ * home, so the class starts once the bridge writes its ready file, and a bridge that ended first ends the run with the
+ * bridge's own words.
  */
 export function deviceScript(run: {
   testClass: string;
@@ -29,6 +35,14 @@ export function deviceScript(run: {
   ports: readonly number[];
   follow: readonly { control: string; path: string }[];
 }): string {
+  // The bridge listens on the emulator at the computer's own port numbers, and quits at one an app there holds. An app
+  // that asks for any port gets one of Android's 32768-60999, as YouTube does on Android 13 and 14 while they start, and
+  // a listener that asks Linux for any port gets one of the same numbers.
+  const loose = run.ports.filter((port) => port < CLAIMED_PORTS.first || port >= CLAIMED_PORTS.first + CLAIMED_PORTS.count);
+  if (loose.length > 0)
+    throw new Error(
+      `An app on the emulator can hold port ${loose.join(" or ")} before the bridge asks for it. Take each port a journey dials from claimedPort (tests/helpers/claimedPort.ts), which hands out none an app is given.`,
+    );
   const bridgeArgs = [
     COMPUTER_FROM_EMULATOR,
     `${DEVICE_RUN}/bridge.ready`,
@@ -47,7 +61,7 @@ export function deviceScript(run: {
     `CLASSPATH=${DEVICE_BRIDGE_APK} app_process / ${BRIDGE} ${bridgeArgs.map(quoted).join(" ")} > "$d/bridge.log" 2>&1 &`,
     "bridge=$!",
     'while [ ! -e "$d/bridge.ready" ]; do',
-    '  if ! kill -0 "$bridge" 2>/dev/null; then echo "The bridge ended before it listened" > "$d/instrument.txt"; touch "$d/done"; exit 1; fi',
+    `  if ! kill -0 "$bridge" 2>/dev/null; then { echo "${BRIDGE_ENDED}"; cat "$d/bridge.log"; } > "$d/instrument.txt"; touch "$d/done"; exit 1; fi`,
     "  sleep 0.1",
     "done",
     `am instrument -w -r ${instrumentArgs.map(quoted).join(" ")} ${RUNNER} > "$d/instrument.txt" 2>&1`,
@@ -64,6 +78,8 @@ export type InstrumentRun = {
   tests: InstrumentTest[];
   /** Why the run did not end with every test reported, or none for a run that did. */
   runFailure?: string;
+  /** Whether the class never started, its bridge having ended first. */
+  neverStarted?: boolean;
 };
 
 const OUTCOMES = new Set([0, -1, -2, -3, -4]);
@@ -72,9 +88,10 @@ const OUTCOMES = new Set([0, -1, -2, -3, -4]);
  * Reads `am instrument -r`'s raw output: each test's status bundles, ended by `INSTRUMENTATION_STATUS_CODE`, and the
  * run's result, ended by `INSTRUMENTATION_CODE`. A value runs on over the lines after its key until the next
  * `INSTRUMENTATION_` line, as a stack does. A run with no result, a result naming a crash, or fewer finished tests than
- * the runner announced did not finish.
+ * the runner announced did not finish. An output that opens with `BRIDGE_ENDED` is a class that never started.
  */
 export function readInstrumentOutput(output: string): InstrumentRun {
+  if (output.startsWith(BRIDGE_ENDED)) return { tests: [], runFailure: output.trim(), neverStarted: true };
   const tests = new Map<string, InstrumentTest>();
   let bundle: Record<string, string> = {};
   let result: Record<string, string> = {};

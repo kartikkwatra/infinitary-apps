@@ -176,10 +176,10 @@ test("one Allow by keys hands a kept secret to each of the nine places, whose ne
   const spends = async (
     stand: { asked: { key: string | undefined; status: number }[] },
     key: string,
-    use: () => Promise<unknown>,
+    attempt: () => Promise<unknown>,
   ) => {
     const before = stand.asked.length;
-    await use();
+    await attempt();
     const asked = stand.asked.slice(before);
     expect(asked.length).toBeGreaterThan(0);
     for (const one of asked) expect(one).toMatchObject({ key, status: 200 });

@@ -10,7 +10,16 @@ inputs:
   main-files:
     description: Set to true to also download the older files later steps read where the branch left main, and main's current ones
     default: "false"
+  reuse-request:
+    description: Let a pushed job stand on a completed manual branch check for the same commit and scope
+    default: "false"
 outputs:
+  scope:
+    description: The base (and for the code checks, current main and size base) the check reads
+    value: ${{ steps.find.outputs.scope }}
+  reused:
+    description: The completed manual run and attempt this push stands on, or empty when it runs its own checks
+    value: ${{ steps.find.outputs.reused }}
   batch:
     description: The batch or practice version the branch is built on, when the batch's own run checks it in its place; empty when it is built on none, or adds another change's work over it
     value: ${{ steps.find.outputs.batch }}
@@ -23,6 +32,7 @@ runs:
         FROM: ${{ inputs.from }}
         SIZE_HEADROOM: ${{ inputs.size-headroom }}
         MAIN_FILES: ${{ inputs.main-files }}
+        REUSE_REQUEST: ${{ inputs.reuse-request }}
         EVENT: ${{ github.event_name }}
         BATCH_RUNS_TOKEN: ${{ github.token }}
         OWN_BRANCH: ${{ github.ref_name }}
@@ -62,8 +72,13 @@ runs:
           fi
           practice=$(printf '%s\n' "$listed" | cut -f1)
         fi
+        # A missing commit cannot be in the complete branch history. Only
+        # ancestry probes stay offline; the signed diffs below need old blobs.
+        is_ancestor() {
+          GIT_NO_LAZY_FETCH=1 git merge-base --is-ancestor "$@"
+        }
         for batch in $(git for-each-ref --format='%(objectname)' refs/remotes/origin/infinitary-batch/) $practice; do
-          if [ "$batch" != "$base" ] && git merge-base --is-ancestor "$base" "$batch" 2>/dev/null && git merge-base --is-ancestor "$batch" HEAD 2>/dev/null; then
+          if [ "$batch" != "$base" ] && is_ancestor "$base" "$batch" 2>/dev/null && is_ancestor "$batch" HEAD 2>/dev/null; then
             base=$batch
           fi
         done
@@ -77,7 +92,7 @@ runs:
         # checks.
         if [ "$base" = "$left" ] && [ "$EVENT" != pull_request ]; then
           for batch in $(git rev-list --first-parent "$left..HEAD" | python3 -I "$GITHUB_ACTION_PATH/earlier-versions.py" "$(git show -s --format=%cs "$left")"); do
-            if [ "$batch" != "$base" ] && git merge-base --is-ancestor "$base" "$batch" 2>/dev/null; then
+            if [ "$batch" != "$base" ] && is_ancestor "$base" "$batch" 2>/dev/null; then
               base=$batch
             fi
           done
@@ -92,7 +107,7 @@ runs:
         started_on=
         if [ "$EVENT" != pull_request ] && ! grep -qx "$base" <<< "$practice"; then
           if deleted=$(git log --first-parent --date=format:%z --format='%H %cd' "$base..HEAD" | tail -n +2 | python3 -I "$GITHUB_ACTION_PATH/other-branches.py" --deleted-practice) &&
-            [ -n "$deleted" ] && git merge-base --is-ancestor "$base" "${deleted%% *}"; then
+            [ -n "$deleted" ] && is_ancestor "$base" "${deleted%% *}"; then
             base=${deleted%% *}
             started_on=${deleted#* }
           fi
@@ -100,6 +115,10 @@ runs:
         echo "CHANGE_BASE=$base" >> "$GITHUB_ENV"
         in_batch=
         if [ "$base" != "$left" ]; then
+          # A failed test step writes the version's stale generated files again
+          # (scripts/stale-version.ts), and their generators read the review
+          # records since here. The test jobs hide main's ref before they run.
+          git update-ref refs/infinitary/left-main "$left"
           # Later checks read "built on the practice version <id>" back from
           # this notice, so other-branches.py's PRACTICE_NOTICE follows it.
           if [ -n "$started_on" ]; then
@@ -122,7 +141,9 @@ runs:
             if [ -z "$others" ]; then
               in_batch=true
               echo "batch=$base" >> "$GITHUB_OUTPUT"
-              echo "::notice title=Checked in the batch::This branch is built on $kind, so the batch's own run checks it with every change beside it once it joins, and this check runs only the release notes check, pnpm check and any job order stand-ins, from that version, and skips its other steps."
+              typecheck=
+              [ "$EVENT" != workflow_dispatch ] || typecheck="the typecheck, "
+              echo "::notice title=Checked in the batch::This branch is built on $kind, so the batch's own run checks it with every change beside it once it joins, and this check runs only the release notes check, ${typecheck}pnpm check and any job order stand-ins, from that version, and skips its other steps."
             else
               first=$(head -n1 <<< "$others")
               echo "::notice title=Checked on its own::This branch is built on $kind, and carries commit ${first%% *}, which branch ${first#* } pushed, so it is no held batch's fix or told rebuild: this check runs every step, measured from that version."
@@ -150,14 +171,33 @@ runs:
           fi
           echo "SIZE_BASE=$size" >> "$GITHUB_ENV"
         fi
+        scope=$base
+        code_scope=
+        if [ "$MAIN_FILES" = true ]; then
+          code_scope="$base $(git rev-parse "$FROM") $size"
+          scope=$code_scope
+        fi
+        if [ "$EVENT" = workflow_dispatch ] && [ -z "$in_batch" ]; then
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+        fi
+        if [ "$EVENT" = push ] && [ "$REUSE_REQUEST" = true ] && [ -z "$in_batch" ] &&
+          proof=$(python3 -I "$GITHUB_ACTION_PATH/passed-request.py" "$base" "$code_scope") && [ -n "$proof" ]; then
+          echo "reused=$proof" >> "$GITHUB_OUTPUT"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$proof"
+          echo "::notice title=Manual branch check reused::This job stands on the full check of $GITHUB_SHA at $url."
+          printf 'Passed by [the manual branch check](%s) of `%s`.\n' "$url" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+        fi
         # The branch checkout leaves out file contents, and a step that reads
         # an older file it lacks downloads it unsigned, which GitHub refuses at
         # times: one refusal failed four of pnpm check's steps, and passed a
         # fifth that takes a failed read for a missing file (INF-19372). So the
         # files that differ at each commit later steps compare with come down
-        # here, signed: the base in every job and, for the code checks, the
-        # size's base, where the branch left main (the docs site languages and
-        # review records checks) and main itself, which the Release notes and
+        # here, signed: the base in every job, where the branch left main in
+        # every job that runs its steps on a version, which a failed test
+        # step's generators read, and, for the code checks, the size's base,
+        # where the branch left main (the docs site languages and review
+        # records checks) and main itself, which the Release notes and
         # Languages on main steps merge the branch onto. `git diff` downloads
         # all the files a comparison lacks in one request, and makes none when
         # it lacks none. A pull request's checkout holds file contents.
@@ -165,6 +205,8 @@ runs:
           compared="$base $size"
           if [ "$MAIN_FILES" = true ]; then
             compared="$compared $left $(git rev-parse "$FROM")"
+          elif [ -z "$in_batch" ]; then
+            compared="$compared $left"
           fi
           for commit in $(printf '%s\n' $compared | sort -u); do
             if ! signed git diff --no-renames "$commit" HEAD > /dev/null; then

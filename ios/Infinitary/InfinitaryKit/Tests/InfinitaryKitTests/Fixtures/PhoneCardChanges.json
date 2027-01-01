@@ -1,0 +1,368 @@
+{
+  "start": {
+    "seq": 4,
+    "cards": [
+      {
+        "id": "card-tide",
+        "title": "Tide log",
+        "author": "firstmate",
+        "body": "<p>High water at six.</p>",
+        "actions": [
+          {
+            "id": "open",
+            "label": "Open"
+          }
+        ]
+      },
+      {
+        "id": "card-pilot",
+        "title": "Pilot boat",
+        "author": "firstmate",
+        "body": "<p>It waits at the pier.</p>",
+        "actions": [
+          {
+            "id": "open",
+            "label": "Open"
+          }
+        ]
+      }
+    ]
+  },
+  "changes": [
+    {
+      "name": "a card changed",
+      "seq": 5,
+      "cards": [
+        {
+          "id": "card-tide",
+          "title": "Tide log",
+          "author": "firstmate",
+          "body": "<p>High water at six.</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        },
+        {
+          "id": "card-pilot",
+          "title": "Pilot boat 🌊 sailed",
+          "author": "firstmate",
+          "body": "<p>It left at \"seven\".</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        }
+      ],
+      "payload": {
+        "baseSeq": 4,
+        "ids": [
+          "card-tide",
+          "card-pilot"
+        ],
+        "upserts": [
+          {
+            "id": "card-pilot",
+            "title": "Pilot boat 🌊 sailed",
+            "author": "firstmate",
+            "body": "<p>It left at \"seven\".</p>",
+            "actions": [
+              {
+                "id": "open",
+                "label": "Open"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "one came first",
+      "seq": 7,
+      "cards": [
+        {
+          "id": "card-berth",
+          "title": "Berth 4 is free",
+          "author": "firstmate",
+          "body": "<p>Until the evening ferry.</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        },
+        {
+          "id": "card-tide",
+          "title": "Tide log",
+          "author": "firstmate",
+          "body": "<p>High water at six.</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        },
+        {
+          "id": "card-pilot",
+          "title": "Pilot boat 🌊 sailed",
+          "author": "firstmate",
+          "body": "<p>It left at \"seven\".</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        }
+      ],
+      "payload": {
+        "baseSeq": 5,
+        "ids": [
+          "card-berth",
+          "card-tide",
+          "card-pilot"
+        ],
+        "upserts": [
+          {
+            "id": "card-berth",
+            "title": "Berth 4 is free",
+            "author": "firstmate",
+            "body": "<p>Until the evening ferry.</p>",
+            "actions": [
+              {
+                "id": "open",
+                "label": "Open"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "the order changed",
+      "seq": 10,
+      "cards": [
+        {
+          "id": "card-pilot",
+          "title": "Pilot boat 🌊 sailed",
+          "author": "firstmate",
+          "body": "<p>It left at \"seven\".</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        },
+        {
+          "id": "card-berth",
+          "title": "Berth 4 is free",
+          "author": "firstmate",
+          "body": "<p>Until the evening ferry.</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        },
+        {
+          "id": "card-tide",
+          "title": "Tide log",
+          "author": "firstmate",
+          "body": "<p>High water at six.</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        }
+      ],
+      "payload": {
+        "baseSeq": 7,
+        "ids": [
+          "card-pilot",
+          "card-berth",
+          "card-tide"
+        ],
+        "upserts": []
+      }
+    },
+    {
+      "name": "one went",
+      "seq": 11,
+      "cards": [
+        {
+          "id": "card-pilot",
+          "title": "Pilot boat 🌊 sailed",
+          "author": "firstmate",
+          "body": "<p>It left at \"seven\".</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        },
+        {
+          "id": "card-tide",
+          "title": "Tide log",
+          "author": "firstmate",
+          "body": "<p>High water at six.</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        }
+      ],
+      "payload": {
+        "baseSeq": 10,
+        "ids": [
+          "card-pilot",
+          "card-tide"
+        ],
+        "upserts": []
+      }
+    },
+    {
+      "name": "one came back changed as another went",
+      "seq": 13,
+      "cards": [
+        {
+          "id": "card-berth",
+          "title": "Berth 4 is taken",
+          "author": "firstmate",
+          "body": "<p>The ferry came early.</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        },
+        {
+          "id": "card-pilot",
+          "title": "Pilot boat 🌊 sailed",
+          "author": "firstmate",
+          "body": "<p>It left at \"seven\".</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        }
+      ],
+      "payload": {
+        "baseSeq": 11,
+        "ids": [
+          "card-berth",
+          "card-pilot"
+        ],
+        "upserts": [
+          {
+            "id": "card-berth",
+            "title": "Berth 4 is taken",
+            "author": "firstmate",
+            "body": "<p>The ferry came early.</p>",
+            "actions": [
+              {
+                "id": "open",
+                "label": "Open"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "every card went",
+      "seq": 16,
+      "cards": [],
+      "payload": {
+        "baseSeq": 13,
+        "ids": [],
+        "upserts": []
+      }
+    },
+    {
+      "name": "one came to an empty list",
+      "seq": 17,
+      "cards": [
+        {
+          "id": "card-tide",
+          "title": "Tide log",
+          "author": "firstmate",
+          "body": "<p>High water at six.</p>",
+          "actions": [
+            {
+              "id": "open",
+              "label": "Open"
+            }
+          ]
+        }
+      ],
+      "payload": {
+        "baseSeq": 16,
+        "ids": [
+          "card-tide"
+        ],
+        "upserts": [
+          {
+            "id": "card-tide",
+            "title": "Tide log",
+            "author": "firstmate",
+            "body": "<p>High water at six.</p>",
+            "actions": [
+              {
+                "id": "open",
+                "label": "Open"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "astray": [
+    {
+      "name": "changes an earlier list",
+      "payload": {
+        "baseSeq": 3,
+        "ids": [
+          "card-tide"
+        ],
+        "upserts": []
+      }
+    },
+    {
+      "name": "names a card nobody sent",
+      "payload": {
+        "baseSeq": 4,
+        "ids": [
+          "card-tide",
+          "card-berth"
+        ],
+        "upserts": []
+      }
+    },
+    {
+      "name": "names no list",
+      "payload": {
+        "ids": [
+          "card-tide"
+        ],
+        "upserts": []
+      }
+    }
+  ]
+}

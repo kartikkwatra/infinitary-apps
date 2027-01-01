@@ -1,26 +1,36 @@
 import { z } from "zod";
 import { CUT_OFF_CLASSES } from "./authFailure";
-import * as m from "./i18n/messages.generated.ts";
+import { accountBudgetSchema } from "./budget";
+import { gatewayRefusalSchema } from "./claudeAccess";
 
 /**
- * The typed cut-off behind a paused-for-access posture, when one stands on
- * the task's account (the cut-off contract, docs/quota.md "Typed
- * cut-offs"): its class, the provider as the captain names it, and the
- * reset a spent allowance carries. A card thread's waiting line names the
- * way back from it (docs/card-threads.md, "The waiting line").
+ * What holds the task's account behind a paused-for-access posture: a typed
+ * cut-off (docs/quota.md, "Typed cut-offs"), a pause or a used-up allowance
+ * ("An account that takes no turn" there). It carries its class, the provider
+ * as the captain names it, and the reset a spent allowance carries. A card
+ * thread's waiting line names the way back from it (docs/card-threads.md,
+ * "The waiting line").
  */
 export const accountHoldSchema = z.object({
   class: z.enum(CUT_OFF_CLASSES),
+  /** The person paused the account; sent with the class `refused`, which is all an older side reads. */
+  paused: z.literal(true).optional(),
   provider: z.string(),
   resetsAt: z.number().optional(),
+  /** The person's own spending budget is what is spent; an older side reads a used-up allowance. */
+  budget: accountBudgetSchema.optional(),
   /** The model held for usage credits while the plan has room (`docs/quota.md`, "A hold on one model"). */
   model: z.string().min(1).optional(),
+  /** The spent allowance is a limit set at the provider (`docs/quota.md`, "A limit set at OpenRouter"). */
+  spendingLimit: z.literal(true).optional(),
   /**
    * Where the account is, for a task on a computer that runs work, which
    * runs on that computer's own sign-in ("on Mac mini", "as Builder");
    * absent for this Mac's own.
    */
   where: z.string().optional(),
+  /** The address the refusal came back from (`gateway-refusal.md`). */
+  gateway: gatewayRefusalSchema.optional(),
 });
 export type AccountHold = z.infer<typeof accountHoldSchema>;
 
@@ -40,7 +50,10 @@ export const workPostureSchema = z.object({
     "dependency",
     "unobserved",
   ]),
-  /** Present on `access` while a typed cut-off stands on the task's account. */
+  /**
+   * Present on `access` while the task's account holds its work: a typed cut-off stands on it, or
+   * it is paused or used up (docs/quota.md, "An account that takes no turn").
+   */
   hold: accountHoldSchema.optional(),
   /**
    * A crewmate failing at its provider (docs/inbox.md): `retrying` on the
@@ -96,50 +109,3 @@ export const workPostureSchema = z.object({
     .optional(),
 });
 export type WorkPosture = z.infer<typeof workPostureSchema>;
-
-/** What a crewmate failing at its provider reads, on desktop and phone alike. */
-export function atProviderWords(state: NonNullable<WorkPosture["atProvider"]>): string {
-  return state === "stuck" ? m.taskPostureProviderStuck() : m.taskPostureProviderRetrying();
-}
-
-export function workPostureLabel(posture: WorkPosture): string {
-  if (posture.critique)
-    return posture.critique.model
-      ? m.taskPostureCritique({ model: posture.critique.model })
-      : m.taskPostureCritiqueStarting();
-  if (posture.advice)
-    return posture.advice.model
-      ? m.taskPostureAdvice({ model: posture.advice.model })
-      : m.taskPostureAdviceStarting();
-  if (posture.maintainers) return m.taskPostureMaintainers();
-  if (posture.putOff === "event" && posture.outside)
-    return m.taskPosturePutOffEvent({ source: posture.outside });
-  if (posture.putOff === "date") return m.taskPosturePutOffDate();
-  if (posture.putOff === "word") return m.taskPosturePutOffWord();
-  if (posture.review) {
-    const { state, who } = posture.review;
-    if (state === "changes")
-      return who ? m.taskPostureChangesRequested({ who }) : m.taskPostureChangesRequestedUnnamed();
-    return who ? m.taskPostureReview({ who }) : m.taskPostureReviewUnnamed();
-  }
-  if (posture.outside) return m.taskPostureWaitingFor({ who: posture.outside });
-  if (posture.reason === "checks" && posture.batch) return m.taskPostureBatchCheck();
-  if (posture.atProvider) return atProviderWords(posture.atProvider);
-  if (posture.crashHeld) return m.taskPostureCrashHeld();
-  const reasons: Record<WorkPosture["reason"], () => string> = {
-    // The status word itself, so the reading drops it as the same words.
-    turn: m.taskStatusWordWorking,
-    job: m.taskPostureJob,
-    checks: m.taskPostureChecks,
-    guidance: m.taskPostureGuidance,
-    settlement: m.taskPostureSettlement,
-    "timed-wait": m.taskPostureTimedWait,
-    // A supervision hold need not have a ready card; taskStatusOf owns that choice.
-    captain: m.taskPostureCaptain,
-    inactive: m.taskPostureInactive,
-    access: m.taskPostureAccess,
-    dependency: m.taskStatusBlocked,
-    unobserved: m.taskPostureUnobserved,
-  };
-  return reasons[posture.reason]();
-}

@@ -1,7 +1,9 @@
 import { type ComputerLoadReading, loadRunsKey } from "@shared/load";
 import {
+  type ComputerResourceReading,
   type ComputerResourcesView,
   RESOURCE_DEMAND_LEASE_MS,
+  RESOURCE_MAX_AGE_MS,
   RESOURCE_REFRESH_MS,
   RESOURCE_TASK_USE_DEMAND,
   RESOURCE_TASK_USE_REFRESH_MS,
@@ -13,11 +15,19 @@ import type { DiskComputerSample } from "./diskWarning";
 
 const IDLE_DISK_INTERVAL_MS = 5_000;
 
+type FreshReading = Extract<ComputerResourceReading, { status: "fresh" }>;
+
 /**
  * One demand-leased resource source for every screen and panel of this home.
  * Read requests renew demand and return the shared cache; they never start
  * independent sampling loops. Pushes fan each completed reading out to all
  * clients. No history, settings or database writes belong on this path.
+ *
+ * It answers in two views. `snapshot` is what the receiver holds now, for
+ * whatever decides on it, such as a start or a warning: a replaced connection
+ * empties it at once. The view windows and panels draw keeps each computer's
+ * last good reading, at its true age, until it is too old to be fresh, so a
+ * reconnect or one failed answer never empties what a person is looking at.
  */
 export class ComputerResourceFeed {
   /** Until when a full-rate reader, such as a panel, the catalog or a start, asks. */
@@ -41,6 +51,8 @@ export class ComputerResourceFeed {
   private stopped = false;
   /** The computers and declared runs the last push carried, to tell a task change that moved them. */
   private published: string | undefined;
+  /** Each computer's last good reading and when it was asked for, on this feed's clock (`drawn`). */
+  private readonly good = new Map<string | null, { reading: FreshReading; askedAt: number }>();
 
   constructor(
     private readonly options: {
@@ -62,7 +74,8 @@ export class ComputerResourceFeed {
       onWork?: (listener: () => void) => () => void;
       /** ComputerResources invalidates its receiver before this listener runs. */
       onContact: (listener: (contact: { deviceId: string }) => void) => () => void;
-      emit: (view: ComputerResourcesView) => void;
+      /** The view windows draw, and beside it the receiver's own, which decisions read. */
+      emit: (drawn: ComputerResourcesView, current: ComputerResourcesView) => void;
       /** Crew work keeps observations alive even with no screen subscriber (`crewAtWork`). */
       working?: () => boolean;
       load?: (computerId: string | null) => ComputerLoadReading | undefined;
@@ -80,7 +93,7 @@ export class ComputerResourceFeed {
   ) {
     const changed = () => {
       if (!this.demanded()) return;
-      // Publish missing/out-of-reach immediately, never retain an old connection's value.
+      // At once, so what decides on a reading never acts on an old connection's.
       this.publish();
       this.refresh();
       if (!this.timer) this.tick();
@@ -122,7 +135,7 @@ export class ComputerResourceFeed {
       if (!this.timer) this.tick();
       else this.hasten();
     }
-    return this.snapshot();
+    return this.drawn();
   }
 
   /**
@@ -135,7 +148,7 @@ export class ComputerResourceFeed {
       this.useUntil = this.now() + RESOURCE_DEMAND_LEASE_MS;
       if (!this.timer) this.tick();
     }
-    return this.snapshot();
+    return this.drawn();
   }
 
   /** The window's request names the Use cell's read; any other read is full rate. */
@@ -210,12 +223,38 @@ export class ComputerResourceFeed {
     };
   }
 
+  /** `view` with a computer's last good reading in place of a missing one, while it is still fresh. */
+  private drawn(view: ComputerResourcesView = this.snapshot()): ComputerResourcesView {
+    const now = this.now();
+    const listed = new Set(view.computers.map(({ computerId }) => computerId));
+    for (const computerId of this.good.keys()) {
+      if (!listed.has(computerId)) this.good.delete(computerId);
+    }
+    return {
+      computers: view.computers.map((computer) => {
+        const { computerId, reading } = computer;
+        if (reading.status === "fresh") {
+          this.good.set(computerId, { reading, askedAt: now - reading.ageMs });
+          return computer;
+        }
+        const good = this.good.get(computerId);
+        if (!good) return computer;
+        const ageMs = now - good.askedAt;
+        if (ageMs >= 0 && ageMs <= RESOURCE_MAX_AGE_MS)
+          return { ...computer, reading: { ...good.reading, ageMs } };
+        this.good.delete(computerId);
+        return computer;
+      }),
+    };
+  }
+
   dispose(): void {
     this.stopped = true;
     this.timer?.();
     this.stopIdle?.();
     this.timer = undefined;
     this.started.clear();
+    this.good.clear();
     this.sampling.clear();
     for (const computerId of [...this.awaiting.keys()]) this.answerWaiting(computerId);
     for (const stop of this.stop) stop();
@@ -330,7 +369,7 @@ export class ComputerResourceFeed {
   private publish(): void {
     const view = this.snapshot();
     this.published = workKey(view);
-    this.options.emit(view);
+    this.options.emit(this.drawn(view), view);
   }
 
   private demanded(): boolean {

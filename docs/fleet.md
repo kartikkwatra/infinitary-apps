@@ -25,6 +25,33 @@ That wake skips the inbox's coalescing window, so the first mate answers the cli
 Settings' own Add project adds at once and shows no card.
 A folder dropped on the main message box puts up the same card with today's defaults, opening with the folder the captain dropped instead of the first mate's ask (`ProjectSetups.offerFolder`, `docs/composer.md` "Files"); the first mate never asked, so it hears nothing of that card's answer.
 
+## A new project's first commit
+
+A project with no commits yet,
+a new one,
+an empty clone or a folder without history,
+gets one empty commit so task worktrees can branch (`writeFirstCommit`,
+`src/core/workspace/firstCommit.ts`);
+the person's staged files stay staged.
+When the person's git signs commits (`commit.gpgsign`) and names them with `user.name` and `user.email`,
+that commit is theirs and signed,
+with their signing program asking in its own window for at most 60 seconds,
+the time a local merge gives it (`docs/architecture.md`,
+§2,
+`MergeSigner`).
+It is signed off to the side (`git commit-tree`), and HEAD moves to it only while no commit is there yet, so a git the time limit ends leaves no index lock behind.
+A signature that fails or never comes still adds the project:
+the commit is written unsigned under the name Infinitary,
+and Activity says which of the two it was (`projectsFirstCommitNotSigned`,
+`projectsFirstCommitSigningUnanswered`).
+A refusal would leave the folder made and the project not added, and the next try would meet that folder as already there.
+Anyone else's first commit is the app's own, unsigned, under the name Infinitary, as every other commit the app writes for itself.
+A folder without git copied from another computer arrives with its files already in a first commit of its own,
+"The folder's files",
+unsigned under the name Infinitary ("A folder on another computer");
+it gets no empty commit,
+and nothing says it is unsigned.
+
 ## A folder inside a git checkout
 
 A task's working copy is always a whole repository, so a folder below the top of a git checkout is never a project of its own.
@@ -58,7 +85,14 @@ A window on that computer itself shows its own folder picker in that pill's plac
 
 `RepoRegistry.setup` (`bringOver`, `src/core/workspace/repoRegistry.ts`, through `FolderArrivals`, `src/core/workspace/folderArrivals.ts`) asks that computer through the computer port (`ComputerFoldersSide`, `src/core/computers/folders.ts`):
 
-1. `look` reads the folder with git's read-only commands: its name, whether it is a git repository's top, its branch and its remotes, each address with any sign-in taken out.
+1. `look` reads the folder with git's read-only commands:
+   its name,
+   whether it is a git repository's top,
+   its branch and its remotes,
+   each address as the folder's git settings hold it,
+   before git rewrites it for a request (`savedRemoteAddress`,
+   `src/core/workspace/git.ts`),
+   with any sign-in taken out.
    A folder with the origin of a project already on the list is answered as that project.
 2. `bundle` makes a git bundle there of every branch and tag and, as one commit on `refs/infinitary/folder-worktree`, the files git does not ignore that differ from the checkout: edited, staged, untracked and deleted ones.
    The bundle is made in a git folder of the app's own outside the folder, so nothing is written into it, its `.git` included (`bundleFolder`, `src/core/files/folderBundle.ts`).
@@ -145,6 +179,11 @@ It refuses a change to a value the repository's own settings file sets, naming t
 The global `projects-folder` setting still changes where new projects go on typed captain words.
 The first mate applies an exact change the captain named in the captain's words, quoting them as evidence, wherever they reach it: the captain's message, one the captain sends while a turn runs, the captain's reply a crewmate relays, or a schedule the captain set (INF-751).
 The first mate declares that judgment with `on_words: true`; an omitted declaration proposes instead.
+A change to the approved hosting address (`origin`) or to where new work goes,
+the original project or the captain's fork (`contributionDestination`),
+always takes the card,
+even on exact words,
+so the captain sees the old and the new target before clicking (INF-5349).
 The exact-words judgment belongs to its tool guidance, not a host parser.
 Every other proposal, including an ordinary agent-card choice, reaches `ProjectChanges` (`src/core/workspace/projectChanges.ts`) and gets an app-written card showing the old and proposed values.
 Only that card's Apply change button applies the stored patch once; Not now declines the proposal without a change.
@@ -168,6 +207,7 @@ Where it lives is the approved address, not whatever git currently says.
 The app notices a changed origin at startup and before starting a task, and proposes the exact address on the same card; no detection writes the registry or moves its API write fence.
 The address must still match git when the captain approves it, and a read failure never clears an address.
 Detection and registration read the configured origin address before git's transport rewrites, so a local mirror does not become the approved hosting address.
+The approved address holds no sign-in; the folder's own git settings keep the one written there (`docs/saved-data/project-addresses.md`).
 Removing the origin also chooses Local merge and returns Runs on to this computer.
 A project with no approved address cannot choose Pull requests in Settings or through the first mate.
 The expanded Settings row offers Name, Scope, Folder and Where it lives with Save details, using the same dispatcher; its hosting field accepts the address the folder already points at rather than editing git configuration.

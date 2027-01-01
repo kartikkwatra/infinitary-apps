@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { FACT_GAP } from "@shared/factGap";
 import { removePastRefusals } from "../removePastRefusals";
 import type { AppDatabase } from "../storage/db";
 import {
@@ -487,7 +488,7 @@ export class KnowledgeService {
         this.changed();
         if (input.action === "retire_many") {
           this.deps.announce?.(
-            `First mate · retired ${outcome.ids.length} knowledge ${outcome.ids.length === 1 ? "entry" : "entries"} the captain approved${input.task ? ` (${input.task.trim()})` : ""}`,
+            `First mate${FACT_GAP}retired ${outcome.ids.length} knowledge ${outcome.ids.length === 1 ? "entry" : "entries"} the captain approved${input.task ? ` (${input.task.trim()})` : ""}`,
           );
         }
       }
@@ -527,11 +528,13 @@ export class KnowledgeService {
       this.store = this.deps.dir ? KnowledgeStore.open(this.deps.dir) : KnowledgeStore.inMemory();
       return this.store;
     } catch (error) {
-      this.failure =
+      const failure =
         error instanceof KnowledgeUnavailableError
           ? error
           : new KnowledgeUnavailableError("unreadable");
-      throw this.failure;
+      // A check that could not run says nothing of the collection, so the next call tries again.
+      if (failure.reason !== "unchecked") this.failure = failure;
+      throw failure;
     }
   }
 

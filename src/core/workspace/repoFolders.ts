@@ -1,6 +1,8 @@
+import { symlinkSync } from "node:fs";
 import { sep } from "node:path";
 import { forgeOf, type KnownForgeHost } from "@shared/forge";
 import { changeRequestHost } from "@shared/forgeKinds";
+import { folderLinkType } from "../platform";
 
 export function cleanName(base: string): string {
   return base.replace(/[^\w.-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "repo";
@@ -36,4 +38,9 @@ export function sameOrInside(path: string, parent: string): boolean {
 export function nameFromOrigin(origin: string): string {
   const tail = origin.replace(/\/+$/, "").split(/[/:]/).at(-1) ?? "repo";
   return tail.replace(/\.git$/, "");
+}
+
+/** A fleet-root link to a project folder: a junction on Windows (`folderLinkType`). */
+export function linkFolder(target: string, path: string): void {
+  symlinkSync(target, path, folderLinkType());
 }

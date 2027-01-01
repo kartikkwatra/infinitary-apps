@@ -25,6 +25,7 @@ import type { IdleLadder } from "./idleLadder";
 import type { InPlaceWork } from "./inPlaceWork";
 import type { TaskIntake } from "./intake";
 import type { IntegrationAsks } from "./integrationAsks";
+import type { OrganizationWaits } from "./organizationWaits";
 import type { RefusedModels } from "./refusedModels";
 import type { ReportIntake } from "./reportIntake";
 import type { WakeOpenReview } from "./reportWakes";
@@ -33,6 +34,7 @@ import type { ReviewRead } from "./reviewHandoff";
 import type { ReviewServed } from "./reviewReads";
 import type { Reviews } from "./reviews";
 import type { RuleNotes } from "./ruleNotes";
+import type { SandboxLacks } from "./sandboxLacks";
 import type { SettleOwners } from "./settleOwners";
 import type { CrewStarts } from "./starts";
 import type { TaskMoves } from "./taskMoves";
@@ -86,6 +88,7 @@ export type CrewCore = {
   readonly moves: TaskMoves;
   readonly refusedModels: RefusedModels;
   readonly hoursEnd: HoursEnd | undefined;
+  readonly organizationWaits: OrganizationWaits;
   readonly overrides: CaptainOverrides;
   readonly placement: TaskPlacement;
   readonly postures: WorkPostures;
@@ -93,6 +96,7 @@ export type CrewCore = {
   readonly reportIntake: ReportIntake;
   readonly restarts: RestartWatch;
   readonly reviews: Reviews;
+  readonly sandbox: SandboxLacks;
   readonly settling: SettleOwners;
   readonly updates: CrewUpdates;
 

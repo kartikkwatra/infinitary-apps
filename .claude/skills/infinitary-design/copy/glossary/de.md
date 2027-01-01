@@ -19,8 +19,9 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | account | Konto | |
 | action (an integration action) | Aktion | |
 | administrative template (Windows) | administrative Vorlage | Windows' own German word; the Group Policy editor's folder is „Administrative Vorlagen“. |
-| administrator password | Administratorpasswort | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | Administratorpasswort | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | Rat | The Advise button: "Beraten". |
+| adviser (the model an Advise press asks) | Berater | On its finding card's Advice block. |
 | agent plugins | Agenten-Plugins | Only the plugins turned on in the person's coding agent; a panel stays "Panel". |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | KI-gestützter Agent | "KI-Agenten" for AI agents in general. |
 | Allow (secrets approval button) | „Erlauben“ |  |
@@ -30,6 +31,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | Always allow (secrets approval button) | Immer erlauben | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | „Immer erlaubt“ | Quoted mid-sentence; the status line writes it bare. |
 | Always use | Immer verwenden | Quoted „Immer verwenden“ mid-sentence. |
+| any device (who the web address's switch lets in to the page) | jedes Gerät | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | Erscheinungsbild | As macOS German names it. |
 | approval mode (`allowedApprovalModes`) | Genehmigungsmodus | One of the Crew actions modes an organization's policy allows. |
 | approval screen (a provider's, before its model is turned on) | Bestätigungsbildschirm | |
@@ -71,6 +73,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | claim (recorded claim) | Aussage | "Festgehaltene Aussage" |
 | clipboard | Zwischenablage | Where Copy value puts a secret's value. |
 | clone | klonen | "geklont", never "kopiert". |
+| cloud sandbox (a provider's, where a task's commands run) | Cloud-Sandbox | Feminine, plural "Cloud-Sandboxes". |
 | code host (where a project's repositories live, such as GitHub) | Code-Host | Masculine ("der Code-Host"), short beside "der Host des Projekts". |
 | collection | Sammlung | |
 | collector (an organization's OpenTelemetry collector) | Collector | Masculine ("dein Collector"), as OpenTelemetry's own German docs keep it; "OpenTelemetry-Collector" in full. |
@@ -90,6 +93,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | crew section (a runbook's guidance for crewmates) | Crew-Abschnitt | Masculine, plural "Crew-Abschnitte"; listed among a runbook's changed parts. |
 | Crew use (a secret's label for Always allowed or Asks you) | Nutzung durch die Crew | |
 | crewmate | Crewmitglied | Neuter, so "sein Crewmitglied", "es". |
+| critic (the model a Critique press asks) | Kritiker | On its plan card's Critique block. |
 | custom API | eigene API | A connection to a model server the person adds; "Eigene API hinzufügen". |
 | decision / note (card kinds) | Entscheidung / Notiz | |
 | Decision cards (a project's setting) / Ask me / Recommend defaults / Decide automatically | Entscheidungskarten / Mich fragen / Standards vorschlagen / Automatisch entscheiden | |
@@ -129,6 +133,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | folder picker (the computer's own) | Ordnerauswahl | What Work in a folder on my computer opens: "die Ordnerauswahl deines Computers". |
 | font (Settings → Appearance) | Schrift | |
 | forget (a computer, on the phone) | vergessen | Pairs with "Verlassen" for Leave. |
+| forward (another computer's connection passed on) | Weiterleitung | In the administrator guide's section on remote access by kind. |
 | frame (a frame inside a web page) | Frame | Masculine, plural "Frames", as German web docs say it; in the administrator guide's section on the crew's browser. |
 | Full access | Voller Zugriff | a Crew actions mode |
 | gate (what work passes before it merges) | Kontrolle | Kept apart from "Überprüfungen" and "Review". |
@@ -191,7 +196,9 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | Mine (Community's tab, and the mark on the person's own item) | Von mir | What the person made, whether or not it is shared; tab and mark read the same. |
 | model | Modell | |
 | Models board | Modelltafel | The board of models under Intelligenz in the settings. |
+| Most added (an order of Community's Find) | Am häufigsten hinzugefügt | How often people added an item, never how good it is. |
 | mount (a FUSE file system's, on Linux) | Mount | Masculine, plural "Mounts"; the Linux word, kept. |
+| mounted (a disk or folder, inside another folder) | eingebunden | A disk or folder attached inside another folder: "dort ist ein Datenträger eingebunden". |
 | Move to a computer (the button on a task's record) | Auf Computer verschieben | Opens the picker beside Verschieben auf; its confirm button is Verschieben. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Ohne das verschieben | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Not now | Nicht jetzt | |
@@ -199,7 +206,9 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | Notifications (the phone's Settings row) | Mitteilungen | Under This phone. |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Auf Abruf / Schwer / Normal / Einfach, Schwierigkeit | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | on pace / empty (allowance verdicts) | im Plan / leer | "leer in 2h", "jetzt leer". |
+| one-use code (what connects a browser) | Einmalcode | |
 | Only this time (secrets approval button) | Nur dieses Mal | Gives the secret to one run. |
+| Order (the menu that sorts Community's Find) | Reihenfolge | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | außer Reichweite | Replaces offline and unreachable. |
 | Override (a merge card's state where your words pass a hold) | Ausnahme | An exception your words make to a hold; "Überschreibung" reads as replacing data. |
 | Overruled (the Wrapped number) | Überstimmt | The share of decisions where the recommendation was changed. |
@@ -274,6 +283,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | sign-in / sign in | Anmeldung / anmelden | "sich erneut anmelden". |
 | skill (a runbook's, for crewmates) | Skill | Masculine, plural "Skills", as the Runbooks examples already say. |
 | spending budget (a pay-per-use account's own amount per day, week or month) | Ausgabenbudget | "Budget" alone on the button, the row and the task's facts; the crew "teilt ihre Arbeit ein" (paces) to it. |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | Ausgabenlimit | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | Squash | Kept as GitHub's method name; "Squash" on the merge strip's call line. |
 | Stable, Alpha (the update channels) | Stabil, Alpha | Quoted in a sentence, as in: im Kanal „Stabil“. |
 | standing reply (your words kept on a task, which pass its holds) | stehende Antwort | |
@@ -292,6 +302,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | tag (a project's name for a kind of task) | Tag | The loanword the app's catalog already uses and German software commonly says; neuter ("das Tag", "ein Tag"), plural "Tags". Tagging a task is "taggen" ("getaggt"), and a task "trägt" its tags. |
 | tailnet (a person's Tailscale network) | dein Tailscale-Netzwerk | Never "Tailnet", as the Tailscale rows already say. |
 | Take back (a listing the person shared) | Zurücknehmen | Ends the listing only; copies people added stay, so it never reads as deleting. |
+| Take control / Return control (a task's browser) | Kontrolle übernehmen / Kontrolle zurückgeben | The browser's two buttons, and the words around them, on a computer and on a phone. |
 | task | Aufgabe | Feminine. |
 | task board | Aufgabenboard | "Board" alone for the board itself. |
 | task key (a project's task numbering, "INF") | Aufgabenkürzel, Kürzel | Kept apart from "Schlüssel", which is a key that unlocks something. |
@@ -323,11 +334,13 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | user (another user account on this computer) | Benutzer | "as {user}" is "als {user}"; "Läuft als {user}" for running as that user. |
 | version (replaces SHA, hash) | Version | |
 | video generation, video (Settings > Intelligence list) | Videoerzeugung, Video | A video a crewmate makes as part of its work; a card's own recording keeps the demo words. |
+| virtual machine (Runs in) | virtuelle Maschine | Tart and its systems keep their own names. |
 | vote (on a shared card's options) | Stimme, abstimmen | Voting is "die Abstimmung". |
 | waiting on others (sub-line under Working) | wartet auf andere | |
 | Waiting on you (board lane) | Wartet auf dich | |
 | warm working copy | bereitgehaltene Arbeitskopie |  |
 | watch (on a crewmate's change while its checks run) | Beobachtung, beobachten | "Die Beobachtung endet". |
+| web address (where a browser opens the first mate) | Webadresse | Control from a web browser's panel; its words never say certificate, HTTPS or DNS. |
 | web search (Settings > Intelligence list) | Websuche | Exa Free keeps its own name. |
 | where the project lives | wo das Projekt liegt | "dort, wo das Projekt liegt". |
 | workflow run (GitHub Actions) | Workflow-Lauf | Masculine; "Ein Workflow-Lauf schlägt fehl"; the workflow itself stays "Workflow". |

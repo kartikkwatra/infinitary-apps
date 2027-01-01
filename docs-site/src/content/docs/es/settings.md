@@ -60,6 +60,8 @@ Consulta [Tus otras computadoras](/es/your-other-computers/).
   Al principio está desactivado; activado, muestra cada hook de tu configuración de usuario de Claude Code, de la configuración `.claude` de tus proyectos y los que agregas allí, con su comando exacto y los archivos que ejecuta.
   Ninguno se ejecuta hasta que presionas su **Activar**, y un hook puede detener una llamada o dar su resultado por fallido.
   Si el comando o los archivos de un hook cambian después, muestra **Cambiado**, y la versión que activaste se sigue ejecutando hasta que presionas **Volver a activar**.
+  Un programa de tu carpeta personal o de la del proyecto, como Python, se ejecuta donde está instalado y no desde una copia; si cambia, el hook detiene todas las llamadas que cubre hasta que presionas **Volver a activar**.
+  En tus otras computadoras, la misma versión tiene que estar instalada en el mismo lugar; si no, el hook detiene allí todas las llamadas que cubre.
   Cada archivo que ejecuta un comando tiene un botón **Leer** que muestra su texto, y la fila indica que los hooks se ejecutan en la computadora que ejecuta al tripulante, en su copia de trabajo.
   En una computadora que gestiona tu organización, sus hooks aparecen primero en **Establecidos por tu organización**, con dónde se estableció cada uno; se ejecutan antes que los tuyos en cualquier modelo, esté Hooks activado o no, y no puedes cambiarlos.
   En un tripulante de Claude, un hook que también tienen los ajustes administrados de Claude Code queda en manos de Claude Code, que lo responde según sus propias reglas y lo ejecuta junto a los tuyos.
@@ -154,7 +156,7 @@ Está desactivada hasta que la activas.
   Empieza en **Infinitary**.
 - **Tu propia música** tiene **Describe la tuya**, que empieza un mensaje para tu primer oficial.
   Describe la música que quieres, y tu primer oficial la escribe como un estilo, en la lista **Tuyos** de **Estilo**.
-  **Quitar** aparece mientras está elegido uno de tus propios estilos, y lo saca de la lista.
+  **Quitar** aparece mientras está elegido uno de tus propios estilos. Primero pregunta en la misma fila: solo el **Quitar** que está junto a **Cancelar** saca el estilo de la lista.
   Tus estilos también están en todas tus computadoras, así que **Quitar** lo saca de todas, y una computadora que lo reproducía pasa a **Infinitary**.
 - **Volumen** define qué tan fuerte suena la música.
 - **Pausar cuando no estés**, en una Mac o una PC con Windows, pausa la música mientras tu pantalla está apagada o bloqueada, para que no mantenga despierta tu computadora.
@@ -185,12 +187,22 @@ Comunidad tiene cuatro pestañas y se abre en la última que usaste, hasta que c
 - **Buscar** muestra los manuales y paneles que comparte la gente.
   Se abre con los más recientes de cada tipo, y **Mostrar los…** abre la lista completa de manuales o de paneles.
   Escribe en **Buscar un manual o panel** para buscar en las dos listas, con las mejores coincidencias primero.
+  **Orden** pone primero los más recientes, los más agregados o los actualizados recientemente.
+  Cada uno dice, aquí, en su página y en **Míos**, cuántas veces se agregó, o que fueron menos de 10.
+  Cada panel aparece con una imagen suya, que Infinitary dibuja con datos inventados al compartirlo.
   Pulsa uno para abrir su página, que dice qué contiene según sus propios archivos: cuándo se usa un manual y quién lo usa, sus habilidades y todos sus archivos, o lo que un panel lee, usa y cambia.
   La página también tiene sus versiones, su licencia, su repositorio, **Denunciar** y más de la misma persona; el botón para volver o Esc te devuelve a donde estabas en la lista.
   **Agregar** abre la misma tarjeta que pedírselo a tu primer oficial, y no se agrega nada hasta que pulsas **Agregar** en ella.
 - **Agregados** muestra cada manual y panel que agregaste de otra parte, con **Quitar**, y con **Actualizar** cuando hay una versión más nueva en la lista.
+  Lo que trae la versión nueva, en palabras de quien la hizo, aparece junto a **Actualizar** y en la página del elemento.
 - **Míos** muestra cada manual y panel que creaste, y si cada uno está compartido.
+  Uno compartido dice qué copia cambió desde la última vez que lo compartiste: la tuya, la de GitHub o las dos.
+  **Qué cambió** lo cuenta con las palabras de los informes de tu tripulación y de los cambios en GitHub, y **Guardar para mí** deja un cambio tuyo fuera de las versiones siguientes.
   **Compartir**, **Compartir versión nueva** y **Retirar** ponen a trabajar a un tripulante, y nada se hace público ni se retira antes de que pulses el botón de su tarjeta.
+  Cuando un tripulante termina un cambio en algo que compartiste, la tarjeta que te lo cuenta también tiene **Compartir versión nueva**; su **Entendido** funciona como siempre.
+  Una versión nueva parte de la copia de GitHub tal como está ahora y agrega lo que cambió en la tuya, así que no deshace el cambio de nadie; su tarjeta dice con palabras qué cambió, qué conserva de GitHub y qué deja fuera.
+  **Incorporar** agrega a tu copia lo que cambió en GitHub, y **Unir ambas** lo hace cuando cambiaron las dos copias.
+  La tarjeta de un tripulante dice con palabras qué hacen esos cambios y si leen o cambian más que antes, y tu copia sigue como está hasta que elijas ahí incorporarlos, o incorporarlos y compartir el resultado como versión nueva.
 - **GitHub, Discord y X** reúne los lugares donde se encuentran quienes usan Infinitary.
 
 Cada botón de esa última pestaña abre una página en tu navegador.

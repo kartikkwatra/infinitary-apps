@@ -1,3 +1,4 @@
+import type { OpenRouterRefusal } from "@shared/authFailure";
 import { OPENROUTER_PROVIDER_ID } from "@shared/budgetProviders";
 import type { FmUsage } from "@shared/events";
 import {
@@ -40,6 +41,7 @@ import {
 import { BEDROCK_PROVIDER_ID } from "@shared/providers";
 import type { BedrockVoiceMiss, BedrockVoicePlace, ConnectNova } from "../pi/bedrockVoice";
 import type { OpenAiVoice } from "../pi/openAiVoiceSocket";
+import { openRouterAppHeaders } from "../pi/openRouterApp";
 import type { ModelRuntime } from "../pi/types";
 import {
   CALL_SETUP,
@@ -58,6 +60,7 @@ import {
   TOKEN_LIFE_MS,
 } from "./liveVoiceKeys";
 import { openNovaVoice } from "./novaVoice";
+import type { OpenAiVoiceKey } from "./openAiVoiceKey";
 import { openQuietVoice, type QuietTimes, type VoiceLimits } from "./quietSession";
 import type { SpeechDetector } from "./speechDetector";
 import {
@@ -73,6 +76,7 @@ import {
   type Socket,
   type VoiceClosed,
   type VoiceEvents,
+  VoiceKeyRefused,
   VoiceLimited,
   VoiceRefused,
   type VoiceSession,
@@ -83,8 +87,8 @@ import {
 
 /**
  * Live voice models (docs/live-voice.md): the list Settings shows, built
- * from this computer's Grok subscription sign-ins, the Gemini key kept for
- * Live voice, and its Amazon Bedrock, OpenAI and OpenRouter accounts; the
+ * from this computer's Grok subscription sign-ins, the Gemini and OpenAI keys
+ * kept for Live voice, and its Amazon Bedrock, OpenAI and OpenRouter accounts; the
  * pick, kept only after its approval and one test call; and the session a
  * call opens on it.
  */
@@ -168,6 +172,8 @@ export type LiveVoiceModelsOptions = {
   };
   /** The connections to OpenAI with a key, whose owner opens each voice so the key stays there. */
   openAi: {
+    /** The key kept for Live voice itself, which comes before a connection's. */
+    key?: Pick<OpenAiVoiceKey, "has" | "available" | "set" | "remove" | "check" | "socket">;
     accounts(): string[];
     socket(accountId: string, voice: OpenAiVoice): Promise<Socket>;
     /** Why a connection to OpenAI's own host reaches no voice, if one is saved (`openAiVoiceMiss`). */
@@ -178,6 +184,8 @@ export type LiveVoiceModelsOptions = {
   openRouter: {
     accounts(): VoiceAccount[];
     key(accountId: string): Promise<string | undefined>;
+    /** Names a 402 or 403 it refused the account's call with (`ProviderSpendingLimits.refused`). */
+    refused?(accountId: string, status: number): Promise<OpenRouterRefusal | undefined>;
     /** OpenRouter's realtime address, or a stand-in's. */
     url?: string;
   };
@@ -237,6 +245,19 @@ export class NoVoice extends Error {
   }
 }
 
+/** Whether no session opened for this reason. */
+const unreachableFor = (
+  error: unknown,
+  reason: Extract<LiveVoiceCheck, { outcome: "unreachable" }>["reason"],
+): boolean =>
+  error instanceof NoVoice &&
+  typeof error.why === "object" &&
+  "reason" in error.why &&
+  error.why.reason === reason;
+
+/** What opens OpenAI's voices: a connection, by its account, or the key kept for Live voice, which has none. */
+type OpenAiWay = { accountId?: string; open(voice: OpenAiVoice): Promise<Socket> };
+
 /** A voice that confirms held buttons is one whose provider names each turn. */
 const namesTurns = (pick: LiveVoicePick): Pick<OpenedVoice, "namesTurns"> =>
   liveVoiceMoves(pick) === "full" ? { namesTurns: true } : {};
@@ -294,6 +315,8 @@ export class LiveVoiceModels {
   /** Why the newest read of that list failed. */
   private geminiMiss: LiveVoiceLock = "no-key";
   private geminiKey: LiveVoiceKeyState = "none";
+  /** OpenAI refused the key kept for Live voice when it was last asked. */
+  private openAiRefused = false;
   /** The Bedrock account Nova Sonic talks on, as its saved settings last read. */
   private bedrock: { accountId: string; place: BedrockVoicePlace } | undefined;
   /** Why no Bedrock account in use opens a stream, as its saved settings last read. */
@@ -319,7 +342,33 @@ export class LiveVoiceModels {
 
   /** Reads again what the list needs from outside this process's memory; never throws. */
   async refresh(): Promise<void> {
-    await Promise.all([this.refreshGemini(), this.refreshBedrock()]);
+    await Promise.all([this.refreshGemini(), this.refreshOpenAi(), this.refreshBedrock()]);
+  }
+
+  /** Whether OpenAI still takes the kept key: only its refusal of the key itself says rejected. */
+  private async refreshOpenAi(): Promise<void> {
+    const { key } = this.options.openAi;
+    if (!key?.has()) {
+      this.openAiRefused = false;
+      return;
+    }
+    const checked = await key.check();
+    this.openAiRefused = !checked.ok && checked.why === "rejected";
+  }
+
+  private openAiKey(): LiveVoiceKeyState {
+    const { key } = this.options.openAi;
+    if (!key?.available()) return "unavailable";
+    if (!key.has()) return "none";
+    return this.openAiRefused ? "rejected" : "kept";
+  }
+
+  /** What opens OpenAI's voices now: the key kept for Live voice, else the first connection with one. */
+  private openAiWay(): OpenAiWay | undefined {
+    const { key, accounts, socket } = this.options.openAi;
+    if (key && this.openAiKey() === "kept") return { open: (voice) => key.socket(voice) };
+    const accountId = accounts()[0];
+    return accountId ? { accountId, open: (voice) => socket(accountId, voice) } : undefined;
   }
 
   /** The first Bedrock account in use whose AWS sign-in opens a stream. */
@@ -372,7 +421,7 @@ export class LiveVoiceModels {
       ...(this.geminiModels ?? [])
         .filter((row) => !row.leftOut)
         .map((row) => mark({ source: "gemini", model: row.model, name: row.name })),
-      ...(this.options.openAi.accounts().length > 0
+      ...(this.openAiWay()
         ? OPENAI_VOICE_MODELS.map((row) => mark({ source: "openai", ...row }))
         : []),
       ...(this.bedrock ? NOVA_VOICE_MODELS.map((row) => mark({ source: "bedrock", ...row })) : []),
@@ -437,6 +486,7 @@ export class LiveVoiceModels {
             ? "key-rejected"
             : "no-key";
       case "openai": {
+        if (this.openAiKey() === "rejected") return "key-rejected";
         const miss = this.options.openAi.miss?.();
         if (miss) return miss;
         return this.options.openAi.subscriptions?.().length ? "other-plan" : "no-account";
@@ -467,6 +517,7 @@ export class LiveVoiceModels {
           : "unavailable",
       models: this.models(),
       geminiKey: this.geminiKey,
+      ...(this.options.openAi.key ? { openAiKey: this.openAiKey() } : {}),
       approvals: settings.approvals,
       approvalVersion: LIVE_VOICE_APPROVAL_VERSION,
       sources: this.catalog(),
@@ -622,6 +673,26 @@ export class LiveVoiceModels {
     return this.view();
   }
 
+  /** The OpenAI key from Settings' form, tried with OpenAI at once. */
+  async setOpenAiKey(typed: string): Promise<LiveVoiceView> {
+    // i18n-exempt: Settings offers the key's own form only where one can be kept
+    if (!this.options.openAi.key) throw new Error("this computer keeps no OpenAI key");
+    await this.options.openAi.key.set(typed);
+    await this.refreshOpenAi();
+    return this.view();
+  }
+
+  /** The OpenAI key changed in Secrets, not through Settings' form. */
+  openAiKeyGiven(): Promise<void> {
+    return this.refreshOpenAi();
+  }
+
+  async removeOpenAiKey(): Promise<LiveVoiceView> {
+    await this.options.openAi.key?.remove();
+    await this.refreshOpenAi();
+    return this.view();
+  }
+
   /**
    * Opens a session on the pick for a call. Throws `NoVoice` when there is
    * no pick, its source is not approved, or its sign-in or key is gone.
@@ -644,6 +715,7 @@ export class LiveVoiceModels {
       detector,
       events,
       ...(this.options.quietTimes ? { times: this.options.quietTimes } : {}),
+      limited: (error) => unreachableFor(error, "limited"),
     });
     if (!first) throw new NoVoice({ outcome: "unreachable", reason: "network" });
     return { ...first, session: this.restyled(session) };
@@ -796,35 +868,47 @@ export class LiveVoiceModels {
     carry: Carry | undefined,
     fields: SessionFields,
   ): Promise<OpenedVoice> {
-    const accountId = this.options.openAi.accounts()[0];
-    if (!accountId) throw new NoVoice({ outcome: "unreachable", reason: "no-account" });
-    const open = (voice: OpenAiVoice) => this.options.openAi.socket(accountId, voice);
-    const session = await this.guard(async () =>
-      model === GPT_LIVE_MODEL
-        ? openGptLiveVoice({
-            socket: await open({ protocol: "live" }),
-            model,
-            setup,
-            events,
-            ...(carry ? { carry } : {}),
-            fields,
-          })
-        : openRealtimeVoice({
-            socket: await open({ protocol: "realtime", model }),
-            dialect: OPENAI_REALTIME,
-            setup,
-            events,
-            ...(carry ? { carry } : {}),
-            fields,
-          }),
-    );
-    return {
-      session,
-      model: { provider: "openai", id: model },
-      accountId,
-      ...namesTurns({ source: "openai", model }),
-      ...(liveVoiceMoves({ source: "openai", model }) === "talks" ? { talks: true } : {}),
+    const way = this.openAiWay();
+    if (!way) throw new NoVoice({ outcome: "unreachable", reason: "no-account" });
+    const openedOn = async ({ accountId, open }: OpenAiWay): Promise<OpenedVoice> => {
+      const session = await this.guard(async () =>
+        model === GPT_LIVE_MODEL
+          ? openGptLiveVoice({
+              socket: await open({ protocol: "live" }),
+              model,
+              setup,
+              events,
+              ...(carry ? { carry } : {}),
+              fields,
+            })
+          : openRealtimeVoice({
+              socket: await open({ protocol: "realtime", model }),
+              dialect: OPENAI_REALTIME,
+              setup,
+              events,
+              ...(carry ? { carry } : {}),
+              fields,
+            }),
+      );
+      return {
+        session,
+        model: { provider: "openai", id: model },
+        ...(accountId ? { accountId } : {}),
+        ...namesTurns({ source: "openai", model }),
+        ...(liveVoiceMoves({ source: "openai", model }) === "talks" ? { talks: true } : {}),
+      };
     };
+    try {
+      return await openedOn(way);
+    } catch (error) {
+      if (way.accountId) throw error;
+      // Between Settings' own checks, a call is the first to meet a kept key OpenAI stopped taking
+      // or Secrets lost, and a connection then opens it (docs/live-voice/openai-key.md, "Beside a connection").
+      if (unreachableFor(error, "sign-in")) await this.refreshOpenAi();
+      const next = this.openAiKey() === "kept" ? undefined : this.openAiWay();
+      if (!next) throw error;
+      return openedOn(next);
+    }
   }
 
   private async openOpenRouter(
@@ -843,7 +927,7 @@ export class LiveVoiceModels {
       openRealtimeVoice({
         socket: (this.options.openSocket ?? openSocket)(
           url,
-          requestHeaders({ apiKey: key, headers: {}, usingOAuth: false }),
+          requestHeaders({ apiKey: key, headers: openRouterAppHeaders(), usingOAuth: false }),
         ),
         dialect: GROK_REALTIME,
         setup,
@@ -851,7 +935,26 @@ export class LiveVoiceModels {
         ...(carry ? { carry } : {}),
         fields,
       }),
-    );
+    ).catch(async (error: unknown) => {
+      const cause = error instanceof NoVoice ? error.cause : undefined;
+      const status = /\b(402|403)\b/.exec(cause instanceof Error ? cause.message : "")?.[1];
+      if (!status) throw error;
+      const refusal = await this.options.openRouter
+        .refused?.(account.id, Number(status))
+        .catch(() => undefined);
+      throw new NoVoice(
+        {
+          outcome: "unreachable",
+          reason:
+            refusal?.kind === "sign_in"
+              ? "sign-in"
+              : refusal?.kind === "spending_limit" || status === "402"
+                ? "limited"
+                : "network",
+        },
+        { cause },
+      );
+    });
     return {
       session,
       model: { provider: OPENROUTER_PROVIDER_ID, id: model },
@@ -950,6 +1053,8 @@ export class LiveVoiceModels {
     } catch (error) {
       if (error instanceof VoiceLimited)
         throw new NoVoice({ outcome: "unreachable", reason: "limited" }, { cause: error });
+      if (error instanceof VoiceKeyRefused)
+        throw new NoVoice({ outcome: "unreachable", reason: "sign-in" }, { cause: error });
       // Any other close during setup may be a provider ending a session for
       // quota or an expired token, so it says nothing about the model.
       if (error instanceof VoiceRefused)

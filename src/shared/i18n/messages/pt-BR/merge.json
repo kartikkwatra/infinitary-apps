@@ -1,4 +1,5 @@
 {
+  "mergeApprovalEnded": "A aprovação do app para esta mesclagem terminou: {why}.",
   "mergeButtonAfterFixing": "Mesclar depois de corrigir os erros",
   "mergeButtonAnyway": "Mesclar mesmo assim",
   "mergeButtonBatch": "Mesclar no próximo lote",
@@ -11,6 +12,7 @@
   "mergeButtonSendForReview": "Enviar para revisão",
   "mergeButtonSkippingRules": "Mesclar ignorando as regras",
   "mergeButtonWhenChecksPass": "Mesclar quando as verificações passarem",
+  "mergeButtonWithoutApproval": "Mesclar sem aprovação",
   "mergeContinues": "A tarefa continua depois desta mesclagem.",
   "mergeDirectionAsk": "Sua diretriz {id} deixa esta mesclagem a seu critério.",
   "mergeDirectionAtVersion": "Versão {head}: {answer}",
@@ -20,7 +22,7 @@
   "mergeDirectionNone": "Nenhuma diretriz permanente abrange esta mesclagem.",
   "mergeDirectionPermit": "Sua diretriz {id} permite esta mesclagem.",
   "mergeDirectionReadingStopped": "Sua diretriz {id} abrangeria esta mesclagem, mas o modelo de decisão não conseguiu ler com clareza o que ela diz sobre mesclagens, então esta mesclagem pergunta a você.",
-  "mergeDirectionSource": "Conforme sua diretriz {id}: “{words}”",
+  "mergeDirectionSource": "Conforme sua diretriz {id}.",
   "mergeDirectionStale": "Esta mesclagem precisa de uma nova proposta porque a versão ou a aprovação mudou.",
   "mergeDirectionUnread": "O modelo de decisão não conseguiu ler com clareza o que sua diretriz {id} diz sobre mesclagens, então esta mesclagem pergunta a você.",
   "mergeDirectionUnsure": "O modelo de decisão não conseguiu determinar se alguma diretriz abrange esta mesclagem.",

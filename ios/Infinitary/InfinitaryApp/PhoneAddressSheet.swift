@@ -65,7 +65,7 @@ struct PhoneAddressSheet: View {
     /// account so a tap fills the whole address, and a sweep of the other addresses only after a yes.
     private var onThisNetwork: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
-            Text(PhoneMessages.phoneAddressOnThisNetwork()).font(PhoneFont.micro).textCase(.uppercase).foregroundStyle(PhoneTheme.secondary)
+            Text(PhoneMessages.phoneAddressOnThisNetwork()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                 .accessibilityAddTraits(.isHeader)
             let computers = nearby.computers
             if computers.isEmpty {

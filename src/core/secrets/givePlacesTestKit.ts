@@ -10,7 +10,9 @@ import { keyedService } from "../../../tests/helpers/keyedServices";
 import { serveSignInNotes } from "../../../tests/helpers/mcpSignInStandIn";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { liveVoiceKeys } from "../call/liveVoiceKeys";
+import { openAiVoiceKey } from "../call/openAiVoiceKey";
 import { decisionPlace } from "../decisions/decisionPlaceTestKit";
+import { cloudSandboxes } from "../environments/cloudSandboxes";
 import { forgeSignInServers } from "../forge";
 import { ForgeSignInStore, ForgeSignIns } from "../forge/signIns";
 import { startHomeSignIns } from "../forge/signInValues";
@@ -23,8 +25,10 @@ import {
   mcpIntegration,
 } from "../integrations";
 import type { IntegrationBinding } from "../integrations/binding";
+import { cloudIntegration } from "../integrations/providers/cloud/cloudIntegration";
 import { discordIntegration } from "../integrations/providers/discord/discordIntegration";
 import { searchKeys } from "../search/searchKeys";
+import type { AppDatabase } from "../storage/db";
 import { SettingsStore } from "../storage/settingsStore";
 import { USAGE_CONNECTION_FILE, usageConnection } from "../usageReport/usageConnection";
 import type { GiveConnections, SecretGiveEnded, SecretGiveRequest } from "./give";
@@ -68,6 +72,7 @@ export function home() {
   const settings = new SettingsStore(db);
   return {
     f,
+    db: (): AppDatabase => db,
     heard,
     failures,
     settings,
@@ -111,9 +116,9 @@ async function keyed(kind: Parameters<typeof keyedService>[0]) {
   return {
     ...stand,
     /** Whether this use's own request arrived and was taken: the give's try is a request too. */
-    took: async (use: () => Promise<unknown>) => {
+    took: async (attempt: () => Promise<unknown>) => {
       const before = stand.asked.length;
-      await use();
+      await attempt();
       return stand.asked.length > before && stand.asked.at(-1)?.status === 200;
     },
   };
@@ -160,6 +165,41 @@ export const PLACES: Record<string, (h: GiveHome) => Promise<Joined>> = {
       // i18n-exempt: the words the card must show, never shown from here
       shown: { name: "Live voice", field: "Gemini key for live voice" },
       use: () => stand.took(() => keys.token()),
+    };
+  },
+  "cloud-sandboxes": async (h) => {
+    const stand = await keyed("e2b");
+    const sandboxes = cloudSandboxes({
+      db: h.db(),
+      secrets: h.f.settings,
+      dataDir: h.root,
+      resourcesDir: h.root,
+      taskOf: () => undefined,
+      standing: () => undefined,
+      environments: () => ({ account, leave: async () => {} }),
+      changed: () => {},
+      address: stand.url,
+      log: () => {},
+    });
+    const account = async (id: string) => {
+      const none = async () => {};
+      const hosts = sandboxes.clouds.hosts(id, { woke: none, rest: none, works: none });
+      // i18n-exempt: a test's own failure, never shown to a person
+      if (!hosts) throw new Error(`No account ${id}`);
+      return hosts.account().finally(() => hosts.close());
+    };
+    stops.push(sandboxes.dispose);
+    integrated(h, (changed) =>
+      cloudIntegration({ sandboxes, projectName: () => undefined, changed }),
+    );
+    return {
+      ...stand,
+      to: { place: "cloud-sandboxes", with: { provider: "e2b" } },
+      // i18n-exempt: a test connection's own name, never shown to a person
+      saved: { place: "cloud-sandboxes", name: "E2B" },
+      // i18n-exempt: the words the card must show, never shown from here
+      shown: { name: "E2B", field: "API key" },
+      use: () => stand.took(() => sandboxes.reaches("e2b")),
     };
   },
   "decision-model": async (h) => {
@@ -351,6 +391,21 @@ export const PLACES: Record<string, (h: GiveHome) => Promise<Joined>> = {
     };
   },
 };
+
+/** Live voice's other key, OpenAI's, which a give to the same place names. */
+export async function openAiVoicePlace(h: GiveHome): Promise<Joined> {
+  const stand = await keyed("openAi");
+  const at = { secrets: h.f.settings, settings: h.settings };
+  const key = openAiVoiceKey({ ...at, standIn: stand.url.replace("http", "ws") });
+  liveVoiceKeys({ ...at, url: "http://127.0.0.1:9", beside: [key.slot] });
+  return {
+    ...stand,
+    to: { place: "live-voice", name: "openai" },
+    // i18n-exempt: the words the card must show, never shown from here
+    shown: { name: "Live voice", field: "OpenAI key for live voice" },
+    use: () => stand.took(() => key.check()),
+  };
+}
 
 /** Replace on a kept secret, as the Secrets page saves it. */
 async function renews(h: GiveHome, ref: string): Promise<void> {

@@ -3,6 +3,7 @@ import { type AccountMode, accountModeForProvider } from "@shared/providers";
 import {
   allowanceSpent,
   bandOf,
+  CREW_NEAR_FLOOR_PERCENT,
   compareBandRank,
   compareSpendRank,
   type SpendBand,
@@ -30,10 +31,15 @@ import type { ChargeFact } from "./placedWork";
  *   by a fact beside its credential (no client, a standing cut-off), or
  *   one whose Use on leaves out the work's project.
  *   `connected: undefined` (not yet checked) keeps the account eligible.
- * - The pinned account always wins while it is healthy.
+ * - The pinned account wins while it is healthy, except that a crew pick
+ *   passes over one in the near-floor band for another account with more
+ *   (`healthierThanPin`), so the provider is not ranked, and left, on its
+ *   emptiest account.
  * - `protect` implements the one-pool asymmetric rule: the Firstmate
  *   flagship account is deprioritized - chosen only when it is the only
- *   candidate left - and the reasons say so.
+ *   candidate left, or for crew work while every other candidate is nearly
+ *   spent and it has more than its reserve (`sharesFlagship`) - and the
+ *   reasons say so.
  *
  * Every decision carries its reasons (the "why this account" surface).
  */
@@ -84,10 +90,10 @@ export type AccountSelectionInput = {
   /** Pi provider id, for the reasons record only. */
   providerId: string;
   candidates: AccountCandidate[];
-  /** The provider-level account pin: always wins while healthy. */
+  /** The provider-level account pin: wins while healthy, but for `healthierThanPin`. */
   pinnedAccountId?: string;
   /** The Firstmate flagship reservation (one pool, one asymmetric rule). */
-  protect?: { accountId: string; floorPercent: number };
+  protect?: { accountId: string };
   /**
    * Rank by the crew allowance bands (INF-1714), as crew routing ranks the
    * model; absent, the decision models keep the three spend groups.
@@ -113,6 +119,8 @@ export type AccountSelectionDecision = {
   candidates: AccountCandidateFact[];
   /** The provider's account pin chose it. */
   pinned?: true;
+  /** The nearly spent pin this pick passed over for another crew account. */
+  passedOverPin?: string;
 };
 
 /** An account whose Use on leaves out the work's project, which nothing may pick. */
@@ -125,6 +133,9 @@ export function leftOut(
 
 /** Headroom within this many points counts as a tie for tiebreak purposes. */
 const TIE_DELTA = 3;
+
+/** Crew work never shares the first mate's account at or below this much left. */
+const FLAGSHIP_RESERVE_PERCENT = 15;
 
 export function selectAccount(input: AccountSelectionInput): AccountSelectionDecision {
   const decision = choose(input);
@@ -247,19 +258,27 @@ function choose(input: AccountSelectionInput): Omit<AccountSelectionDecision, "c
     return { reasons };
   }
 
-  // The pin always wins while healthy (present and not exhausted). A pin
-  // on credits waits behind every account with included allowance.
+  // A pin on credits waits behind every account with included allowance.
   const pinned = eligible.find((candidate) => candidate.accountId === input.pinnedAccountId);
+  let passedOverPin: string | undefined;
   if (pinned) {
     if (!isExhausted(pinned) && !pinned.onCredits) {
-      reasons.push(`picked ${pinned.label}: pinned`);
-      return { accountId: pinned.accountId, reasons, pinned: true };
+      if (!healthierThanPin(pinned, eligible, input)) {
+        reasons.push(`picked ${pinned.label}: pinned`);
+        return { accountId: pinned.accountId, reasons, pinned: true };
+      }
+      passedOverPin = pinned.accountId;
+      reasons.push(
+        // i18n-exempt: a routing record's reason, read by the first mate's model, never shown as is.
+        `pin ${pinned.label} is nearly spent (${Math.round(pinned.effectivePercentRemaining ?? 0)}% left); giving way to an account with more`,
+      );
+    } else {
+      reasons.push(
+        pinned.onCredits
+          ? `pin ${pinned.label} is on credits; falling back to selection`
+          : `pin ${pinned.label} is exhausted; falling back to selection`,
+      );
     }
-    reasons.push(
-      pinned.onCredits
-        ? `pin ${pinned.label} is on credits; falling back to selection`
-        : `pin ${pinned.label} is exhausted; falling back to selection`,
-    );
   }
 
   const usable = eligible.filter((candidate) => !isExhausted(candidate));
@@ -287,7 +306,7 @@ function choose(input: AccountSelectionInput): Omit<AccountSelectionDecision, "c
       reasons.push(`${candidate.label}: on credits, kept for after every included allowance`);
   }
 
-  // The flagship reservation: deprioritized to last resort.
+  // The flagship reservation: the last resort, but for the one share below.
   const protectedId = input.protect?.accountId;
   const alternatives = live.filter((candidate) => candidate.accountId !== protectedId);
   const flagship = live.find((candidate) => candidate.accountId === protectedId);
@@ -297,15 +316,23 @@ function choose(input: AccountSelectionInput): Omit<AccountSelectionDecision, "c
     );
     return { accountId: flagship.accountId, reasons };
   }
+  if (flagship && sharesFlagship(eligible, input)) {
+    reasons.push(
+      // i18n-exempt: a routing record's reason, read by the first mate's model, never shown as is.
+      `picked ${flagship.label}: the first mate's account, shared while every other account has ${CREW_NEAR_FLOOR_PERCENT}% or less left (${Math.round(flagship.effectivePercentRemaining ?? 0)}% left)`,
+    );
+    return {
+      accountId: flagship.accountId,
+      reasons,
+      ...(passedOverPin ? { passedOverPin } : {}),
+    };
+  }
   if (flagship) {
-    const floor = input.protect?.floorPercent ?? 0;
     const remaining =
       typeof flagship.effectivePercentRemaining === "number"
         ? `${Math.round(flagship.effectivePercentRemaining)}% left`
         : "quota unknown";
-    reasons.push(
-      `skipped ${flagship.label}: reserved for the first mate (floor ${floor}%, ${remaining})`,
-    );
+    reasons.push(`skipped ${flagship.label}: reserved for the first mate (${remaining})`);
   }
 
   const measured = alternatives.filter(
@@ -330,7 +357,11 @@ function choose(input: AccountSelectionInput): Omit<AccountSelectionDecision, "c
         `${unknown.map((candidate) => candidate.label).join(", ")}: quota unknown, stays eligible`,
       );
     }
-    return { accountId: chosen.accountId, reasons };
+    return {
+      accountId: chosen.accountId,
+      reasons,
+      ...(passedOverPin ? { passedOverPin } : {}),
+    };
   }
 
   // Nothing measured has headroom: rotate the unknowns, least recent first.
@@ -338,6 +369,61 @@ function choose(input: AccountSelectionInput): Omit<AccountSelectionDecision, "c
   const chosen = unknown[0] as AccountCandidate;
   reasons.push(`picked ${chosen.label}: quota unknown, rotating least recently used`);
   return { accountId: chosen.accountId, reasons };
+}
+
+/**
+ * Whether a crew pick passes the pin over: it is in the near-floor band and
+ * another crew account is in the room or conserve band, or, with none, the
+ * first mate's may be shared.
+ */
+function healthierThanPin(
+  pinned: AccountCandidate,
+  eligible: readonly AccountCandidate[],
+  input: AccountSelectionInput,
+): boolean {
+  if (!input.bands || bandOf(pinned) !== "near_floor") return false;
+  return (
+    eligible.some(
+      (candidate) =>
+        candidate.accountId !== pinned.accountId &&
+        candidate.accountId !== input.protect?.accountId &&
+        hasRoom(candidate),
+    ) || sharesFlagship(eligible, input)
+  );
+}
+
+/**
+ * Whether a crew pick may take the first mate's account beside others that
+ * serve: it has more than its reserve, and every other one is known to be
+ * nearly spent or spent. An unknown allowance is not known to be low, so it
+ * keeps the first mate's account last.
+ */
+function sharesFlagship(
+  eligible: readonly AccountCandidate[],
+  input: AccountSelectionInput,
+): boolean {
+  if (!input.bands) return false;
+  const flagship = eligible.find((candidate) => candidate.accountId === input.protect?.accountId);
+  return (
+    flagship !== undefined &&
+    hasRoom(flagship) &&
+    (flagship.effectivePercentRemaining ?? 0) > FLAGSHIP_RESERVE_PERCENT &&
+    eligible.every(
+      (candidate) =>
+        candidate === flagship ||
+        isExhausted(candidate) ||
+        ["near_floor", "credits"].includes(bandOf(candidate)),
+    )
+  );
+}
+
+/**
+ * In the room or conserve band, whose score can rank the provider. A spent
+ * allowance is asked beside the band, since an account a hold keeps spent can
+ * still carry the band of a reading that shows room.
+ */
+function hasRoom(candidate: AccountCandidate): boolean {
+  return !isExhausted(candidate) && ["room", "conserve"].includes(bandOf(candidate));
 }
 
 export function isExhausted(candidate: AccountCandidate): boolean {

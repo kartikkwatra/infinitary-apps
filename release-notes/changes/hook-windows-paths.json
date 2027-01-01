@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "hook-windows-paths",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "On Windows, a hook's relative path follows one rule with either slash",
+      "body": "On a Windows PC, a hook that names its program or script by a relative path with backslashes, such as scripts\\guard.cmd, now follows the same rule as one written with forward slashes. In a project's hook, Infinitary keeps a copy of the file, shows its fingerprint in Settings → General → Hooks, and runs that copy. In your own user settings such a hook is listed as Not run with the reason, so name the file by its full path there. If you already turned on a hook like this that has no kept copy, it stops every call it covers until you change the path and turn it on again, or turn it off.",
+      "noPicture": "The change is in which hooks run; Settings uses the words it already has.",
+      "noDocsSite": "The docs site describes the Hooks list and its states; it does not describe how a hook's command writes a path.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

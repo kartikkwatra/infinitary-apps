@@ -18,6 +18,9 @@ import {
 } from "../../../../tests/helpers/gitHttpHost";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
 import { gitOperationKey, gitRouteEnv, gitRouteParameters } from "../../hostEnv";
+import { KEPT_LEFTOVERS_FILE } from "../../tasks/leftBehind";
+import { sweepLeftovers } from "../../tasks/leftoverPrograms";
+import { taskStopsCommand } from "../../tasks/taskStops";
 import { packWork, unpackWork } from "../../workspace/workMove";
 import { operationRefs } from "./appOperation";
 import { GitEndpoint } from "./gitEndpoint";
@@ -390,6 +393,7 @@ beforeAll(async () => {
       // account SIGNED_OUT names is held by none.
       keyServing: ({ host: on, account }) => (account === SIGNED_OUT ? undefined : on),
       keyOn: (on) => on,
+      loginsOn: () => ["octo"],
     },
     resetHosts: () => [HOST],
     upstream: () => ({ origin: host.origin }),
@@ -736,6 +740,27 @@ describe("pushes the endpoint refuses, per ref and before the host", () => {
   });
 });
 
+// Outside issue #3221: a clone address can carry the account's name.
+describe("another spelling of the host's address", () => {
+  it.each([`https://octo@${HOST}/o/r.git`, `http://${HOST}/o/r.git`])(
+    "%s fetches and pushes as the plain address does",
+    async (address) => {
+      const plain = prepare(`spelled ${address.split(":")[0]}`, "endpoint");
+      const run = { ...plain, remote: address };
+      const bare = join(run.dir, "host", "o", "r.git");
+      const main = gitSync(["rev-parse", "main"], bare, run.env);
+      expect((await inClient(run, ["fetch", "origin"])).code).toBe(0);
+      expect((await inClient(run, ["push", "origin", `HEAD:${OWNED}`])).code).toBe(0);
+      expect(gitSync(["rev-parse", OWNED], bare, run.env)).toBe(
+        gitSync(["rev-parse", "HEAD"], run.client, run.env),
+      );
+      const refused = await inClient(run, ["push", "origin", "HEAD:main"]);
+      expect(refused.stderr).toContain("main is the default branch");
+      expect(gitSync(["rev-parse", "main"], bare, run.env)).toBe(main);
+    },
+  );
+});
+
 describe("the app's own git through the endpoint", () => {
   it("pushes the default branch with a key for that one push, which opens nothing after it", async () => {
     const run = prepare("app push", "endpoint");
@@ -1053,5 +1078,54 @@ describe("what a crew process can read", () => {
     expect(fill).not.toContain(SIGN_IN);
     expect(existsSync(route.endpoint.taskKey(TASK))).toBe(true);
     expect(readFileSync(route.endpoint.taskKey(TASK), "utf8")).not.toContain(SIGN_IN);
+  });
+});
+
+describe("a stop a closed task left", () => {
+  // The defect: a close ran each stop with the key every child carries,
+  // which only fetches, so each recorded deletion of a check-only branch
+  // the task had pushed failed, and one ending in `|| true` read as done.
+  it("deletes the branches the task created, and fails plainly on any other", async () => {
+    const run = prepare("closed task stop", "endpoint");
+    const made = await inClient(run, ["push", "origin", `${OWNED}:refs/heads/tmp/check-made`]);
+    expect(made.code).toBe(0);
+    const taskFolder = join(run.dir, "task");
+    // Its git reads the run's own home, never the person's.
+    const git = `HOME='${run.home}' GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL='${join(run.home, ".gitconfig")}' git`;
+    // What git said, for a failure's message: a stop's own output goes nowhere.
+    const said = join(run.dir, "stops.err");
+    const stops = taskStopsCommand(taskFolder, () => 0);
+    stops.add({
+      label: "the check-only branch",
+      command: `${git} push origin --delete tmp/check-made 2>> '${said}'`,
+      cwd: run.client,
+    });
+    stops.add({
+      label: "another task's branch",
+      command: `${git} push origin --delete someone-else 2>> '${said}' || true`,
+      cwd: run.client,
+    });
+    // The record closes before the sweep: its key opens nothing from here on.
+    route.endpoint.revoke(TASK);
+    const report = await sweepLeftovers({ taskId: TASK, taskFolder, folders: [] });
+    const gitSaid = existsSync(said) ? readFileSync(said, "utf8") : "";
+    // Newest first, as the close runs them.
+    expect(report.stops, gitSaid).toEqual([
+      { label: "another task's branch", outcome: "failed" },
+      { label: "the check-only branch", outcome: "ran" },
+    ]);
+    const remoteRefs = gitSync(
+      ["for-each-ref", "--format=%(refname)"],
+      join(run.dir, "host", "o", "r.git"),
+    );
+    expect(remoteRefs, gitSaid).not.toContain("refs/heads/tmp/check-made");
+    expect(remoteRefs).toContain("refs/heads/someone-else");
+    expect(logs.join("\n")).toContain(
+      "refused: the closed task did not create someone-else, so its stop may not delete it",
+    );
+    // The failed one is kept for a later look with the same branch names, and the endpoint forgot them.
+    const kept = JSON.parse(readFileSync(join(taskFolder, KEPT_LEFTOVERS_FILE), "utf8"));
+    expect(kept.stops[0].git.branches[`${HOST}/o/r`]).toContain("tmp/check-made");
+    expect(route.endpoint.createdBy(TASK)).toEqual({});
   });
 });

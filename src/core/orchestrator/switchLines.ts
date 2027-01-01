@@ -1,3 +1,5 @@
+import type { BudgetPeriod } from "@shared/budget";
+import { budgetDollars } from "@shared/budgetWords";
 import { type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import type { Slot } from "@shared/modelSlots";
 import type { ModelSwitch, SpentHold } from "@shared/modelSwitch";
@@ -107,12 +109,25 @@ export function modelSwitchedLine(
   return saidLine(fact);
 }
 
-/** The spent allowance a carry-on moved off, as a clause of its line. */
+const SPENT_BY_PERIOD = {
+  day: "crewmateSpentBudgetDay",
+  week: "crewmateSpentBudgetWeek",
+  month: "crewmateSpentBudgetMonth",
+} as const satisfies Record<BudgetPeriod, string>;
+
+/** The spent allowance or spending budget a carry-on moved off, as a clause of its line. */
 export function spentHoldPart(spent: SpentHold, now: number): SaidPart {
-  const { provider, resetsAt, model, limit } = spent;
+  const { provider, resetsAt, model, limit, budget } = spent;
   if (resetsAt === undefined) return saidPart("crewmateSpentUnknown", { provider });
   // A weekly or monthly reset names its day, so it never reads as today's.
   const time = resetWhen(resetsAt, now);
+  // A fact holds messages one level deep, so the period picks the message.
+  if (budget)
+    return saidPart(SPENT_BY_PERIOD[budget.period], {
+      provider,
+      amount: budgetDollars(budget.usd),
+      time,
+    });
   if (limit !== undefined) return saidPart("crewmateSpentLimit", { provider, limit, time });
   return model !== undefined
     ? saidPart("crewmateSpentCredits", { provider, time })

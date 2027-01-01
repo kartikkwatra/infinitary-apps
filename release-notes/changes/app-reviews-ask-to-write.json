@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "app-reviews-ask-to-write",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Reviews and critiques ask before they change your project",
+      "body": "A review of a change, a critique of a plan, the advice on a review's findings and the check of a repaired change now ask you on a card before they add or change anything where your project lives, unless a yes you saved covers it, as every task that only answers does. They still start your project's checks by themselves, and their reports and cards work as before.",
+      "noPicture": "The card is the approval card other tasks already show; nothing about it looks different.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

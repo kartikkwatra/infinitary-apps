@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"sync"
 	"syscall"
@@ -23,12 +25,53 @@ type command struct {
 	ControlURL  string `json:"controlUrl,omitempty"`
 	AuthKey     string `json:"authKey,omitempty"`
 	Domain      string `json:"domain,omitempty"`
+	Feature     string `json:"feature,omitempty"`
+}
+
+// hold runs a command until in ends, and then ends the command too. Infinitary
+// holds the other end of in, which the system closes however Infinitary ends,
+// so a `tailscale funnel` it started never outlives it: that command would
+// keep a port on this computer open to the internet, for whatever program
+// takes the port next.
+func hold(in io.Reader, out, errOut io.Writer, args []string) int {
+	cmd := exec.Command(args[0], args[1:]...)
+	cmd.Stdout = out
+	cmd.Stderr = errOut
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(stop)
+	released := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(io.Discard, in)
+		close(released)
+	}()
+	ended := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(ended)
+	}()
+	select {
+	case <-ended:
+		return cmd.ProcessState.ExitCode()
+	case <-released:
+	case <-stop:
+	}
+	_ = cmd.Process.Kill()
+	<-ended
+	return 0
 }
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
 		fmt.Println("infinitary-tailscale 1.106.4")
 		return
+	}
+	if len(os.Args) > 2 && os.Args[1] == "hold" {
+		os.Exit(hold(os.Stdin, os.Stdout, os.Stderr, os.Args[2:]))
 	}
 
 	var outMu sync.Mutex
@@ -120,6 +163,27 @@ func main() {
 				"certPem": string(certPEM),
 				"keyPem":  string(keyPEM),
 			})
+
+		case "permission":
+			bridgeMu.Lock()
+			b := bridge
+			bridgeMu.Unlock()
+			if b == nil {
+				emit(map[string]any{"event": "permission", "id": cmd.ID, "error": "not started"})
+				continue
+			}
+			feature := cmd.Feature
+			if feature == "" {
+				feature = "serve"
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			page, err := b.PermissionPage(ctx, feature)
+			cancel()
+			if err != nil {
+				emit(map[string]any{"event": "permission", "id": cmd.ID, "error": err.Error()})
+				continue
+			}
+			emit(map[string]any{"event": "permission", "id": cmd.ID, "url": page})
 
 		case "logout":
 			bridgeMu.Lock()

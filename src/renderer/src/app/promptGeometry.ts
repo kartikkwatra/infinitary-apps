@@ -9,8 +9,9 @@
 export const PROMPT_FLOOR = 24;
 /** The air the stage's centre is measured with, whatever the floor (`STAGE_TOP`, `--space-9`). */
 export const STAGE_AIR = 96;
-/** How far a card reaches down into its air above the input (`--stage-yield-lane`). */
-export const STAGE_YIELD_LANE = 34;
+/** How far a card reaches down into its air above the input (`--stage-yield-lane`, design/styles.css). */
+export const stageYieldLane = (windowHeight: number) =>
+  34 + Math.min(6, Math.max(0, (712 - windowHeight) / 2));
 /** One line: the pill (`--prompt-height`). */
 export const PROMPT_HEIGHT = 52;
 /** The Firstmate and the card are centred this far above the stage's middle. */
@@ -81,9 +82,9 @@ export function promptFoldsRails(windowWidth: number, left: number, right: numbe
  *
  * With the shell `h` tall its top is at `H - PROMPT_FLOOR - h`, and the
  * frame's bottom at `H/2 - STAGE_LIFT + (STAGE_AIR - PROMPT_FLOOR +
- * STAGE_YIELD_LANE - (h - PROMPT_HEIGHT))/2 + MATE_FRAME/2` (`STAGE_TOP`).
+ * stageYieldLane(H) - (h - PROMPT_HEIGHT))/2 + MATE_FRAME/2` (`STAGE_TOP`).
  * Keeping the first at or below the second gives this bound: 414 px in an
- * 800 px window (8 lines fit), 254 px at the 640 px minimum (about 7).
+ * 800 px window (8 lines fit), 248 px at the 640 px minimum (about 7).
  * A window a larger size makes shorter than that gives back the stage's air
  * (design/styles.css): the input's foot comes down and the frame's centre
  * follows only half of it, so this bound stays clear of the frame there too.
@@ -91,6 +92,6 @@ export function promptFoldsRails(windowWidth: number, left: number, right: numbe
  * than the frame does, so HomePrompt takes the lift off this bound.
  */
 export function promptShellMax(windowHeight: number): number {
-  const air = PROMPT_FLOOR + STAGE_AIR + STAGE_YIELD_LANE;
+  const air = PROMPT_FLOOR + STAGE_AIR + stageYieldLane(windowHeight);
   return windowHeight - air + 2 * STAGE_LIFT - MATE_FRAME - PROMPT_HEIGHT;
 }

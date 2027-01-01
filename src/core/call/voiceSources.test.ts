@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type CallLive,
   EARLIER_GPT_LIVE_MODEL,
   GPT_LIVE_MODEL,
   LIVE_VOICE_APPROVAL_VERSION,
@@ -13,9 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { bedrockVoicePlace, connectNova } from "../pi/bedrockVoice";
 import { openOpenAiVoiceSocket } from "../pi/openAiVoiceSocket";
+import { openRouterAppHeaders } from "../pi/openRouterApp";
 import { CALL_SETUP } from "../prompts/liveVoiceCall";
 import { type AppDatabase, openInMemoryDatabase } from "../storage/db";
 import { SettingsStore } from "../storage/settingsStore";
+import { Calls, callCapabilities } from "./calls";
 import type { ProviderEvent } from "./callTrace";
 import { type GeminiStandInClose, GeminiVoiceStandIn } from "./geminiVoiceStandIn";
 import {
@@ -173,12 +176,19 @@ describe("the Live voice models list", () => {
   });
 });
 
-/** How the app reached a provider: the address it opened and what it signed in with. */
-type Reached = { address: string | undefined; signIn: string | undefined };
-const socketReached = (): Reached => ({
-  address: voice.urls.at(-1),
-  signIn: voice.headers.at(-1)?.authorization as string | undefined,
-});
+/** How the app reached a provider: the address it opened, what it signed in with and, to OpenRouter alone, its own name. */
+type Reached = { address: string | undefined; signIn: string | undefined; app?: string };
+const socketReached = (): Reached => {
+  const headers = voice.headers.at(-1);
+  const app = ["http-referer", "x-openrouter-title", "x-openrouter-categories"]
+    .flatMap((name) => headers?.[name] ?? [])
+    .join(" ");
+  return {
+    address: voice.urls.at(-1),
+    signIn: headers?.authorization as string | undefined,
+    ...(app ? { app } : {}),
+  };
+};
 
 const VOICES: [string, LiveVoicePick, () => Reached, Reached][] = [
   [
@@ -197,7 +207,11 @@ const VOICES: [string, LiveVoicePick, () => Reached, Reached][] = [
     "Grok Voice on an OpenRouter key",
     { source: "openrouter", model: "x-ai/grok-voice" },
     socketReached,
-    { address: "/v1/realtime?model=x-ai%2Fgrok-voice", signIn: "Bearer openrouter-test-key" },
+    {
+      address: "/v1/realtime?model=x-ai%2Fgrok-voice",
+      signIn: "Bearer openrouter-test-key",
+      app: Object.values(openRouterAppHeaders()).join(" "),
+    },
   ],
   [
     "Nova 2.5 Sonic on an AWS sign-in",
@@ -233,7 +247,8 @@ describe.each(VOICES)("%s", (_name, pick, reached, expected) => {
   });
 
   it("is not kept when the provider refuses the sign-in", async () => {
-    standIn().refuseWith = 403;
+    // OpenRouter refuses a sign-in with a 401 alone; its 403 names limits and permissions.
+    standIn().refuseWith = pick.source === "openrouter" ? 401 : 403;
     const { view } = await choose();
     expect(view.check).toEqual({ outcome: "unreachable", reason: "sign-in" });
     expect(settings.getLiveVoice().pick).toBeNull();
@@ -607,4 +622,58 @@ describe("a Gemini model that closes the test call", () => {
     expect((failed as NoVoice).why).toEqual({ outcome: "unreachable", reason: "limited" });
     expect(failureOf(failed)).toBe(`unreachable limited: closed during setup: 1011 ${NO_CREDIT}`);
   });
+
+  /**
+   * INF-16949, the captain's pick on INF-21776: the call window says "The live
+   * voice model's account hit its limit." for a limit met before a call and
+   * during one alike. The home names it `limited` to a window or phone that
+   * lists `call-end-limited`, and an older one hears the end it heard before.
+   */
+  it.each([
+    ["at the setup", { at: "setup", code: 1011, reason: NO_CREDIT }, true, "limited"],
+    ["at the setup", { at: "setup", code: 1011, reason: NO_CREDIT }, false, "failed"],
+    [
+      "after the voice spoke",
+      { at: "message", code: 1011, reason: EXHAUSTED, spoke: true },
+      true,
+      "limited",
+    ],
+    [
+      "after the voice spoke",
+      { at: "message", code: 1011, reason: EXHAUSTED, spoke: true },
+      false,
+      "provider-closed",
+    ],
+  ] as const)(
+    "ends a call Google closed for its limit %s, to a listener reading limits: %s, as %s",
+    async (_when, close, limited, ended) => {
+      settings.setLiveVoice({
+        version: 1,
+        pick: { source: "gemini", model: LIVE.model },
+        approvals: { gemini: LIVE_VOICE_APPROVAL_VERSION },
+      });
+      gemini.closes = close;
+      const heard: CallLive[] = [];
+      const calls = new Calls({
+        voices: new LiveVoiceModels(options),
+        firstMate: { converse: async () => {}, spokenOnCall: () => {} },
+        card: () => undefined,
+        onEvent: () => () => {},
+        recordUsage: () => {},
+      });
+      await calls.start(
+        {},
+        {
+          hear: (live) => heard.push(live),
+          onGone: () => {},
+          ...callCapabilities(limited ? ["call-end-limited"] : []),
+        },
+      );
+      const end = await until(
+        () => heard.find((live) => live.kind === "state" && live.state === "ended"),
+        "the call's end",
+      );
+      expect(end).toMatchObject({ ended });
+    },
+  );
 });

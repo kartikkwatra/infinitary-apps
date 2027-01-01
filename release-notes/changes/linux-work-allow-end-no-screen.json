@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "linux-work-allow-end-no-screen",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Giving or ending a yes on a Linux computer with no screen works",
+      "body": "On a Linux computer that runs work and has no screen, such as one you reach over SSH, `infinitary work allow` and `infinitary work end` now answer as they do with a screen. Before, both stopped at once with \"Missing X server or $DISPLAY\", so a yes your organization asks for on that computer could not be given or ended there.",
+      "noPicture": "No view changes: these are commands typed on the computer that runs work.",
+      "noDocsSite": "The organization page already says a computer with no screen answers with `work allow` and `work end`; this fix makes that hold on Linux.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

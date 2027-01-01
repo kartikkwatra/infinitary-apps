@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-checks-linux-first",
+      "reason": "Internal: this project's own checks of outside pull requests run on Linux first and take GitHub's Macs only once those pass, for up to three pull requests at once and 60 a day. Nothing a person sees in the app changes."
+    }
+  ]
+}

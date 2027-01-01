@@ -19,6 +19,8 @@ type Reading = WorkOrderResponse<"inf:working-copy:revision">;
  * What is left is counted from the default branch as the change took it
  * (`stackedBase`), so taking in newer commits from it, or a rebase that
  * replays the work under the change, moves no line into the count.
+ * A review lines an earlier passed version up from the same commit
+ * (`Reviews.ownStart`).
  *
  * Only the home knows which versions are approved, so for a change on
  * another computer (`there`, with its reading at `head`) it names them, with

@@ -13,7 +13,11 @@
 # to mark a full release: while no release is marked, GitHub shows the
 # newest full release as latest anyway. So a full release kept off the
 # badge first marks the release showing now, and checks it still shows once
-# the new one exists, marking it again if it moved. A create GitHub answers
+# the new one exists, marking it again if it moved. The record's release goes
+# on its tag when the tag is already there and names SOURCE_COMMIT: GitHub
+# lets a run's own token release on such a tag, but make neither a tag nor a
+# release naming a commit whose workflow files differ from main's
+# (docs/alpha.md, "When main's workflow files changed"). A create GitHub answers
 # with a server error is read back, and created once more only while the
 # release is still missing. A spent rate limit is waited out, and only
 # GitHub's own answer that a release is missing makes one
@@ -81,6 +85,21 @@ read_release() {
 }
 has_asset() { grep -qxF -- "$1" <<<"$ASSETS"; }
 
+# Whether REPO holds TAG as a tag, released or not.
+has_tag() {
+  local status=0
+  tag_named "$REPO" "$TAG" >/dev/null || status=$?
+  ((status < 2)) || fail "GitHub did not say whether $REPO holds the tag $TAG"
+  return "$status"
+}
+check_tag_source() {
+  local commit
+  : "${SOURCE_COMMIT:?Missing SOURCE_COMMIT}"
+  commit="$(patient_gh api "repos/$REPO/commits/$TAG" --jq .sha)"
+  [[ "$commit" == "$SOURCE_COMMIT" ]] \
+    || fail "$REPO's tag $TAG names $commit, not this release's source $SOURCE_COMMIT"
+}
+
 # GitHub can answer a create with a server error (HTTP 5xx) whether or not
 # it made the release; an alpha's record once met HTTP 500 with nothing
 # made. So after a server error the release is read again and, only while
@@ -88,6 +107,9 @@ has_asset() { grep -qxF -- "$1" <<<"$ASSETS"; }
 # one, fails the run.
 create_release() {
   if patient_gh release create "$TAG" "${CREATE[@]}"; then return; fi
+  if [[ "$MODE" == adopt && "$GH_SAID" == *"HTTP 403: Resource not accessible by integration"* ]]; then
+    echo "::error title=GitHub refused the release's tag::This run's token may not tag $TARGET while main's .github/workflows/ files differ from that commit's. With a GitHub sign-in that may change workflow files, make the tag $TAG on that commit, then re-run this run's failed jobs; what was signed is kept (docs/alpha.md, \"When main's workflow files changed\")." >&2
+  fi
   grep -qE 'HTTP 5[0-9]{2}([^0-9]|$)' <<<"$GH_SAID" || fail "GitHub refused creating $REPO's release $TAG"
   if read_release; then
     echo "publish-release-asset: GitHub answered a server error, but $REPO holds $TAG" >&2
@@ -99,7 +121,14 @@ create_release() {
 
 if ! read_release; then
   : "${TITLE:?Missing TITLE}" "${NOTES_FILE:?Missing NOTES_FILE}" "${TARGET:?Missing TARGET}"
-  CREATE=(--repo "$REPO" --target "$TARGET" --title "$TITLE" --notes-file "$NOTES_FILE")
+  CREATE=(--repo "$REPO" --title "$TITLE" --notes-file "$NOTES_FILE")
+  if [[ "$MODE" == adopt ]] && has_tag; then
+    check_tag_source
+    # Without --verify-tag, a tag deleted since the read would be made at main's tip.
+    CREATE+=(--verify-tag)
+  else
+    CREATE+=(--target "$TARGET")
+  fi
   [[ "${PRERELEASE:-false}" == true ]] && CREATE+=(--prerelease)
   [[ "${LATEST:-}" == false ]] && CREATE+=(--latest=false)
   HOLD_LATEST=false
@@ -122,12 +151,7 @@ if ! read_release; then
   fi
 fi
 
-if [[ "$MODE" == adopt ]]; then
-  : "${SOURCE_COMMIT:?Missing SOURCE_COMMIT}"
-  TAG_COMMIT="$(patient_gh api "repos/$REPO/commits/$TAG" --jq .sha)"
-  [[ "$TAG_COMMIT" == "$SOURCE_COMMIT" ]] \
-    || fail "$REPO's tag $TAG names $TAG_COMMIT, not this release's source $SOURCE_COMMIT"
-fi
+[[ "$MODE" != adopt ]] || check_tag_source
 
 ARTIFACT="$ZIP"
 LOCAL_SHA="$(sha_of "$ZIP")"

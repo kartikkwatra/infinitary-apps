@@ -1,3 +1,4 @@
+import { sentenceCase } from "@shared/sentenceCase";
 import type React from "react";
 
 export type MicroLabelProps = {
@@ -8,24 +9,22 @@ export type MicroLabelProps = {
 };
 
 /**
- * The uppercase tracked micro label (design skill, CONTENT FUNDAMENTALS:
- * `CREW`, `QUOTA`, `ON PACE`), as the now panel's group headers paint it:
- * 11px, weight 500, +0.09em, tertiary. It is how a panel names a region
- * without giving it a heading.
+ * The label over a region (design skill, CONTENT FUNDAMENTALS, "Labels"):
+ * sentence case, `--text-sm`, weight 500, tertiary, as the Tasks panel's
+ * group headers paint it. It is how a panel names a region without giving
+ * it a heading.
  */
 export function MicroLabel({ children, count, style }: MicroLabelProps) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: "var(--space-2)", ...style }}>
       <span
         style={{
-          fontSize: "var(--text-xs)",
+          fontSize: "var(--text-sm)",
           fontWeight: 500,
-          letterSpacing: "var(--tracking-label)",
-          textTransform: "uppercase",
           color: "var(--fg-3)",
         }}
       >
-        {children}
+        {typeof children === "string" ? sentenceCase(children) : children}
       </span>
       {count !== undefined && (
         <span

@@ -16,21 +16,27 @@ import { englishOf } from "@shared/i18n/said";
 import Database from "better-sqlite3";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { DeviceOutOfReachError } from "../connection/connection";
+import { placeLocalityChallenge } from "../devices/locality";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { deliverHandoverFile, handoverFileName } from "../tasks/handoverFiles";
 import { FileReach, privateFolders, protectedPlaces } from "./fileReach";
 import { type FileComputer, FileRouter, splitTarget } from "./fileRouter";
+import { readsThisDisk } from "./sameDisk";
 
 /**
  * The home's side of the files command (docs/files.md): every task's list
  * and copy, wherever the task runs and wherever the file is. Each computer
  * here is a real `FileReach` on a scratch home; an order to the computer
- * that runs work crosses as JSON, as it does on the connection.
+ * that runs work crosses as JSON, as it does on the connection. The home
+ * finds where a task runs through the real `readsThisDisk`.
  */
 
+/** A computer of its own, whose disk is not the home's. */
 const MINI = "device-mini";
-/** A computer that runs work as another macOS user on the home's own Mac. */
+/** Computers that run work as other macOS users on the home's own Mac. */
 const BUILDER = "device-builder";
+const PAINTER = "device-painter";
 
 function reachOn(name: string) {
   // As the computer names it once links are followed, as a copy's `from` does.
@@ -66,12 +72,18 @@ function onWindows(reach: FileReach, home: string) {
 }
 
 function setUp(
-  options: { tamper?: boolean; builder?: boolean; renamed?: boolean; windows?: boolean } = {},
+  options: { tamper?: boolean; otherUsers?: boolean; renamed?: boolean; windows?: boolean } = {},
 ) {
   const home = reachOn("home");
   const mini = reachOn("mini");
   // Another macOS user on the home's own Mac: its reader runs as that user, on the same disk.
   const builder = reachOn("builder");
+  const painter = reachOn("painter");
+  const readers = new Map([
+    [MINI, mini],
+    [BUILDER, builder],
+    [PAINTER, painter],
+  ]);
   // Folders of the captain's closed to that user. The test runs as one user, so each is
   // closed while that computer answers, as macOS closes a 0700 folder to every other user.
   const closedToBuilder: string[] = [];
@@ -79,6 +91,7 @@ function setUp(
     ["task-home", { machine: LOCAL_MACHINE_ID, running: true }],
     ["task-mini", { machine: MINI, running: true }],
     ["task-builder", { machine: BUILDER, running: true }],
+    ["task-painter", { machine: PAINTER, running: true }],
     ["task-closed", { machine: LOCAL_MACHINE_ID, running: false }],
   ]);
   const handover = new Map<string, string>(
@@ -101,13 +114,20 @@ function setUp(
       : { id: MINI, name: "Kun's Mac mini", inReach: true, answers: true, onThisMac: false },
     { id: "device-imac", name: "Old iMac", inReach: true, answers: false, onThisMac: false },
     { id: "device-studio", name: "Studio", inReach: false, answers: true, onThisMac: false },
-    ...(options.builder
-      ? [{ id: BUILDER, name: "Builder", inReach: true, answers: true, onThisMac: true }]
+    ...(options.otherUsers
+      ? [
+          { id: BUILDER, name: "Builder", inReach: true, answers: true, onThisMac: true },
+          { id: PAINTER, name: "Painter", inReach: true, answers: true, onThisMac: true },
+        ]
       : []),
   ];
   const notes: { task: string; text: string }[] = [];
   const asked: FileOrderChannel[] = [];
   const orders: { machine: string; channel: FileOrderChannel; args: unknown }[] = [];
+  // Where the home leaves the folder it asks a computer to list, each computer it asked, and those that do not answer.
+  const everyUsers = scratchDir("infinitary-files-every-users-");
+  const looks: string[] = [];
+  const silent = new Set<string>();
   const fetchedDir = join(scratchDir("infinitary-files-fetched-"), "fetched");
   const router = new FileRouter({
     here: home.reach,
@@ -115,10 +135,10 @@ function setUp(
     ...(options.renamed ? { homeOwnName: () => "Kun's MacBook Pro" } : {}),
     computers: () => computers,
     ask: async (machine, channel, args) => {
-      expect([MINI, BUILDER]).toContain(machine);
+      const reader = readers.get(machine);
+      if (!reader) throw new Error(`No computer here answers for ${machine}.`);
       asked.push(channel);
       orders.push({ machine, channel, args });
-      const reader = machine === BUILDER ? builder : mini;
       const closing = machine === BUILDER ? closedToBuilder : [];
       for (const folder of closing) chmodSync(folder, 0o000);
       let said: unknown;
@@ -138,6 +158,23 @@ function setUp(
       }
       return answer;
     },
+    readsThisDisk: (machine) =>
+      readsThisDisk(
+        async (folder) => {
+          looks.push(machine);
+          const reader = readers.get(machine);
+          if (!reader || silent.has(machine)) throw new DeviceOutOfReachError();
+          return JSON.parse(
+            JSON.stringify(await reader.reach.answer("inf:files:list", [{ path: folder }])),
+          );
+        },
+        () => {
+          const left = placeLocalityChallenge(everyUsers);
+          // Every reader here is on one disk, so what a computer of its own does not have is taken away first.
+          if (machine === MINI) left.dispose();
+          return left;
+        },
+      ),
     machineOf: (task) => tasks.get(task)?.machine ?? LOCAL_MACHINE_ID,
     refusal: (task) =>
       tasks.get(task)?.running
@@ -155,11 +192,16 @@ function setUp(
     home,
     mini,
     builder,
+    painter,
     closedToBuilder,
+    computers,
     router,
     notes,
     asked,
     orders,
+    everyUsers,
+    looks,
+    silent,
     handover,
     fetchedDir,
   };
@@ -359,7 +401,7 @@ describe("the files command at the home", () => {
 
   it("reads a home file for another user on this Mac as that user, never one only the captain can read nor their private folders", async () => {
     const { home, builder, closedToBuilder, router, notes, orders, handover } = setUp({
-      builder: true,
+      otherUsers: true,
     });
     const homeReads = vi.spyOn(home.reach, "snapshot");
     // A file only the captain can read: in a folder of theirs closed to every other user.
@@ -446,6 +488,179 @@ describe("the files command at the home", () => {
       size: "the captain's plan".length,
     });
     expect(homeReads).toHaveBeenCalledTimes(1);
+  });
+
+  // The reach INF-2468 set for a task that runs as another user on this Mac (docs/files.md, "Another user on this Mac").
+  it("shows a task that runs as another user on this Mac every computer but the home and its own as closed", async () => {
+    const { computers, router } = setUp({ otherUsers: true });
+    const reaches = async (task: string) => {
+      const { computers } = (await router.forTask(task).computers()).data as {
+        computers: { name: string; reach: string }[];
+      };
+      return Object.fromEntries(computers.map((row) => [row.name, row.reach]));
+    };
+    // As the devices list has it there, and as the home finds it there (docs/files/another-user.md, "How the home knows").
+    for (const listed of [true, false]) {
+      for (const row of computers) if (row.id === BUILDER) row.onThisMac = listed;
+      expect(await reaches("task-builder"), `listed: ${listed}`).toEqual({
+        "Kun's MacBook Pro": "in reach",
+        "Kun's Mac mini": "closed to this task",
+        "Old iMac": "closed to this task",
+        Studio: "closed to this task",
+        Builder: "in reach",
+        Painter: "closed to this task",
+      });
+    }
+    const open = {
+      "Kun's MacBook Pro": "in reach",
+      "Kun's Mac mini": "in reach",
+      "Old iMac": "needs Infinitary updated",
+      Studio: "out of reach",
+      Builder: "in reach",
+      Painter: "in reach",
+    };
+    for (const task of ["task-home", "task-mini"]) expect(await reaches(task), task).toEqual(open);
+  });
+
+  // docs/files/another-user.md, "How the home knows": "nothing is read, and the task is told to ask again".
+  it("reads nothing for a task while its computer does not answer where it runs, and finds it again on the next command", async () => {
+    const { home, router, looks, silent, orders, notes, everyUsers, handover } = setUp();
+    writeFileSync(join(home.home, "Documents", "letter.txt"), "dear");
+    const listed = vi.spyOn(home.reach, "list");
+    const copied = vi.spyOn(home.reach, "snapshot");
+    const files = router.forTask("task-mini");
+    const commands = [
+      () => files.computers(),
+      () => files.list("home:~/Documents"),
+      () => files.copy("home:~/Documents/letter.txt"),
+    ];
+    silent.add(MINI);
+    for (const command of commands)
+      expect(await command()).toEqual({
+        refused: "refused",
+        text: "Nothing was read: the computer where your first mate lives could not check with Kun's Mac mini where this task runs (That computer is out of reach, so nothing was sent). Ask again, and if it stays so, report what you need with needs_firstmate.",
+      });
+    expect(listed).not.toHaveBeenCalled();
+    expect(copied).not.toHaveBeenCalled();
+    expect(orders).toEqual([]);
+    expect(notes).toEqual([]);
+    expect(leftIn(handover.get("task-mini") ?? "")).toEqual([]);
+
+    silent.delete(MINI);
+    for (const command of commands) expect((await command()).refused).toBeUndefined();
+    expect(looks).toEqual(new Array(6).fill(MINI));
+    expect(leftIn(everyUsers)).toEqual([]);
+  });
+
+  // The same rule over every pair of a task's computer and a file's, each way the home learns where
+  // the task runs, each reach a computer can have and both commands: a task that runs as another user
+  // on this Mac reads what that user may at the home and files on no other computer, one whose
+  // computer does not answer reads nothing, and every other task keeps its reach.
+  it("reads a file for a task only where that task may read, for every pair of computers", async () => {
+    const {
+      home,
+      mini,
+      builder,
+      painter,
+      computers,
+      router,
+      notes,
+      orders,
+      looks,
+      silent,
+      handover,
+    } = setUp({ otherUsers: true });
+    const places = [
+      { task: "task-home", id: LOCAL_MACHINE_ID, name: "Kun's MacBook Pro", onHomeDisk: true },
+      { task: "task-mini", id: MINI, name: "Kun's Mac mini", onHomeDisk: false },
+      { task: "task-builder", id: BUILDER, name: "Builder", onHomeDisk: true },
+      { task: "task-painter", id: PAINTER, name: "Painter", onHomeDisk: true },
+    ];
+    for (const computer of [home, mini, builder, painter])
+      for (const folder of ["Public", "Documents"]) {
+        mkdirSync(join(computer.home, folder), { recursive: true });
+        writeFileSync(join(computer.home, folder, "plan.txt"), "plan");
+      }
+    const ways = [
+      { listed: true, answers: true },
+      { listed: false, answers: true },
+      { listed: false, answers: false },
+    ];
+    const atHome = [
+      { folder: "Public", inReach: true, answers: true, words: undefined },
+      { folder: "Documents", inReach: true, answers: true, words: undefined },
+    ];
+    const elsewhere = [
+      { folder: "Public", inReach: true, answers: true, words: undefined },
+      { folder: "Public", inReach: false, answers: true, words: "is out of reach now" },
+      {
+        folder: "Public",
+        inReach: true,
+        answers: false,
+        words: "must be updated before its files can be read",
+      },
+    ];
+    let cases = 0;
+    for (const from of places)
+      for (const way of from.id === LOCAL_MACHINE_ID ? ways.slice(0, 1) : ways)
+        for (const at of places)
+          for (const state of at.id === LOCAL_MACHINE_ID ? atHome : elsewhere)
+            for (const command of ["list", "copy"] as const) {
+              // A task's own computer is asking, so it is in reach and current.
+              if (from === at && state.words) continue;
+              const runs = computers.find((computer) => computer.id === from.id);
+              if (runs) runs.onThisMac = way.listed;
+              if (!way.answers) silent.add(from.id);
+              const row = computers.find((computer) => computer.id === at.id);
+              if (row) Object.assign(row, { inReach: state.inReach, answers: state.answers });
+              const taken = leftIn(handover.get(from.task) ?? "");
+              orders.length = 0;
+              notes.length = 0;
+              looks.length = 0;
+              const answer = await router
+                .forTask(from.task)
+                [command](`${at.name}:~/${state.folder}${command === "copy" ? "/plan.txt" : ""}`);
+              const label = `${command} of ${state.folder} on ${at.name} for ${from.task}, ${JSON.stringify(way)}, ${state.words ?? "in reach"}`;
+              const runsHere = from.id === LOCAL_MACHINE_ID;
+              const anotherUser = !runsHere && (way.listed || from.onHomeDisk);
+              const refusal = !way.answers
+                ? `could not check with ${from.name} where this task runs`
+                : from === at
+                  ? "where this task runs: read it there with your own tools"
+                  : anotherUser && at.id !== LOCAL_MACHINE_ID
+                    ? `cannot read files on ${at.name}: report what you need from there with needs_firstmate`
+                    : anotherUser && state.folder === "Documents"
+                      ? "is in a private folder"
+                      : state.words;
+              expect(looks, label).toEqual(runsHere || way.listed ? [] : [from.id]);
+              if (refusal) {
+                expect(answer.refused, label).toBe("refused");
+                expect(answer.text, label).toContain(refusal);
+                expect(orders, label).toEqual([]);
+                expect(notes, label).toEqual([]);
+                expect(leftIn(handover.get(from.task) ?? ""), label).toEqual(taken);
+              } else {
+                expect(answer.refused, label).toBeUndefined();
+                expect(answer.data, label).toMatchObject(
+                  command === "copy"
+                    ? { size: 4 }
+                    : { computer: at.name, entries: [{ name: "plan.txt", kind: "file" }] },
+                );
+                // A home file is read by the home itself, or by the other user's own computer.
+                const reader = at.id !== LOCAL_MACHINE_ID ? at.id : anotherUser ? from.id : null;
+                expect([...new Set(orders.map((order) => order.machine))], label).toEqual(
+                  reader ? [reader] : [],
+                );
+                expect(notes.length, label).toBe(command === "copy" ? 1 : 0);
+              }
+              if (row) Object.assign(row, { inReach: true, answers: true });
+              silent.clear();
+              cases += 1;
+            }
+    // Two commands. A task at the home: two folders there, and three computers in three states each.
+    // A task on each of three other computers, found three ways: two folders at the home, its own
+    // computer, and two others in three states each.
+    expect(cases).toBe(2 * (2 + 3 * 3 + 3 * 3 * (2 + 1 + 2 * 3)));
   });
 
   // Outside issue #1396: the home misread a drive path after a Windows computer's name.

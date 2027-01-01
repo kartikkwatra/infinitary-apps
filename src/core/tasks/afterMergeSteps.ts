@@ -9,7 +9,6 @@ import {
 } from "@shared/afterMerge";
 import type { CaptainAllowance } from "@shared/captainAllowances";
 import { type Said, said, saidLine } from "@shared/i18n/said";
-import { keepAppToolMentions } from "../axi/appToolWords";
 import { renderFollowupBrief } from "../orchestrator/intentBrief";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskStartPolicy } from "../storage/taskRecordTypes";
@@ -379,24 +378,21 @@ export class AfterMergeSteps {
         goal,
         // The posture is written at its start (`withDeliveryLine`), and the
         // origin's report and card reach it through the discovered-from link.
-        // Its crewmate reads it in words known only once its conversation opens.
-        prompt: keepAppToolMentions(() =>
-          renderFollowupBrief(
-            {
-              goal,
-              why: why ?? "",
-              filedBy: "its crewmate's merge card",
-              originTitle: source.title,
-              originKey: keyOrId(source),
-              merged: {
-                siblings: listed
-                  .filter((other) => other.id !== id)
-                  .map((other) => stepName(other.step)),
-                waitsFor,
-              },
+        prompt: renderFollowupBrief(
+          {
+            goal,
+            why: why ?? "",
+            filedBy: "its crewmate's merge card",
+            originTitle: source.title,
+            originKey: keyOrId(source),
+            merged: {
+              siblings: listed
+                .filter((other) => other.id !== id)
+                .map((other) => stepName(other.step)),
+              waitsFor,
             },
-            undefined,
-          ),
+          },
+          undefined,
         ),
         ...("refused" in placed ? { repoId: source.repoId, projectId: source.projectId } : placed),
         // The app filed it, so the captain did not ask for its result

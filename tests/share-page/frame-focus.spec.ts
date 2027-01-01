@@ -84,8 +84,8 @@ const HOSTILE = `<label>Name <input></label><script>
 
 // Chromium refuses a script the focus itself from version 158, unless its frame was pressed lately, which would leave the guard little to do.
 test.use({
-  launchOptions: async ({ browserName }, use) =>
-    use(
+  launchOptions: async ({ browserName }, provide) =>
+    provide(
       browserName === "chromium"
         ? { args: ["--disable-blink-features=BlockingFocusWithoutUserActivation"] }
         : browserName === "firefox"

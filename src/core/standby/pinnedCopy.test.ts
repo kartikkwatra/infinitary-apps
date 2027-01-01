@@ -135,7 +135,7 @@ async function copyWhileSaving(
 function everySubset(count: number): Set<number>[] {
   const subsets: Set<number>[] = [];
   for (let mask = 0; mask < 2 ** count; mask++)
-    subsets.push(new Set([...Array(count).keys()].filter((at) => (mask & (1 << at)) !== 0)));
+    subsets.push(new Set([...new Array(count).keys()].filter((at) => (mask & (1 << at)) !== 0)));
   return subsets;
 }
 

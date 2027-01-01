@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "你的账户没有权限",
+  "pathFaultFileMessage": "Infinitary 无法读取 {file}：{cause}。你保存的工作没有被更改。",
+  "pathFaultFileNext": "请允许你的账户读取该文件，然后重新打开 Infinitary。",
+  "pathFaultFileTitle": "Infinitary 无法读取你保存的工作",
+  "pathFaultFolderMessage": "Infinitary 无法使用文件夹 {folder} 存放临时文件：{cause}。你保存的工作没有被更改。",
+  "pathFaultFolderNext": "请确认该文件夹存在、有可用空间，并且允许你的账户写入，然后重新打开 Infinitary。",
+  "pathFaultFolderTitle": "Infinitary 无法使用它的临时文件夹",
+  "pathFaultFull": "没有可用空间",
+  "pathFaultMissing": "不存在",
+  "pathFaultReadOnly": "只读"
+}

@@ -16,7 +16,7 @@ import {
   CARD_FILES_VIEW_TITLE,
   cardFilesView,
 } from "./scenarios/cardFilesView";
-import { shownCard } from "./stack";
+import { crewCardReady, shownCard } from "./stack";
 import { focusOn, pressKey, runFromSearch } from "./windowKeys";
 
 const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
@@ -56,6 +56,7 @@ test("a card's PDF, recording, picture and sound open in the app's own viewer by
     const input = promptInput(page);
     await input.fill(`${SPAWN_PROMPT_MARKER} ${CARD_FILES_VIEW_PROMPT_MARKER}`);
     await input.press("Enter");
+    await crewCardReady(page, CARD_FILES_VIEW_TITLE);
     await expect(cardBody(page, CARD_FILES_VIEW_TITLE).locator("body")).toBeVisible();
     const card = shownCard(page, CARD_FILES_VIEW_TITLE);
     await pressKey(card.getByRole("button", { name: CARD_FILE_WORDS.showAll }), "Enter");
@@ -73,7 +74,7 @@ test("a card's PDF, recording, picture and sound open in the app's own viewer by
     await pressKey(view(report.name), "Enter");
     await expect(viewer(page)).toBeVisible();
     await expect(viewer(page).locator("[data-file-viewer-name]")).toHaveText(report.name);
-    await expect(meta(page)).toContainText(`1 / ${report.pages} · `);
+    await expect(meta(page)).toContainText(`1 / ${report.pages}\u2003`);
     await expect(viewer(page).locator("[data-file-viewer-page]")).toHaveText(
       m.uiFileViewerPage({ page: "1", pages: String(report.pages) }),
     );
@@ -82,11 +83,11 @@ test("a card's PDF, recording, picture and sound open in the app's own viewer by
       .poll(() => frame.evaluate(() => document.querySelectorAll("[data-view-page]").length))
       .toBe(1);
     await page.keyboard.press("ArrowRight");
-    await expect(meta(page)).toContainText(`2 / ${report.pages} · `);
+    await expect(meta(page)).toContainText(`2 / ${report.pages}\u2003`);
     await page.keyboard.press("End");
-    await expect(meta(page)).toContainText(`${report.pages} / ${report.pages} · `);
+    await expect(meta(page)).toContainText(`${report.pages} / ${report.pages}\u2003`);
     await page.keyboard.press("Home");
-    await expect(meta(page)).toContainText(`1 / ${report.pages} · `);
+    await expect(meta(page)).toContainText(`1 / ${report.pages}\u2003`);
     const fitted = await zoomOf(page);
     await page.keyboard.press("+");
     await expect.poll(() => zoomOf(page)).toBeGreaterThan(fitted);
@@ -191,7 +192,7 @@ test("a card's PDF, recording, picture and sound open in the app's own viewer by
       .locator("[data-task-files] [data-card-file]")
       .filter({ hasText: report.name });
     await pressKey(tabRow.getByRole("button", { name: CARD_FILE_WORDS.view }), "Enter");
-    await expect(meta(page)).toContainText(`1 / ${report.pages} · `);
+    await expect(meta(page)).toContainText(`1 / ${report.pages}\u2003`);
     await page.keyboard.press("Escape");
     await expect(tabRow.getByRole("button", { name: CARD_FILE_WORDS.view })).toBeFocused();
   } finally {

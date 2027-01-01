@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Button } from "../design";
 import { thisDesktop } from "../design/core/desktop";
+import { WorkingButton } from "../settings/PressedButton";
 
 /** Only a live read can offer Stop. A task's older timeline lines outlive its command. */
 export function MacPrompt({ task }: { task?: { id: string } }) {
@@ -95,13 +96,13 @@ function PromptRow({
       {(share || (taskId && token)) && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
           {taskId && token && (
-            <Button
+            <WorkingButton
               size="sm"
               variant="secondary"
-              onClick={() => void act(window.infinitary.devices.stopCommand(taskId, token))}
+              onPress={() => act(window.infinitary.devices.stopCommand(taskId, token))}
             >
               {m.accountsStopCommand()}
-            </Button>
+            </WorkingButton>
           )}
           {share && (
             <Button

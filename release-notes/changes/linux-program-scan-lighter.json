@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "linux-program-scan-lighter",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Checking running programs holds Infinitary up less on Linux",
+      "body": "On a Linux computer with many programs running, Infinitary's regular check of them could make its window pause. Each check now takes about a third of the processor time, so those pauses are shorter and fewer.",
+      "noPicture": "Nothing on screen changed; the app only pauses less.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

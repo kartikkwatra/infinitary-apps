@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "لم يتابع بعد إعادة فتح التطبيق. {reason}"
+  "restartCarriedOn": "تابعت من تلقاء نفسها بعد إعادة فتح التطبيق.",
+  "restartNotCarriedOn": "لم يتابع بعد إعادة فتح التطبيق. {reason}",
+  "restartStopped": "توقفت بعد إعادة فتح التطبيق: {reason}.",
+  "restartWaiting": "لم يتابع بعد إعادة فتح التطبيق: {reason}.",
+  "restartWhyComputerReopened": "أُعيد فتح حاسوبها ولم يؤكد طلبًا جديدًا بعد",
+  "restartWhyComputerUpdate": "يجب تحديث حاسوبها أولًا",
+  "restartWhyMustUpdateOn": "يجب تحديث Infinitary على {computer} أولًا",
+  "restartWhyNewGuidance": "وصلت توجيهات جديدة قبل تأكيد الاسترداد التلقائي",
+  "restartWhyNoConversation": "محادثتها المحفوظة غير متاحة",
+  "restartWhyNoRequestYet": "لم يبدأ الاسترداد التلقائي أي طلب بعد",
+  "restartWhyNotResumable": "لا يمكن استئناف هذه المهمة",
+  "restartWhyOutOfReach": "حاسوبها خارج النطاق أو لا يزال يلحق بالركب",
+  "restartWhyRestartingOn": "تجري إعادة تشغيل Infinitary على {computer}",
+  "restartWhySignIn": "اشتراكها ينتظر تسجيل الدخول أو الحصة",
+  "restartWhySubscriptionGone": "كانت تعمل باشتراك لا يقدّمه Infinitary الآن",
+  "restartWhyUpdating": "يجري تحديث Infinitary",
+  "restartWhyUpdatingOn": "يجري تحديث Infinitary على {computer}"
 }

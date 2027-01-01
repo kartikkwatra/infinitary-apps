@@ -1,14 +1,10 @@
-import { type Card, isReadyDecision } from "@shared/cards";
+import { applyTaskBoardDelta } from "@shared/boardDelta";
+import { isReadyDecision } from "@shared/cardStanding";
+import type { Card } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import { nowGroupOf, nowGroupsOf, taskStatusWord } from "@shared/nowPanel";
-import { recordBarOf } from "@shared/recordBar";
-import {
-  applyTaskBoardDelta,
-  type ProjectView,
-  type TaskBoard,
-  type TaskBoardDelta,
-  type TaskDetail,
-} from "@shared/tasks";
+import { recordBarOf } from "@shared/recordBarRule";
+import type { ProjectView, TaskBoard, TaskBoardDelta, TaskDetail } from "@shared/tasks";
 import { presentBoard, presentProjects, presentTask } from "@shared/taskWaiting";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";

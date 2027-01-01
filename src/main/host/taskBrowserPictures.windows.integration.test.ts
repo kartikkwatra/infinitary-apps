@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { _electron, type ElectronApplication } from "@playwright/test";
 import electronPath from "electron";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { importMetaOf } from "../../../tests/helpers/cjsBundle";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { CrewmateBrowser, TaskBrowsers } from "../../core/browser/taskBrowsers";
 import { TASK_BROWSER_PAGE } from "../../shared/taskBrowser";
@@ -60,6 +61,7 @@ describe.runIf(process.platform === "win32")(
         bundle: true,
         platform: "node",
         format: "cjs",
+        define: importMetaOf(bundle),
         external: ["electron"],
         tsconfig: "tsconfig.node.json",
         outfile: bundle,

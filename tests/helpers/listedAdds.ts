@@ -1,12 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { AddedListings } from "@core/plugins/addedListings";
+import { AddedListings, type AddedListingsOptions } from "@core/plugins/addedListings";
 import { ListingIndex } from "@core/plugins/listingIndex";
 import { readTitle } from "@core/plugins/pluginInstaller";
 import { fetchPluginSource, type PluginFetchRequest } from "@core/plugins/pluginSource";
 import type { Listing } from "@shared/listings";
-import type { ManagedPolicy } from "@shared/managedPolicy";
 import { harness, manifest, PANEL } from "./pluginInstallerHarness";
 import { scratchDir } from "./scratchDirs";
 
@@ -105,7 +104,12 @@ export function listed(
  * answers are this computer's, the index `state.index` holds (null: no answer)
  * and the repository `dir` at any GitHub address, which `state.answers` can make answer another commit.
  */
-export async function listedHarness(dir: string, options: { policy?: () => ManagedPolicy } = {}) {
+export async function listedHarness(
+  dir: string,
+  options: Pick<NonNullable<Parameters<typeof harness>[0]>, "policy" | "counted"> & {
+    noteOf?: AddedListingsOptions["noteOf"];
+  } = {},
+) {
   const state: {
     index: unknown;
     answers: (commit: string) => string;
@@ -150,6 +154,7 @@ export async function listedHarness(dir: string, options: { policy?: () => Manag
     },
     broadcast: (event) => h.events.push(event),
     changed: () => {},
+    noteOf: options.noteOf ?? (async () => undefined),
   });
   heard.by = added;
   /** The index is asked for and answered, as the daily read or an open window does. */

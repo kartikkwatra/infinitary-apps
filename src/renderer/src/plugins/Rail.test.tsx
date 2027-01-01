@@ -134,8 +134,7 @@ describe("Rail", () => {
     expect(html).toContain("three open");
     expect(html).toContain('data-panel-summary=""');
     expect(html).toContain(
-      // INF-8181's plan: the dot keeps the smallest space each side, not a mono space.
-      '<span data-panel-summary-part="" data-strong="" style="color:var(--fg-1)">2 waiting</span><span data-panel-summary-dot="" style="word-spacing:calc(var(--space-1) - 1ch)"> · </span><span data-panel-summary-part="">1 working</span>',
+      '<span data-panel-summary-part="" data-strong="" style="color:var(--fg-1)">2 waiting</span><span data-panel-summary-gap="">\u2003</span><span data-panel-summary-part="">1 working</span>',
     );
     railStore.toggleCollapsed("board");
     const open = renderToStaticMarkup(

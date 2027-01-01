@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { liveSwitch } from "../../../tests/helpers/closedRun";
 import {
   type FakeCrewmate,
   fakeCrewmate,
@@ -49,7 +50,7 @@ import { createClaudeSessionFactory } from "./session";
  * model) and the first mate (its wakes are only kept).
  */
 
-const LIVE = process.env.INFINITARY_CLAUDE_TIMED_WAIT_LIVE === "1";
+const LIVE = liveSwitch("INFINITARY_CLAUDE_TIMED_WAIT_LIVE");
 const OUT = process.env.INFINITARY_CLAUDE_TIMED_WAIT_OUT;
 const PUBLISH_MINUTES = 6;
 /** Below this the crewmate did not take the brief's "about 6 minutes" as its wait. */
@@ -421,7 +422,7 @@ describe.runIf(LIVE)("a Claude crewmate that waits for time, on this login", () 
  * reading of the watched run; the fill scenarios set the watch or the hold
  * on the record and run the host's clock ahead.
  */
-const QUIET_LOOK_LIVE = process.env.INFINITARY_CLAUDE_QUIET_LOOK_LIVE === "1";
+const QUIET_LOOK_LIVE = liveSwitch("INFINITARY_CLAUDE_QUIET_LOOK_LIVE");
 const LOOK_WAIT_MINUTES = 90;
 const LOOK_WORDS = "Nothing new has arrived; this message only keeps your conversation ready.";
 
@@ -915,7 +916,7 @@ describe.runIf(QUIET_LOOK_LIVE)("the quiet look on a real Claude crewmate, on th
  * Stand-ins: the builder (scripted), the routing (this model) and the first
  * mate (its wakes are only kept).
  */
-const REVIEWER_LOOK_LIVE = process.env.INFINITARY_CLAUDE_REVIEWER_LOOK_LIVE === "1";
+const REVIEWER_LOOK_LIVE = liveSwitch("INFINITARY_CLAUDE_REVIEWER_LOOK_LIVE");
 /** From the reviewer's last request: the builder's half commit, its turn's end, and its hand-back. */
 const UNFINISHED_AT = 30 * 60_000;
 const BUILDER_ENDS_AT = 45 * 60_000;

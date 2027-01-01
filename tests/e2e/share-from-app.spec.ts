@@ -1,23 +1,44 @@
-import { appendFileSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { previewRefusal } from "../../scripts/registry/inside.mjs";
+import { pngSize } from "../../scripts/registry/pictures.mjs";
+import { STAND_IN_COUNT } from "../../src/core/integrations/providers/standIn";
+import { PersonalStore } from "../../src/core/personal/personalStore";
+import { openDatabase } from "../../src/core/storage/db";
+import { seedTask } from "../../src/core/tasks/seedTask";
+import { TaskService } from "../../src/core/tasks/taskService";
 import * as m from "../../src/shared/i18n/messages.generated";
+import {
+  INTEGRATION_APPROVAL_WORDS,
+  integrationApprovalTitle,
+} from "../../src/shared/integrations";
 import {
   SHARE_AGREEMENT_FIELD,
   SHARE_AGREEMENT_SENTENCE,
   type ShareItem,
 } from "../../src/shared/listingShare";
 import type { Listing } from "../../src/shared/listings";
+import { PANEL_PREVIEW_THEMES, panelPreviewFile } from "../../src/shared/panelPreviewFiles";
 import { shareWords } from "../../src/shared/vocabulary";
 import { scratchDir } from "../helpers/scratchDirs";
+
 import { REGISTRY } from "../helpers/shareGitHub";
-import { cardBody } from "./frames";
+import { cardBody, panelBody } from "./frames";
 import { STUB_LOGIN, seedGitHubSignIn } from "./githubStub";
 import { contributionHome } from "./homeFixtures";
 import { type LaunchedApp, launchApp, SHORT_TICK } from "./launch";
 import { resizeWindow } from "./layout";
 import { listing as listed, standInIndex } from "./listedItems";
 import { rowMenu } from "./panelRowMenu";
+import { panelStatusMark } from "./panelStatus";
 import { seedPersonalWorkspace } from "./personalFixtures";
 import { heroShot, regionShot } from "./pictures";
 import { promptInput } from "./prompt";
@@ -33,7 +54,8 @@ import { pressKey, runFromSearch } from "./windowKeys";
  * "sharing a panel and a runbook produces the repository, the listing pull
  * request and the live notice; a panel with a server.ts is refused with the
  * plain reason; and a tree holding a planted secret is stopped before the
- * share card"). Share on a Settings row starts the task; its card shows every
+ * share card"; and of the plan for a picture of every shared panel, "sharing
+ * a panel with private data shows none of it in the pictures"). Share on a Settings row starts the task; its card shows every
  * file and the listing; nothing reaches GitHub before the click. GitHub is a
  * stand-in with real git repositories on disk; the models are scripted.
  * Settings, Community's Mine starts the same share, and takes one back
@@ -41,6 +63,10 @@ import { pressKey, runFromSearch } from "./windowKeys";
  */
 
 const CLOCK = "tests/fixtures/personal-skills/tokyo-clock";
+/** The person's own tasks, stored note and integration's answer, each of which the open-work fixture panel draws in red. */
+const OWN_TASKS = ["Private: call the clinic", "Private: the offer"] as const;
+const OWN_NOTE = "Private: the door code";
+const OWN_COUNT = "The stand-in holds 2 items.";
 /** Made up, in the shape of a GitHub token. */
 const PLANTED = `ghp_${"a1B2c3D4e5F6".repeat(3)}`;
 const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
@@ -58,7 +84,13 @@ test.afterEach(async () => {
 
 /** The person's own clock panel and reading runbook, with a sign-in unless the journey is about having none. */
 async function open(
-  options: { signedIn?: boolean; clock?: Record<string, string>; listings?: string } = {},
+  options: {
+    signedIn?: boolean;
+    clock?: Record<string, string>;
+    listings?: string;
+    seed?: (userDataDir: string) => void;
+    env?: Record<string, string>;
+  } = {},
 ) {
   const userDataDir = scratchDir("infinitary-share-app-");
   const workspace = seedPersonalWorkspace(userDataDir, CLOCK, "tokyo-clock");
@@ -80,6 +112,7 @@ async function open(
       panels: ["reading"],
     }),
   );
+  options.seed?.(userDataDir);
   if (options.signedIn !== false) seedGitHubSignIn(userDataDir);
   const started = await startShareForge(scratchDir("infinitary-share-github-"));
   forge = started;
@@ -92,11 +125,12 @@ async function open(
       ...started.env,
       ...SHORT_TICK,
       ...(options.listings ? { INFINITARY_LISTINGS_URL: options.listings } : {}),
+      ...options.env,
     },
     prepareHome: contributionHome(started.owners),
   });
   await resizeWindow(launched.app, launched.page, { width: 1280, height: 900 });
-  return { page: launched.page, hub: started.hub };
+  return { page: launched.page, hub: started.hub, userDataDir };
 }
 
 async function openTab(page: Page, name: "Panels" | "Runbooks") {
@@ -111,6 +145,46 @@ const shareButton = (page: Page, { kind, id }: ShareItem) =>
 const panelRow = (page: Page) => page.locator('[data-panels-row="tokyo-clock"]');
 const panelSaid = (page: Page) =>
   page.locator('[data-panels-share="tokyo-clock"] [data-share-said]');
+
+/** Which of the open-work fixture's two swatches a picture of it holds, and how far in the made-up ones start. */
+async function swatches(page: Page, png: Buffer) {
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const pen = canvas.getContext("2d") as CanvasRenderingContext2D;
+    pen.drawImage(image, 0, 0);
+    const { data: pixels } = pen.getImageData(0, 0, canvas.width, canvas.height);
+    const left = (red: number, green: number, blue: number) => {
+      let first: number | null = null;
+      for (let at = 0; at < pixels.length; at += 4)
+        if (pixels[at] === red && pixels[at + 1] === green && pixels[at + 2] === blue)
+          first = Math.min(first ?? canvas.width, (at / 4) % canvas.width);
+      return first;
+    };
+    return { madeUpFrom: left(0, 255, 0), ownFrom: left(255, 0, 0) };
+  }, png.toString("base64"));
+}
+
+/** The two pictures a panel's card shows in the open, drawn, each by the file of its theme. */
+async function picturesOn(strip: Locator) {
+  const drawn = strip.locator("[data-inf-share-pictures] img");
+  return Promise.all(
+    (await drawn.all()).map(async (one, at) => {
+      await expect
+        .poll(() => one.evaluate((img) => (img as HTMLImageElement).naturalWidth))
+        .toBeGreaterThan(0);
+      const size = await one.evaluate((img) => {
+        const { naturalWidth: width, naturalHeight: height } = img as HTMLImageElement;
+        return { width, height };
+      });
+      return { path: panelPreviewFile(at === 0 ? "dark" : "light"), ...size };
+    }),
+  );
+}
 
 /** From the click on the card to the live notice, and what GitHub holds at the end. */
 async function publish(
@@ -131,9 +205,10 @@ async function publish(
       all.map((one) => [one.getAttribute("data-inf-share-file") ?? "", one.textContent ?? ""]),
     ),
   );
+  const pictures = await picturesOn(strip);
   if (evidence) await regionShot(card, join(evidence, `share-card-${id}.png`));
 
-  const button = page.getByRole("button", { name: shareWords("list"), exact: true });
+  const button = page.getByRole("button", { name: shareWords({ change: "list" }), exact: true });
   if (evidence && hero && launched)
     await heroShot(launched.app, page, { region: card, anchors: [button], name: hero });
   expect(hub.asked).toBe(0);
@@ -150,7 +225,15 @@ async function publish(
   if (!pull) throw new Error("no pull request");
   const listing = hub.accept(pull.number);
   const { commit } = listing.versions.at(-1) as Listing["versions"][number];
-  expect(hub.files(`${STUB_LOGIN}/${id}`, commit)).toEqual(shown);
+  const {
+    "preview-dark.png": dark,
+    "preview-light.png": light,
+    ...text
+  } = hub.files(`${STUB_LOGIN}/${id}`, commit);
+  expect(text).toEqual(shown);
+  expect([dark, light].filter(Boolean)).toHaveLength(pictures.length);
+  for (const { path, width, height } of pictures)
+    expect(pngSize(hub.file(`${STUB_LOGIN}/${id}`, commit, path))).toEqual({ width, height });
   await expect(shownCard(page, cardTitles.live(name))).toBeVisible({ timeout: 90_000 });
   if (evidence)
     writeFileSync(
@@ -196,12 +279,89 @@ test("Share on a panel's row publishes it on the click and says when it is live"
   await page.keyboard.press("Escape");
   const listing = await publish(page, hub, "Tokyo", "tokyo-clock", "share-from-app");
   expect(listing).toMatchObject({ kind: "panel", author: STUB_LOGIN, license: "MIT" });
+  const { commit = "" } = listing.versions.at(-1) ?? {};
+  for (const theme of PANEL_PREVIEW_THEMES)
+    expect(
+      previewRefusal(hub.file(`${STUB_LOGIN}/tokyo-clock`, commit, panelPreviewFile(theme))),
+    ).toBeNull();
   expect(hub.landed).toEqual([
     "POST /user/repos",
     `POST /repos/${REGISTRY}/forks`,
     `POST /repos/${REGISTRY}/pulls`,
     `POST /repos/${REGISTRY}/issues/100/comments`,
   ]);
+});
+
+test("a panel full of the person's own work is shared with pictures that show none of it", async () => {
+  test.setTimeout(180_000);
+  const standIn = scratchDir("infinitary-share-stand-in-");
+  writeFileSync(
+    join(standIn, "items.jsonl"),
+    `${JSON.stringify({ id: "a", summary: "First" })}\n${JSON.stringify({ id: "b", summary: "Second" })}\n`,
+  );
+  const { page, hub, userDataDir } = await open({
+    env: { INFINITARY_STAND_IN_INTEGRATION: standIn },
+    seed: (dir) => {
+      seedPersonalWorkspace(dir, "tests/fixtures/panel-cards/open-work", "open-work");
+      const db = openDatabase(dir);
+      try {
+        const tasks = new TaskService({ db, strict: true });
+        for (const [at, title] of OWN_TASKS.entries())
+          seedTask(tasks, { id: `own-${at}`, title, status: "queued", startPolicy: "on-request" });
+        new PersonalStore(db).set("open-work", "note", OWN_NOTE);
+      } finally {
+        db.close();
+      }
+    },
+  });
+  // The panel calls its integration as it opens, so the first call asks, and its card would stand before the share's.
+  const place = await page.evaluate(
+    async () =>
+      (await window.infinitary.integrations.list()).integrations.find(({ id }) => id === "stand-in")
+        ?.name ?? "",
+  );
+  const ask = integrationApprovalTitle(STAND_IN_COUNT.label, place);
+  const waiting = panelStatusMark(page, "open-work");
+  await expect(waiting).toBeVisible();
+  await showCard(page, ask);
+  await pressKey(
+    shownCard(page, ask).getByRole("button", {
+      name: INTEGRATION_APPROVAL_WORDS.always,
+      exact: true,
+    }),
+    "Enter",
+  );
+  await expect(waiting).toHaveCount(0);
+  await page.reload();
+  // The panel as it runs holds the person's own tasks, note and count, so a picture of it would be red.
+  const live = panelBody(page, "open-work").locator("body");
+  for (const own of [...OWN_TASKS, OWN_NOTE, OWN_COUNT]) await expect(live).toContainText(own);
+  await openTab(page, "Panels");
+  await pressKey(page.locator('[data-panels-row="open-work"]'), "s");
+  await page.keyboard.press("Escape");
+  const title = cardTitles.ask("Open work");
+  const card = shownCard(page, title);
+  await expect(card).toBeVisible({ timeout: 90_000 });
+  const strip = cardBody(page, title).locator("[data-inf-call-share]");
+  await expect(strip.locator("[data-inf-share-pictures] img")).toHaveCount(
+    PANEL_PREVIEW_THEMES.length,
+  );
+  await picturesOn(strip);
+  if (evidence) await regionShot(card, join(evidence, "share-card-open-work.png"));
+
+  // Every copy the app keeps of either picture, the ones that would go out among them.
+  const kept = readdirSync(userDataDir, { recursive: true, encoding: "utf8" });
+  // The panel's own 16 px inside its frame, at two pixels each: it stands in the picture as on the rail.
+  for (const theme of PANEL_PREVIEW_THEMES) {
+    const copies = kept.filter((path) => path.endsWith(`open-work/${panelPreviewFile(theme)}`));
+    expect(copies.length).toBeGreaterThan(1);
+    for (const copy of copies)
+      expect(await swatches(page, readFileSync(join(userDataDir, copy)))).toEqual({
+        madeUpFrom: 32,
+        ownFrom: null,
+      });
+  }
+  expect(hub.asked).toBe(0);
 });
 
 test("Share on a runbook's row publishes it on the click and says when it is live", async () => {
@@ -326,6 +486,22 @@ test("Community's Mine shows how each item stands, shares one and takes a shared
       await expect(stands("panel-tokyo-clock")).toHaveText(m.communityMineTakingBack());
       await page.keyboard.press("Escape");
       const title = cardTitles.takeBack("Tokyo");
+      // INF-21072: its crewmate starts and runs three commands before the window may draw the card,
+      // the last its close-out (docs/card-threads.md, "When a card reaches the stage"), so that work
+      // has its own wait here, and showCard's shorter one holds the window to drawing it.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              async (title) =>
+                (await window.infinitary.cards.list()).some(
+                  (card) => card.title === title && !card.awaiting,
+                ),
+              title,
+            ),
+          { timeout: 60_000 },
+        )
+        .toBe(true);
       await showCard(page, title);
       expect(hub.asked).toBe(0);
       if (evidence)
@@ -333,7 +509,7 @@ test("Community's Mine shows how each item stands, shares one and takes a shared
       const strip = cardBody(page, title).locator("[data-inf-call-share]");
       await clickInBody(strip.locator(`input[name="${SHARE_AGREEMENT_FIELD}"]`));
       await pressKey(
-        page.getByRole("button", { name: shareWords("withdraw"), exact: true }),
+        page.getByRole("button", { name: shareWords({ change: "withdraw" }), exact: true }),
         "Enter",
       );
       await expect.poll(() => hub.pulls.length, { timeout: 60_000 }).toBe(1);
@@ -380,6 +556,13 @@ test("asking the first mate in words starts the same share, up to its card", asy
 for (const [what, clock, reason] of [
   ["code that runs in the background", { "server.ts": "export default () => {};\n" }, "server.ts"],
   ["a planted secret", { "notes.md": `key ${PLANTED}\n` }, "secret key"],
+  // "we need to make sure picture is always required for all panel submissions": code that stops as it
+  // opens leaves nothing to draw, so the copy the draft reads has neither picture.
+  [
+    "nothing to draw",
+    { "panel.tsx": 'throw new Error("no clock on this computer");\n' },
+    "no preview-dark.png and no preview-light.png",
+  ],
 ] as const)
   test(`a panel with ${what} is stopped before any share card, with the reason`, async () => {
     test.setTimeout(120_000);

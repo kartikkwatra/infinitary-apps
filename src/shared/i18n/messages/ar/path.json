@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "غير مسموح لحسابك باستخدامه",
+  "pathFaultFileMessage": "لم يتمكن Infinitary من قراءة {file}: {cause}. لم يتغير عملك المحفوظ.",
+  "pathFaultFileNext": "اسمح لحسابك بقراءة هذا الملف، ثم افتح Infinitary مرة أخرى.",
+  "pathFaultFileTitle": "لم يتمكن Infinitary من قراءة عملك المحفوظ",
+  "pathFaultFolderMessage": "لم يتمكن Infinitary من استخدام المجلد {folder} للملفات المؤقتة: {cause}. لم يتغير عملك المحفوظ.",
+  "pathFaultFolderNext": "تأكد من أن هذا المجلد موجود وفيه مساحة حرة ويسمح لحسابك بالكتابة فيه، ثم افتح Infinitary مرة أخرى.",
+  "pathFaultFolderTitle": "لم يتمكن Infinitary من استخدام مجلده المؤقت",
+  "pathFaultFull": "لا توجد فيه مساحة حرة",
+  "pathFaultMissing": "غير موجود",
+  "pathFaultReadOnly": "للقراءة فقط"
+}

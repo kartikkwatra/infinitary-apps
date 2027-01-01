@@ -1,3 +1,4 @@
+import { BUILD_MENU } from "./buildMenu";
 import { CARD_DRAFTS } from "./cardDrafts";
 import { homeTakesChoiceAttachments } from "./choiceCarried";
 import { hasSince16, homeAnswersUpdate, readsSeenUpdate } from "./contractFeatures";
@@ -13,6 +14,9 @@ export const HOME_TAKES_BY_NAME = {
   homeResets: "home-reset",
   homeSettings: "home-settings",
   sharesListings: "share-listings",
+  linksCopies: "linked-copies",
+  versionsKeepGitHub: "new-version-keeps-github",
+  bringsShared: "bring-shared-changes",
   adminSteps: "admin-steps",
   pictureSets: "message-picture-sets",
   anyFiles: "message-any-files",
@@ -22,7 +26,9 @@ export const HOME_TAKES_BY_NAME = {
   signInAttempts: "integration-sign-in-attempts",
   mcpOwnApps: "mcp-own-app",
   xIntegration: "x-integration",
+  forgetClient: "integration-forget-client",
   homeUsageTaskSort: "usage-task-sort",
+  cloudRunsOn: "runs-on-cloud",
 } as const satisfies Partial<Record<keyof ViewMac, string>>;
 
 /** What a view's cards ask of the first mate there, as `ThisMac` carries it (docs/view.md, "What the cards there read"). */
@@ -35,6 +41,7 @@ export type HomeCardReads = Pick<
   | "seenUpdates"
   | "cardDrafts"
   | "reviewModelMenu"
+  | "buildMenu"
 >;
 
 export type HomeTakes = HomeCardReads &
@@ -59,6 +66,7 @@ export function homeCardReads(
     ...(readsSeenUpdate(version ?? undefined, changes ?? undefined) ? { seenUpdates: true } : {}),
     ...(lists(CARD_DRAFTS) ? { cardDrafts: true } : {}),
     ...(lists(REVIEW_MODEL_MENU) ? { reviewModelMenu: true } : {}),
+    ...(lists(BUILD_MENU) ? { buildMenu: true } : {}),
   };
 }
 

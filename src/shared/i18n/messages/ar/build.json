@@ -1,0 +1,23 @@
+{
+  "buildMenuAsProject": "كما يفعل هذا المشروع",
+  "buildMenuAsSoonAsItCan": "في أقرب وقت ممكن",
+  "buildMenuAsksFirstDetail": "حتى حيث تسمح له إحدى قواعدك بالدمج",
+  "buildMenuAt": "في",
+  "buildMenuAutomatic": "تلقائي",
+  "buildMenuChevron": "اختر إعدادات لـ {button}",
+  "buildMenuChevronPicked": "اختر إعدادات لـ {button}، الآن {picks}. يمسحها Delete",
+  "buildMenuComputer": "الحاسوب",
+  "buildMenuHead": "إعدادات {button}",
+  "buildMenuHighPriority": "أولوية عالية",
+  "buildMenuLowPriority": "أولوية منخفضة",
+  "buildMenuMergesOnItsOwnDetail": "بمجرد نجاح فحوصه، أيًا كان الخطر",
+  "buildMenuMerging": "الدمج",
+  "buildMenuNone": "لا يقدّم هذا الزر إعدادات الآن",
+  "buildMenuReading": "جارٍ قراءة الإعدادات",
+  "buildMenuSet": "تعيين",
+  "buildMenuStart": "البدء",
+  "buildMenuStartTime": "وقت البدء",
+  "buildMenuStartsAt": "يبدأ في {time}",
+  "buildMenuUnread": "تعذّرت قراءة الإعدادات",
+  "buildMenuUsual": "الإعدادات المعتادة"
+}

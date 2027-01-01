@@ -109,6 +109,7 @@ When it cannot start, it says why on its error output and exits 1, where the app
 | A move holds the folder | the refusal page's title and reason, as two lines |
 | The folder moved, or newer saved work is in it | the refusal page's title and reason, as two lines, and it exits 65 (`EX_DATAERR`) instead of 1, or 0 when a Mac's own agent started it (below) |
 | This account's Infinitary controls a first mate on another computer (`docs/view.md`) | "Infinitary here controls your first mate on another computer, so there is nothing for a command to run here." and "Leave it from Infinitary's window here first, then run this again." |
+| No temporary folder works, or a saved file cannot be read (`docs/saved-data/temporary-folder.md`) | the page's title and reason, as two lines, the reason naming the folder or file and why; it exits 1, so a starter tries again |
 | Anything else stopped its start | "Infinitary could not start: " and the reason |
 
 A start that throws before the app is ready ends the same way, with "Infinitary could not start: ", the error's message and 1: loading the app's code, writing its own display's key in the data folder on Linux, or keeping the folder private on Windows (`src/main/index.ts`).
@@ -124,7 +125,10 @@ Since launchd leaves a clean end as it is, nothing starts that run again until i
 
 A run whose first mate moved to another computer ends for good (`docs/devices.md`, "Moving the first mate"): it says "Your first mate moved to another computer, so this run ends for good.", forgets its background so nothing starts it again, and exits 0.
 A run reset from a computer that controls it ends for good the same way (`docs/reset.md`, "A first mate with no window"): it says "Infinitary here was reset, so this run ends for good, and Infinitary opens on the welcome screen next time.", and a window beside it starts again, which finishes the reset.
-A move that failed after the first mate stopped, or that the captain answered by choosing to start the first mate again on the old home, ends the run with 75 as an update does, so its background starts it again here with nothing lost.
+A move that failed after the first mate stopped,
+or that the captain answered by choosing to start the first mate again on the old home,
+ends the run with 75 as an update does,
+so its background starts it again here.
 It says "Your first mate starts again here, so this run ends." and "Start it again if nothing starts it for you.", and records the stop as `restart`, so a window beside it shows its ordinary stop words, never an update's.
 
 ### A stop nobody asked for
@@ -249,7 +253,12 @@ The status command itself never queries the Keychain or creates a display, so an
 It asks the Infinitary running in this account, started by a command or with its window, so the link joins that app's first mate; it starts nothing, opens no window, takes no lock and works on Linux without a display.
 It finds the data folder as `status` does, and asks at that folder's phone door with the door's key (`docs/devices.md`, "A phone that joins by its address"), so `DevicePairing` makes the link exactly as Settings -> Devices does: one use, ten minutes, and for a phone the addresses a phone reaches first.
 The words above the link are the ones Settings -> Devices shows (`LINK_SAY`, `src/shared/devices.ts`), and the line under it says how long it works.
-For a phone, after those words and just above the code, it prints where the phone gets Infinitary: the App Store sentence with the listing's address (`settingsDevicesPanelPhoneAppStore`, `APP_STORE_PAGE` in `src/shared/sitePages.ts`), and under it, once Infinitary is listed on Google Play, the Google Play sentence with that listing's address (`settingsDevicesPanelPhoneGooglePlay`, `GOOGLE_PLAY_PAGE`), which Settings -> Devices shows as codes instead of words (`phoneAppStores`).
+For a phone,
+after those words and just above the code,
+it prints where the phone gets Infinitary:
+one sentence with the address of the website's page that sends each phone to its own store (`settingsDevicesPanelPhoneGetApp`,
+`GET_APP_PAGE` in `src/shared/sitePages.ts`),
+which Settings -> Devices shows as a code instead of words.
 On Linux and Windows, when this computer's own firewall may keep the other computer out, it then prints what Settings -> Devices says of it, two lines and the one line to run, such as `sudo ufw allow 47623/tcp` (`firewallWords`; `docs/devices.md`, "A home's firewall"); a server started by a command has no window to show it.
 The phone's code is drawn from the same modules as the one in Settings -> Devices (`phoneCodeModules`, `src/shared/phoneCode.ts`), in half blocks, black on white whatever the terminal's own colors, with the margin a camera needs.
 `--json` prints one object instead, `schemaVersion` 1, `for` (`computer` or `phone`), `link` and `expiresAt`; it draws no code and reads no firewall.
@@ -287,6 +296,7 @@ What is left to a command's own first mate is its window's absence:
 
 Every account on a computer runs the one installed app, so updating it in one account replaces the program a command runs in another.
 Once a minute the run reads which file the installed program is - its device, inode and time, so a replaced file reads as another whatever its version says - and once it is another, it says "Infinitary here was updated, so this run ends." and "Start it again to run the new version.", stops as it does on a signal, and exits 75 (`EX_TEMPFAIL`), so a starter that starts it again only after a failure starts the new version too (`followInstalledProgram`, `src/main/runCommand.ts`).
+On an installed Mac app the file it started from is the one macOS says it runs (`runningProgram`, `src/main/installedCopy.ts`), so a command started while an update moved the old app away ends too.
 The program is the app's executable, or the AppImage file its runtime names (`APPIMAGE`).
 A program that cannot be read, as while an update moves the app into place, is read again a minute later.
 A development run may stand in the program with `INFINITARY_RUN_PROGRAM` and how often it is read with `INFINITARY_RUN_PROGRAM_EVERY_MS`; an installed app reads neither.
@@ -398,10 +408,17 @@ The first mate stores each setting once and tells the window, the window applies
   which lends its handle and lets the prompt come in front;
   with no window open the prompt stands on its own (`docs/secrets.md`,
   "Trusted approvals").
-  A crewmate's `capture_panel` is photographed by this window's program, which draws the panels, and with no window open the capture says no window was found (`docs/personal-panels.md`, "Placed on the rail").
+  A crewmate's `capture_panel` with an `id` is photographed by this window's program,
+  which draws the panels,
+  and with no window open the capture says no window was found (`docs/personal-panels.md`,
+  "Placed on the rail").
   The window tells the first mate when it comes to the front, which refreshes a stale reading of the plan's allowance (`inf:own-window:focused`), and when dictation's first-use microphone step is done (`inf:voice:primed`).
+  It says whether it holds words not yet sent,
+  at each change and again at each welcome (`inf:own-window:unsent-words`),
+  since the first mate's update ends this window too and waits for them (`docs/alpha.md`,
+  "Words not yet sent").
   It also says when it comes to the front and when it leaves it (`inf:window:front`), and whether someone is at this computer (`inf:window:someone-here`), at each change and again at each welcome: the first mate's program has no window of its own, so this is how its phone sender knows the captain is here and holds a card's push until they leave (`docs/phone-push.md`, "When the computer sends").
-  The first mate forgets both when the window's connection drops, and tells the window when the captain acted on a phone (`inf:window:captain-on-phone`).
+  The first mate forgets all of these when the window's connection drops, and tells the window when the captain acted on a phone (`inf:window:captain-on-phone`).
   On the first mate's own computer a runbook's folder opens here: the window asks the first mate which folder (`inf:runbooks:folder`) and opens it itself.
   The first mate makes a built-in's read-only copy in its own program's temporary folder (`HostCapabilities.temporaryDir`).
 - **Who may ask.**
@@ -421,7 +438,7 @@ The first mate stores each setting once and tells the window, the window applies
 - **Its update.**
   Where the command can replace the program, its own updater is the only one: the window's update notice and its buttons are the first mate's, asked over the door.
   On a Mac whose installed app updates itself the window installs it for the command ("After an update" above).
-  A window that finds its own program replaced when the command welcomes it again starts again on the new copy.
+  A window that finds its own program replaced when the command welcomes it again starts again on the new copy, once it holds no words not yet sent (`docs/alpha.md`, "Words not yet sent").
 
 ## When the command stops
 
@@ -481,6 +498,7 @@ While the first mate is out of reach the window reads the command's own records 
 - **The notice.**
   It covers the whole window; Escape does not close it, Tab moves between its buttons, and Quit is always there (`CommandStopped`, `src/renderer/src/devices/CommandStopped.tsx`; the design skill's `components/devices/CommandStopped.prompt.md`).
   Its words say "started by a command" and how it ended (`COMMAND_NOTICE_WORDS`, `src/shared/commandNotice.ts`), and the window hears it as `command` on what this app is (`inf:devices:this-mac`).
+  Where the run recorded why it could not start, the notice shows that reason, while the start entry tries again and once nothing does (`CommandEnd.reason`, `src/main/besideRun.ts`).
   After one unasked stop too many, the notice (`held`) says something on this computer stopped Infinitary too often within an hour, and to find what does before starting it here.
   Beside the program the window started itself, where the person never ran a command, the notice carries `byWindow` and its line speaks of their first mate instead, from the message catalog; a command the person set up keeps the words above.
   On a Mac, if that start never produces a run, the window reads launchd's log for this account's job since that start and shows launchd's own line when macOS supplies one it knows: a start failure, or a start held in on-demand-only mode (`macStartReason`, `src/main/macStartReason.ts`).
@@ -534,7 +552,23 @@ While the first mate is out of reach the window reads the command's own records 
   The window waits under the notice that its first mate is starting again, joins the command that comes back, and offers Restart it again should that one not answer either.
   Until the owned run's note says so, the window reads the records again once a second and the notice offers Start it here alone; while the notice is up it keeps reading them once a second, so a note that stops saying it takes Restart it away from a notice already shown.
   The starter reads the note again as it acts, and asks no force stop of a run whose note no longer says one can end it.
-  Start it here stops that command first, its notice saying the first mate is being stopped and that the window starts it here once it has, with only Quit to press meanwhile: where the notice is the window's own the run ends itself by force through the starter, and the service manager is asked nothing, so a run its job started again meanwhile keeps going and is joined; otherwise, for a run started by hand, the run is asked to stop by `run-stop-for.json` as above; either way the window waits, as long as a command waits for a stopped run, until that run let the folder go.
+  Start it here stops that command first,
+  its notice saying the first mate is being stopped and that the window starts it here once it has,
+  with only Quit to press meanwhile:
+  where the notice is the window's own the run ends itself by force through the starter,
+  and the service manager is asked nothing,
+  so a run its job started again meanwhile keeps going and is joined,
+  unless the silent run was stuck on a startup step:
+  its job's next run would stop on that same step and take the folder first,
+  so once the force stop ended it the window lets the job go and stops whatever run the job started,
+  as for a background start that did not last ("Start it here",
+  above);
+  otherwise,
+  for a run started by hand,
+  the run is asked to stop by `run-stop-for.json` as above;
+  either way the window waits,
+  as long as a command waits for a stopped run,
+  until that run let the folder go.
   Once it has, the app starts again as this computer's own first mate.
   Only after a force stop of its own agent's run,
   or where its service manager would not let the job go for a background start that did not last,
@@ -564,7 +598,15 @@ While the first mate is out of reach the window reads the command's own records 
   A holder that still shows nothing when it is read again, as a window from before windows answered, or one never shown to be a command that lets the lock go, read once or not yet, as such a window on a Windows PC quit before its pipe was read, or one that took the lock after the launch's read and refused its ask unseen, has the launch ask the person once whether to open Infinitary here once it closes, or leave it (the default); Leave it quits the launch at once.
   A holder shown to be a command that lets the lock go asks the person nothing, and the launch starts again; another holder seen in its place, by another process number or, on Windows, its pipe gone while the lock stays held, was never read, so one that lets the lock go before the launch reads it has the person asked too.
   Electron never becomes ready in a launch refused the lock before it was ready, as every window launch asks for it, so the launch shows no box itself: a copy of the program started for that one word shows it and says which button was pressed, asking for no lock on the data folder and using a profile of its own kept in it (`askPersonWord`, `src/main/personWord.ts`).
-  That profile is a folder the launch made in the data folder under a name no one else chose (`word-profile-` and six random letters, `wordProfileIn`), with the copy's temporary folder inside it (`TEMP`, `TMP` and `TMPDIR`, which a Mac and Linux read first), apart from the private temporary folder a window or run clears at its start, so the copy's temporary files have a place from its start and keep it.
+  That profile is a folder the launch made in the data folder under a name no one else chose (`word-profile-` and six random letters,
+  `wordProfileIn`),
+  with the copy's temporary folder inside it (`TEMP`,
+  `TMP` and `TMPDIR`,
+  which a Mac and Linux read first,
+  and `MAC_CHROMIUM_TMPDIR`,
+  the one Chromium on a Mac follows),
+  apart from the private temporary folder a window or run clears at its start,
+  so the copy's temporary files have a place from its start and keep it.
   A record beside it in the data folder, `word-profile.json` (`WORD_RECORDS`, `src/shared/wordProfiles.ts`), names that profile, and is the app's evidence the profile is its own.
   The launch makes the profile and its temporary folder with no access for anyone else, which on Windows is the data folder's owner-only list handed down to what is made in it, and writes the record whole under a name of its own before renaming it into place.
   It uses a recorded profile again only where it is still a real folder of this account's alone (not a link; away from Windows owned by this account with no access for anyone else by its mode), as is the temporary folder in it.
@@ -633,7 +675,9 @@ While the first mate is out of reach the window reads the command's own records 
   This reaches only a window that opened: on a Mac a click on the app in the Dock or Finder goes to the running command, which shares the app's identity and opens the window itself, so a command whose main thread is stuck opens no window and no notice shows; giving the command an identity of its own is separate work.
   The command itself reads each project's folder against where the project lives in the background, never before its door opens (`ProjectChanges.inspectAll`, `src/core/index.ts`).
 - **When the command is back.**
-  The command's welcome takes the notice down; a window that stood under it starts its pages over and reads everything from the command that came back.
+  The command's welcome takes the notice down;
+  a window that stood under it starts its pages over and reads everything from the command that came back,
+  or keeps them while words there wait to be sent before it follows a replaced program ("Its update" above).
 - **Opened between two starts.**
   A window opened while no command runs, where the entry in place is still expected to start one again after how the last one ended, opens as the window beside the command to come, straight under the waiting notice, and starts no first mate of its own (`betweenStops`).
   Where the rule would offer Start it here at once - no entry in place, an end it does not start again, an entry that already had its time since the recorded stop, or an end the person already answered with Start it here - the app opens as this computer's own first mate, as it always did.
@@ -668,11 +712,16 @@ A server on a Mac withdraws its permission for that ("Never paused by macOS"); w
 A guard outside the server (`src/core/silence/`) wakes it,
 and restarts it only when nothing in it runs (the captain on INF-17278:
 "this should only happen when we're 100% sure the app is indeed bricked").
-Every installed app starts one beside `<app> run` and beside `<app> work run`, on Mac, Linux and Windows; a window that runs its own first mate has none, since the person sits before it.
+Every installed app starts one beside `<app> run` and beside `<app> work run`,
+on Mac,
+Linux and Windows;
+a window that runs its own first mate has one on a Mac for the hard memory limit alone,
+which never wakes or ends the window,
+since the person sits before it.
 
 - **Its own process.**
   The guard is a utility process (`src/main/host/silenceGuardProcess.ts` starts `guardProcess.ts`), which the system leaves running when it pauses the server, and it ends with the server.
-  One that ends by itself is started again a minute later.
+  One that ends by itself is started again a minute later, or within 5 seconds on a Mac whose memory pressure is above normal.
 - **What it hears.**
   The server's main thread sends a beat every 5 seconds, with the count of a second thread that does nothing but tick, so a stuck main thread still uses processor time.
   At rest the guard only moves a timer at each beat; 10 seconds without one, it looks at the server every 5 seconds until it answers.
@@ -715,6 +764,70 @@ Every installed app starts one beside `<app> run` and beside `<app> work run`, o
   Linux freezes only a whole control group, and the app's systemd service has the guard in the server's own: a frozen service stays frozen, guard and all, until it is let go.
 
 A development run has no guard unless `INFINITARY_SILENCE_GUARD` says how many times faster than real it counts, 1 for real time.
+
+## The hard memory limit
+
+A crewmate's program can take a Mac's memory faster than anyone answers a warning, and a Mac that runs out ends programs of its own choice or restarts.
+The guard above also watches for that on every Mac, the first mate's and each that runs work, with the System resource scheduler on or off:
+when the Mac is about to run out of memory it stops the one crew program that holds the most and may be stopped, and its crewmate is told once.
+It does this from its own process, so it works while the server is stalled.
+This is the one case in which the app stops a crewmate's program for its memory (the captain, `docs/principles.md`, "A Mac about to run out of memory stops a runaway crew program").
+
+- **When** (`memoryTrigger` in `src/core/silence/memoryRule.ts`).
+  Two readings of critical memory pressure within 5 seconds,
+  or less than 10 GiB free on the disk that holds swap while swap grew by 1 GiB within 30 seconds.
+  The guard reads both once a second while crew programs run, with the system's own calls and no program of its own (`macMemory.ts`), and lists the Mac's programs only once a reading asks for it.
+- **What it may stop.**
+  A command a task's crewmate or the first mate started outside the heavy-run line,
+  or a declared run whose programs together hold twice what it declared or more.
+  A program counts for the one task that the server's own records tie it to: a command it started, a crew shell's process group or a declared run's group, and everything started under them.
+  A program tied to no task, or to two, is left alone.
+- **What it never stops.**
+  Infinitary,
+  what started it and its helpers;
+  a crewmate's own model client;
+  the task browser;
+  a program that runs a simulator,
+  a container or a virtual machine;
+  a program of another account;
+  and anything the person started.
+  A process group that holds one of these is never stopped whole: the command's own programs in it are stopped one by one, as with a client that runs its commands inside its own group.
+  In that client's group, what the client itself started before its first command is a helper it keeps, and what it started since is a command, whatever its name.
+  Nothing that holds less than a sixteenth of the installed memory is stopped, since ending it would free too little.
+- **Which one.**
+  The one that holds the most of those it may stop, even where something it may not stop holds more.
+  It is ended at once (SIGKILL): a program asked to stop may need memory to do so.
+  Right before, its number is checked against the time its program started, so a later program under that number is never touched.
+- **The next one** waits until 5 seconds after the last one is gone, or 10 seconds after a stop that did not finish, and then needs a trigger of its own from readings taken since.
+  Programs that ended and that nobody collected yet count as gone.
+- **What the server tells the guard** (`src/core/placed/crewPrograms.ts`).
+  Each crew program, session, shell group, run and task browser as it starts and ends, so the guard still knows them once the server stalls.
+  A run whose start the server cannot match to the program that leads its group,
+  as after a change of time zone,
+  is still a run:
+  only its task's own programs in it count,
+  and twice its declared memory still holds.
+- **Who hears of it.**
+  The guard writes each stop to `memory-stops.json` in the data folder and drops it once the server took it, so a server that stalls, ends or starts again in between still tells it.
+  A computer that runs work tells its home (`inf:work:memory-stopped`) once the home is in reach.
+  The home wakes the task's crewmate once,
+  by the stop's own id (`src/core/placed/memoryStopNotices.ts`),
+  with what was stopped,
+  what it held and,
+  for a run,
+  what it declared,
+  and says one line in Activity.
+  A command of the first mate's own wakes the first mate; a task that closed or left that computer meanwhile gets the Activity line alone.
+- **What it does not reach.**
+  A first mate's app and a work run on the same Mac each guard the programs they started themselves.
+  Linux and Windows hold a task's programs under one memory ceiling instead (`docs/helper.md`, "Task programs in groups of their own"; `docs/windows.md`, "Task programs under one memory ceiling").
+
+A development run's test sets the Mac's memory in the JSON file `INFINITARY_MEMORY_READING` names (`critical`,
+`freeDiskBytes`,
+`swapUsedBytes`,
+`installedBytes`),
+so nothing makes a Mac short of memory to try the limit;
+an installed app never reads it.
 
 ## Starting at boot
 
@@ -871,3 +984,10 @@ woken on a Mac and Windows,
 and ended or left alone on a Mac,
 Linux and Windows;
 `src/core/silence/rule.bounded.test.ts` tries the rule in every order of up to 7 looks.
+`tests/e2e/memory-limit.spec.ts` stops a crewmate's real command in the built app on a Mac, with only the memory reading set:
+while a window's own first mate is stalled,
+while a server is stopped and then replaced by its next start,
+and on a computer that runs work whose home is out of reach.
+`src/core/silence/memoryGuard.integration.test.ts` does it to small real programs beside the real guard, with the programs it must leave alone holding more.
+`src/core/silence/memoryRule.bounded.test.ts` tries the rule on every tree of up to 3 programs and in every order of 7 readings,
+and `src/core/silence/memoryStops.bounded.test.ts` that each stop is told once in every order of up to 5 stalls, restarts and lost answers.

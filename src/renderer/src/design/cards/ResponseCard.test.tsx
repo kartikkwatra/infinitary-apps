@@ -38,7 +38,7 @@ describe("ResponseCard chrome", () => {
     );
     expect(head?.[1]).toBe(title);
     expect(head?.[2]).toContain("flex-shrink:0");
-    expect(head?.[3]).toBe("· on Mac mini");
+    expect(head?.[3]).toBe("on Mac mini");
     // Alone, with no meta line before it, it needs no separator.
     expect(renderToStaticMarkup(<ResponseCard place="on Mac mini">Done.</ResponseCard>)).toMatch(
       /<span data-card-place="" style="[^"]*">on Mac mini<\/span>/,
@@ -58,10 +58,10 @@ describe("ResponseCard chrome", () => {
         Done.
       </ResponseCard>,
     );
-    // The key first, whole, then the separator, then the meta line as its own
-    // words, so what reads the meta line still reads the title alone.
+    // The key first, whole, then the meta line as its own words, so what
+    // reads the meta line still reads the title alone.
     const head = keyed.match(
-      /<span data-card-key="" style="([^"]*)"><span data-task-key="SCR-7">SCR-7<\/span><\/span><span aria-hidden="true">·<\/span><span data-card-meta="" style="[^"]*">([^<]*)<\/span>/,
+      /<span data-card-key="" style="([^"]*)"><span data-task-key="SCR-7">SCR-7<\/span><\/span><span data-card-meta="" style="[^"]*">([^<]*)<\/span>/,
     );
     expect(head?.[1]).toContain("flex-shrink:0");
     expect(head?.[2]).toBe(title);
@@ -72,7 +72,7 @@ describe("ResponseCard chrome", () => {
       </ResponseCard>,
     );
     expect(plain).not.toContain("data-card-key");
-    expect(plain).not.toContain(">·<");
+    expect(keyed).not.toContain("·");
   });
 
   // INF-4344 (the captain's direction C of INF-4341): a quick answer's card
@@ -120,17 +120,12 @@ describe("ResponseCard chrome", () => {
     expect(reader.match(/data-card-unsafe-data="" style="[^"]*">([^<]*)<\/div>/)?.[1]).toBe(
       m.cardReaderUnsafeData(),
     );
-    // The card's middle is a reversed column, so a higher order draws higher:
-    // the line sits under the You asked line and above the body, and the
-    // markup reads in that same order.
-    const order = (row: string) =>
-      Number(reader.match(new RegExp(`${row}="" style="[^"]*order:(\\d+)`))?.[1] ?? 0);
-    expect(order("data-card-asked-row")).toBeGreaterThan(order("data-card-unsafe-data"));
-    expect(order("data-card-unsafe-data")).toBeGreaterThan(order("data-card-body"));
-    expect(reader.indexOf("data-card-asked-row")).toBeLessThan(
-      reader.indexOf("data-card-unsafe-data"),
-    );
-    expect(reader.indexOf("data-card-unsafe-data")).toBeLessThan(reader.indexOf("data-card-body"));
+    // One scroller, read from its top: the You asked line, the unsafe data
+    // line, then the body's own words.
+    const at = (words: string) => reader.indexOf(words);
+    expect(at("data-card-body")).toBeLessThan(at("data-card-asked-row"));
+    expect(at("data-card-asked-row")).toBeLessThan(at("data-card-unsafe-data"));
+    expect(at("data-card-unsafe-data")).toBeLessThan(at("Issue 12 asks"));
     const plain = renderToStaticMarkup(
       <ResponseCard kind="note" title="Two issues need a reply" meta="INF-6391">
         Issue 12 asks for a Windows build.

@@ -25,8 +25,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * A call with the first mate holds the phone's sound with its own request (`PhoneCallSound`), and ends when that request
- * loses the sound, to a request of this app's as to any other. So a card's sound clip pressed during the call plays
- * without asking for the sound, and asks again once the call is over.
+ * loses the sound, to a clip's as to another app's; only a card's web page is told apart (`PageSound`). So a card's sound
+ * clip pressed during the call plays without asking for the sound, and asks again once the call is over.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [35])

@@ -52,8 +52,8 @@ export function AskedLine({
           }}
           onBlur={() => setHot(false)}
           style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             lineHeight: "var(--leading-body)",
             color: hot ? "var(--accent)" : "var(--fg-3)",
             textDecoration: "underline",
@@ -74,8 +74,8 @@ export function AskedLine({
         <span
           data-card-asked-label=""
           style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             lineHeight: "var(--leading-body)",
             color: "var(--fg-3)",
           }}

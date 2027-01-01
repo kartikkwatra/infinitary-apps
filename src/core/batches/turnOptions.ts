@@ -10,6 +10,7 @@ import {
   missingCredit,
   pushBatch,
 } from "./combine";
+import { resumed } from "./combineResume";
 import { removeLeftovers } from "./leftovers";
 import { outsideTurn, turnEffect, turnGitRead, turnRead } from "./turns";
 
@@ -29,6 +30,7 @@ const FORGE_CALLS: Record<ForgeCall, "read" | "effect"> = {
   listProjects: "read",
   listProjectsPaged: "read",
   findProject: "read",
+  projectAccess: "read",
   defaultBranch: "read",
   branchHead: "read",
   branchPage: "read",
@@ -46,6 +48,7 @@ const FORGE_CALLS: Record<ForgeCall, "read" | "effect"> = {
   runsRunning: "read",
   watchedRuns: "read",
   watchedChecks: "read",
+  waitingPulls: "read",
   pull: "read",
   pullComments: "read",
   commitFiles: "read",
@@ -136,7 +139,7 @@ export function combineKey({ at: _at, changes, fixTasks, ...input }: CombineInpu
  */
 export function turnOptions(options: BatchesOptions): BatchesOptions {
   const { unnamedBase, comments } = options;
-  const combineNow = options.combine ?? combine;
+  const combineNow = resumed(options.combine ?? combine, combineKey);
   const builtOnVersion = options.builtOnVersion ?? batchVersionIn;
   const landed = options.landed ?? landedCommits;
   const creditLost = options.creditLost ?? missingCredit;

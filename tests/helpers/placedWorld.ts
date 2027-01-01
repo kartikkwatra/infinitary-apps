@@ -54,6 +54,7 @@ import { piStubRuntime } from "./piStubRuntime";
 import { type PlacedHome, startPlacedHome } from "./placedHome";
 import { stopPlacedWorld, stops } from "./placedWorldStops";
 import { scratchDir } from "./scratchDirs";
+import { throughCommandTool } from "./scriptedCalls";
 import type { ContractWorld } from "./sessionContract";
 import { untilHolds } from "./traceWait";
 import { moveWorkFolder, olderWorkFolder } from "./workFolderMove";
@@ -141,7 +142,7 @@ function until(holds: () => boolean, what: string): Promise<void> {
   });
 }
 
-/** What the model does on one request: call tools, answer, or answer once a test lets it. */
+/** What the model does on one request: call tools, an app tool as its command, answer, or answer once a test lets it. */
 export type Step = (
   | { tools: { name: string; args: Record<string, unknown> }[] }
   | { text: string }
@@ -179,7 +180,9 @@ export function model(steps: Step[] | ((request: StubRequest, index: number) => 
         finishAnthropicStream(res, "end_turn", 3);
         return;
       }
-      for (const [index, tool] of step.tools.entries())
+      const offered = request.body.tools?.map(({ name }) => name);
+      const calls = step.tools.map((tool) => throughCommandTool(tool, offered));
+      for (const [index, tool] of calls.entries())
         writeAnthropicToolUse(res, index, {
           id: `toolu_${request.n}_${index}`,
           name: tool.name,
@@ -299,6 +302,7 @@ export function startHome(
     | "runsForAnotherFirstmate"
     | "github"
     | "google"
+    | "x"
     | "browsers"
     | "knowledge"
     | "files"
@@ -344,6 +348,7 @@ export function startHome(
       : {}),
     ...(extra.github ? { github: extra.github } : {}),
     ...(extra.google ? { google: extra.google } : {}),
+    ...(extra.x ? { x: extra.x } : {}),
     ...(extra.browsers ? { browsers: extra.browsers } : {}),
     ...(extra.knowledge ? { knowledge: true } : {}),
     ...(extra.files ? { files: extra.files } : {}),
@@ -424,6 +429,7 @@ export function signedInTo(
     },
     signOut: () => {},
     checkHealth: async () => {},
+    projectBlock: async () => undefined,
     // No sign-in where projects live there: its git endpoint adds none.
     git: { gitSignIn: async () => undefined, rejected: () => {} },
     close: () => {},
@@ -501,6 +507,8 @@ export async function world(
     crewApproval?: Parameters<typeof startPlacedHome>[0]["crewApproval"];
     /** Google's stand-in, which the home's integrations reach. */
     google?: Parameters<typeof startPlacedHome>[0]["google"];
+    /** X's stand-in, reached the same way. */
+    x?: Parameters<typeof startPlacedHome>[0]["x"];
     /** The home's knowledge, whose standing directions its crew is told. */
     knowledge?: boolean;
     /** The computer's errors and audit events for its administrator's collector, as the work mode builds them. */
@@ -509,6 +517,8 @@ export async function world(
     runsHere?: boolean;
     /** Where the computer's task browsers report on the home. */
     browsers?: Parameters<typeof startPlacedHome>[0]["browsers"];
+    /** The devices list does not have the computer on this Mac. */
+    unlisted?: boolean;
     /** The home's files command, over a scratch home folder (docs/files.md). */
     files?: Parameters<typeof startPlacedHome>[0]["files"];
     /** The program process the home's crew runs programs in (docs/programs.md). */
@@ -569,7 +579,7 @@ export async function world(
       onProblem: () => {},
       interfaces: () => ({}),
       ownUid: 501,
-      ...(options.ubuntu ? { joinsFromAnotherMac: true } : {}),
+      ...(options.ubuntu || options.unlisted ? { joinsFromAnotherMac: true } : {}),
     });
     return pairing;
   };
@@ -784,6 +794,8 @@ export async function world(
             ? {
                 commands: {
                   grant: (task, granted) => channel.grant(task, granted),
+                  grantAppTools: (task, appTools, appHome) =>
+                    channel.grantAppTools(task, appTools, appHome),
                   close: (task) => channel.close(task),
                 },
               }
@@ -879,14 +891,14 @@ export async function world(
      */
     restartHome: async (
       whileStopped?: () => void | Promise<void>,
-      beforeListen?: (home: PlacedHome) => void,
+      beforeListen?: (home: PlacedHome) => void | Promise<void>,
     ) => {
       await home.quit();
       pairing?.dispose();
       pairing = undefined;
       await whileStopped?.();
       home = startHome(userData, port, pairingNow, forgeFor, homeOptions);
-      beforeListen?.(home);
+      await beforeListen?.(home);
       await home.listen();
     },
     /**

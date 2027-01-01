@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { StarterSession } from "./devStarter";
 import { compareUrlOf, createSourceUpdateChecker } from "./sourceUpdates";
+import { UnsentWords } from "./unsentWords";
 import { type CrewWorkForUpdate, createUpdateSaving } from "./updateWork";
 
 // The product's git runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -56,7 +57,7 @@ function project() {
 
 function checker(
   copy: string,
-  options: { work?: CrewWorkForUpdate; last?: StarterSession["last"] } = {},
+  options: { work?: CrewWorkForUpdate; words?: UnsentWords; last?: StarterSession["last"] } = {},
 ) {
   const starterDir = scratchDir("infinitary-starter-");
   const session: StarterSession = {
@@ -71,7 +72,7 @@ function checker(
     starterDir,
     session,
     channel: () => "alpha",
-    saving: createUpdateSaving(options.work),
+    saving: createUpdateSaving(options.work, Date.now, options.words),
     end,
     openExternal: () => undefined,
   });
@@ -243,6 +244,26 @@ describe("a copy run from source", () => {
     expect(await pressed).toEqual({ ok: false, later: true, problem: UPDATE_LATER });
     expect(request()).toBeNull();
     expect(end).not.toHaveBeenCalled();
+  });
+
+  // Outside issue 3530: an update the person started never restarts the app over a dictation or words not yet sent.
+  it("asks the starter only once the words a window holds are sent", async () => {
+    const { copy, advance } = project();
+    const from = run(copy, "rev-parse", "HEAD");
+    const to = advance("two\n");
+    const words = new UnsentWords();
+    words.say("window", true);
+    const { updates, end, request } = checker(copy, { words });
+    const pressed = updates.install();
+    await vi.waitFor(async () =>
+      expect((await updates.getStatus()).work).toEqual({ state: "saving", tasks: [], words: true }),
+    );
+    expect(request()).toBeNull();
+    expect(end).not.toHaveBeenCalled();
+    words.say("window", false);
+    expect(await pressed).toEqual({ ok: true });
+    expect(request()).toEqual({ from, to });
+    expect(end).toHaveBeenCalledOnce();
   });
 
   it("says an update that went back, beside main's commits it still lacks", async () => {

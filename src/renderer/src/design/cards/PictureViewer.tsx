@@ -1,11 +1,12 @@
 import { windowFrameText } from "@shared/browserFrames";
 import { type DrawnMark, keyStep, middleBox, movedBox, sizedBox } from "@shared/cardNoteMarks";
-import type { NotePlace } from "@shared/cardNotes";
+import type { NoteDrawn, NotePlace } from "@shared/cardNotes";
 import { isDrawingSource } from "@shared/cardPictures";
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../core/Button";
 import { fixedKeys } from "../core/fixedKeys";
 import { IconButton } from "../core/IconButton";
@@ -18,9 +19,9 @@ import {
   HEADING_STYLE,
   META_STYLE,
   NO_DRAG,
-  reducedMotion,
   tabRing,
   useViewerFade,
+  useViewerKeys,
   VIEWER_ICON,
   ViewerShell,
 } from "./ViewerShell";
@@ -50,6 +51,8 @@ export type ViewerPicture = {
   of?: number | undefined;
   /** What the card calls the picture's place, such as its column's header, when it names one. */
   where?: string | undefined;
+  /** What the card showed around the picture when it opened, on a card whose own script draws. */
+  drawn?: NoteDrawn | undefined;
 };
 
 /**
@@ -267,15 +270,19 @@ export function PictureViewer({
   const gifMs = demo && demo.durationMs > 0 ? demo.durationMs : GIF_LONGEST_MS;
 
   const picture = pictures[index] as ViewerPicture;
-  const size: Size | null =
-    (demo ? recorded : null) ??
-    decoded[picture.src] ??
-    (picture.width > 0 && picture.height > 0
-      ? { width: picture.width, height: picture.height }
-      : null);
-  const box: Size | null = row
-    ? { width: Math.max(0, row.width - 2 * SIDE_GUTTER), height: row.height }
-    : null;
+  const known = (demo ? recorded : null) ?? decoded[picture.src];
+  const size = useMemo<Size | null>(
+    () =>
+      known ??
+      (picture.width > 0 && picture.height > 0
+        ? { width: picture.width, height: picture.height }
+        : null),
+    [known, picture.width, picture.height],
+  );
+  const box = useMemo<Size | null>(
+    () => (row ? { width: Math.max(0, row.width - 2 * SIDE_GUTTER), height: row.height } : null),
+    [row],
+  );
   // A diagram (INF-3107) is a drawing, sharp at any size: fitted, it fills
   // the room there is, larger than its own size where the window allows. A
   // picture is never drawn larger than its own pixels.
@@ -515,12 +522,8 @@ export function PictureViewer({
 
   // The keys, while it is open. Captured at the window so they reach the
   // viewer wherever focus stands and never the stack's paging or the
-  // shell's own Escape underneath. The listener stays put while the viewer
-  // is open and reads the newest handler: a listener swapped while a key is
-  // being dispatched, as an earlier window listener's state change can make
-  // React do, never hears that key.
-  const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
-  keyHandler.current = (event: KeyboardEvent) => {
+  // shell's own Escape underneath.
+  useViewerKeys(leaving, (event: KeyboardEvent) => {
     // The picture's menu takes the keys while it is open: its Esc closes it alone.
     if (menuAt) return;
     // A dialog of its own over the viewer, the note popover, keeps its keys.
@@ -616,13 +619,7 @@ export function PictureViewer({
     if (!handled) return;
     event.preventDefault();
     event.stopPropagation();
-  };
-  useEffect(() => {
-    if (leaving) return;
-    const onKey = (event: KeyboardEvent) => keyHandler.current(event);
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [leaving]);
+  });
 
   // A queued mark opened from its note is written again where it is drawn, once it is drawn.
   const again = point?.again;
@@ -678,7 +675,7 @@ export function PictureViewer({
   ) : pictures.length > 1 ? (
     <>
       <span dir="ltr">{`${index + 1} / ${pictures.length}`}</span>
-      {picture.where ? ` · ${picture.where}` : ""}
+      {picture.where ? `${FACT_GAP}${picture.where}` : ""}
     </>
   ) : (
     dims
@@ -1198,8 +1195,8 @@ export function PictureViewer({
           hidden={demo !== undefined && !said}
           data-picture-hint=""
           style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             color: "var(--fg-3)",
             minHeight: "1lh",
           }}

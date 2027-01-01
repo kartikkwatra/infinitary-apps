@@ -1,3 +1,4 @@
+import { RISK_DIMENSIONS, type RiskAssessment } from "@shared/risk";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -9,7 +10,16 @@ import {
 } from "../../src/renderer/src/cards/askedWords";
 import { fakeBridge } from "./bridge";
 import { seededHome } from "./freshHome";
-import { answerStack, cardLeave, inShown, shownEntry, stageAtRest } from "./stack";
+import { intersects } from "./layout";
+import {
+  answerStack,
+  bodyDrawn,
+  cardLeave,
+  inCardBody,
+  inShown,
+  shownEntry,
+  stageAtRest,
+} from "./stack";
 import { openSize, openWindow } from "./window";
 
 /**
@@ -26,6 +36,9 @@ import { openSize, openWindow } from "./window";
  * filed names it without a bubble, work filed from a click shows the button
  * and what they wrote, and work from a task nobody asked for in words names
  * that task.
+ * INF-23114's plan: the rows over a card's words, this message included,
+ * scroll and grow in one body with them - so words beside a risk chart take
+ * or give back its room as the message opens and folds.
  */
 
 const SHORT_ASK = "what does the port flag do?";
@@ -54,6 +67,39 @@ const FROM = {
   title: "The slow journey now waits on its own signal",
 };
 const LONG_TITLE = "Yes: a card you replied under keeps its place";
+
+const LONG_BODY =
+  "<section>The stack keeps a card you replied under in its place while its author answers, so nothing newer jumps ahead of what you were reading, and the merge card for the footer fix came first only because its checks had just passed while the plan card was still waiting on your reply.</section>";
+const LONG_RISK: RiskAssessment = {
+  declared: Object.fromEntries(
+    RISK_DIMENSIONS.map((dimension) => [
+      dimension,
+      { level: "low", why: "Only the order of waiting cards" },
+    ]),
+  ) as RiskAssessment["declared"],
+};
+
+/**
+ * Where the long card's words stand against its risk chart: whether their
+ * first line ends before the chart, and whether any line runs under it.
+ */
+async function wordsByChart(): Promise<{ narrowed: boolean; covered: boolean }> {
+  const lines = await inCardBody(LONG_TITLE, () => {
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector("section") as Element);
+    return [...range.getClientRects()].map(({ x, y, width, height }) => ({ x, y, width, height }));
+  });
+  const frame = (await bodyDrawn(LONG_TITLE)).getBoundingClientRect();
+  const chart = inShown("[data-risk-chart]").getBoundingClientRect();
+  const [first] = lines;
+  if (!first) throw new Error("The card's body drew no words");
+  return {
+    narrowed: frame.x + first.x + first.width <= chart.left,
+    covered: lines.some((line) =>
+      intersects({ ...line, x: line.x + frame.x, y: line.y + frame.y }, chart),
+    ),
+  };
+}
 
 const linesShown = (element: HTMLElement) =>
   Math.round(element.clientHeight / Number.parseFloat(getComputedStyle(element).lineHeight));
@@ -98,7 +144,7 @@ async function shownCard(title: string): Promise<void> {
 test("a card shows the message it answers, folding a long one to two lines", async () => {
   const home = await seededHome({
     short: { ask: SHORT_ASK, title: SHORT_TITLE },
-    long: { ask: LONG_ASK, title: LONG_TITLE },
+    long: { ask: LONG_ASK, title: LONG_TITLE, body: LONG_BODY, risk: LONG_RISK },
     automation: AUTOMATION,
     click: CLICK,
     reply: REPLY,
@@ -108,10 +154,10 @@ test("a card shows the message it answers, folding a long one to two lines", asy
   answerStack(bridge, home);
   await openSize();
   await openWindow(bridge);
-  const label = askedLabel({ at: Date.now() }).split(" · ")[0] as string;
+  const label = askedLabel({ at: Date.now() }).split("\u2003")[0] as string;
 
   await shownCard(SHORT_TITLE);
-  expect(inShown("[data-card-asked-label]").textContent).toMatch(new RegExp(`^${label} · `));
+  expect(inShown("[data-card-asked-label]").textContent).toMatch(new RegExp(`^${label}\\s`));
   expect(inShown("[data-question-bubble-words]").textContent).toContain(
     askedWords(SHORT_ASK, false),
   );
@@ -144,16 +190,19 @@ test("a card shows the message it answers, folding a long one to two lines", asy
   expect(getSelection()?.anchorOffset).toBe(again);
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
 
+  await expect.poll(wordsByChart).toEqual({ narrowed: true, covered: false });
   await userEvent.click(toggle);
   await expect.element(toggle).toHaveAccessibleName(ASKED_SHOW_LESS);
   await expect.element(page.getByText(ASKED_SHOW_LESS, { exact: true })).not.toBeInTheDocument();
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   expect(words.innerText).toContain(askedWords(LONG_ASK, true));
   expect(linesShown(words)).toBeGreaterThan(4);
+  await expect.poll(wordsByChart).toEqual({ narrowed: false, covered: false });
 
   await userEvent.click(toggle);
   await expect.element(toggle).toHaveAccessibleName(ASKED_SHOW_ALL);
   expect(linesShown(words)).toBe(2);
+  await expect.poll(wordsByChart).toEqual({ narrowed: true, covered: false });
   toggle.focus();
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => toggle.getAttribute("aria-expanded")).toBe("true");
@@ -166,7 +215,7 @@ test("a card shows the message it answers, folding a long one to two lines", asy
 
   await shownCard(AUTOMATION.title);
   expect(inShown("[data-card-asked-label]").textContent).toMatch(
-    new RegExp(`^${ASKED_LABELS.automation} · `),
+    new RegExp(`^${ASKED_LABELS.automation}\\s`),
   );
   expect(inShown("[data-card-asked-name]").textContent).toBe(AUTOMATION.name);
   expect(shownEntry()?.querySelector("[data-question-bubble]")).toBeNull();
@@ -178,11 +227,11 @@ test("a card shows the message it answers, folding a long one to two lines", asy
   await shownCard(CLICK.title);
   const clickLabel = inShown("[data-card-asked-label]");
   expect(clickLabel.textContent).toMatch(
-    new RegExp(`^${ASKED_LABELS.chose} on “${CLICK.card}” · `),
+    new RegExp(`^${ASKED_LABELS.chose} on “${CLICK.card}”\\s`),
   );
   expect(clickLabel.getAttribute("data-card-asked-open")).toBe("card-plan");
   expect(inShown("[data-question-bubble-words]").textContent).toContain(
-    `${CLICK.choice} · ${CLICK.written}`,
+    `${CLICK.choice}\u2003${CLICK.written}`,
   );
   await userEvent.click(clickLabel);
   await shownCard(CLICK.card);
@@ -195,7 +244,7 @@ test("a card shows the message it answers, folding a long one to two lines", asy
   await shownCard(REPLY.title);
   const replyLabel = inShown("[data-card-asked-label]");
   expect(replyLabel.textContent).toMatch(
-    new RegExp(`^${ASKED_LABELS.replied} on “${REPLY.card}” · `),
+    new RegExp(`^${ASKED_LABELS.replied} on “${REPLY.card}”\\s`),
   );
   expect(replyLabel.getAttribute("data-card-asked-open")).toBe("card-draft");
   expect(inShown("[data-question-bubble-words]").textContent).toContain(REPLY.words);

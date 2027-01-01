@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "critique-outcome",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "See what a critique found on the plan card",
+      "body": "After you press Critique on a plan, the card now opens with what the other model found: how many problems are serious, each in one sentence, what it would do instead, and whether the plan was revised since. It stays there on every later version of the plan, where before it was gone once the planner answered.",
+      "picture": {
+        "dark": "critique-outcome-dark.webp",
+        "light": "critique-outcome-light.webp",
+        "alt": "A plan card titled Plan: read the meter on its first paint, back from its critique. A block at its top says the critic found 1 serious problem and 1 worth raising, gives each in a sentence, and says the plan was revised after this critique."
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

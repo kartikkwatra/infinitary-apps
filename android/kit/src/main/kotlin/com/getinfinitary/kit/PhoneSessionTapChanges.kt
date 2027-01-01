@@ -22,6 +22,7 @@ internal class PhoneSessionTapChanges(
     private val notify: (PhoneChangeNotice) -> Unit,
     private val tap: () -> Unit,
     private val readTurn: () -> Unit,
+    private val noteUsage: (PhoneDiagnosticEvent) -> Unit,
 ) {
     private val welcomes: Int get() = sessionWelcomes()
     private val changeRefusal: String? get() = sessionChangeRefusal()
@@ -34,6 +35,10 @@ internal class PhoneSessionTapChanges(
         try {
             val value = accepted(invoke(channel, args))
             ledger.accept(id)
+            when (channel) {
+                PhoneCardRequest.`act`.raw -> noteUsage(PhoneDiagnosticEvent.`cardAnswered`)
+                PhoneRequest.`converse`.raw -> noteUsage(PhoneDiagnosticEvent.`messageSent`)
+            }
             restorers.remove(id)
             if (taps) tap()
             refold()

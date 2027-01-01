@@ -42,6 +42,11 @@ export type ProcessReading = {
   /** On a Mac, the kernel's physical footprint (`addMacFootprints`); absent elsewhere or when refused. */
   footprintBytes?: number;
   /**
+   * On Windows, the private memory it has committed, touched or not: what Windows counts
+   * against the crew's memory ceiling. Absent elsewhere.
+   */
+  committedBytes?: number;
+  /**
    * On a Mac with an Apple chip, the time the graphics chip has spent on it
    * (`ResourceSampler`); absent where the chip does not answer, and from every other reader.
    */
@@ -198,16 +203,11 @@ function linuxConfigValue(name: "CLK_TCK" | "PAGESIZE"): Promise<number | undefi
 }
 
 /** /proc/PID/stat uses the host's clock ticks, not ps's whole-second Linux TIME. */
-export function linuxProcessTime(
-  text: string,
+function linuxProcessTime(
+  fields: readonly string[],
   ticks: number,
 ): { cpuMs: number; started: string } | undefined {
-  const end = text.lastIndexOf(")");
-  if (end < 0 || !Number.isFinite(ticks) || ticks <= 0) return undefined;
-  const fields = text
-    .slice(end + 1)
-    .trim()
-    .split(/\s+/);
+  if (!Number.isFinite(ticks) || ticks <= 0) return undefined;
   const user = Number(fields[11]);
   const system = Number(fields[12]);
   const born = fields[19];
@@ -242,15 +242,14 @@ export function linuxProcess(
 ): ProcessReading | undefined {
   const end = stat.lastIndexOf(")");
   if (end < 0) return undefined;
-  const fields = stat
-    .slice(end + 1)
-    .trim()
-    .split(/\s+/);
+  // The kernel puts one space between fields. This runs for every program on the
+  // main thread, where splitting all 52 fields by a pattern held it past 50 ms.
+  const fields = stat.slice(end + 2).split(" ", 20);
   const state = fields[0] ?? "";
   const parent = Number(fields[1]);
   const group = Number(fields[2]);
   const born = fields[19];
-  const [, resident, shared] = statm.trim().split(/\s+/);
+  const [, resident, shared] = statm.split(" ", 3);
   const pages = Number(resident);
   if (
     !Number.isSafeInteger(pid) ||
@@ -265,7 +264,7 @@ export function linuxProcess(
     pages < 0
   )
     return undefined;
-  const time = ticks === undefined ? undefined : linuxProcessTime(stat, ticks);
+  const time = ticks === undefined ? undefined : linuxProcessTime(fields, ticks);
   return {
     pid,
     parent,

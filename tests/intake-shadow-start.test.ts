@@ -68,7 +68,7 @@ describe("start-check.mjs", () => {
     const dir = mkdtempSync(join(tmpdir(), "intake-start-"));
     dirs.push(dir);
     const claude = join(dir, "claude");
-    writeFileSync(claude, `#!/bin/sh\ncat >/dev/null\n${script}\n`, { mode: 0o755 });
+    writeFileSync(claude, `#!/bin/sh\ninput=$(cat)\n${script}\n`, { mode: 0o755 });
     return spawnSync(
       process.execPath,
       [
@@ -84,9 +84,18 @@ describe("start-check.mjs", () => {
     );
   }
   const NO_CREDENTIAL = `echo '{"type":"result","is_error":true,"api_error":"no_credential","result":"Not logged in · Please run /login"}'`;
+  // What Claude Code 2.1.353 does with a streamed role: plain input ends it with no result, and a
+  // JSON message is answered with a line for each event, the result last. Unstreamed, one line.
+  const AS_ASKED = `case "$*" in *"--input-format stream-json"*)
+  echo '{"type":"system","subtype":"ui_invalidate","event":"ui.render"}'
+  case "$input" in '{"type":"user",'*) ;; *) echo "Error parsing streaming input line (type=unknown, 12 chars): SyntaxError" >&2; exit 1;; esac
+  echo '{"type":"system","subtype":"init","tools":["Glob","Grep","Read"],"mcp_servers":[]}'
+esac`;
 
   it("passes a Claude Code that starts and stops for want of a sign-in, handing it no token", () => {
-    const ran = check(`[ -z "$CLAUDE_CODE_OAUTH_TOKEN" ] || exit 9\n${NO_CREDENTIAL}\nexit 1`);
+    const ran = check(
+      `[ -z "$CLAUDE_CODE_OAUTH_TOKEN" ] || exit 9\n${AS_ASKED}\n${NO_CREDENTIAL}\nexit 1`,
+    );
     expect(ran.status).toBe(0);
     for (const role of Object.keys(ROLES))
       expect(ran.stdout).toContain(`${role}: Claude Code starts.`);

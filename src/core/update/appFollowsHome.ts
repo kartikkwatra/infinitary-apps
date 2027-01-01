@@ -19,7 +19,8 @@ import type { UpdateChecker } from "./updateChecker";
  * again once they are sent or cleared (the captain's "start the update now;
  * restart after the draft is resolved"). A try that does not go through is
  * tried again by itself a few times while the connection lasts
- * (`TRY_AGAIN_AFTER_MS`). It tells the home each step, and what it cannot do
+ * (`TRY_AGAIN_AFTER_MS`), except one only opening the app again gets past,
+ * which the home hears of at once. It tells the home each step, and what it cannot do
  * by itself, so the home's row and card say it.
  */
 export type AppFollowsHomeOptions = {
@@ -60,7 +61,8 @@ const PROGRESS_EVERY_MS = 1_000;
  * not go through, such as a download the network cut while the home and this
  * computer's work were starting again on a new version: the home hears
  * `failed`, which raises its card, only once the last of these tries failed
- * too (the captain's "why would it not go through by itself?").
+ * too (the captain's "why would it not go through by itself?"), or at once
+ * for an install only opening the app again gets past.
  */
 export const TRY_AGAIN_AFTER_MS = [30_000, 2 * 60_000, 10 * 60_000] as const;
 
@@ -342,7 +344,7 @@ export class AppFollowsHome {
       this.tell({ version, step: "waiting", ...(asked ? { pressed: true } : {}) });
       return;
     }
-    if (this.tryAgain(connection, version)) return;
+    if (!("reopen" in result) && this.tryAgain(connection, version)) return;
     this.tell({
       version,
       step: "failed",

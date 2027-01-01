@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "openai-key-for-live-voice",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Set up OpenAI's live voices with only an API key",
+      "body": "In Settings → Intelligence → Models → Live voice, Add an OpenAI key now asks for the key alone, as Google's does, and GPT-Live and GPT-Realtime are ready to pick once you keep it. Before, it opened the custom API form, which also needed a chat model and its sizes before it would save. The key stays in Secrets and goes only to OpenAI, and you can replace or remove it from OpenAI's row. A custom API you already saved for OpenAI keeps working for calls, and the custom API form now says so when a model you type is a live voice.",
+      "picture": {
+        "dark": "openai-key-for-live-voice-dark.webp",
+        "light": "openai-key-for-live-voice-light.webp",
+        "alt": "The Live voice list in Settings, with OpenAI ready on a kept key alone: GPT-Live 1.2 picked, above GPT-Realtime-2.1"
+      },
+      "docsSite": ["the-first-mate", "secrets", "what-leaves-your-computer"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

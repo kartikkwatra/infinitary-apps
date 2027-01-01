@@ -159,24 +159,9 @@ public enum SSHJoin {
         // The fixed commands answer in seconds; a home that holds the sign-in open is let go.
         let limit = channel.eventLoop.scheduleTask(in: .seconds(60)) { channel.close(promise: nil) }
         defer { limit.cancel(); channel.close(promise: nil) }
-        let output = channel.eventLoop.makePromise(of: String.self)
         do {
-            let child = channel.eventLoop.makePromise(of: Channel.self)
-            channel.pipeline.handler(type: NIOSSHHandler.self).whenComplete { result in
-                switch result {
-                case .success(let ssh):
-                    ssh.createChannel(child) { child, type in
-                        guard type == .session else { return child.eventLoop.makeFailedFuture(SSHJoinError.failed(address.host)) }
-                        return child.eventLoop.makeCompletedFuture {
-                            try child.pipeline.syncOperations.addHandler(Exec(command: command, done: output))
-                        }
-                    }
-                case .failure(let error): child.fail(error)
-                }
-            }
-            channel.closeFuture.whenComplete { _ in output.fail(SSHJoinError.failed(address.host)) }
-            _ = try await child.futureResult.get()
-            return try await output.futureResult.get()
+            return try await said(by: command, over: channel, ssh: channel.pipeline.handler(type: NIOSSHHandler.self),
+                                  host: address.host)
         } catch {
             if let seen = host.unknown { throw SSHJoinError.unknownHost(seen) }
             if host.changed { throw SSHJoinError.hostChanged(address.host) }
@@ -188,6 +173,33 @@ public enum SSHJoin {
             }
             throw SSHJoinError.failed(address.host)
         }
+    }
+
+    /// What the command prints, run in a session of its own over the connection.
+    static func said(by command: String, over channel: Channel, ssh: EventLoopFuture<NIOSSHHandler>,
+                     host: String) async throws -> String {
+        let output = channel.eventLoop.makePromise(of: String.self)
+        let child = channel.eventLoop.makePromise(of: Channel.self)
+        ssh.whenComplete { result in
+            switch result {
+            case .success(let ssh):
+                ssh.createChannel(child) { child, type in
+                    guard type == .session else { return child.eventLoop.makeFailedFuture(SSHJoinError.failed(host)) }
+                    return child.eventLoop.makeCompletedFuture {
+                        try child.pipeline.syncOperations.addHandler(Exec(command: command, done: output))
+                    }
+                }
+            case .failure(let error): child.fail(error)
+            }
+        }
+        // The connection's end fails both waits. SwiftNIO SSH never answers a session asked for after the connection
+        // closed before its sign-in ended, and a refused key can close it between finding the handler and asking.
+        channel.closeFuture.whenComplete { _ in
+            child.fail(SSHJoinError.failed(host))
+            output.fail(SSHJoinError.failed(host))
+        }
+        _ = try await child.futureResult.get()
+        return try await output.futureResult.get()
     }
 
     private static func refusedConnecting(_ error: Error) -> Bool {

@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { applyTaskBoardDelta } from "@shared/boardDelta";
 import type { FmEvent } from "@shared/events";
 import { SETUP_CARD_WORDS } from "@shared/projectSetup";
-import { applyTaskBoardDelta, type TaskBoard, type TaskBoardDelta } from "@shared/tasks";
+import type { TaskBoard, TaskBoardDelta } from "@shared/tasks";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mockModelsJson } from "../../tests/e2e/mockModels";
 import {

@@ -63,10 +63,10 @@ runs:
       shell: bash
       working-directory: Application Support/firstmate
       run: pnpm build
-    - if: steps.journeys.outputs.any == 'true' && inputs.platform == 'mac'
-      shell: bash
-      working-directory: Application Support/firstmate
-      run: pnpm exec playwright install ffmpeg
+    - if: steps.journeys.outputs.any == 'true'
+      uses: ./Application Support/firstmate/.github/actions/window-recorder
+      with:
+        working-directory: Application Support/firstmate
     - if: steps.journeys.outputs.any == 'true'
       uses: ./Application Support/firstmate/.github/actions/demo-encoder
       with:
@@ -87,7 +87,8 @@ runs:
         elif [ "$JOURNEYS" = true ]; then
           scripts/on-screen.sh node scripts/batch-confirm.ts --files "$FILES"
         else
-          node scripts/batch-confirm.ts --files "$FILES"
+          # A session of its own, as on-screen.sh gives the journeys; a Mac has no setsid.
+          setsid --wait node scripts/batch-confirm.ts --files "$FILES"
         fi
     # What a failed round leaves for whoever repairs the batch, as
     # verify.yml's journey jobs keep theirs (docs/testing.md, "The swept

@@ -543,8 +543,8 @@ test("emails, network addresses and keys are hidden on screen until shown", asyn
     await pressWindowKey(app, "s", ["meta", "alt"]);
     await expect(list.locator("[data-inf-private-stand-in]")).toHaveCount(0);
     await expect(list.locator("[data-account-name]")).toHaveText([
-      `Claude · ${OTHER_EMAIL}`,
-      `Claude · ${EMAIL}`,
+      `Claude\u2003${OTHER_EMAIL}`,
+      `Claude\u2003${EMAIL}`,
     ]);
   } finally {
     await close();

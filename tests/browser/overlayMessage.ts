@@ -51,6 +51,7 @@ export async function openOverlay(
   bridge.answer("inf:overlay:ready", { ok: true });
   bridge.answer("inf:overlay:pointer", { ok: true });
   bridge.answer("inf:overlay:wide", { ok: true });
+  bridge.answer("inf:overlay:shape", { ok: true });
   bridge.answer("inf:overlay:hide", { ok: true });
   bridge.answer("inf:overlay:hand-back", { ok: true });
   bridge.answer("inf:converse", { ok: true });

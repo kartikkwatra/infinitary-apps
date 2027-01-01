@@ -22,7 +22,7 @@ const NONE: BranchCheckRules = { required: [], codeScanning: [] };
 /**
  * `pages` is the forge's own paged GET. A list GitHub refuses, does not
  * know (an older Enterprise Server) or cuts short says nothing, so it reads
- * as no rules; a passing hiccup, a spent allowance or a refused sign-in
+ * as no rules; a passing hiccup, a rate limit refusal or a refused sign-in
  * fails the caller's reading instead, as its other reads do.
  */
 export async function readBranchCheckRules(

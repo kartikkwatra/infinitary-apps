@@ -1,5 +1,6 @@
+import { mergeEffectOf } from "./cardActionEffects.ts";
 import { buttonLabel, DECLINE, DECLINE_ACTION_ID } from "./cardLeave.ts";
-import { type Card, type CardAction, cardPresentation, mergeEffectOf } from "./cards.ts";
+import { type Card, type CardAction, cardPresentation } from "./cards.ts";
 
 /**
  * The app's Decline on a decision (INF-3108): a first mate's or crewmate's

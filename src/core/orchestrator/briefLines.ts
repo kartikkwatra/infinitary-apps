@@ -29,8 +29,11 @@ export function deliveryText(delivery: RepoDelivery): string {
   }
 }
 
-export const USER_WORDS_PRECEDENCE =
-  "The user's words, verbatim - these outrank every elaboration below, including your own:";
+// i18n-exempt: served to the crewmate in its brief, stays English.
+const WORDS_PRECEDENCE = "these outrank every elaboration below, including your own:";
+export const USER_WORDS_PRECEDENCE = `The user's words, verbatim - ${WORDS_PRECEDENCE}`;
+// i18n-exempt: shown with the same wording in the saved brief transcript.
+export const UPDATED_USER_WORDS_PRECEDENCE = `The user's words, with attachment locations updated - ${WORDS_PRECEDENCE}`;
 
 /**
  * Constraint kinds the vocabulary no longer offers, with the canonical

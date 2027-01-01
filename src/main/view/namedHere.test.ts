@@ -8,7 +8,7 @@ import { HERE } from "@shared/deviceNames";
 import type { FeedLine } from "@shared/feed";
 import { inLanguage } from "@shared/i18n/current";
 import { englishOf, said, wordedLine } from "@shared/i18n/said";
-import { wordedActivity } from "@shared/i18n/wordedActivity";
+import { wordedActivity, wordedRunsOn } from "@shared/i18n/wordedActivity";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import { placementReasonNote } from "@shared/placement";
 import type { TaskDetail } from "@shared/tasks";
@@ -104,11 +104,18 @@ describe("the first mate's own record, cards and places on a computer that contr
       label: "MacBook Pro",
       source: "project",
       reason: "Automatic chose MacBook Pro: it can run this project and had room to start.",
+      reasonSaid: expect.objectContaining({ m: expect.any(String) }),
       candidates: [
         "MacBook Pro: chosen. After pending work: 6.0 CPUs and 12.0 GiB memory available.",
         "Mac Studio: compatible, with less room to start. After pending work: 2.0 CPUs and 4.0 GiB memory available.",
       ],
     });
+    // INF-17786: the window words the named reason in its own language and keeps the name.
+    const german = inLanguage("de", () => wordedRunsOn({ runsOn } as TaskDetail).runsOn);
+    expect(german?.label).toBe("MacBook Pro");
+    expect(german?.reason).toContain("MacBook Pro");
+    expect(german?.reason).not.toBe(runsOn?.reason);
+    expect(german?.reason).not.toMatch(/diese[mn]? Computer/i);
   });
 
   it("names its computer in the cards it wrote itself, with the change bar moved", () => {

@@ -173,7 +173,7 @@ class CardBackTest {
         val card = mapOf(
             "id" to "meter-plan", "title" to "The meter reads kWh", "author" to "firstmate",
             "body" to "<p>The meter reads kilowatt-hours.</p>", "actions" to emptyList<Any>(),
-            "noteDone" to mapOf("label" to "Close", "restWords" to "Close · nothing on it waits on you", "closesTask" to false),
+            "noteDone" to mapOf("label" to "Close", "restWords" to "Close\u2003nothing on it waits on you", "closesTask" to false),
             "ended" to mapOf("by" to "firstmate", "reason" to "The crewmate on this task answered it under its own card.",
                 "at" to 1_793_000_300_000, "line" to ended),
             "lifecycleId" to "life-meter-1", "offerId" to "offer-meter-1",
@@ -293,11 +293,11 @@ class CardBackTest {
             line("firstmate", "One more thing: the notes for the release are ready for you to read.", 1_793_000_960_000),
         )
         computer.frame("t" to "push", "seq" to 1, "channel" to PhoneCardRequest.`thread`.raw, "payload" to mapOf("cardId" to "phone-place", "messages" to more))
-        until { jump() == "↓ 2 NEW" }
+        until { jump() == "↓ 2 new" }
         picture("card-back-held-drag")
         compose.onNodeWithTag("card-thread").performTouchInput { up() }
         compose.waitForIdle()
-        assertEquals("↓ 2 NEW", jump())
+        assertEquals("↓ 2 new", jump())
     }
 
     private fun jump(): String? = compose.onAllNodesWithTag("thread-jump").fetchSemanticsNodes().singleOrNull()

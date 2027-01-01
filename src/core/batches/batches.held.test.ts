@@ -4,6 +4,7 @@ import {
   type MergeWays,
   repairFixesOf,
 } from "@shared/batches";
+import { said } from "@shared/i18n/said";
 import { describe, expect, it, vi } from "vitest";
 import {
   EVERY_WAY,
@@ -109,7 +110,7 @@ describe("a held batch", () => {
       batch: { number: 31, members: [{ taskId: "t-parser" }, { taskId: "t-export" }] },
     });
     expect(home.heard.notes.at(-1)).toEqual(
-      BATCH_WORDS.held("meter", "#31", ["unit-tests", "lint"]),
+      said("feedBatchHeldNotPassed", { project: "meter", label: "#31", count: 2 }),
     );
     // A member of a held batch of several is paused, and its own crewmate is not woken.
     expect(home.batches.status(REPO, PARSER.taskId, PARSER.head)).toMatchObject({ kind: "paused" });
@@ -280,6 +281,8 @@ describe("a held batch", () => {
         url: held.url,
         failed: ["unit-tests", "lint"],
         notRun: ["journeys", "browser-tests"],
+        // The merge card leaves out what the project itself skipped: nothing cut it short.
+        skipped: ["browser-tests"],
       },
     ]);
     expect(home.heard.settled).toContainEqual(["t-parser", "t-export"]);

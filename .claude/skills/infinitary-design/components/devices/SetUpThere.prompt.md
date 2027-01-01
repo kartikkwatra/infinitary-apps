@@ -7,7 +7,7 @@ Setting the first mate up on another computer from this app's first launch (capt
 <SetUpThere state="runs" name="studio"/>                        // Infinitary already runs there
 ```
 **The address.**
-Another computer opens the stage's framed aside (`--line-1`, `--radius-m`, `--bg-1`): "Set me up on another computer" at `--text-base --fg-1` weight 500, then Join by its address's own line, field, narrow "Port" field, small primary "Continue", "Your account" and `ON THIS NETWORK` rows (`JoinAnotherMac.prompt.md`, "By its address"), with no Cancel: "‹ Where I live" above leaves it.
+Another computer opens the stage's framed aside (`--line-1`, `--radius-m`, `--bg-1`): "Set me up on another computer" at `--text-base --fg-1` weight 500, then Join by its address's own line, field, narrow "Port" field, small primary "Continue", "Your account" and `On this network` rows (`JoinAnotherMac.prompt.md`, "By its address"), with no Cancel: "‹ Where I live" above leaves it.
 Under it a ghost "Set it up with commands" opens the commands route.
 
 **Questions.**
@@ -31,7 +31,7 @@ Your first mate starts then, and this goes on."; a Linux account that does not l
 
 **A stop.**
 The row it stopped at takes a `warn` dot, and under the rows one `warn` line says what stopped it, with a `--fg-2` line of what to try and a mono box with Copy where there is one command to run there.
-Then a small primary "Ask again", a small secondary "Set it up with commands" and a ghost "Back", Ask again holding focus, and a `--text-sm --fg-3` footer: "5 more steps not started · nothing changed on studio", or "1 more step not started · your first mate keeps running on studio" once it started; no footer once an account was made or the Ubuntu package went in.
+Then a small primary "Ask again", a small secondary "Set it up with commands" and a ghost "Back", Ask again holding focus, and a `--text-sm --fg-3` footer: "5 more steps not started nothing changed on studio", or "1 more step not started your first mate keeps running on studio" once it started; no footer once an account was made or the Ubuntu package went in.
 Cancel's stop says "Stopped.
 Nothing was started on studio." or, once connecting, "Stopped.
 Your first mate keeps running on studio."

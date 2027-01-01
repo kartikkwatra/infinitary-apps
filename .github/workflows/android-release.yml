@@ -1,32 +1,55 @@
 name: Infinitary to Google Play
-run-name: Infinitary for Android ${{ inputs.version }}${{ inputs.move != 'none' && format(' — move build {0} to {1}', inputs.build, inputs.move) || (inputs.hand_upload && ' — build for a hand upload' || ' — internal track') }}
+run-name: Infinitary for Android ${{ inputs.listing_run && format('— store listing from capture run {0}', inputs.listing_run) || inputs.version }}${{ !inputs.listing_run && (inputs.move != 'none' && format(' — move build {0} to {1}', inputs.build, inputs.move) || (inputs.hand_upload && ' — build for a hand upload' || inputs.source && format(' — internal track from {0}', inputs.source) || ' — internal track')) || '' }}
 
 # Part android-release of INF-10335's approved plan (docs/android.md, "Releases on Google Play").
 # Only a deliberate dispatch on main releases. Every job runs on GitHub's free hosted Ubuntu; none takes a Mac.
 # The upload key and Play's service account live in the android-release environment, which only main may use.
-# An upload asks nothing more; a move to the closed test or production is dispatched only after the captain's yes,
-# as TestFlight's external groups and the App Store are. No automatic retries: the bundle and upload jobs refuse a rerun
-# of an upload.
+# An upload and a step to testers ask nothing more; pressing Publish for everyone, resuming a stopped build and sending
+# the store listing, which goes in a request of its own, wait for the captain's yes (docs/android/release-steps.md,
+# docs/android/play-listing-request.md). A crashed build's replacement is built from the source input, a
+# commit off main that the resolve job recomputes from main before anything else runs. No automatic retries: the bundle and upload jobs refuse a rerun of
+# an upload.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Android version, for example 0.1.0
-        required: true
+        description: Android version, for example 0.1.0; empty only when sending the store listing
         type: string
+        default: ''
       move:
-        description: Move an internal-track build to the closed test or production; none uploads a new build
+        description: The next step of an uploaded build (docs/android/release-steps.md); none uploads a new build
         type: choice
-        options: [none, closed, production]
+        options: [none, closed, soaking, production, publishable, halted, resumed]
         default: none
       build:
         description: The version code of the internal-track build to move, the run number of its upload
+        type: string
+        default: ''
+      things_to_try:
+        description: For closed, three things testers should try, separated by |
+        type: string
+        default: ''
+      replaces:
+        description: For closed and publishable, the version code of the stopped build this one replaces
+        type: string
+        default: ''
+      captain_choice:
+        description: For publishable, the captain's recorded choice to give the build to everyone
+        type: choice
+        options: [none, publish, publish-before-testers-time]
+        default: none
+      source:
+        description: For an upload that replaces a crashed build, the commit scripts/android-fix-source.ts made; empty builds main
         type: string
         default: ''
       hand_upload:
         description: Build, sign and keep the bundle without sending it to Play, for the app's first upload by hand
         type: boolean
         default: false
+      listing_run:
+        description: Send only the store listing this capture run kept, by the run's id; leave every other field as it is
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -37,19 +60,68 @@ env:
 jobs:
   # Each job's name leads with what was requested (scripts/ci-job-names.mjs).
   resolve:
-    name: ${{ inputs.move != 'none' && 'Requested Play move · Check source and request' || 'Requested Play upload · Check source and version' }}
+    name: ${{ inputs.listing_run && 'Requested Play listing · Check source and request' || inputs.move != 'none' && 'Requested Play move · Check source and request' || 'Requested Play upload · Check source and version' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 35
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       version_code: ${{ steps.resolve.outputs.version_code }}
       source_commit: ${{ steps.resolve.outputs.source_commit }}
       mode: ${{ steps.resolve.outputs.mode }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &resolve-checkout
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *resolve-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -59,12 +131,45 @@ jobs:
           MOVE: ${{ inputs.move }}
           BUILD: ${{ inputs.build }}
           HAND_UPLOAD: ${{ inputs.hand_upload }}
+          SOURCE: ${{ inputs.source }}
+          THINGS_TO_TRY: ${{ inputs.things_to_try }}
+          REPLACES: ${{ inputs.replaces }}
+          CAPTAIN_CHOICE: ${{ inputs.captain_choice }}
+          LISTING_RUN: ${{ inputs.listing_run }}
         run: node scripts/android-release.ts resolve
+      # Every job after this one builds or signs the source, so a change that is neither in the starting build nor on
+      # main ends the run here. The commits it names and the starting build's tag need main's whole history.
+      - id: history
+        name: Check out main's history, the android-v tags and the fix's source
+        if: ${{ inputs.source != '' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 10
+        with: &resolve-history
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.history.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out main's history again
+        if: ${{ !cancelled() && steps.history.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 10
+        with: *resolve-history
+      - name: Refuse a source holding a change that is neither in the starting build nor on main
+        if: ${{ inputs.source != '' }}
+        env:
+          SOURCE: ${{ inputs.source }}
+        run: node scripts/android-fix-source.ts check
 
   lane:
     needs: resolve
-    if: needs.resolve.outputs.mode == 'upload' || needs.resolve.outputs.mode == 'hand'
-    # Every part of the Android lane, journeys included, at the resolved source; the upload waits for all of it.
+    if: (needs.resolve.outputs.mode == 'upload' || needs.resolve.outputs.mode == 'hand') && inputs.source == ''
+    # Every part of the Android lane at the resolved source, the journeys and the join on each older Android version
+    # included; the upload waits for all of it.
     name: Requested Play upload · Android checks
     uses: ./.github/workflows/android.yml
     # GitHub starts no job of a called workflow that asks for more than this grant, even one its condition skips:
@@ -76,11 +181,53 @@ jobs:
       trigger: Requested Play upload
       ref: ${{ needs.resolve.outputs.source_commit }}
       journeys: true
+      older_android: true
 
+  # The same lane for a fix built on an earlier build, from that source's own android.yml: this run's copy is main's,
+  # and a step main added since would name a script the source lacks.
+  fix-lane:
+    needs: resolve
+    if: needs.resolve.outputs.mode == 'upload' && inputs.source != ''
+    name: Requested Play upload · Android checks on the fix's source
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-24.04
+    # It waits for the whole lane, whose emulator jobs may first wait for GitHub's machines.
+    timeout-minutes: 180
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &fix-lane-checkout
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *fix-lane-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Run the source's own Android checks and wait for them
+        env:
+          SOURCE: ${{ needs.resolve.outputs.source_commit }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/android-fix-source.ts lane
+
+  # One of the two lanes is always skipped, and GitHub skips every job below a skipped one unless its condition names a
+  # status function, so each job from here to the tag says !cancelled() and names its own needs' results.
   bundle:
     name: Requested Play upload · Build and sign the bundle
-    needs: [resolve, lane]
-    if: (needs.resolve.outputs.mode == 'upload' || needs.resolve.outputs.mode == 'hand') && needs.lane.result == 'success'
+    needs: [resolve, lane, fix-lane]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && (needs.resolve.outputs.mode == 'upload' || needs.resolve.outputs.mode == 'hand') && (inputs.source == '' && needs.lane.result == 'success' || inputs.source != '' && needs.fix-lane.result == 'success') }}
     environment: android-release
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -88,10 +235,48 @@ jobs:
       VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
       INFINITARY_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &bundle-checkout
           ref: ${{ needs.resolve.outputs.source_commit }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *bundle-checkout
+      # The release's own script comes from main, since an earlier build's copy may lack a command or a check this
+      # workflow runs. It goes after the source, whose checkout would clear it.
+      - id: tooling
+        name: Check out the release's own scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &bundle-tooling
+          ref: ${{ github.sha }}
+          path: .release-tooling
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/
+            packaging/*.json
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out the release's own scripts again
+        if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *bundle-tooling
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -102,7 +287,8 @@ jobs:
           MOVE: ${{ inputs.move }}
           BUILD: ${{ inputs.build }}
           HAND_UPLOAD: ${{ inputs.hand_upload }}
-        run: node scripts/android-release.ts resolve
+          SOURCE: ${{ inputs.source }}
+        run: node .release-tooling/scripts/android-release.ts resolve
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
@@ -145,7 +331,7 @@ jobs:
         working-directory: android
         run: ./gradlew --stacktrace :app:bundleRelease "-Pinfinitary.versionCode=$VERSION_CODE" "-Pinfinitary.versionName=$ANDROID_VERSION"
       - name: Check the bundle's signature, R8 mapping and Baseline Profile
-        run: node scripts/android-release.ts check-bundle android/app/build/outputs/bundle/release/app-release.aab
+        run: node .release-tooling/scripts/android-release.ts check-bundle android/app/build/outputs/bundle/release/app-release.aab
       - name: Remove the upload key
         if: always()
         run: |
@@ -165,7 +351,7 @@ jobs:
   # Play credential. A hand upload's run checks it too, before anyone takes it.
   launch:
     needs: [resolve, bundle]
-    if: (needs.resolve.outputs.mode == 'upload' || needs.resolve.outputs.mode == 'hand') && needs.bundle.result == 'success'
+    if: ${{ !cancelled() && (needs.resolve.outputs.mode == 'upload' || needs.resolve.outputs.mode == 'hand') && needs.bundle.result == 'success' }}
     name: Requested Play upload · Release bundle launch
     uses: ./.github/workflows/android-release-launch.yml
     with:
@@ -173,10 +359,12 @@ jobs:
       trigger: Requested Play upload
       bundle: android-bundle-${{ needs.resolve.outputs.version }}-${{ needs.resolve.outputs.version_code }}
 
+  # From here on nothing is built: these jobs send, read back and tag what the bundle job signed, with main's own Gradle
+  # project and scripts, whose handover of the open edit android.yml checks together.
   upload:
     name: Requested Play upload · Upload the bundle to Play's internal track
     needs: [resolve, launch]
-    if: needs.resolve.outputs.mode == 'upload' && needs.launch.result == 'success'
+    if: ${{ !cancelled() && needs.resolve.outputs.mode == 'upload' && needs.launch.result == 'success' }}
     environment: android-release
     runs-on: ubuntu-24.04
     # One Play edit at a time: Play refuses an edit that another committed meanwhile.
@@ -184,14 +372,27 @@ jobs:
       group: android-play
       queue: max
       cancel-in-progress: false
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ needs.resolve.outputs.source_commit }}
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &upload-checkout
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *upload-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -201,6 +402,7 @@ jobs:
           MOVE: ${{ inputs.move }}
           BUILD: ${{ inputs.build }}
           HAND_UPLOAD: ${{ inputs.hand_upload }}
+          SOURCE: ${{ inputs.source }}
         run: node scripts/android-release.ts resolve
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
@@ -231,15 +433,28 @@ jobs:
     # scripts/phone-order.ts reads this job alone as the build being on Play's internal track.
     name: Requested Play upload · Confirm the build on Play's internal track
     needs: [resolve, upload]
-    if: needs.resolve.outputs.mode == 'upload' && needs.upload.result == 'success'
+    if: ${{ !cancelled() && needs.resolve.outputs.mode == 'upload' && needs.upload.result == 'success' }}
     environment: android-release
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ needs.resolve.outputs.source_commit }}
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &internal-checkout
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *internal-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -253,17 +468,30 @@ jobs:
     name: Requested Play upload · Tag the build's source
     # android-v keeps the Android app's tags apart from the desktop's v<version> and the iPhone's phone-v<version>.
     needs: [resolve, internal]
-    if: needs.internal.result == 'success'
-    # The one job whose token may write, and only to create this tag.
+    if: ${{ !cancelled() && needs.internal.result == 'success' }}
+    # The one job whose token may write to the repository, and only to create this tag.
     permissions:
       contents: write
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ needs.resolve.outputs.source_commit }}
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &tag-checkout
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *tag-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -273,36 +501,139 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/android-release.ts tag
 
-  play-pictures:
+  move:
+    name: Requested Play move · Move the build
     needs: resolve
     if: needs.resolve.outputs.mode == 'closed' || needs.resolve.outputs.mode == 'production'
-    name: Requested Play move · Play listing pictures
-    uses: ./.github/workflows/android-play-pictures.yml
-    with:
-      ref: ${{ needs.resolve.outputs.source_commit }}
-      trigger: Requested Play move
-
-  move:
-    name: Requested Play move · Publish the listing and move the build
-    needs: [resolve, play-pictures]
-    if: needs.resolve.outputs.mode == 'closed' || needs.resolve.outputs.mode == 'production'
     environment: android-release
+    # The step's stops and testers' time are this workflow's own runs.
+    permissions: &step-permissions
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     concurrency:
       group: android-play
       queue: max
       cancel-in-progress: false
-    timeout-minutes: 20
-    env:
-      ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &move-checkout
           ref: ${{ needs.resolve.outputs.source_commit }}
           persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *move-checkout
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
+      - name: Move the build
+        env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          MODE: ${{ needs.resolve.outputs.mode }}
+          VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
+          THINGS_TO_TRY: ${{ inputs.things_to_try }}
+          REPLACES: ${{ inputs.replaces }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/android-release.ts move
+
+  # The steps that send no new build to a track.
+  step:
+    # scripts/android-release-steps.ts dates testers having a build from this job's success on a soaking request.
+    name: Requested Play move · Read or change the build on Play's tracks
+    needs: resolve
+    if: contains(fromJSON('["soaking","publishable","halted","resumed"]'), needs.resolve.outputs.mode)
+    environment: android-release
+    permissions: *step-permissions
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: android-play
+      queue: max
+      cancel-in-progress: false
+    timeout-minutes: 25
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &step-checkout
+          ref: ${{ needs.resolve.outputs.source_commit }}
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *step-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Take the step on Play's tracks
+        env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          MODE: ${{ needs.resolve.outputs.mode }}
+          VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
+          REPLACES: ${{ inputs.replaces }}
+          CAPTAIN_CHOICE: ${{ inputs.captain_choice }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/android-release.ts move
+
+  listing:
+    name: Requested Play listing · Publish the store listing
+    needs: resolve
+    if: needs.resolve.outputs.mode == 'listing'
+    environment: android-release
+    # It reads the files another run of this repository kept.
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: android-play
+      queue: max
+      cancel-in-progress: false
+    timeout-minutes: 25
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &listing-checkout
+          ref: ${{ needs.resolve.outputs.source_commit }}
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *listing-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - id: capture
+        name: Find the listing the named capture run kept
+        env:
+          LISTING_RUN: ${{ inputs.listing_run }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/android-release.ts find-listing
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
@@ -311,15 +642,24 @@ jobs:
         with:
           cache-read-only: true
       - *retries
+      # The checkout holds main's words and graphics, which may be newer than the reviewed ones or lack their pictures,
+      # and the download only adds files, so the capture's files take the whole folder's place.
+      - name: Clear the checkout's own listing
+        run: rm -rf packaging/play-store/listings
+      # The action refuses an archive whose digest is not the one GitHub recorded at its upload.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: play-store-listing
+          artifact-ids: ${{ steps.capture.outputs.artifact }}
+          run-id: ${{ inputs.listing_run }}
+          github-token: ${{ github.token }}
           path: packaging/play-store/listings
       - name: Check the listing
         run: node scripts/android-release.ts check-listing packaging/play-store --move
       # Gradle Play Publisher reads a listing only from the app's src/main/play folder, which git ignores.
       - name: Publish the listing
         working-directory: android
+        env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           rm -rf app/src/main/play
           mkdir -p app/src/main/play
@@ -329,9 +669,6 @@ jobs:
           find app/src/main/play/listings -path '*/graphics/*' -name '*.txt' -delete
           ./gradlew --stacktrace :app:publishListing
       - name: Commit the listing unless Google is reviewing
-        run: node scripts/android-release.ts commit listing
-      - name: Move the build
         env:
-          MODE: ${{ needs.resolve.outputs.mode }}
-          VERSION_CODE: ${{ needs.resolve.outputs.version_code }}
-        run: node scripts/android-release.ts move
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/android-release.ts commit listing

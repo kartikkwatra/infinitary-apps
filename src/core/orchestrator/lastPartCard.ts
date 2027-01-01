@@ -24,7 +24,7 @@ const NODE =
   "display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border-radius:var(--radius-s)";
 const NAME = 'style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere;color:var(--fg-1)"';
 const pill = (look: string) =>
-  `style="flex:none;padding:1px var(--space-2);font-family:var(--font-mono);font-size:var(--text-xs);border-radius:var(--radius-pill);${look}"`;
+  `style="flex:none;padding:1px var(--space-2);font-size:var(--text-xs);border-radius:var(--radius-pill);${look}"`;
 const glyph = (paths: string, color: string) =>
   `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" style="flex:none;fill:none;stroke:${color};stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round">${paths}</svg>`;
 const CHECK = glyph('<path d="M3.5 8.5l3 3 6-7"/>', "var(--ok)");

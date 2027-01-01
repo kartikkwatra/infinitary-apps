@@ -51,6 +51,7 @@ export function homeUpdateLine(update: HomeUpdate, name: string): string {
         ? m.viewHomeUpdateDownloading({ name, version: update.offered })
         : m.viewHomeUpdateStarting({ name });
     case "saving": {
+      if (update.words) return m.viewHomeUpdateWaitingWords({ name });
       return [
         m.viewHomeUpdateSaving({ name }),
         update.waitingFor.length > 0

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { formatList } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { type NamedLine, namedLine } from "./namedList.ts";
 
 /** How a filed after-merge step's title opens, the same word a crewmate's Continue filing uses. */
 export const AFTER_MERGE_TITLE_PREFIX = "Continue: ";
@@ -154,8 +154,8 @@ export type FirstmateStepRow = {
 };
 
 /** The line under a step that waits for other work to merge first. */
-export function afterMergeWaitWords(keys: readonly string[]): string {
-  return m.cardAfterMergeWait({ count: keys.length, keys: formatList(keys) });
+export function afterMergeWaitLine(keys: readonly string[]): NamedLine {
+  return namedLine(keys, (few) => m.cardAfterMergeWait({ count: keys.length, keys: few }));
 }
 
 /** The line under each step on its merge card, naming who does it. */

@@ -3,14 +3,18 @@ export type PanelBatchTask = { taskId: string; key: string | null; title: string
 
 /**
  * The open batch's checks as the app's last pass read them, at its
- * version: counted by state, with the failed ones' names. Kept in memory,
+ * version: counted by state, with the names `failed` counts. Kept in memory,
  * so it is null after a restart until the next pass reads it.
  */
 export type PanelBatchChecks = {
   head: string;
   at: number;
+  /** Checks that passed; a skipped one is counted nowhere. */
   passed: number;
+  /** Checks that failed, each name once; every one that did not pass while `cancelled` is absent. */
   failed: number;
+  /** Checks cancelled before they finished; absent where they are not told apart from the failed. */
+  cancelled?: number;
   /** Queued or running. */
   running: number;
   /**
@@ -84,7 +88,12 @@ export type PanelBatchRepo = {
     hold: {
       reason: "checks" | "merge-way" | "rules";
       at: number;
+      /** Every check that did not pass: the failed first, in the order they ended, then the cancelled. */
       checks: string[];
+      /** Of `checks`, the cancelled; absent where it is not known which is which. */
+      cancelled?: string[];
+      /** The check that failed before every other; absent where the host does not say. */
+      firstFailed?: string;
       detail: string | null;
       /**
        * The host never said how its merge ended, and its pull request is still open there:

@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "이 계정에 권한이 없어요",
+  "pathFaultFileMessage": "Infinitary가 {file} 파일을 읽지 못했어요({cause}). 저장된 작업은 바뀌지 않았어요.",
+  "pathFaultFileNext": "이 계정이 그 파일을 읽을 수 있게 한 다음 Infinitary를 다시 여세요.",
+  "pathFaultFileTitle": "Infinitary가 저장된 작업을 읽지 못했어요",
+  "pathFaultFolderMessage": "Infinitary가 {folder} 폴더를 임시 파일에 사용하지 못했어요({cause}). 저장된 작업은 바뀌지 않았어요.",
+  "pathFaultFolderNext": "그 폴더가 있고, 여유 공간이 있고, 이 계정이 쓸 수 있는지 확인한 다음 Infinitary를 다시 여세요.",
+  "pathFaultFolderTitle": "Infinitary가 임시 폴더를 사용하지 못했어요",
+  "pathFaultFull": "여유 공간이 없어요",
+  "pathFaultMissing": "찾을 수 없어요",
+  "pathFaultReadOnly": "읽기 전용이에요"
+}

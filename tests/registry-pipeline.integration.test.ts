@@ -28,6 +28,7 @@ import {
   MATCH,
   mona,
   octocat,
+  PANEL_PREVIEWS,
   panelFolder,
   registry,
   run,
@@ -81,10 +82,48 @@ describe("a sample listing", () => {
       throw new Error("a take-back is not reviewed");
     };
     expect(
-      await run(hub, 3, { dir: panelFolder({ "server.ts": "export default {};\n" }), ask }),
+      await run(hub, 3, { dir: panelFolder({ "server.ts": "export default {};\n" }, []), ask }),
     ).toBe("merged");
     expect(index(hub)[0]?.withdrawn).toEqual({ reason: "author" });
     expect(hub.message()).toBe("Take back tokyo-clock (#3)");
+  });
+
+  // The approved discovery plan's picture-required part (INF-19745) applies to first and later versions.
+  describe.each(["first", "next"] as const)("a panel's %s version", (version) => {
+    it.each([
+      { label: "neither picture", previews: [], outcome: "refused" },
+      { label: "only the dark picture", previews: [PANEL_PREVIEWS[0]], outcome: "refused" },
+      { label: "only the light picture", previews: [PANEL_PREVIEWS[1]], outcome: "refused" },
+      { label: "both pictures", previews: PANEL_PREVIEWS, outcome: "merged" },
+    ])("is $outcome with $label", async ({ previews, outcome }) => {
+      const before = version === "next" ? listing() : undefined;
+      const hub = registry(before);
+      const value = before ? listing({ versions: [...before.versions, second] }) : listing();
+      const manifest = {
+        title: "Tokyo",
+        size: "content",
+        name: "octocat",
+        version: value.versions.at(-1)?.version,
+      };
+      const dir = panelFolder({ "manifest.json": JSON.stringify(manifest) }, previews);
+      hub.open(1, octocat, file(value));
+      expect(await run(hub, 1, { dir })).toBe(outcome);
+      if (outcome === "refused") {
+        expect(hub.comment(1)).toContain("Update Infinitary and share again.");
+        expect(index(hub)).toEqual(before ? [before] : []);
+      } else {
+        expect(index(hub)).toEqual([value]);
+      }
+    });
+  });
+
+  it("takes back a panel listed before pictures were required", async () => {
+    const before = listing();
+    const hub = registry(before);
+    const withdrawn = { ...before, withdrawn: { reason: "author" } } as const;
+    hub.open(1, octocat, file(withdrawn));
+    expect(await run(hub, 1, { dir: panelFolder({}, []) })).toBe("merged");
+    expect(index(hub)).toEqual([withdrawn]);
   });
 
   it("waits for the agreement check, then merges with no second review", async () => {
@@ -270,10 +309,15 @@ describe("each refusal case", () => {
       return { answer: reading === "harm" ? SAFE : MATCH };
     };
     expect(await run(hub, 1, { dir: panelFolder({ "face.png": picture }), ask })).toBe("merged");
-    expect(looked).toEqual([
-      `harm ${picture.toString("base64")}`,
-      `match ${picture.toString("base64")}`,
-    ]);
+    const images = [
+      picture,
+      ...PANEL_PREVIEWS.map((name) => readFileSync(join("tests/fixtures/panel-pictures", name))),
+    ];
+    expect(looked.sort()).toEqual(
+      ["harm", "match"]
+        .flatMap((reading) => images.map((image) => `${reading} ${image.toString("base64")}`))
+        .sort(),
+    );
   });
 
   it("a script in a runbook", async () => {
@@ -435,7 +479,10 @@ describe("the review job's own step", () => {
       ].join("\n"),
       { mode: 0o755 },
     );
-    execFileSync("bash", ["-e", "-c", step], {
+    // GitHub runs a step as `bash --noprofile --norc -eo pipefail`. Without --norc, a bash
+    // built to read its system bashrc when stdin is a socket (Nix's does, and Node's pipes
+    // are sockets) lets that file replace PATH, and the step no longer finds node.
+    execFileSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", step], {
       env: { PATH: process.env.PATH, RUNNER_TEMP: temp, CLAUDE_CODE_OAUTH_TOKEN: "stand-in" },
     });
     expect(JSON.parse(readFileSync(join(inTemp(upload), "review.json"), "utf8"))).toEqual({

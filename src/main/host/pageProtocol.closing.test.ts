@@ -26,7 +26,7 @@ const ACTIONS: Record<string, { run: (page: Page) => Promise<unknown>; inputs: s
   "typed text": { run: (page) => page.insertText("ok"), inputs: ["Input.insertText"] },
   drag: {
     run: (page) => page.drag(1, 2),
-    inputs: ["mousePressed", ...Array<string>(12).fill("mouseMoved"), "mouseReleased"],
+    inputs: ["mousePressed", ...new Array<string>(12).fill("mouseMoved"), "mouseReleased"],
   },
   "captain's release": {
     run: (page) =>

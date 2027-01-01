@@ -19,6 +19,7 @@ import {
   NAMED_SPAWN_TITLE,
   namedSpawn,
 } from "./scenarios/namedSpawn";
+import { asScripted } from "./scriptedView";
 
 /**
  * New work on a model the captain names starts on it (FI3-444). The spawn
@@ -79,7 +80,7 @@ function textOf(content: unknown): string {
 function startedWake(taskId: string): string | undefined {
   for (const body of launched.mockProvider?.requestBodies() ?? []) {
     if (!body.trimStart().startsWith("{")) continue;
-    const messages = (JSON.parse(body) as { messages?: ChatMessage[] }).messages ?? [];
+    const messages = (JSON.parse(asScripted(body)) as { messages?: ChatMessage[] }).messages ?? [];
     for (const message of messages) {
       if (message.role !== "user") continue;
       const line = textOf(message.content)
@@ -102,7 +103,7 @@ function spawnExchange(
 ): { call: Record<string, unknown>; answer: string } | undefined {
   for (const body of launched.mockProvider?.requestBodies() ?? []) {
     if (!body.trimStart().startsWith("{")) continue;
-    const messages = (JSON.parse(body) as { messages?: ChatMessage[] }).messages ?? [];
+    const messages = (JSON.parse(asScripted(body)) as { messages?: ChatMessage[] }).messages ?? [];
     const at = messages.findIndex((message) =>
       message.tool_calls?.some(
         (call) =>
@@ -208,7 +209,7 @@ test("new work on a model the app cannot serve waits, says so once, and Firstmat
       async () => {
         id = (await board(page)).find((task) => task.title === NAMED_SPAWN_MISSING_TITLE)?.id;
         // The list's wait line: the wait's words, then since when it waits.
-        return id ? ((await detail(page, id)).queueWait?.line.split(" · ")[0] ?? null) : null;
+        return id ? ((await detail(page, id)).queueWait?.line.split("\u2003")[0] ?? null) : null;
       },
       { timeout: 30_000 },
     )

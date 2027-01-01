@@ -754,6 +754,96 @@ describe("a typed cut-off on the account", () => {
     expect(vault.servesSync(id)).toBe(true);
   });
 
+  // Outside issue #2408: each accepted allowance reading cleared the
+  // refusal and the next turn met it again, so the sign-in was asked for in a
+  // loop. Bounded check: every order of up to three of the events below, from
+  // a sign-out an address answered, on the real vault. The answers are typed
+  // from docs/claude-client.md, "An address that refuses".
+  it("ends an address's refusal on a served turn, a sign-in, another login or address, or Try again, never on a reading", async () => {
+    type State = "none" | "unsure" | "address" | "signed out";
+    const refusal = {
+      source: "claude-settings" as const,
+      said: "This gateway takes only its key.",
+    };
+    const next: Record<string, (state: State) => State> = {
+      "refused again": (state) => (state === "none" ? "unsure" : state),
+      "reading accepted": (state) =>
+        state === "unsure" ? "address" : state === "signed out" ? "none" : state,
+      "reading refused": (state) => (state === "none" ? state : "signed out"),
+      "login renewed": (state) => (state === "address" ? state : "none"),
+      "another login": () => "none",
+      "another address": () => "none",
+      "turn served": () => "none",
+      "Try again": (state) => (state === "signed out" ? state : "none"),
+      "signed in again": () => "none",
+      restart: (state) => state,
+    };
+    const names = Object.keys(next);
+    const orders = names.flatMap((a) => [
+      [a],
+      ...names.flatMap((b) => [[a, b], ...names.map((c) => [a, b, c])]),
+    ]);
+    expect(orders).toHaveLength(10 + 100 + 1000);
+    for (const order of orders) {
+      const world = claudeWorld({
+        stamp: { login: "login-0", written: "file:0", route: "address-0" },
+      });
+      let { vault, id } = await signedInClaude(world);
+      vault.noteCutOff(id, { class: "signed_out", gateway: refusal });
+      await vault.health(id, { refresh: true });
+      let state: State = "unsure";
+      for (const [step, name] of order.entries()) {
+        const stamp = world.facts.stamp;
+        if (name === "refused again")
+          vault.noteCutOff(id, { class: "signed_out", gateway: refusal });
+        if (name === "reading accepted") vault.noteAccepted(id, "reading");
+        if (name === "reading refused") vault.noteRejected(id);
+        if (name === "login renewed") stamp.written = `file:${step + 1}`;
+        if (name === "another login") stamp.login = `login-${step + 1}`;
+        if (name === "another address") stamp.route = `address-${step + 1}`;
+        if (name === "turn served") vault.noteAccepted(id);
+        if (name === "Try again") vault.tryAgain(id);
+        if (name === "signed in again") await vault.signIn(id, bridge());
+        if (name === "restart") vault = world.open();
+        await vault.health(id, { refresh: true });
+        state = (next[name] as (state: State) => State)(state);
+        const standing = vault.cutOff(id);
+        const got: State = !standing
+          ? "none"
+          : !standing.gateway
+            ? "signed out"
+            : standing.gateway.accepted
+              ? "address"
+              : "unsure";
+        if (got !== state) expect(got, order.slice(0, step + 1).join(", then ")).toBe(state);
+        expect(vault.servesSync(id)).toBe(state === "none");
+      }
+    }
+  });
+
+  // The captain's answer on the row's two buttons: the refusal may be
+  // Anthropic's own, so Sign in signs in and Try again only asks once more.
+  it("signs in while an address's refusal stands, and tries again without a sign-in", async () => {
+    const world = claudeWorld();
+    const { vault, id } = await signedInClaude(world);
+    const refused = () =>
+      vault.noteCutOff(id, {
+        class: "signed_out",
+        gateway: { source: "claude-settings", said: "HTTP 401" },
+      });
+    const signIns = world.login.mock.calls.length;
+
+    refused();
+    expect(vault.tryAgain(id)).toBe(true);
+    expect(world.login.mock.calls).toHaveLength(signIns);
+    expect(vault.servesSync(id)).toBe(true);
+
+    refused();
+    await vault.signIn(id, bridge());
+    expect(world.login.mock.calls).toHaveLength(signIns + 1);
+    expect(vault.servesSync(id)).toBe(true);
+  });
+
   // The captain's answer to review finding F5: a Claude account's sign-in
   // holds its new login against the login the row last read.
   it("gives a Claude sign-in the login the account last read", async () => {

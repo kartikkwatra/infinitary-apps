@@ -1,15 +1,17 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { loadConfigFromFile } from "vite";
 import { expect, it } from "vitest";
 import {
-  LIST_FILE,
+  completedOrder,
   nextOrder,
   ORDER_FILE,
   orderIn,
-  orderProblems,
+  orderText,
   STEPS_FOLDER,
-} from "../scripts/migration-order.ts";
+} from "../scripts/migration-list.ts";
+import { LIST_FILE, orderProblems } from "../scripts/migration-order.ts";
 import { loadYamlFile } from "./helpers/releaseWorkflows.ts";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -55,6 +57,28 @@ it("keeps every step on main at its number, whatever the order file says, and ad
   expect(wrong.slice(0, 3)).toEqual([]);
   // 65 orders of main's steps by 326 order files.
   expect(cases).toBe(21_190);
+});
+
+// INF-24094: a run reads the list its batch would write. Every version of up to four steps, whose list starts with
+// main's steps as main orders them, since a combine takes the file whole from main or from the batch.
+it("completes a version's order as its batch will, and leaves one that names each step once alone", () => {
+  let cases = 0;
+  const wrong: unknown[] = [];
+  for (const released of arrangements(STEPS))
+    for (const since of arrangements(
+      [...STEPS, "renamed-away"].filter((name) => !released.includes(name)),
+    )) {
+      const current = [...released, ...since];
+      const read = completedOrder(current, STEPS);
+      const whole = [...current].sort().join() === STEPS.join();
+      if (whole !== (read === undefined)) wrong.push({ released, current, read });
+      const batch = nextOrder(released, current, STEPS);
+      if ((read ?? current).join() !== batch.join()) wrong.push({ released, current, read, batch });
+      cases += 1;
+    }
+  expect(wrong.slice(0, 3)).toEqual([]);
+  // Main's 65 orders, each with every order of any names it does not hold: 326 + 4*65 + 12*16 + 24*5 + 24*2.
+  expect(cases).toBe(946);
 });
 
 function project() {
@@ -167,6 +191,46 @@ it("puts a batch's older change after the step main released meanwhile, from a c
   ]);
   expect(run(batch, [], main).ok).toBe(true);
 });
+
+/** A checkout whose folder holds one step its order file misses, with everything else the project's own. */
+function versionMissingAStep() {
+  const root = scratchDir("infinitary-stale-order-");
+  const copied = [STEPS_FOLDER, ORDER_FILE, "vitest.config.ts", "electron.vite.config.ts"];
+  const lay = (folder: string) => {
+    mkdirSync(join(root, folder), { recursive: true });
+    for (const name of readdirSync(resolve(folder))) {
+      const path = join(folder, name).replaceAll("\\", "/");
+      if (copied.includes(path)) cpSync(resolve(path), join(root, path), { recursive: true });
+      else if (copied.some((file) => file.startsWith(`${path}/`))) lay(path);
+      else symlinkSync(resolve(path), join(root, path));
+    }
+  };
+  lay(".");
+  const file = join(root, ORDER_FILE);
+  const whole = readFileSync(file, "utf8");
+  const steps = orderIn(whole);
+  writeFileSync(file, orderText(steps.slice(0, -1)));
+  return { root, whole, now: () => readFileSync(file, "utf8") };
+}
+
+// INF-24094: practice version 4d243f70a93c held a step's file and not its line, so 31 of the 33 tests in
+// src/core/core.boot.test.ts failed on every branch built on it, and the app built from one stopped at start.
+// Loading one config takes 2 to 3 s of processor time, so each has 15 s (docs/test-cohorts.md).
+it.each(["vitest.config.ts", "electron.vite.config.ts"])(
+  "writes the step a version's order misses before %s's run reads the core",
+  async (config) => {
+    const { root, whole, now } = versionMissingAStep();
+    expect(now()).not.toBe(whole);
+    await loadConfigFromFile(
+      { command: "build", mode: "production" },
+      join(root, config),
+      root,
+      "silent",
+    );
+    expect(now()).toBe(whole);
+  },
+  15_000,
+);
 
 it("refuses a new, lost or moved entry in the list ahead of the steps, and a released step that is gone", () => {
   const { root, git, step, list, run, commit } = project();

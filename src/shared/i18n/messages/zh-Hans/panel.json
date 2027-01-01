@@ -92,7 +92,7 @@
   "panelCommandRecording": "正在录音",
   "panelCouldNotOpen": "无法打开这个面板。{failure}",
   "panelExpand": "展开 {title}",
-  "panelExpandFolded": "展开 {title} · 已折叠以腾出空间",
+  "panelExpandFolded": "展开 {title}，已折叠以腾出空间",
   "panelFailingAsk": "问大副",
   "panelFailingAsked": "已问",
   "panelFailingClears": "它会自己再试，第一次读取成功后这条提示就会消失。",

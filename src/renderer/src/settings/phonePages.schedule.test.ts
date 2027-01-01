@@ -65,3 +65,59 @@ describe("the phone's Automation schedules in Arabic", () => {
     expect(when).not.toMatch(/[A-Za-z]/);
   });
 });
+
+/**
+ * The phone's Settings → Automation said an event rule's sentence ("When a
+ * message arrives in Google") in English beside the phone's language; it says
+ * it from the rule's event facts in the phone's language, on the list and on
+ * the rule's page, and says the home's English `when` for a home without them.
+ */
+describe("the phone's Automation event rules in German", () => {
+  const base = {
+    state: "paused",
+    prompt: "Sort these by urgency: {{events}}",
+    revision: 1,
+    nextFire: null,
+    lastFired: null,
+    captainRequested: true,
+    spec: { kind: "event", integration: "google", event: "message_received" },
+    when: "When a message arrives in Google",
+  };
+  const mail = automationRuleSchema.parse({
+    ...base,
+    id: "mail",
+    name: "mail",
+    event: {
+      kind: "google",
+      event: "message_received",
+      label: "A message arrives",
+      name: "Google",
+    },
+  });
+  const older = automationRuleSchema.parse({ ...base, id: "older", name: "older" });
+  const de = <T>(words: () => T) => inLanguage("de", words);
+  const SAID = "Wenn in Google eine Nachricht ankommt";
+
+  it("says the row's sentence from the facts, and the home's English without them", () => {
+    const page = de(() =>
+      automationPage({ list: { state: "ready", rules: [mail, older] }, home: "Studio" }),
+    );
+    const when = Object.fromEntries(page.rules.map((row) => [row.id, row.when]));
+    expect(when).toEqual({ mail: SAID, older: "When a message arrives in Google" });
+  });
+
+  it("says the sentence under When on the rule's page", () => {
+    const page = de(() =>
+      automationRulePage({
+        rule: mail,
+        dates: [],
+        runs: [],
+        projects: [],
+        integrations: null,
+        home: "Studio",
+        now: NOW,
+      }),
+    );
+    expect(page.facts.find((fact) => fact.term === de(m.settingsAutomationWhen))?.value).toBe(SAID);
+  });
+});

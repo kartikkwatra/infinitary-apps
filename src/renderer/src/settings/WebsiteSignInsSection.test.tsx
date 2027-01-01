@@ -23,16 +23,9 @@ const NOW = new Date(2026, 9, 4, 15, 0).getTime();
 const markup = (text: string) => text.replace(/'/g, "&#x27;");
 const noop = () => {};
 
-function render(view: Parameters<typeof WebsiteSignInsSectionView>[0]["view"], removing = null) {
+function render(view: Parameters<typeof WebsiteSignInsSectionView>[0]["view"]) {
   return renderToStaticMarkup(
-    <WebsiteSignInsSectionView
-      view={view}
-      now={NOW}
-      removing={removing}
-      error={null}
-      onRemove={noop}
-      onAutomatic={noop}
-    />,
+    <WebsiteSignInsSectionView view={view} now={NOW} onRemove={noop} onAutomatic={noop} />,
   );
 }
 
@@ -99,8 +92,6 @@ describe("the signed-in sites each computer keeps, in Settings", () => {
           ],
         }}
         now={NOW}
-        removing={null}
-        error={null}
         onRemove={noop}
         onRemoveAll={noop}
       />,

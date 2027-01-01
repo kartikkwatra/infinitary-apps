@@ -113,8 +113,8 @@ async function held(mix: Mix) {
   h.left.set(offeringKey(sonnet), mix.sonnetRoom ? 40 : 0);
   if (mix.lane !== "free") {
     h.inbox.enqueue(h.taskId, "Run the release checklist.");
-    h.inbox.holdStuck(h.taskId, ...(mix.lane === "crashed" ? [2] : []));
-    expect(h.inbox.stuck(h.taskId)?.crashes).toBe(mix.lane === "crashed" ? 2 : undefined);
+    h.inbox.holds.holdStuck(h.taskId, ...(mix.lane === "crashed" ? [2] : []));
+    expect(h.inbox.holds.stuck(h.taskId)?.crashes).toBe(mix.lane === "crashed" ? 2 : undefined);
   }
   begun = Date.now();
   return h;

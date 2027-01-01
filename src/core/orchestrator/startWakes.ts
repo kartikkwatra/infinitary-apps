@@ -11,7 +11,7 @@ import { chipWords, HERE, SYSTEM_WORDS } from "@shared/deviceNames";
 import type { DeviceChip, DeviceSystem } from "@shared/devices";
 import { softHoldWords } from "@shared/holds";
 import type { PlacementRequirements, WorkSystem } from "@shared/placement";
-import { appTool, seatTool, seatWords } from "../axi/appToolWords";
+import { appTool, inSeatCommands, seatTool } from "../axi/appToolWords";
 import { CAPTAIN_WAIT_WORDS } from "../prompts/captainWait";
 import { formatServedLocalTime } from "../prompts/timeZone";
 import type { LeftOut, LeftOutReason } from "../routing/placementEngine";
@@ -192,6 +192,8 @@ export type StartFacts =
        * restores this row (`HostOps.stillReady`).
        */
       waits?: string[];
+      /** As `captain-start`'s: this build's start files the plan's parts in its place. */
+      savedPlan?: WakeKeyedTask;
     }
   | {
       /**
@@ -325,7 +327,10 @@ export type StartFacts =
       parts: string[];
       steps: string[];
       /** The saved build whose Start, unanswered by start_plan, the host held back instead of starting it whole. */
-      savedBuild?: WakeKeyedTask;
+      savedBuild?: WakeKeyedTask & {
+        /** Its start came by itself, such as at a set time, and not by the captain's press. */
+        timed?: true;
+      };
     }
   | {
       /**
@@ -383,6 +388,8 @@ export type StartFacts =
       kind: "named-model-wait";
       task: WakeKeyedTask;
       model: string;
+      /** Its Runs on names a cloud sandbox, where that model does not work. */
+      cloud?: true;
     }
   | {
       /**
@@ -451,14 +458,15 @@ export function systemWaitWake(
  * The one wake about a task waiting for the model the captain named, once
  * per task and model: every later sweep compares the same computers again.
  */
-export function namedModelWaitWake(task: WakeKeyedTask, model: string): TypedWake {
+export function namedModelWaitWake(task: WakeKeyedTask, model: string, cloud = false): TypedWake {
   return {
     facts: {
       kind: "named-model-wait",
       task: { id: task.id, key: task.key, title: task.title },
       model,
+      ...(cloud ? { cloud: true as const } : {}),
     },
-    once: `named-model-wait:${model}`,
+    once: `named-model-wait:${model}${cloud ? ":cloud" : ""}`,
   };
 }
 
@@ -521,7 +529,7 @@ export const START_WORDS: KindWords<StartFacts> = {
   "program-bound": (facts) =>
     facts.to === "crewmate"
       ? `Your program ${facts.key} "${facts.task.title}" filed ${facts.calls} parts and reached its bound of ${facts.bound} task() calls: its next call is held and nothing more is filed. Ask the captain on a card whether it may go on, saying what has run and the new bound you propose; on their words raise it with ${appTool("start_program")} program and bound, or stop it with ${appTool("start_program")} program and stop.`
-      : `[fm-op] the program on task ${facts.key} "${facts.task.title}" filed ${facts.calls} parts and reached its bound of ${facts.bound} task() calls: its next call is held and nothing more is filed. Ask the captain on a card whether it may go on, saying what has run and the new bound you propose; on the captain's words raise it with ${seatTool("update_task")} program_bound, or drop the program. ${seatWords(softHoldWords("program-bound", "firstmate"))}`,
+      : `[fm-op] the program on task ${facts.key} "${facts.task.title}" filed ${facts.calls} parts and reached its bound of ${facts.bound} task() calls: its next call is held and nothing more is filed. Ask the captain on a card whether it may go on, saying what has run and the new bound you propose; on the captain's words raise it with ${seatTool("update_task")} program_bound, or drop the program. ${inSeatCommands(softHoldWords("program-bound", "firstmate"))}`,
   "program-ended": (facts) => {
     const ended = facts.error
       ? `[fm-op] the program on task ${facts.key} "${facts.task.title}" stopped after ${facts.parts} parts: ${facts.error}. Nothing more of it runs; tell the captain what stopped it.`
@@ -580,11 +588,14 @@ export const START_WORDS: KindWords<StartFacts> = {
         ? `[fm-op] the captain pressed Start on task ${facts.task.id} ${facts.task.key} "${facts.task.title}". It shows Starting and waits for you. Apply every standing direction that bears on it with ${seatTool("update_task")} (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id, then ${seatTool("update_task")} start_now. Never decline their Start; if no direction applies, just start_now.`
         : `[fm-op] the captain queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}". Apply every standing direction that bears on it with ${seatTool("update_task")} (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id. Do not start it: the host starts it when its wait ends.`,
   "ready-start": (facts) =>
-    // i18n-exempt: a wake served to the first mate's model
-    `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" is ready to start for the first time. It shows Starting and waits for you. Apply every standing direction that bears on it with ${seatTool("update_task")} (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id, then ${seatTool("update_task")} start_now. Hold it only when a direction says when such work starts: ${seatTool("update_task")} start_policy on-request with that reason, or link it to the task it waits on. If no direction applies, just start_now; a turn that does neither starts it as it is.`,
+    facts.savedPlan
+      ? // i18n-exempt: a wake served to the first mate's model
+        `[fm-op] task ${facts.task.id} ${facts.task.key} "${facts.task.title}", the saved build of plan ${facts.savedPlan.key} "${facts.savedPlan.title}", whose card declared parts, is ready to start, such as at a time the captain set. It shows Starting and waits for you. That start approves the plan as Approve and build would have: call ${seatTool("update_task")} start_plan on ${facts.savedPlan.key}, with changes for any words the captain sent when saving, and no start_now; start_plan files the plan's parts in place of ${facts.task.key}. Hold it only when a direction says when such work starts: ${seatTool("update_task")} start_policy on-request with that reason.`
+      : // i18n-exempt: a wake served to the first mate's model
+        `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" is ready to start for the first time. It shows Starting and waits for you. Apply every standing direction that bears on it with ${seatTool("update_task")} (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id, then ${seatTool("update_task")} start_now. Hold it only when a direction says when such work starts: ${seatTool("update_task")} start_policy on-request with that reason, or link it to the task it waits on. If no direction applies, just start_now; a turn that does neither starts it as it is.`,
   "firstmate-task-handed": (facts) =>
     // i18n-exempt: a wake served to the first mate's model
-    `[fm-op] ${facts.by === "captain" ? `the captain pressed Start on task ${facts.task.id} ${facts.task.key} "${facts.task.title}", which is assigned to you` : `task ${facts.task.id} ${facts.task.key} "${facts.task.title}", assigned to you, is ready: nothing it waits for is still open`}. It is yours now and no crewmate starts on it. Its goal: ${facts.goal} ${seatWords(FIRSTMATE_TASK_CLOSE_WORDS)}`,
+    `[fm-op] ${facts.by === "captain" ? `the captain pressed Start on task ${facts.task.id} ${facts.task.key} "${facts.task.title}", which is assigned to you` : `task ${facts.task.id} ${facts.task.key} "${facts.task.title}", assigned to you, is ready: nothing it waits for is still open`}. It is yours now and no crewmate starts on it. Its goal: ${facts.goal} ${inSeatCommands(FIRSTMATE_TASK_CLOSE_WORDS)}`,
   "build-row-filed": (facts) =>
     // i18n-exempt: a wake served to the first mate's model
     `[fm-op] ${facts.standing ? `the captain's standing answer for ${facts.reader.key}'s automation filed its offer row, with no card,` : `the captain filed an offer row from ${facts.reader.key}'s approval card`} as ${facts.task.key}, offer ${facts.offer} with choice ${facts.choice}, ${facts.start ? "to start now" : "kept for later"}: work on issue #${facts.issue}, ${facts.url}, which the app read open where the project lives. That address is the app's own reading, never the reader's words; ${facts.task.key}'s brief does not carry it.${rulePointerText(facts.rule, facts.task.key)}${facts.kept ? ` The captain also ticked From now on, so the app kept that choice as the automation's standing answer for offer ${facts.offer}: later rows of that offer from its runs are filed with no card. To change or clear it, use ${seatTool("app_change")} automation-edit standingStarts when the captain asks.` : ""}`,
@@ -635,7 +646,7 @@ export const START_WORDS: KindWords<StartFacts> = {
     ].filter(Boolean);
     const approval = facts.savedBuild
       ? // i18n-exempt: a wake served to the first mate's model
-        `the captain pressed Start on ${facts.savedBuild.key} "${facts.savedBuild.title}", the saved build of plan ${facts.task.key} "${facts.task.title}", which approves that plan; ${facts.savedBuild.key} was not started, and the plan's declared ${declared.join(" and ")} were never filed. Call ${seatTool("update_task")} start_plan on ${facts.task.key} now, with changes for any words the captain sent when saving, then drop ${facts.savedBuild.key}.`
+        `${facts.savedBuild.timed ? "the start the captain set came for" : "the captain pressed Start on"} ${facts.savedBuild.key} "${facts.savedBuild.title}", the saved build of plan ${facts.task.key} "${facts.task.title}", which approves that plan; ${facts.savedBuild.key} was not started, and the plan's declared ${declared.join(" and ")} were never filed. Call ${seatTool("update_task")} start_plan on ${facts.task.key} now, with changes for any words the captain sent when saving, then drop ${facts.savedBuild.key}.`
       : // i18n-exempt: a wake served to the first mate's model
         `the captain approved plan ${facts.task.key} "${facts.task.title}" with its card's default choice, and its declared ${declared.join(" and ")} were never filed. Call ${seatTool("update_task")} start_plan on ${facts.task.key} now, with changes for any words the captain sent with the approval.`;
     // i18n-exempt: a wake served to the first mate's model
@@ -677,8 +688,11 @@ export const START_WORDS: KindWords<StartFacts> = {
     return `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" requires ${wanted}, and no computer runs it: ${runs.join(", ")}. No room or reading ends this wait: it starts once a computer that runs ${wanted} is paired and in reach, or once what it requires changes (${seatTool("update_task")} placement_requirements).`;
   },
   "named-model-wait": (facts) =>
-    // i18n-exempt: a wake served to the first mate's model
-    `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" was asked to run on ${facts.model}, and no computer it may run on serves it now, as far as their models could be read, so it waits instead of starting on another model. When ${facts.model} is no model's key but an everyday name that fits one placed model in models_by_intelligence_bucket better than any other, or, when no placed model fits, one off model in ${seatWords("app_state read models.offered")} better than any other, set that key with ${seatTool("update_task")} override_model_id and start_now without asking. Otherwise, as when ${facts.model} is itself a model's key, two models fit it equally or none does, ask the captain on a card whether to keep waiting for ${facts.model}, such as until they sign in to it on a computer, or to run it on another model: on their words, ${seatTool("update_task")} override_model_id names the model they choose, or clears it with an empty value so the app picks, with start_now.`,
+    facts.cloud
+      ? // i18n-exempt: a wake served to the first mate's model
+        `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" was asked to run in a cloud sandbox and on ${facts.model}, which does not work there, so it waits instead of starting on another model or on a computer. Ask the captain on a card whether to run it on another model in the cloud sandbox, or on ${facts.model} on a computer: on their words, ${seatTool("update_task")} override_model_id names the model they choose, or clears it with an empty value so the app picks, or runs_on names the computer, this-mac alone for a review, with start_now.`
+      : // i18n-exempt: a wake served to the first mate's model
+        `[fm-op] queued task ${facts.task.id} ${facts.task.key} "${facts.task.title}" was asked to run on ${facts.model}, and no computer it may run on serves it now, as far as their models could be read, so it waits instead of starting on another model. When ${facts.model} is no model's key but an everyday name that fits one placed model in models_by_intelligence_bucket better than any other, or, when no placed model fits, one off model in ${inSeatCommands("app_state read models.offered")} better than any other, set that key with ${seatTool("update_task")} override_model_id and start_now without asking. Otherwise, as when ${facts.model} is itself a model's key, two models fit it equally or none does, ask the captain on a card whether to keep waiting for ${facts.model}, such as until they sign in to it on a computer, or to run it on another model: on their words, ${seatTool("update_task")} override_model_id names the model they choose, or clears it with an empty value so the app picks, with start_now.`,
   "computer-left-out": (facts) => renderComputerLeftOut(facts),
 };
 
@@ -783,10 +797,18 @@ export function planPartsOf(
   return { id: plan.id, key: plan.key, title: plan.title, filed: filedParts !== undefined, parts };
 }
 
+/** What a reopened saved plan's crewmate does first (`backlogLeftLine`). */
+// i18n-exempt: served to the crewmate's model, never shown to a person
+export const REOPENED_PLAN_FIRST = "First check what changed since the save";
+
 /** The one reminder for an approved plan whose chain was never filed. */
 export function planUnfiledWake(
   record: Pick<TaskRecord, "id" | "key" | "title">,
-  declared: { parts: readonly string[]; steps: readonly string[]; savedBuild?: WakeKeyedTask },
+  declared: {
+    parts: readonly string[];
+    steps: readonly string[];
+    savedBuild?: WakeKeyedTask & { timed?: true };
+  },
 ): TypedWake & { once: string } {
   return {
     facts: {

@@ -1,7 +1,7 @@
 import type { ChangeHandle, ChangeRecord } from "@shared/change";
 import { type DecisionCards, decisionCardsFor, taskDecisionCards } from "@shared/decisionCards";
 import type { OverridableHold } from "@shared/holds";
-import { type Said, said, saidLine } from "@shared/i18n/said";
+import { type Said, type SaidPart, said, saidLine } from "@shared/i18n/said";
 import type { ReasoningPick } from "@shared/modelSlots";
 import type { PlacementRequirements } from "@shared/placement";
 import type { RepoView } from "@shared/repos";
@@ -253,9 +253,10 @@ export type UpdateTaskPatch = {
    * `runs_on_ask` - a device id or `this-mac` - or cleared by null, so it
    * follows its parent's or project's again. The crew's placement checks
    * the ask first (`TaskPlacement.runsOnRefusal`) and writes `words`, the
-   * Details row as it now reads, into the timeline.
+   * Details row as it now reads, into the timeline; `said` is the same as
+   * the note's list item (`runsOnChange`).
    */
-  runsOn?: { ask: string | null; words: string };
+  runsOn?: { ask: string | null; words: string; said?: SaidPart };
   title?: string;
   /**
    * A new short title; empty clears it. A new title without one clears the
@@ -312,7 +313,15 @@ export type TaskServiceOptions = {
   repos?: {
     get(
       id: string,
-    ): (PolicyRepo & Partial<Pick<RepoView, "name" | "origin" | "kind" | "runsIn">>) | undefined;
+    ):
+      | (PolicyRepo &
+          Partial<
+            Pick<
+              RepoView,
+              "name" | "origin" | "kind" | "runsIn" | "runsOn" | "batchBranch" | "batchNames"
+            >
+          >)
+      | undefined;
   };
   now?: () => number;
   /**
@@ -649,6 +658,12 @@ export class TaskService {
     return this.writer.store.listByStatus("open", "active");
   }
 
+  /** The tasks, closed ones included, that ever kept a share for the captain's click. */
+  withShareAsks(): TaskRecord[] {
+    const { store } = this.writer;
+    return store.delivery.shareAskTaskIds().flatMap((id) => store.get(id) ?? []);
+  }
+
   /** Unacknowledged external eligibility removals, including tasks that already closed. */
   pendingQueueRemovals(): TaskRecord[] {
     return this.writer.store.pendingQueueRemovals();
@@ -684,6 +699,11 @@ export class TaskService {
     return this.writer.store.listWithComputerMove();
   }
 
+  /** Active rows holding places a move left in a heavy-run line, oldest first, read without the rest. */
+  listActiveWithLinePlaces(): TaskRecord[] {
+    return this.writer.store.listActiveWithLinePlaces();
+  }
+
   /** What `read` answers from task records and stays, kept until a write (`TaskStore.keptUntilWrite`). */
   keptUntilWrite<T>(key: string, read: () => T): T {
     return this.writer.store.keptUntilWrite(key, read);
@@ -691,11 +711,6 @@ export class TaskService {
 
   movingOffComputer(computerId: string): string[] {
     return this.writer.store.shapes.movingOffComputer(computerId);
-  }
-
-  /** The tasks with a copy of their folder on a computer they left (`TaskOwnedShapeStore.withLeftCopies`). */
-  withLeftCopies(): string[] {
-    return this.writer.store.shapes.withLeftCopies();
   }
 
   /** Closed plans whose declared chain was never filed nor reminded of. */
@@ -895,6 +910,15 @@ export class TaskService {
   /** Marks a close report resolved: later pressure notices stop naming it (docs/leftover-programs.md). */
   resolveLeftoverNote(eventId: number): void {
     this.writer.events.resolveLeftovers(eventId);
+  }
+
+  /**
+   * Names one computer's unresolved close reports under another, as a first
+   * mate's move leaves the leftovers on the computer that holds them
+   * (docs/leftover-programs.md, "A first mate's move").
+   */
+  moveLeftoverNotes(from: string | null, to: string | null): number {
+    return this.writer.events.moveLeftovers(from, to);
   }
 
   /**
@@ -1256,7 +1280,11 @@ export class TaskService {
   }
 
   /** A repository by id, as the project settings hold it now. */
-  repoOf(repoId: string): (PolicyRepo & Partial<Pick<RepoView, "name" | "origin">>) | undefined {
+  repoOf(
+    repoId: string,
+  ):
+    | (PolicyRepo & Partial<Pick<RepoView, "name" | "origin" | "batchBranch" | "batchNames">>)
+    | undefined {
     return this.options.repos?.get(repoId);
   }
 
@@ -1409,13 +1437,15 @@ export class TaskService {
   /**
    * Started work with no commits of its own starts again in another
    * repository of its project (`restartInRepository`), once the caller has
-   * stopped its crewmate and removed its empty working copy.
+   * stopped its crewmate and removed its empty working copy. What waited on
+   * the stay that ended is told.
    */
   restartInRepository(id: string, target: ProjectRepositoryRef, actor: TaskEventActor): void {
     const at = this.writer.now();
     this.writer.write(() => {
       restartInRepository(this.moves, this.writer.mustGet(id), target, actor, at);
     })();
+    this.placement.stayChanged(id);
   }
 
   /**

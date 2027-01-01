@@ -1,8 +1,10 @@
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CustomFileConnection, CustomFileDefinition } from "@shared/customApiFile";
 import { expect, it } from "vitest";
 import type { SessionEvent } from "../session/session";
-import { fixture, input, vault } from "./customApiAccountsFixture";
+import { AccountVault } from "./accountVault";
+import { fixture, input, vault, vaults } from "./customApiAccountsFixture";
 import { createPiSessionFactory } from "./session";
 
 const NAME = "team-gateway";
@@ -239,4 +241,57 @@ it("compacts a long session at the reserve the file states, instead of Pi's", as
   expect(await run({ reserveTokens: 90000, keepRecentTokens: 1e8 })).toBeGreaterThan(0);
   // A session capped below the window, as the first mate's is, keeps turns below that cap.
   expect(await run({ reserveTokens: 4096, keepRecentTokens: 1e8 }, 30000)).toBeGreaterThan(0);
+});
+
+// A line saved before Long asked for 12 hours keeps its 30 minutes until it
+// is saved again; a file that switches it to Long is that new save.
+it("asks for 12 hours once the file switches a line saved before to Long", async () => {
+  const api = await fixture();
+  const world = vault();
+  const sol = {
+    id: "gpt-6.2-sol",
+    context: 65536,
+    output: 1024,
+    reasoningProfile: "openai/gpt-6.2-sol",
+    cacheRetention: "short" as const,
+  };
+  const definition: CustomFileDefinition = {
+    label: "Team gateway",
+    baseUrl: api.baseUrl,
+    protocol: "openai-responses",
+    headers: [],
+    models: [sol],
+  };
+  const draft = world.vault.customPrepare({
+    ...input(api.baseUrl, "openai-responses"),
+    label: definition.label,
+    models: [sol],
+    file: NAME,
+  });
+  await world.vault.customCheck(draft.draftId ?? "", sol.id);
+  const account = await world.vault.customSave(draft.draftId ?? "", false);
+  const saved = join(world.paths.accountsDir, account.providerId, account.id, "custom-auth.json");
+  const stored = JSON.parse(readFileSync(saved, "utf8"));
+  delete stored.capabilities[sol.id].longCacheTtl;
+  writeFileSync(saved, JSON.stringify(stored), { mode: 0o600 });
+  const restarted = AccountVault.create(world.paths);
+  vaults.push(restarted);
+  await restarted.warm();
+  // The saved check then matches the older snapshot, as on a computer that
+  // checked the line before this field existed.
+  await restarted.customRecheck(account.id);
+  expect(restarted.customViews()[0]?.models[0]).toMatchObject({ checked: true });
+  const sent = api.requests.length;
+  await Promise.all(
+    restarted.applyCustomFile([
+      {
+        name: NAME,
+        warnings: [],
+        definition: { ...definition, models: [{ ...sol, cacheRetention: "long" }] },
+      },
+    ]),
+  );
+  const checks = api.requests.slice(sent).filter((request) => request.path?.endsWith("/responses"));
+  expect(checks.length).toBeGreaterThan(0);
+  for (const check of checks) expect(check.body.prompt_cache_options).toEqual({ ttl: "12h" });
 });

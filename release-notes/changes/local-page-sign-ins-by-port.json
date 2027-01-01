@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "local-page-sign-ins-by-port",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "A kept sign-in on a local page keeps to its own port",
+      "body": "A sign-in you keep for a local page, such as localhost:5173, now works only on the exact port you kept it for. It still opens there without asking when you chose that. A local app that changes its port needs a new sign-in, and Signed-in sites lists each port with its own rule. Sign-ins for other sites work as before.",
+      "noPicture": "No screen looks different; only which local page opens signed in changes.",
+      "docsSite": [
+        "the-crews-browser"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

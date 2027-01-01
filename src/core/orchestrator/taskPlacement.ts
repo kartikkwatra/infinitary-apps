@@ -1,11 +1,15 @@
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { CutOffClass } from "@shared/authFailure";
+import type { AccountBudget } from "@shared/budget";
+import { budgetWords } from "@shared/budgetWords";
 import { isRepairAssessment } from "@shared/checkRepair";
+import { formatUsd } from "@shared/costLimit";
 import { isCustomApiProvider } from "@shared/customApi";
 import { COMPUTER, HERE, PLACE_SAID } from "@shared/deviceNames";
 import {
   computerForgeHost,
   computerForgeName,
+  DEVICE_SETUP_ACTIONS,
   deviceForgeGateReason,
   deviceForgeGateRef,
   deviceForgeWaitLine,
@@ -17,9 +21,10 @@ import { noNewWorkDayLine, noNewWorkWaitLine } from "@shared/deviceUpdateNudge";
 import { GITHUB_COM } from "@shared/forge";
 import { forgeSignInCardId } from "@shared/forges";
 import * as m from "@shared/i18n/messages.generated";
-import { type Said, said, saidLine, wordedLine, wordSaid } from "@shared/i18n/said";
+import { type Said, type SaidPart, said, saidLine, wordedLine, wordSaid } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
 import { findNamedOffering, namesOffering, offeringKey, type Slot } from "@shared/modelSlots";
+import { resetWhen } from "@shared/modelWhy";
 import {
   AUTOMATIC_COMPUTER,
   AUTOMATIC_WORD,
@@ -31,8 +36,9 @@ import {
 } from "@shared/placement";
 import { backendForProvider } from "@shared/providers";
 import { formatResetText } from "@shared/quota";
-import { type RepoView, RUNS_ON_THIS_MAC, runsHereOnly } from "@shared/repos";
+import { cloudRunsOnlyHere, type RepoView, RUNS_ON_THIS_MAC, runsHereOnly } from "@shared/repos";
 import type { WorkShape } from "@shared/routingPolicy";
+import { CLOUD } from "@shared/runsIn";
 import { RUNS_ON_SOURCE_WORDS, type TaskRunsOn } from "@shared/taskPolicies";
 import type { TaskPlace } from "@shared/tasks";
 import { resolveWorkComputer, takesNoNewWorkSaid, takesNoNewWorkWords } from "@shared/workComputer";
@@ -44,6 +50,8 @@ import type { PreparedRouteOptions, RouteOptions, RouteResult, Router } from "..
 import type { PiModelRef } from "../routing/routingEngine";
 import { LOCAL_MACHINE_ID, type SessionBinding } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
+import { type RunsOnPlace, runsOnChange, runsOnPlaceOf } from "../tasks/fieldChanges";
+import { inCloud, mayUseCloud, type RunsOnReads, runsOnOf } from "../tasks/taskRunsOn";
 import { TaskService } from "../tasks/taskService";
 import { UNCONFIRMED_START_RETURNED } from "../tasks/taskStarts";
 import type { CardService } from "./cardService";
@@ -58,44 +66,86 @@ const FENCED_READER = contractChange("fenced-reader");
 /** How long a project's next task waits for its computer before the feed says so again. */
 export const PLACED_WAIT_DAY_MS = 24 * 60 * 60 * 1000;
 
+/** A computer's own sign-in a cut-off withholds, as its wait lines name it. */
+type HeldSignIn = {
+  provider: string;
+  class: CutOffClass;
+  resetsAt?: number;
+  budget?: AccountBudget;
+  spendingLimit?: true;
+};
+
 /**
  * What a project's next task waits for on its computer, beyond the computer
  * itself being in reach: its own sign-in a cut-off withholds, any sign-in
  * at all, or its own sign-in for the host its project lives on.
  */
 export type PlacedWaitFor =
-  | { kind: "cut-off"; provider: string; class: CutOffClass; resetsAt?: number }
+  | ({ kind: "cut-off" } & HeldSignIn)
   | { kind: "no-sign-ins" }
   | { kind: "update" }
   | { kind: "forge"; host: string };
 
 /**
  * The feed's one line when a computer's only sign-in is cut off
- * (docs/helper.md, "Runs on"). A spent allowance is named as that
- * allowance, never as a sign-in.
+ * (docs/helper.md, "Runs on"). A spent allowance or spending budget is
+ * named as what it is, never as a sign-in.
  */
 export function placedCutOffWaitLine(
   subject: string,
-  who: string,
-  signIn: { provider: string; class: CutOffClass; resetsAt?: number },
+  place: HeldPlace,
+  signIn: HeldSignIn,
   now: number,
 ): string {
+  const { who } = place;
   if (signIn.class !== "no_headroom")
     return `${subject} waits for ${who}'s own ${signIn.provider} sign-in.`;
+  const spent = spentBudgetWords(place, signIn, now);
+  if (spent) return m.taskWaitsBudgetThere({ task: subject, ...spent });
+  if (signIn.spendingLimit) return placedSpendingLimitWait(subject, who, signIn, now);
   const reset = signIn.resetsAt !== undefined ? formatResetText(signIn.resetsAt, now) : undefined;
   return reset
     ? `${subject} waits for ${who}'s ${signIn.provider} plan's allowance, which ${reset}.`
     : `${subject} waits for ${who}'s ${signIn.provider} plan's allowance to reset.`;
 }
 
+/** A computer as its wait lines name it: in an English sentence, and by its name alone. */
+type HeldPlace = { who: string; label: string };
+
+/** What a wait on a spending budget says of it. A budget's hold always knows its reset. */
+function spentBudgetWords({ label }: HeldPlace, signIn: HeldSignIn, now: number) {
+  const { provider, budget, resetsAt } = signIn;
+  if (!budget || resetsAt === undefined) return undefined;
+  return { name: label, provider, budget: budgetWords(budget), time: resetWhen(resetsAt, now) };
+}
+
+/** A wait for a limit set at the provider: until its reset, or only until it is raised when it has none. */
+function placedSpendingLimitWait(
+  subject: string,
+  who: string,
+  signIn: HeldSignIn,
+  now: number,
+): string {
+  const words = { subject, who, provider: signIn.provider };
+  return signIn.resetsAt !== undefined
+    ? m.feedWaitsForSpendingLimitUntil({ ...words, time: resetWhen(signIn.resetsAt, now) })
+    : m.feedWaitsForSpendingLimit(words);
+}
+
 /** Start now's refusal for the same wait. */
 export function placedCutOffStartRefusal(
   handle: string,
-  who: string,
-  signIn: { provider: string; class: CutOffClass; resetsAt?: number },
+  place: HeldPlace,
+  signIn: HeldSignIn,
   now: number,
 ): string {
+  const { who } = place;
   if (signIn.class === "no_headroom") {
+    const spent = spentBudgetWords(place, signIn, now);
+    if (spent)
+      return m.taskStartWaitsBudget({ task: handle, ...spent, here: m.placeThisComputer() });
+    if (signIn.spendingLimit)
+      return `${placedSpendingLimitWait(handle, who, signIn, now)} ${m.feedWaitsForSpendingLimitNeverHere({ here: m.placeThisComputer() })}`;
     const reset = signIn.resetsAt !== undefined ? formatResetText(signIn.resetsAt, now) : undefined;
     const when = reset ? `, which ${reset}` : "";
     return `${handle} waits for ${who}'s ${signIn.provider} plan's allowance${when}. It starts by itself once it resets, and never runs on ${HERE.this} instead.`;
@@ -166,6 +216,10 @@ export class TaskPlacement {
    */
   private readonly deviceForgeSaid = new Set<string>();
   private readonly placeFact = Symbol("task place");
+  private readonly reads: RunsOnReads = {
+    task: (id) => this.options.tasks.get(id),
+    repo: (id) => this.options.repos.get(id),
+  };
 
   constructor(
     private readonly options: CrewSupervisorOptions,
@@ -192,11 +246,13 @@ export class TaskPlacement {
   /**
    * Whether a start with this routing finds a model where it runs, as the
    * start itself decides (`starts.ts`): a routed model, or with none, this
-   * Mac's runtime serving without an account; never a computer that runs work.
+   * Mac's runtime serving without an account; never a computer that runs
+   * work, nor one whose person's own levels leave it none (`RouteResult.ownLevels`).
    */
   startFindsModel(machine: string | null, routed: RouteResult | undefined): boolean {
     if (!routed || routed.choice) return true;
-    if (machine !== null && machine !== LOCAL_MACHINE_ID) return false;
+    if (routed.levelsWait || routed.ownLevels || (machine !== null && machine !== LOCAL_MACHINE_ID))
+      return false;
     return this.options.accountlessServes?.() !== false;
   }
 
@@ -251,16 +307,17 @@ export class TaskPlacement {
    * that the allowance is back before its reset (`SpentStarts.allowanceRead`).
    * With `taskId`, it routes as that task's start would, among the accounts
    * whose Use on names its project too. False with no routing or an unread
-   * computer.
+   * computer, and for a placed models.json model, which shows no allowance back.
    */
   async routesOnLadder(deviceId: string, shape: WorkShape, taskId?: string): Promise<boolean> {
-    return (await this.ladderChoice(deviceId, shape, taskId)) !== undefined;
+    return (await this.onLadder(deviceId, shape, taskId))?.choice !== undefined;
   }
 
   /**
    * The model, as `provider/id`, that work of this shape would route to on
    * its usual ladder where it runs now, by the same dry run as
-   * `routesOnLadder`; undefined when nothing would take it. A failed start's
+   * `routesOnLadder`, or the placed models.json model it would open on
+   * (`RouteResult.runtimeModel`); undefined when nothing would take it. A failed start's
    * retry reads it as the room it would start on (`RoomRetries`).
    */
   async ladderChoice(
@@ -268,11 +325,19 @@ export class TaskPlacement {
     shape: WorkShape,
     taskId?: string,
   ): Promise<string | undefined> {
+    const result = await this.onLadder(deviceId, shape, taskId);
+    const model = result?.choice ?? result?.runtimeModel;
+    return model ? `${model.provider}/${model.id}` : undefined;
+  }
+
+  private async onLadder(
+    deviceId: string,
+    shape: WorkShape,
+    taskId?: string,
+  ): Promise<RouteResult | undefined> {
     const route = taskId === undefined ? {} : { taskId };
     const prepared = await this.prepared(deviceId === LOCAL_MACHINE_ID ? null : deviceId, route);
-    const choice = prepared?.router.preview("", shape, { ...prepared.options, ...route }).result
-      .choice;
-    return choice ? `${choice.provider}/${choice.id}` : undefined;
+    return prepared?.router.preview("", shape, { ...prepared.options, ...route }).result;
   }
 
   /**
@@ -322,6 +387,20 @@ export class TaskPlacement {
         return choice ? { provider: choice.provider, id: choice.id } : undefined;
       },
     };
+  }
+
+  /**
+   * Each model placed at a level, with why it cannot take new work of the
+   * task's project where that would run (`machine` null for this Mac), as a
+   * plan's settings menu lists them (`BuildMenus`); undefined with no
+   * routing or an unread computer.
+   */
+  async placedModels(
+    machine: string | null,
+    taskId: string,
+  ): Promise<ReturnType<Router["switchModels"]> | undefined> {
+    const prepared = await this.prepared(machine, { taskId });
+    return prepared?.router.switchModels("", { kind: "implement" }, prepared.options);
   }
 
   /**
@@ -400,22 +479,30 @@ export class TaskPlacement {
    * Where a task runs (docs/helper.md, "Runs on"): the computer its record
    * names - where it started, or where it waits to start, which follows its
    * Runs on while it has not started (`repoint`) - else where it would
-   * start now (`runsOnFor`). Null is this Mac.
+   * start now (`runsOnFor`). Null is this Mac, which also runs the crewmate
+   * of a task in a cloud sandbox (`inCloud`).
    */
   placementOf(record: PlacementRecord): string | null {
+    if (this.inCloud(record)) return null;
     if (record.placement) return record.placement.snapshot.computerId;
     if (record.deviceId) return record.deviceId;
     const target = this.runsOnFor(record);
     return target === AUTOMATIC_COMPUTER ? null : target;
   }
 
+  /** Whether a task's commands run in a cloud sandbox, or would when it starts (`taskRunsOn.ts`). */
+  inCloud(record: PlacementRecord): boolean {
+    return inCloud(record, this.reads);
+  }
+
   /**
    * Where a start that has not claimed its task goes (INF-409): Automatic,
    * which compares the computers - a computer it chose, or the home it
    * settled on, is still Automatic's - else the computer `placementOf`
-   * names, null for this Mac.
+   * names, null for this Mac, or a cloud sandbox.
    */
   startPlace(record: PlacementRecord): string | null {
+    if (this.inCloud(record)) return CLOUD;
     return this.automaticFor(record) ? AUTOMATIC_COMPUTER : this.placementOf(record);
   }
 
@@ -472,6 +559,7 @@ export class TaskPlacement {
 
   /** Where a task would start now: its own Runs on, else its parent's, else its project's. */
   private runsOnFor(record: PlacementRecord): string | null {
+    if (this.inCloud(record)) return CLOUD;
     const own = this.ownRunsOn(record);
     const target = own ? own.deviceId : this.runsOnOf(record);
     // An unsafe data reader leaves this Mac only for a computer that builds
@@ -508,13 +596,21 @@ export class TaskPlacement {
     // would seed its copy from its default workspace (docs/agents-reach.md).
     if (!record.repoId) return isUnsafeDataReader(record);
     const repo = this.options.repos.get(record.repoId);
-    return !repo || runsHereOnly(repo) !== null;
+    return !repo || this.hereOnly(record, repo) !== null;
+  }
+
+  /** `runsHereOnly` for one task: one that began in a cloud sandbox stays with the computer that keeps the account's key. */
+  private hereOnly(record: PlacementRecord, repo: RepoView): string | null {
+    if (record.startedAt && record.runsIn === CLOUD) return cloudRunsOnlyHere();
+    return runsHereOnly(repo);
   }
 
   /** The project's Runs on for a task of its, or null where it runs on this Mac. */
   private runsOnOf(record: PlacementRecord): string | null {
     if (this.runsOnlyHere(record)) return null;
-    return this.options.repos.get(record.repoId ?? "")?.runsOn ?? null;
+    const place = this.options.repos.get(record.repoId ?? "")?.runsOn ?? null;
+    // Reached only by a task that may not use one (`mayUseCloud`).
+    return place === CLOUD ? null : place;
   }
 
   /**
@@ -526,8 +622,14 @@ export class TaskPlacement {
   private ownRunsOn(
     record: PlacementRecord,
   ): { deviceId: string | null; from: "task" | "parent" } | undefined {
+    const now = runsOnOf(record, this.reads);
+    if (now.place === CLOUD)
+      return now.from === "project" ? undefined : { deviceId: CLOUD, from: now.from };
     const builder = this.host.reviewBuilderOf(record);
-    if (builder) return { deviceId: builder.deviceId ?? null, from: "parent" };
+    if (builder)
+      return now.from === "task"
+        ? { deviceId: now.place, from: "task" }
+        : { deviceId: builder.deviceId ?? null, from: "parent" };
     if (this.runsOnlyHere(record)) return undefined;
     const { tasks } = this.options;
     const parents = record.parentId
@@ -537,7 +639,7 @@ export class TaskPlacement {
       const ask = at?.shape?.runs_on_ask;
       if (!ask) continue;
       return {
-        deviceId: ask === RUNS_ON_THIS_MAC ? null : ask,
+        deviceId: ask === RUNS_ON_THIS_MAC || ask === CLOUD ? null : ask,
         from: index === 0 ? "task" : "parent",
       };
     }
@@ -564,7 +666,7 @@ export class TaskPlacement {
   private repoint(record: TaskRecord): void {
     if (record.status !== "open" || record.kind !== "work" || this.placeSettled(record)) return;
     const requested = this.runsOnFor(record);
-    const target = requested === AUTOMATIC_COMPUTER ? null : requested;
+    const target = requested === AUTOMATIC_COMPUTER || requested === CLOUD ? null : requested;
     if (target !== (record.deviceId ?? null))
       this.options.tasks.placement.setDevice(record.id, target);
   }
@@ -605,9 +707,13 @@ export class TaskPlacement {
     if (record.kind !== "work" || TaskService.isClosed(record))
       return `${handle} is not open work, so where it runs cannot change.`;
     if (record.status !== "open" || this.placeSettled(record)) {
-      const where = record.deviceId
-        ? (this.options.machines?.placeOf(record.deviceId).where ?? `on the other ${COMPUTER.one}`)
-        : `on ${HERE.this}`;
+      const where = this.inCloud(record)
+        ? // i18n-exempt: served only to the first mate, whose text stays English
+          "in a cloud sandbox"
+        : record.deviceId
+          ? (this.options.machines?.placeOf(record.deviceId).where ??
+            `on the other ${COMPUTER.one}`)
+          : `on ${HERE.this}`;
       return record.status !== "open" || this.started(record)
         ? `${handle} has started, so it finishes where it started, ${where}.`
         : // i18n-exempt: part of runsOnRefusal, served only to the first mate's update_task
@@ -622,6 +728,8 @@ export class TaskPlacement {
    * (INF-3718: the refusal of a review's runs_on_ask names it).
    */
   reviewPlaceWords(builder: PlacementRecord): string {
+    // i18n-exempt: served only to the first mate, whose text stays English
+    if (this.inCloud(builder)) return "in a cloud sandbox";
     if (this.automaticFor(builder)) return "wherever its builder starts";
     const device = this.placementOf(builder);
     return device
@@ -640,20 +748,39 @@ export class TaskPlacement {
       }),
       seatTool("app_state"),
     );
-    if (resolved !== AUTOMATIC_COMPUTER && resolved !== RUNS_ON_THIS_MAC && machines)
+    if (
+      resolved !== CLOUD &&
+      resolved !== AUTOMATIC_COMPUTER &&
+      resolved !== RUNS_ON_THIS_MAC &&
+      machines
+    )
       if (!this.takesNewWork(resolved))
         throw new SaidError(takesNoNewWorkSaid(machines.nameOf(resolved)));
     return resolved;
   }
 
   placeRefusal(handle: string, record: PlacementRecord, ask: string): string | undefined {
-    if (record.shape?.kind === "review")
+    if (record.shape?.kind === "review") {
+      // One its builder takes into a cloud sandbox may come here, where the builder's work comes home.
+      if (this.inCloud(this.withRunsOn(record, null)))
+        return ask === RUNS_ON_THIS_MAC
+          ? undefined
+          : // i18n-exempt: served only to the first mate, whose text stays English
+            `${handle} is a review and follows its builder into a cloud sandbox; ${RUNS_ON_THIS_MAC}, where its builder's work comes home, is the only other place it can run.`;
       return `${handle} is a review and follows its builder's computer; its location cannot be chosen separately.`;
+    }
     const repo = record.repoId ? this.options.repos.get(record.repoId) : undefined;
     if (record.repoId && !repo) return `${handle} has no project, so it runs on ${HERE.this}.`;
     if (repo?.kind === "personal")
       return `${handle} builds in your personal workspace, which stays on ${HERE.this}.`;
-    const here = repo ? runsHereOnly(repo) : null;
+    if (ask === CLOUD)
+      // i18n-exempt: served only to the first mate, whose text stays English
+      return !repo
+        ? `${handle} has no project, and a cloud sandbox runs only a project's tasks.`
+        : mayUseCloud(record, repo)
+          ? undefined
+          : `${handle} works in a folder itself or reads unsafe outside text, so it never runs in a cloud sandbox.`;
+    const here = repo ? this.hereOnly(record, repo) : null;
     if (repo && here) return `${handle} is in ${repo.name}. ${here}`;
     if (ask === AUTOMATIC_COMPUTER && !record.repoId)
       return "Automatic needs a project that can run on another computer.";
@@ -672,46 +799,95 @@ export class TaskPlacement {
    * Where a task runs, as its record's Details reads it (docs/helper.md,
    * "A task's own Runs on"): where it started, or where it would start
    * now, and where that came from. Absent until a computer that runs work
-   * is on the list, for a task that only ever runs on this Mac, and for a
-   * task with no project that nobody asked to run elsewhere.
+   * is on the list or a cloud sandbox is what Runs on names, for a task that
+   * only ever runs on this Mac, and for a task with no project that nobody
+   * asked to run elsewhere.
    */
   runsOnFact(record: TaskRecord): TaskRunsOn | undefined {
     const machines = this.options.machines;
-    if (!machines || record.kind !== "work") return undefined;
+    if (record.kind !== "work") return undefined;
+    const cloud = this.inCloud(record);
+    if (!cloud && !machines) return undefined;
     if (
+      !cloud &&
+      !this.offCloud(record) &&
       !record.deviceId &&
       !record.placement &&
       this.runsOnFor(record) !== AUTOMATIC_COMPUTER &&
-      (machines.computers().length === 0 || this.runsOnlyHere(record))
+      (machines?.computers().length === 0 || this.runsOnlyHere(record))
     )
       return undefined;
     // A task with no project has no project setting to follow: it says where
     // it runs only once the captain, or its parent, chose.
     if (!record.deviceId && !record.repoId && !this.ownRunsOn(record)) return undefined;
     const settled = TaskService.isClosed(record) || this.placeSettled(record);
-    const device = settled ? (record.deviceId ?? null) : this.placementOf(record);
+    const place = this.runsOnPlace(record, settled);
+    const waiting = !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER;
+    const wait = record.shape?.placement_wait ?? UNCOMPARED_WAIT;
+    const reason: { text: string; said?: Said | undefined } | undefined = cloud
+      ? this.cloudReason(record, settled)
+      : record.placement
+        ? saidLine(placementReasonSaid(record.placement.snapshot))
+        : !waiting
+          ? undefined
+          : record.startPolicy === "when-ready"
+            ? { text: waitWords(wait), said: wait.said }
+            : {
+                text: "Your first mate chooses a computer when this task starts. It stays there.",
+                said: said("recordRunsOnAutomaticReason"),
+              };
     return {
       label:
-        !record.placement && !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER
+        place.kind === "automatic"
           ? AUTOMATIC_WORD
-          : device
-            ? machines.placeOf(device).label
-            : HERE.This,
+          : place.kind === "here"
+            ? HERE.This
+            : place.kind === "cloud"
+              ? saidLine(this.cloudLabel(record)).text
+              : place.label,
+      ...(place.kind === "automatic"
+        ? { labelSaid: said("recordRunsOnAutomatic") }
+        : place.kind === "here"
+          ? { labelSaid: said("recordRunsOnThisComputer") }
+          : place.kind === "cloud"
+            ? { labelSaid: this.cloudLabel(record) }
+            : {}),
       source: this.ownRunsOn(record)?.from ?? "project",
-      ...(record.placement
+      ...(reason
         ? {
-            reason: wordedLine(saidLine(placementReasonSaid(record.placement.snapshot))),
-            candidates: placementCandidateLines(record.placement.snapshot),
+            reason: record.placement ? wordedLine(reason) : reason.text,
+            ...(reason.said ? { reasonSaid: reason.said } : {}),
           }
-        : !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER
-          ? {
-              reason:
-                record.startPolicy === "when-ready"
-                  ? waitWords(record.shape?.placement_wait ?? UNCOMPARED_WAIT)
-                  : "Your first mate chooses a computer when this task starts. It stays there.",
-            }
-          : {}),
+        : {}),
+      ...(record.placement
+        ? { candidates: placementCandidateLines(record.placement.snapshot) }
+        : {}),
     };
+  }
+
+  /** A task on a computer whose project's Runs on is a cloud sandbox, which its row then says. */
+  private offCloud(record: TaskRecord): boolean {
+    const repo = record.repoId ? this.options.repos.get(record.repoId) : undefined;
+    return repo?.runsOn === CLOUD && mayUseCloud(record, repo);
+  }
+
+  /** What a cloud task that has not started waits for. */
+  private cloudReason(
+    record: TaskRecord,
+    settled: boolean,
+  ): { text: string; said: Said | undefined } | undefined {
+    const wait = record.shape?.placement_wait;
+    return !settled && wait && record.startPolicy === "when-ready"
+      ? { text: waitWords(wait), said: wait.said }
+      : undefined;
+  }
+
+  /** A cloud task's place as its row names it, with its provider and what its sandboxes have cost once it had one. */
+  private cloudLabel(record: TaskRecord): Said {
+    const spent = this.options.cloud?.spent(record.id);
+    return spent
+      ? said("recordRunsOnCloudSpent", { provider: spent.provider, spent: formatUsd(spent.usd) })
+      : said("recordRunsOnCloud");
   }
 
   /**
@@ -816,10 +992,13 @@ export class TaskPlacement {
    * Where a project's folder is and where its new tasks start, for the
    * first mate's context (INF-567): the folder is always on this computer,
    * which keeps the record, while its tasks follow the project's Runs on.
-   * Absent while no other computer runs work, when the two cannot differ.
+   * Absent while no other computer runs work and they are no cloud sandbox,
+   * when the two cannot differ.
    */
   projectPlaces(repo: RepoView): { folder: string; tasks: string } | undefined {
     const machines = this.options.machines;
+    // i18n-exempt: served to the first mate, whose text stays English
+    if (repo.runsOn === CLOUD) return { folder: HERE.this, tasks: "a cloud sandbox" };
     if (!machines || machines.computers().length === 0) return undefined;
     const runsOn = runsHereOnly(repo) === null ? repo.runsOn : null;
     return {
@@ -833,18 +1012,55 @@ export class TaskPlacement {
     };
   }
 
+  /** Where the Details row says a task runs: Automatic, this computer, or a computer by its label. */
+  private runsOnPlace(
+    record: TaskRecord,
+    settled: boolean,
+  ):
+    | { kind: "automatic" }
+    | { kind: "here" }
+    | { kind: "cloud" }
+    | { kind: "computer"; label: string; place: RunsOnPlace } {
+    if (this.inCloud(record)) return { kind: "cloud" };
+    if (!record.placement && !settled && this.runsOnFor(record) === AUTOMATIC_COMPUTER)
+      return { kind: "automatic" };
+    const device = settled ? (record.deviceId ?? null) : this.placementOf(record);
+    const place = device ? this.options.machines?.placeOf(device) : undefined;
+    return place
+      ? {
+          kind: "computer",
+          label: place.label,
+          place: runsOnPlaceOf(place.said.label, place.label),
+        }
+      : { kind: "here" };
+  }
+
+  /** The task once its own Runs on is `ask`, before it starts anywhere. */
+  withRunsOn<T extends PlacementRecord>(record: T, ask: string | null): T {
+    const { runs_on_ask: _now, ...shape } = record.shape ?? { kind: "unclear" as const };
+    return { ...record, deviceId: null, shape: { ...shape, ...(ask ? { runs_on_ask: ask } : {}) } };
+  }
+
   /** The Details row's words once a task's own Runs on is `ask` ("Mac mini (This task)"). */
   runsOnWords(taskId: string, ask: string | null): string {
     const record = this.options.tasks.get(taskId);
     if (!record) return "";
-    const { runs_on_ask: _now, ...shape } = record.shape ?? { kind: "unclear" as const };
-    const next = {
-      ...record,
-      deviceId: null,
-      shape: { ...shape, ...(ask ? { runs_on_ask: ask } : {}) },
-    };
-    const fact = this.runsOnFact(next);
+    const fact = this.runsOnFact(this.withRunsOn(record, ask));
     return fact ? `${fact.label} (${RUNS_ON_SOURCE_WORDS[fact.source]})` : HERE.This;
+  }
+
+  /** `runsOnWords` as the item its field edit's note lists, worded where it is shown. */
+  runsOnChangeSaid(taskId: string, ask: string | null): SaidPart {
+    const record = this.options.tasks.get(taskId);
+    const next = record && this.withRunsOn(record, ask);
+    const fact = next && this.runsOnFact(next);
+    if (!next || !fact) return runsOnChange(undefined);
+    const settled = TaskService.isClosed(next) || this.placeSettled(next);
+    const place = this.runsOnPlace(next, settled);
+    return runsOnChange({
+      place: place.kind === "computer" ? place.place : place,
+      source: fact.source,
+    });
   }
 
   /**
@@ -1089,7 +1305,7 @@ export class TaskPlacement {
             ? noNewWorkWaitLine(subject.name, place.who)
             : `${subject.name} waits for ${place.who}. It never runs on ${HERE.this} instead.`
           : waitFor.kind === "cut-off"
-            ? placedCutOffWaitLine(subject.name, place.who, waitFor, now)
+            ? placedCutOffWaitLine(subject.name, place, waitFor, now)
             : waitFor.kind === "update"
               ? updateWaitLine(place.label, subject.name)
               : noSignInsWaitLine(place.label, subject.name),
@@ -1181,8 +1397,7 @@ export class TaskPlacement {
     const place = this.options.machines?.placeOf(deviceId);
     if (!place) return;
     // A project that records its account asks that computer for that account, by its login.
-    const repo = subject.repoId ? this.options.repos.get(subject.repoId) : undefined;
-    const user = repo?.host?.name === host ? repo.forgeAccount : undefined;
+    const user = this.forgeAccountOn(host, subject.repoId);
     const login = user ? this.options.forgeAccountOf?.(host, user)?.login : undefined;
     const name = login ? `${computerForgeName(host)} (${login})` : computerForgeName(host);
     // Said once per subject and computer, until that computer signs in.
@@ -1194,11 +1409,17 @@ export class TaskPlacement {
         text: deviceForgeWaitLine(subject.name, place.who, name),
       });
     }
-    // The setup card asks for github.com's sign-in alone, so only that
-    // host's card waits behind it; every other host asks for its own.
-    if (host === GITHUB_COM && this.host.cards.has(deviceSetupCardId(deviceId))) return;
+    // The setup card asks for a first github.com sign-in alone, so only that
+    // waits behind it: every other host, and a further account, asks for its own.
+    const setup = this.host.cards.get(deviceSetupCardId(deviceId));
+    if (
+      host === GITHUB_COM &&
+      setup &&
+      (!user || setup.actions.some((action) => action.id === DEVICE_SETUP_ACTIONS.github))
+    )
+      return;
     this.host.cards.hostCards.addForgeSignInCard(forgeSignInCardId(host, deviceId), host, name, 0, {
-      there: { deviceId, project: subject.project, place },
+      there: { deviceId, project: subject.project, place, ...(user ? { account: user } : {}) },
     });
     this.host.cards.scheduleBroadcast();
   }
@@ -1231,21 +1452,53 @@ export class TaskPlacement {
     }
   }
 
+  /** The account a project on `host` records, by the host's number; none for one that records none. */
+  private forgeAccountOn(host: string, repoId: string | null | undefined): string | undefined {
+    const repo = repoId ? this.options.repos.get(repoId) : undefined;
+    return repo?.host?.name === host ? repo.forgeAccount : undefined;
+  }
+
   /**
-   * A computer reported its own sign-in for a host where projects live: its
-   * GitHub card comes down, and every task held for that sign-in starts.
+   * A computer reported its own sign-ins for a host where projects live, as
+   * `accounts` by the host's numbers: every task held for one of them
+   * starts, and the host's card comes down. A task whose project records
+   * another account keeps its hold, and the card stays or asks for that one;
+   * a computer that names no account (`accounts` absent) starts them all.
    * A quit, even one during a start here, lifts no more holds: each task
    * left keeps its hold until that computer next says its sign-in.
    */
-  async resumeDeviceForgeSignInTasks(deviceId: string, host: string): Promise<void> {
+  async resumeDeviceForgeSignInTasks(
+    deviceId: string,
+    host: string,
+    accounts?: readonly string[],
+  ): Promise<void> {
     if (this.host.disposed()) return;
-    this.host.cards.hostCards.clearAuthDecisionCard(forgeSignInCardId(host, deviceId));
     const ref = deviceForgeGateRef(host, deviceId);
+    const stillWaits = (record: TaskRecord) => {
+      const user = this.forgeAccountOn(host, record.repoId);
+      return user !== undefined && accounts !== undefined && !accounts.includes(user);
+    };
+    const waiting = this.options.tasks
+      .listOpen()
+      .filter((record) => record.kind === "work" && record.gate?.ref === ref && stillWaits(record));
+    const saidStill = new Set(waiting.map((each) => `${ref}\n${this.waitSubject(each).key}`));
     for (const said of [...this.deviceForgeSaid])
-      if (said.startsWith(`${ref}\n`)) this.deviceForgeSaid.delete(said);
+      if (said.startsWith(`${ref}\n`) && !saidStill.has(said)) this.deviceForgeSaid.delete(said);
+    // The one card a host has for this computer names one account, so it is
+    // raised again when the account it asks for is no longer one waited for.
+    const id = forgeSignInCardId(host, deviceId);
+    const asked = this.host.cards
+      .get(id)
+      ?.actions.map(({ effect }) =>
+        effect?.kind === "open" ? effect.forgeSignInOn?.account : undefined,
+      )
+      .find((account) => account !== undefined);
+    if (!waiting.some((each) => this.forgeAccountOn(host, each.repoId) === asked))
+      this.host.cards.hostCards.clearAuthDecisionCard(id);
+    if (waiting[0]) this.deviceForgeSignInNeeded(deviceId, host, this.waitSubject(waiting[0]));
     for (const record of this.options.tasks.listOpen()) {
       if (this.host.disposed()) return;
-      if (record.kind !== "work" || record.gate?.ref !== ref) continue;
+      if (record.kind !== "work" || record.gate?.ref !== ref || stillWaits(record)) continue;
       this.options.tasks.placement.setGate(
         record.id,
         null,

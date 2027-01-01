@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-drafts-journey-waits-for-front",
+      "reason": "Test-only fix: the Android card drafts journey waits until a withdrawn card has turned back to its front before it looks for Close, since the thread side shows a Close of its own. No app behavior changes."
+    }
+  ]
+}

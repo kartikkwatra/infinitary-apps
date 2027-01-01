@@ -5,7 +5,7 @@ import { inLanguage } from "@shared/i18n/current";
 import { wordSaid } from "@shared/i18n/said";
 import { describe, expect, it, vi } from "vitest";
 import { waitMoveLine } from "./waitingMoves";
-import { GIB, MINUTE, OTHER, waitingWorld } from "./waitingMovesTestKit";
+import { GIB, MINUTE, OTHER, THIRD, waitingWorld } from "./waitingMovesTestKit";
 
 /**
  * INF-16603's plan, part 3 (the captain's answer: "Yes, at its next safe
@@ -98,6 +98,23 @@ describe("a run on GitHub", () => {
   });
 });
 
+describe("a run sent to another computer", () => {
+  it("keeps a waiting task from moving there until that run is over", async () => {
+    let holds = true;
+    const w = waitingWorld({
+      start: NOW,
+      overrides: { sentTo: (computerId) => holds && computerId === OTHER },
+    });
+    w.waits({ taskId: "ledger", demand: { cpu: 2, memoryBytes: GIB }, joined: waited(90) });
+    await w.look();
+    expect(w.asked).toEqual([]);
+    holds = false;
+    w.clock.now += MINUTE;
+    await w.look();
+    expect(w.asked.map((move) => move.to)).toEqual([OTHER]);
+  });
+});
+
 /**
  * The plan replaced the line's move card only for the moves the app makes, so
  * a task it could not settle is still offered there; the review of that change
@@ -124,6 +141,67 @@ describe("what the line's card then offers", () => {
     expect(w.sweep.movesItself("ledger")).toBe(itself);
     warn.mockRestore();
   });
+
+  // INF-23736's plan, part 2: "The line's notice keeps today's rule, so no new card asks."
+  it("offers nothing new when only a computer that already runs something was tried", async () => {
+    const w = waitingWorld({ start: NOW, overrides: { choose: async () => "unsure" } });
+    w.waits(row);
+    w.waits({ taskId: "meter", demand: row.demand, joined: NOW, running: true }, OTHER);
+    await w.look();
+    expect(w.sweep.movesItself("ledger")).toBe(true);
+    // Its run ends: the card's own rule would offer that computer now, and so it does.
+    w.lines.set(OTHER, []);
+    w.clock.now += 5 * MINUTE;
+    await w.look();
+    expect(w.sweep.movesItself("ledger")).toBe(false);
+  });
+});
+
+// docs/heavy-runs.md, "Waiting work that moves": each answer can cost a model's question.
+it("asks once in five minutes where a task goes, however often a busy computer's room comes and goes", async () => {
+  let questions = 0;
+  const w = waitingWorld({
+    start: NOW,
+    overrides: {
+      choose: async () => {
+        questions += 1;
+        return "stays";
+      },
+    },
+  });
+  w.waits({ taskId: "ledger", demand: { cpu: 5, memoryBytes: GIB }, joined: waited(40) });
+  const meter = { taskId: "meter", demand: { cpu: 5, memoryBytes: GIB }, joined: NOW };
+  for (let minute = 0; minute < 5; minute++) {
+    w.lines.set(OTHER, minute % 2 === 0 ? [] : [{ ...meter, running: true }]);
+    await w.look();
+    w.clock.now += MINUTE;
+  }
+  expect(questions).toBe(1);
+  w.lines.set(OTHER, []);
+  await w.look();
+  expect(questions).toBe(2);
+});
+
+it("asks once in five minutes for each of two busy computers whose room comes and goes in turn", async () => {
+  const questions: (string | null)[][] = [];
+  const w = waitingWorld({
+    start: NOW,
+    overrides: {
+      choose: async (_record, to) => {
+        questions.push(to.map(({ computerId }) => computerId));
+        return "stays";
+      },
+    },
+  });
+  w.waits({ taskId: "ledger", demand: { cpu: 5, memoryBytes: GIB }, joined: waited(40) });
+  const meter = { taskId: "meter", demand: { cpu: 5, memoryBytes: GIB }, joined: NOW };
+  for (let minute = 0; minute < 5; minute++) {
+    w.lines.set(OTHER, minute % 2 === 0 ? [] : [{ ...meter, running: true }]);
+    w.lines.set(THIRD, minute % 2 === 0 ? [{ ...meter, running: true }] : []);
+    await w.look();
+    w.clock.now += MINUTE;
+  }
+  expect(questions).toEqual([[OTHER], [THIRD]]);
 });
 
 /**

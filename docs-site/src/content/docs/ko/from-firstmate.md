@@ -38,6 +38,35 @@ description: kunchenguid/firstmate 폴더를 건드리지 않고 프로젝트, �
 
 진행 중이던 작업이 마무리된 뒤 `kunchenguid/firstmate`를 종료하거나 폴더를 삭제하는 일은 언제나 직접 진행해요.
 
+## 예전 명령을 대신하는 것 {#what-replaces-your-old-commands}
+
+Infinitary는 `kunchenguid/firstmate`의 명령을 실행하지 않아요.
+대부분은 여기서 필요가 없고, 나머지는 일등항해사에게 평소 말로 부탁하면 돼요.
+습관대로 명령을 보내면 일등항해사가 대신 어떻게 하면 되는지 알려 줘요.
+
+| 예전 명령 | Infinitary에서는 |
+| --- | --- |
+| `/bearings` | **작업**을 열면 진행 중인 일, 나를 기다리는 일, 다음에 올 일이 보여요. 일등항해사에게 상황을 물어봐도 돼요. |
+| `/ahoy` | 필요 없어요. 카드 더미가 이미 결정할 일을 하나씩 보여 줘요. |
+| `/afk` | 필요 없어요. 자리를 비운 동안에도 작업은 계속되고 카드는 [휴대폰 앱](/ko/iphone-and-ipad/)으로 와요. |
+| `/quiet` | 필요 없어요. 내가 필요한 카드만 와요. |
+| `/stow` | 필요 없어요. 대화와 작업은 그대로 남아요. 남겨 둘 선호가 있으면 일등항해사에게 평소 말로 알려 주세요. |
+| `/lavish-url` | 필요 없어요. 모든 [카드](/ko/cards-and-decisions/)가 이미 Lavish 아티팩트와 같은 역할을 해요. |
+| `/updatefirstmate` | 필요 없어요. Infinitary는 스스로 업데이트를 확인하고, 설정 → **일반**에서 [보여 줘요](/ko/update-and-remove/). |
+
+## 앱을 제한하는 조직의 프로젝트 {#projects-in-an-organization-that-limits-apps}
+
+GitHub 조직은 비공개 프로젝트를 열 수 있는 앱을 제한할 수 있고, GitHub는 조직이 승인할 때까지 그 프로젝트를 Infinitary에 숨겨요.
+옮기기 카드는 이런 프로젝트를 조직별로 묶으므로, 프로젝트가 몇 개든 조직마다 한 번만 물어봐요.
+계속하는 방법은 두 가지예요.
+
+- 조직 소유자가 GitHub의 Infinitary 페이지에서 승인해요.
+  구성원은 같은 페이지에서 승인을 요청할 수 있어요.
+- 프로젝트가 실행되는 컴퓨터의 설정 → **연동**에서 **GitHub CLI 사용**을 선택해요.
+
+GitHub에서 프로젝트가 열릴 때까지 그 작업은 `kunchenguid/firstmate`에 남고, 거기서 계속 작동해요.
+통합 로그인과 시작할 수 없는 작업은 [Infinitary를 막는 조직](/ko/projects/#an-organization-that-blocks-infinitary)을 보세요.
+
 ## 런북 끄기 {#turning-the-runbook-off}
 
 **kunchenguid/firstmate에서 옮겨 오기** 런북은 설정 → **런북**에서 기본으로 켜져 있어요.

@@ -1,4 +1,5 @@
 import type { CustomListedModel } from "@shared/customApi";
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { useRef, useState } from "react";
@@ -100,7 +101,7 @@ export function CustomListedModels({
             {entry.id}
             {entry.notChat && (
               <span className="fm-custom-pick-note">
-                {" · "}
+                {FACT_GAP}
                 {m.accountsCustomApiNotChat()}
               </span>
             )}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-intake-directions",
+      "reason": "Documents the maintainers’ outside intake workflow and updates its automation prompt; no app behavior changes."
+    }
+  ]
+}

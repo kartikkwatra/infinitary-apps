@@ -17,6 +17,20 @@ With Amazon Bedrock sent through your organization's address, it goes to that ad
 
 Your sign-ins stay on your computer.
 
+## What Claude Code sends on its own
+
+For work on Claude, Claude Code itself also sends reports on how it runs, unless you turn them off: usage metrics to Anthropic and to other companies' logging services, and error reports to another company's error tracking service.
+Before Claude reads a web page, it also sends Anthropic the site's name, to check it against a list of unsafe sites.
+What you turned off for Claude Code stays off in Infinitary, whether your settings file, `~/.claude/settings.json`, or your shell says so: `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` and the other switches that [Claude Code's data usage page](https://code.claude.com/docs/en/data-usage) lists.
+That check of sites is off when the file sets `skipWebFetchPreflight` to `true`.
+A change in the file applies the next time Claude starts, and one in your shell the next time Infinitary starts.
+The file is the surest place for a switch: Infinitary asks your shell once as it starts, and a shell that takes longer than three seconds to answer can leave its switches out.
+Each computer that runs work follows the choice made on that computer.
+Infinitary still shows what Claude's work costs: Claude Code reports that to Infinitary on the same computer, and nowhere else.
+With `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` set, Claude Code also tells Infinitary less: a model Anthropic offers only to your account can be missing from your models, and your Claude allowance can stay unread while nobody is at the Mac.
+
+With Antigravity, your crewmates follow the **Enable Telemetry** choice saved with your Google account.
+
 ## Web searches your crew makes
 
 When a crewmate searches the web, the words it searches for leave, to a source you allow under **Web search** in Settings → **Intelligence**, and with them your API key when that source is a service you added.
@@ -40,6 +54,13 @@ Nothing else from your project goes with them.
 Turn **Video generation** off in Settings → **Intelligence** and nothing goes.
 See [Video generation](/subscriptions-and-quota/#video-generation).
 
+## Code in a cloud sandbox
+
+When you let a project's tasks, or one of them, run in a cloud sandbox, the project's code, the task's files and the commands go to the provider you allowed: E2B, boat.dev or Agent37.
+They go to your own account there, and only after you allow it for that project.
+Your sign-ins stay on your computer, and a secret goes into a sandbox only for a run you allow.
+See [Cloud sandboxes](/projects/#cloud-sandboxes).
+
 ## Your projects go where they live
 
 A crewmate works in a working copy of your project on your computer.
@@ -52,7 +73,8 @@ When a crewmate prepares a working copy or does its task, it may fetch what your
 
 The computers and phones you add talk to the computer where your first mate lives.
 Settings → **Devices** says how they find it.
-**Over the internet** reads "Never. Infinitary does not open this computer to the internet."
+**Over the internet** says that Infinitary opens this computer to the internet only while **Let any device open your web address** is on.
+It is off until you turn it on; while it is on, strangers can reach that page, but only a browser you connect with a one-use code gets in.
 
 When you turn on notifications in a browser you paired, your computer sends each new card's title and first words to that browser's own push service, run by Google, Mozilla, Microsoft or Apple.
 They are end-to-end encrypted, so only that browser can read them: the service can tell one arrived, but never what it says.
@@ -66,6 +88,7 @@ See [Your other computers](/your-other-computers/).
 When you press **Create link** or **Update link** in a card's Share panel, that card leaves for our share service, sealed on your computer with a key that is part of the link, so we cannot read it.
 It carries only what the panel showed you: what you hid stays hidden, and the thread, the task and attached files stay on your computer.
 Votes and notes on the page are sealed the same way, and your computer reads them back to show them on the card.
+The picture and title the panel shows under **Preview in posts and chats** are the exception: anyone who sees the link sees them, and our share service can read them while it answers a request for the link.
 **End link** deletes it all.
 See [Share a card as a link](/share-a-card/).
 
@@ -140,6 +163,7 @@ That check sends no content of yours and no ID.
 The first check each day, and the first each month, also says that it is the first, so Infinitary Labs can count how many computers use Infinitary.
 This happens whatever the **Diagnostics** switch says, and a copy installed with Homebrew does not send it.
 It downloads a new version only when you choose to update.
+If that download is slow or breaks off, Infinitary may get the same file from GitHub, which then sees the internet address the request comes from, as any website does.
 You can also press **Check for updates** yourself.
 See [Update and remove Infinitary](/update-and-remove/).
 
@@ -150,6 +174,11 @@ The request names the version of the list it already has, so an unchanged list i
 It carries no account, no ID and no count, and nothing about you, your work or what you search for.
 GitHub sees the internet address it comes from, as any website does.
 When you open one in the list or ask to add it, its files come from its author's public repository on GitHub.
+Two more files beside the list, how often each one was added and what each runbook holds, are read the same way.
+In **Community**, a panel's picture comes from its author's repository too, as you scroll to it, and the second of those files also says which picture is the right one.
+When you add one while **Diagnostics** is on, Infinitary Labs is told which one it was, by its public ID and nothing else, so that its total can be shown to everyone.
+Nothing is counted while **Diagnostics** is off, and a count that does not get through is dropped.
+The card you add it from says when it will be counted.
 
 ## Dictation
 
@@ -160,7 +189,7 @@ Each computer has its own dictation key, switch and speech model.
 
 ## A card that uses your camera or microphone
 
-What a card sees or hears through a camera or microphone you allowed stays on that computer until you press something in the card.
+What a card sees or hears through a camera or microphone you allowed stays on that computer or phone until you press something in the card.
 A press can send a little of it as part of your answer, such as a score, a movement or a moment of sound.
 It goes to your first mate or the crewmate who wrote the card, and so to the provider they think through.
 See [A card that uses your camera or microphone](/cards-and-decisions/#a-card-that-uses-your-camera-or-microphone).
@@ -177,6 +206,7 @@ A call from your phone or tablet sends your voice to your computer over the same
 Infinitary keeps the words heard and said as text on your computer, and never keeps the sound.
 On alpha builds, for a week it also keeps a note of each call's first 20 seconds, to find why a call opens cut off: how loud each tenth of a second was and when each side spoke, with how many words but never the words or the sound.
 A Gemini key stays on your computer in [Secrets](/secrets/), and Infinitary sends it only to Google, to list its live models and to open each call.
+An OpenAI key you add under Live voice stays there too, and goes only to OpenAI, to check it and to open each call.
 
 ## Diagnostics, the one switch that sends to us
 
@@ -195,11 +225,12 @@ Diagnostics sends anonymous usage events:
 - a card you share with **Create link**, with nothing of the card or the link,
 - and, from an iPhone, iPad or Android phone you added, the app opening, being set up, a message sent and a card answered.
 
-An Android phone also sends the quality level its crew scene settled at: full, light or lean.
+An Android phone also sends its Android version, how the app’s last run ended, such as normally or in a crash, and the quality level its crew scene settled at: full, light or lean.
 Each event carries the app version and a random install ID.
 The ID is tied to nothing about you or your computer, and is replaced whenever Diagnostics is turned off and back on.
 No text you wrote, no names and no paths are sent: never a conversation, code or a card.
 Your phone sends nothing itself; your computer sends its events under the same switch.
+The same switch covers the count of what is added from **Community**; see [Shared panels and runbooks](#shared-panels-and-runbooks).
 
 To see exactly what would go, open **What would leave this computer** under **Sharing**.
 It shows the install ID, what waits to be sent, what was sent, and every event Diagnostics can send.

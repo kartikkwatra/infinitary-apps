@@ -22,6 +22,14 @@ const BODY =
   `(error) => { document.querySelector("[role=status]").textContent = "Refused " + error.message; });` +
   `</script>`;
 
+/** Two questions, so another screen can change one and leave the other as it was. */
+const TWO_BODY =
+  BODY.slice(0, BODY.indexOf("<p role")) +
+  `<fieldset><legend>Boat</legend>` +
+  `<label><input type="radio" name="boat" value="skiff"> Skiff</label>` +
+  `<label><input type="radio" name="boat" value="launch"> Launch</label></fieldset>` +
+  BODY.slice(BODY.indexOf("<p role"));
+
 /** The phone's answer to the page's ask for its scripts' hashes, as CardBody.kt and CardWebView.swift give it. */
 async function scriptHash(script: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(script));
@@ -93,4 +101,51 @@ test("a body that reloads itself is answered, and its picks reach the phone and 
 
   await commands.clickInFrame("Card body", "input[value=hard]", { x: 0.5, y: 0.5 });
   await expect.poll(level).toBe("hard");
+});
+
+// INF-21585: a page "never sends its opening staged value over newer answers from another window or phone". The phone
+// hands the page only the answers another screen changed, so a page that starts again as they arrive keeps the rest.
+test("another screen's change that arrives as the body reloads joins the picks made here instead of replacing them", async () => {
+  type Told = { type: string; reading?: { answers: { name: string; values: string[] }[] } };
+  const readings: Record<string, string[]>[] = [];
+  let readies = 0;
+  window.webkit = {
+    messageHandlers: {
+      cardHost: {
+        postMessage: async (message) => {
+          const asked = message as Told & { scripts?: string[] };
+          if (asked.type === "hash") return Promise.all((asked.scripts ?? []).map(scriptHash));
+          if (asked.type === "answers")
+            readings.push(
+              Object.fromEntries(
+                (asked.reading?.answers ?? []).map(({ name, values }) => [name, values]),
+              ),
+            );
+          if (asked.type === "ready" && ++readies === 2)
+            window.phoneCard.fill([
+              { name: "boat", values: ["launch"], labels: ["Launch"], changed: true },
+            ]);
+          return null;
+        },
+      },
+    },
+  };
+  await import("../../ios/Infinitary/CardRuntime/cardHost");
+  void window.phoneCard.mount({
+    body: TWO_BODY,
+    theme: "dark",
+    fill: [],
+    readOnly: false,
+    actions: ["go"],
+    width: "wide",
+  });
+  await expect.poll(() => readings.at(-1)).toMatchObject({ level: [], boat: [] });
+  await commands.clickInFrame("Card body", "input[value=easy]", { x: 0.5, y: 0.5 });
+  await expect.poll(() => readings.at(-1)).toMatchObject({ level: ["easy"], boat: [] });
+
+  const before = readings.length;
+  await commands.clickInFrame("Card body", "#restart", { x: 0.5, y: 0.5 });
+  await expect.poll(() => readings.length).toBeGreaterThan(before);
+  // The reloaded page's first reading is what the phone would send: a blank Level would go over the pick made before.
+  expect(readings[before]).toMatchObject({ level: ["easy"], boat: ["launch"] });
 });

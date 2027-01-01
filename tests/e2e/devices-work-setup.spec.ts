@@ -148,10 +148,8 @@ test("setup names the work wait, and sign-in choices return after Fix it in Inte
   await typeInto(input, DEVICE_SETUP_FACTS_ASK);
   await pressKey(input, "Enter");
   await expect.poll(() => read).toBeDefined();
-  const facts = JSON.parse(read ?? "[]");
-  expect(
-    facts.find((line: { action: string }) => line.action === "device-sign-in")?.current.computers,
-  ).toContainEqual(
+  const signIn = JSON.parse(read ?? "{}");
+  expect(signIn.current?.computers).toContainEqual(
     expect.objectContaining({
       deviceId,
       windowConnected: true,
@@ -201,7 +199,8 @@ test("setup names the work wait, and sign-in choices return after Fix it in Inte
 });
 
 // Outside request #3018: a computer added to take work only said it took work while nothing ran on
-// it, and its home listed it out of reach. Its window is refused from its first dial.
+// it, and its home listed it out of reach. Its window is refused from its first dial, and named
+// its home by the address it dials.
 test("a Mac added to take work only sets its work up, and says it takes work once its home has it in reach", async () => {
   test.setTimeout(180_000);
   const { pro, air } = await twoComputers();
@@ -217,11 +216,8 @@ test("a Mac added to take work only sets its work up, and says it takes work onc
 
   const pill = air.page.locator("[data-view-pill-words]");
   await expect(pill).toBeVisible();
-  const home = await air.page.evaluate(async () => {
-    const mac = await window.infinitary.devices.thisMac();
-    return mac.role === "view" ? mac.name : "";
-  });
-  await expect(pill).toHaveText(m.viewPillControlOff({ name: home }));
+  // The home never welcomes this window, so it names the home as the home's welcome told its work.
+  await expect(pill).toHaveText(m.viewPillControlOff({ name: "MacBook Pro" }));
   // Read once, with no wait: the words come only after the home has the work in reach.
   expect(
     await pro.page.evaluate(async () =>

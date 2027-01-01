@@ -165,6 +165,17 @@ export const automationRuleSchema = z.strictObject({
    */
   when: z.string().optional(),
   /**
+   * The event beside `when`, as typed facts, so a side words the sentence in
+   * the app's language (`automationEventWhen`) while `when` stays English
+   * for the first mate: the integration's kind, or `tasks` for the app's own
+   * events; the event's name; its English label; the integration's name as
+   * the person reads it. Present exactly when `when` is; absent from a home
+   * older than the `automation-event-fact` change.
+   */
+  event: z
+    .strictObject({ kind: z.string(), event: z.string(), label: z.string(), name: z.string() })
+    .optional(),
+  /**
    * Why an event rule waits though its integration's id is connected: that
    * id stands for another connection now, or the rule was saved before the
    * app could tell (docs/automation.md, "Events"). Saving it with

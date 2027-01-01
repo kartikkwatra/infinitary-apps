@@ -2,13 +2,14 @@ import {
   APP_AXI_COMMAND,
   APP_TOOL_COMMANDS,
   type AppToolCommandDef,
+  type AppToolTable,
   type AppToolVerbDef,
   appCommandForTool,
   appToolTable,
   CARD_AXI_COMMAND,
   KNOWLEDGE_AXI_COMMAND,
   TASK_AXI_COMMAND,
-} from "./appToolRegistry";
+} from "./appToolRegistry.ts";
 
 /**
  * The first mate's commands (docs/axi-commands.md, "The first mate's
@@ -75,9 +76,8 @@ function seatVerb<T extends string>(command: string, verb: string, given: SeatVe
 /**
  * A command and the tool each of its verbs runs. A verb has no words of its
  * own: what a tool is for, and when and how to call it, is said once, in the
- * tool's own description and fields, which the typed tool, the prompt's list
- * and the command's help all serve (`seatCommands.ts`). A second wording here
- * would be heard only by a first mate on commands.
+ * tool's own description and fields, which the prompt's list and the command's
+ * help both serve (`seatCommands.ts`).
  */
 function seatCommand<const V extends Readonly<Record<string, SeatVerb>>>(
   command: string,
@@ -200,7 +200,6 @@ export const SEAT_COMMANDS = [
     },
     "open-work": { tool: "open_work", showsWhenNeeded: ["index"] },
     "let-wait": "let_wait",
-    // Only a first mate on commands holds it (`sqlTool.ts`).
     sql: { tool: "sql", showsWhenNeeded: ["param"] },
   }),
   seatCommand(KNOWLEDGE_AXI_COMMAND, {
@@ -222,7 +221,7 @@ export const SEAT_COMMANDS = [
     "say-on-call": "say_on_call",
     correction: "correction_case",
   }),
-  // Reads of a project's folder, which only a first mate on commands holds (`projectReadTools.ts`).
+  // Reads of a project's folder (`projectReadTools.ts`).
   seatCommand(PROJECT_AXI_COMMAND, {
     read: "read_project_file",
     search: { tool: "search_project", showsWhenNeeded: ["text", "names", "under"] },
@@ -231,11 +230,19 @@ export const SEAT_COMMANDS = [
 
 export type SeatToolName = (typeof SEAT_COMMANDS)[number]["verbs"][number]["tool"];
 
-export const SEAT_COMMAND_TABLE = appToolTable(SEAT_COMMANDS, false);
+export const SEAT_COMMAND_TABLE: AppToolTable = {
+  ...appToolTable(SEAT_COMMANDS, false),
+  optionHelp: true,
+};
 
 export const SEAT_TOOL_NAMES: readonly SeatToolName[] = SEAT_COMMANDS.flatMap((entry) =>
   entry.verbs.map(({ tool }) => tool),
 );
+
+/** The seat tool a command and its verb run; `undefined` for words that are no seat command. */
+export function seatToolOf(words: string): SeatToolName | undefined {
+  return SEAT_TOOL_NAMES.find((tool) => seatCommandWords(tool) === words);
+}
 
 /** A seat tool as its command writes it, or `undefined` for a tool the seat lacks. */
 export function seatCommandWords(tool: string): string | undefined {

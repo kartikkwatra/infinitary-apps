@@ -20,6 +20,9 @@ export type SecretUseCard = {
   identities: { ref: string; label: string; environment: string }[];
 };
 
+/** The bodies of the Secrets cards that show one run's command. */
+export type SecretCommandCards = { one: string; rows: string; bring: string };
+
 /**
  * What the browser project's Node side gives its pages (docs/testing.md,
  * "The browser layer"): the fresh home's answers and the stories its core
@@ -187,7 +190,14 @@ export type GuardMediaReading = {
  */
 export type GuardCaptureCase = {
   wants: "camera" | "microphone" | "both";
-  path: "own" | "frame's own" | "borrowed from a frame" | "webkitGetUserMedia" | "getUserMedia";
+  path:
+    | "own"
+    | "frame's own"
+    | "borrowed from a frame"
+    | "webkitGetUserMedia"
+    | "getUserMedia"
+    | "two calls"
+    | "two calls, one older";
   copy:
     | "none"
     | "track clone"
@@ -280,6 +290,7 @@ declare module "vitest/browser" {
       source: string,
       argument?: unknown,
     ): Promise<unknown>;
+    startFramesWithout(interfaces: string[] | null): Promise<void>;
     holdTouchInFrame(frame: string, selector: string, holdMs: number): Promise<void>;
     pressTouchInFrame(frame: string, selector: string): Promise<void>;
     releaseTouch(): Promise<void>;
@@ -311,6 +322,7 @@ declare module "vitest/browser" {
     seededHome(input?: unknown): Promise<FreshHomeAnswers>;
     layoutReadings(probes: LayoutProbe[]): Promise<LayoutReading[]>;
     firstmateIdleReadings(released?: boolean): Promise<IdleReading[]>;
+    pressOnNewPicture(): Promise<string | null>;
     pageGuardCopies(held: string, cases: GuardCopyCase[]): Promise<GuardCopyReading[]>;
     pageGuardHolds(held: string, cases: GuardHoldCase[]): Promise<GuardHoldReading[]>;
     pageGuardReads(words: string, cases: GuardReadCase[]): Promise<GuardReadReading[]>;
@@ -322,5 +334,6 @@ declare module "vitest/browser" {
     holdBootLine(milliseconds: number): Promise<void>;
     readerApprovalCardBody(asks: WriteAsk[], joined: string[]): Promise<string>;
     secretUseCardBody(card: SecretUseCard, offers?: "once" | "none"): Promise<string>;
+    secretCommandCards(argv: string[]): Promise<SecretCommandCards>;
   }
 }

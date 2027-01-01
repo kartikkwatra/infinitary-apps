@@ -10,6 +10,8 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -56,6 +58,7 @@ import { windowShot } from "./pictures";
 import { promptInput } from "./prompt";
 import { activityFrame, expandDock } from "./rails";
 import { joinByLink, untilWelcomed } from "./replacedPage";
+import { CREW_THROUGH_PROXY_MARKER, crewThroughProxy } from "./scenarios/crewThroughProxy";
 import {
   HELD_MOVE_TURN_MARKER,
   HELD_MOVE_TURN_REPORT,
@@ -1268,5 +1271,59 @@ test("a task keeps running while the window quits, and the window opened again f
     }
   } finally {
     await provider.close();
+  }
+});
+
+// infinitary-labs/infinitary-apps#2149: Infinitary opened with a proxy in its environment, and a crewmate's
+// curl went out without it. The proxy is a server of this journey's own, named with a password;
+// the page's address leads nowhere, so only a request sent to the proxy is answered.
+// Completion: the request the proxy received, and no password in what the service manager holds.
+test("a crewmate's command uses the proxy the window was opened with", async () => {
+  test.setTimeout(240_000);
+  const page = "http://page.example.invalid/hello";
+  const asked: { url: string; signIn: string }[] = [];
+  const proxy = createServer((request, response) => {
+    const signIn = (request.headers["proxy-authorization"] ?? "").replace(/^Basic /, "");
+    asked.push({ url: request.url ?? "", signIn: Buffer.from(signIn, "base64").toString() });
+    response.end("hello");
+  });
+  await new Promise<void>((done) => proxy.listen(0, "127.0.0.1", done));
+  const { port } = proxy.address() as AddressInfo;
+  const provider = await startMockProvider({ scenarios: [crewThroughProxy(page)] });
+  try {
+    const userDataDir = seededDataDir(provider.port);
+    const homeDir = scratchDir("infinitary-window-starts-run-home-");
+    standIn = serviceManagerStandIn(homeDir);
+    standIn.withoutProxyNames();
+    const opened = await launchApp({
+      userDataDir,
+      homeDir,
+      env: {
+        ...standIn.env,
+        INFINITARY_WINDOW_STARTS_RUN: "1",
+        // curl reads the small spelling alone for a plain http address.
+        http_proxy: `http://dev:s3cret@127.0.0.1:${port}`,
+      },
+    });
+    try {
+      await showCard(opened.page, CARD_TITLE);
+      const input = promptInput(opened.page);
+      await expect(input).toBeEnabled();
+      await input.fill(`${SPAWN_PROMPT_MARKER} ${CREW_THROUGH_PROXY_MARKER}`);
+      await input.press("Enter");
+      await expect
+        .poll(() => asked.filter((each) => each.url === page), { timeout: 60_000 })
+        .toEqual([{ url: page, signIn: "dev:s3cret" }]);
+      const definition =
+        process.platform === "linux"
+          ? join(homeDir, ".config", "systemd", "user", `${LABEL}.service`)
+          : join(userDataDir, "run-agent.plist");
+      expect(readFileSync(definition, "utf8")).not.toContain("s3cret");
+    } finally {
+      await opened.close();
+    }
+  } finally {
+    await provider.close();
+    await new Promise((done) => proxy.close(done));
   }
 });

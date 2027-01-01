@@ -36,6 +36,8 @@ import java.util.regex.Pattern;
  * listens, the ready file is written. Each control path, {@code standby-state} or {@code reach-listens}, is read every
  * half second for the ports its {@code listens} names, which the home opens mid-journey; each new one is carried too,
  * and for {@code reach-listens} the home is told with {@code reach-forwarded-<port>}, since that journey dials at once.
+ *
+ * It prints what stops it, which the runner keeps as {@code bridge.log}: the port it could not open, or any other error.
  */
 public final class EmulatorLoopbackBridge {
     private static final Pattern LISTENS = Pattern.compile("\"listens\"\\s*:\\s*\\[([^\\]]*)\\]");
@@ -68,8 +70,13 @@ public final class EmulatorLoopbackBridge {
      */
     public synchronized int carry(int upstreamPort, int listenPort) throws IOException {
         ServerSocket server = new ServerSocket();
-        server.setReuseAddress(true);
-        server.bind(new InetSocketAddress(loopback, listenPort));
+        try {
+            server.setReuseAddress(true);
+            server.bind(new InetSocketAddress(loopback, listenPort));
+        } catch (IOException refused) {
+            closeQuietly(server);
+            throw new IOException("Could not listen at 127.0.0.1:" + listenPort + ": " + refused.getMessage(), refused);
+        }
         listeners.add(server);
         carried.add(upstreamPort);
         start("bridge-listen-" + upstreamPort, () -> accept(server, upstreamPort));
@@ -148,11 +155,17 @@ public final class EmulatorLoopbackBridge {
      */
     public void follow(String control, String path) {
         start("bridge-follow-" + path, () -> {
+            Set<Integer> refused = new HashSet<>();
             while (!closed) {
                 try {
                     for (int port : listedPorts(request(control, "GET", path))) {
                         if (carries(port)) continue;
-                        carry(port, port);
+                        try {
+                            carry(port, port);
+                        } catch (IOException taken) {
+                            if (refused.add(port)) say(taken.getMessage());
+                            continue;
+                        }
                         if (path.equals("reach-listens")) request(control, "POST", "reach-forwarded-" + port);
                     }
                 } catch (IOException notYet) {
@@ -225,6 +238,13 @@ public final class EmulatorLoopbackBridge {
     }
 
     public static void main(String[] args) throws Exception {
+        // app_process hands an uncaught error to the device log alone and ends the process, so without this the bridge's
+        // own log would be empty after it quit.
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            say("The bridge ended on " + thread.getName() + ": " + error);
+            error.printStackTrace(System.out);
+            System.exit(1);
+        });
         if (args.length < 3 || args.length % 2 == 0)
             throw new IllegalArgumentException("usage: <upstream host> <ready file> <port,...> [<control> <path>...]");
         EmulatorLoopbackBridge bridge = new EmulatorLoopbackBridge(args[0]);

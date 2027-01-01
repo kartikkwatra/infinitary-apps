@@ -2,8 +2,11 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { FmEvent } from "@shared/events";
 import { said, saidLine } from "@shared/i18n/said";
+import { newestListed } from "@shared/newestListed";
 import type { PanelRemoveAnswer } from "@shared/personal/panelRemoval";
 import { BUILTIN_SURFACES } from "@shared/surfaces";
+import { versionNote } from "@shared/versionNotes";
+import type { ItemLink } from "../listings/madeItems";
 import type { ShareHost } from "../listings/shareCommand";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
 import type { Ticker } from "../orchestrator/ticker";
@@ -22,7 +25,11 @@ import {
 import type { Runbooks } from "../runbooks/runbooks";
 import { AddedListings, WITHDRAWN_CONSENT } from "./addedListings";
 import { communityLists } from "./communityLists";
-import { ListingIndex } from "./listingIndex";
+import { type AddCounter, addsCounted } from "./listedCount";
+import { ListingFacts } from "./listingFacts";
+import { LISTINGS_URL, ListingIndex } from "./listingIndex";
+import { ListingNotes } from "./listingNotes";
+import { ListingPictures, PUBLIC_FILES_URL } from "./listingPictures";
 import { PluginInstaller, readTitle } from "./pluginInstaller";
 import type { PluginRecords } from "./pluginRecords";
 
@@ -45,6 +52,7 @@ export async function startHomePlugins({
   ticker,
   sharing,
   addedChanged,
+  listRead,
 }: {
   pluginRecords: PluginRecords;
   runbooks: Runbooks;
@@ -73,13 +81,20 @@ export async function startHomePlugins({
     /** The stand-in public list an unpackaged run names (`StandIns.listingsUrl`). */
     listUrl: string | undefined;
     /** What the captain made, and their github.com sign-in. */
-    made: Pick<ShareHost, "items" | "login">;
+    made: Pick<ShareHost, "items" | "login"> & { links: () => readonly ItemLink[] };
+    /** Where a finished add by listing is counted. */
+    counter: AddCounter;
   };
   /** Tells every window its rows of added items read differently now. */
   addedChanged: () => void;
+  /** Hears each answer of the public list, already kept. */
+  listRead: () => void;
 }) {
   const titleOf = (id: string) =>
     readTitle(join(paths.pluginsDir, id), id, pluginRecords.get(id)?.kind);
+  // A stand-in list stands in for the file host too, so an isolated run reaches nobody.
+  const filesUrl = sharing.listUrl ? new URL("files/", sharing.listUrl).href : PUBLIC_FILES_URL;
+  const notes = new ListingNotes({ filesUrl });
   const added = new AddedListings({
     records: pluginRecords,
     runbooks: {
@@ -90,6 +105,8 @@ export async function startHomePlugins({
       },
     },
     titleOf,
+    noteOf: async (listing) =>
+      versionNote((await notes.changes(listing)) ?? "", newestListed(listing).version),
     refresh: () => personal.refresh(),
     cards: {
       raise: (card) => supervisor.cards.hostCards.raiseHostCard(card),
@@ -102,7 +119,19 @@ export async function startHomePlugins({
     file: paths.listingsFile,
     ...(sharing.listUrl ? { url: sharing.listUrl } : {}),
     now: ticker.now,
-    read: (listed) => added.read(listed),
+    read: async (listed) => {
+      listRead();
+      await added.read(listed);
+    },
+  });
+  const listUrl = sharing.listUrl ?? LISTINGS_URL;
+  const facts = new ListingFacts({ dir: paths.listingFactsDir, listUrl, now: ticker.now });
+  const listingPictures = new ListingPictures({
+    dir: paths.listingPicturesDir,
+    // The registry writes both files side by side.
+    detailsUrl: new URL("details.json", listUrl).href,
+    filesUrl,
+    now: ticker.now,
   });
   // Install by talking (Phase A, A2a): the installer stages a plugin and
   // asks on the host's consent card; the supervisor routes the captain's
@@ -110,6 +139,7 @@ export async function startHomePlugins({
   const pluginInstaller = new PluginInstaller({
     records: pluginRecords,
     listings,
+    counted: addsCounted({ counter: sharing.counter, login: sharing.made.login }),
     ...(pluginRecords.policy ? { policy: pluginRecords.policy } : {}),
     runbooks,
     pluginsDir: paths.pluginsDir,
@@ -225,12 +255,17 @@ export async function startHomePlugins({
   // The kept answer is heard again first: a quit may have come between keeping it and acting on it.
   void listings
     .hearKept()
-    .then(() => listings.refreshDaily())
+    .then(() => Promise.all([listings.refreshDaily(), facts.refresh("daily")]))
     .catch((error: unknown) => console.warn("[infinitary] the shared list was not heard:", error));
-  ticker.register("listed-items", 60 * 60 * 1000, () => listings.refreshDaily());
+  ticker.register("listed-items", 60 * 60 * 1000, async () => {
+    await Promise.all([listings.refreshDaily(), facts.refresh("daily")]);
+  });
   return {
     listings: communityLists({
       listings,
+      facts,
+      pictures: listingPictures,
+      notes,
       installer: pluginInstaller,
       records: pluginRecords,
       made: sharing.made,

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { mountRefusal, refuseMounts } from "./folderMounts";
 import { chmod, lstat, readdir, rename, rm } from "./plainFs";
 
 /**
@@ -30,12 +31,15 @@ export async function removePastRefusals(
  * Deletes a task's working copy or files whole, the folders a build or a
  * package manager left read-only in them included, as Go leaves its module
  * cache; the answer is what still refuses. The plain delete goes first: it
- * is quicker, and most trees hold no such folder.
+ * is quicker, and most trees hold no such folder. A folder something is
+ * mounted in stays whole, and its refusal is the answer (`folderMounts.ts`).
  */
 export async function removeUnlocking(
   path: string,
   options: { maxRetries?: number } = {},
 ): Promise<unknown[]> {
+  const mounted = await mountRefusal(path);
+  if (mounted) return [mounted];
   try {
     await rm(path, { recursive: true, force: true, ...options });
     return [];
@@ -47,9 +51,11 @@ export async function removeUnlocking(
 /**
  * Moves a folder or file on its way out of a task's folder. A folder that
  * is itself read-only refuses a move into another folder, since the move
- * rewrites its `..`.
+ * rewrites its `..`. One something is mounted in is refused
+ * (`folderMounts.ts`): the move would take the mount along to its delete.
  */
 export async function renameUnlocking(from: string, to: string): Promise<void> {
+  await refuseMounts(from);
   await makeWritable(from);
   await rename(from, to);
 }

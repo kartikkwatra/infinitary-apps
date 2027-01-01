@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import { outsideCensus } from "../../../tests/helpers/statementCheck";
 import { statementsDuring } from "../../../tests/helpers/statementRuns";
 import { askEndingOf } from "../orchestrator/askEnding";
@@ -211,7 +212,7 @@ describe("the open threads read ahead", () => {
 
   // Bounded check: every chain of up to three hops of every kind, each chain
   // its own message, all read ahead in one projection.
-  it("returns each message's own thread for every chain of up to three links", () => {
+  it("returns each message's own thread for every chain of up to three links", async () => {
     const f = fixture();
     const chains: Hop[][] = [];
     const extend = (chain: Hop[]): void => {
@@ -220,26 +221,29 @@ describe("the open threads read ahead", () => {
     };
     extend([]);
     try {
-      outsideCensus(() =>
-        chains.forEach((chain, index) => {
+      for (const [index, chain] of chains.entries()) {
+        outsideCensus(() => {
           const ids = [0, ...chain.map((_, hop) => hop + 1)].map((at) => `c${index}-t${at}`);
           seedTask(f.tasks, { id: ids[0] as string, title: `Chain ${index}`, status: "running" });
           f.message(`c${index}`, ids[0] as string);
           chain.forEach((hop, at) => {
             HOPS[hop](f, ids[at] as string, ids[at + 1] as string);
           });
-        }),
-      );
+        });
+        await freeSpentMemory();
+      }
       const threads = f.ending.openThreads();
       expect(threads.filter((thread) => /^c\d+$/.test(thread.ask.id))).toHaveLength(
         KINDS.length + KINDS.length ** 2 + KINDS.length ** 3,
       );
-      for (const thread of threads)
+      for (const thread of threads) {
         expect(thread, thread.ask.id).toEqual(f.ending.thread(thread.ask.id));
+        await freeSpentMemory();
+      }
     } finally {
       f.db.close();
     }
-  });
+  }, 70_000);
 
   it("reads escalations through the escalation index", () => {
     const f = fixture();

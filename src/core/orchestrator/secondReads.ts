@@ -21,7 +21,7 @@ import type { PickTarget } from "./reviewModelMenu";
  * The life of a second read, from the press to its close: another model's
  * read of a card the captain asked for before answering it, Critique on a
  * plan card (`planCritiques.ts`) and Advise on a Review finding card
- * (`reviewAdvices.ts`). Each kind keeps its own record, eligibility, line and
+ * (`reviewAdvices.ts`). Each kind keeps its own record, eligibility, block and
  * verdict; the press, a start that ends without one, the send-away's end, the
  * redraw and the close are here once.
  */
@@ -37,9 +37,9 @@ export type SecondRead<Run extends SecondReadRun> = {
   write(tasks: Tasks, at: SecondReadAt, run: Run): void;
   /** Where each read the record keeps was asked. */
   kept(record: TaskRecord): SecondReadAt[];
-  /** The card its line is on now; undefined when none offers the read any more. */
+  /** The card its block is on now; undefined when none offers the read any more. */
   cardOf(tasks: Tasks, at: SecondReadAt): string | undefined;
-  /** The card with its button and line as `run` stands; undefined when the card is another task's. */
+  /** The card with its button and block as `run` stands; undefined when the card is another task's. */
   drawn(tasks: Tasks, ownerId: string, card: Card, run: Run | undefined): Card | undefined;
   words: {
     started(words: string | undefined): Said;
@@ -64,7 +64,7 @@ export function secondReadOffer(
   return run.version === version ? undefined : "again";
 }
 
-/** What a card's line says of a read with no verdict yet or none at all; undefined once it is done. */
+/** What a card says of a read with no verdict yet or none at all; undefined once it is done. */
 export function unfinishedFact(
   run: SecondReadRun,
   words: {
@@ -109,7 +109,7 @@ function settledRun<Run extends SecondReadRun>(
 }
 
 /**
- * Draw a card's button and line again from the record: the one host refresh
+ * Draw a card's button and block again from the record: the one host refresh
  * after a press, a start, a verdict and a close. A card no longer up, or one
  * that offers the read no more, is left alone.
  */
@@ -232,7 +232,7 @@ export function endNotRun<Run extends SecondReadRun>(
     ...run,
     ...end,
     state: "not-run",
-    // The English why the record keeps; the card's line words it from notRun.
+    // The English why the record keeps; the card words it from notRun.
     why: typeof why === "string" ? why : englishOf(why),
     at: host.now(),
   });
@@ -244,7 +244,7 @@ export function endNotRun<Run extends SecondReadRun>(
  * The press: records the read as starting, draws the card again, sends it off
  * the stack, writes its started line in the card's thread and on the feed,
  * and starts the read behind it. The card comes back once (`secondReadHolds`);
- * a read that cannot start says why on the line and brings it back at once.
+ * a read that cannot start says why in the block and brings it back at once.
  * It resolves nothing: the card's choices stay the captain's.
  */
 export function pressSecondRead<Run extends SecondReadRun>(
@@ -275,7 +275,7 @@ export function pressSecondRead<Run extends SecondReadRun>(
       endNotRun({ tasks, cards: core.cards, now: () => core.now() }, kind, at, open, end);
   };
   const begin = async (target: PickTarget | undefined) => {
-    // A picked model that cannot take the read now starts none, and the line says why.
+    // A picked model that cannot take the read now starts none, and the block says why.
     if (target && "miss" in target)
       return unstarted({
         notRun: "picked",

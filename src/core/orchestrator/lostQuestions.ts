@@ -6,7 +6,7 @@ import { mergingClose } from "../storage/changeProjection";
 import { TaskService } from "../tasks/taskService";
 import { asksForAction } from "./integrationAsks";
 import { servedCardLine, withReaderDataReminder } from "./readerData";
-import { reviewedTaskOf } from "./reviewCard";
+import { outlivesReview, reviewedTaskOf } from "./reviewCard";
 
 /**
  * A question a task's close takes down before anyone answered it
@@ -70,30 +70,54 @@ export function questionsAtRisk(cards: AskingCards, taskId: string, tasks: Tasks
 }
 
 /**
+ * The questions, of those `open` before it, that a task's close took down
+ * unanswered. A merge answers its merge card, and a reviewer's question about
+ * the change, still on the stack, outlives a done close (`outlivesReview`),
+ * so neither is lost; one put off is let go by any close.
+ */
+function lostTo(tasks: Tasks, taskId: string, open: readonly OpenQuestion[]): OpenQuestion[] {
+  const closed = tasks.get(taskId);
+  if (!closed || !TaskService.isClosed(closed)) return [];
+  return open.filter(
+    ({ card, putOff }) =>
+      !(
+        mergingClose(closed.closedReason) && card.actions.some((action) => mergeEffectOf(action))
+      ) &&
+      !(
+        closed.status === "done" &&
+        !putOff &&
+        card.taskId === taskId &&
+        outlivesReview(card, tasks)
+      ),
+  );
+}
+
+/**
+ * The put-off questions a task's close took down, as it lets them go: the
+ * close tells its listeners before its own write keeps the lines
+ * `questionsLostBy` reads.
+ */
+export function putOffsLost(
+  tasks: Tasks,
+  taskId: string,
+  entries: ReturnType<NonNullable<AskingCards["listPutOff"]>>,
+): Set<string> {
+  const open = openQuestionsOf({ listOpen: () => [], listPutOff: () => entries }, taskId, tasks);
+  return new Set(lostTo(tasks, taskId, open).map(({ card }) => card.id));
+}
+
+/**
  * Keeps one Activity line for each question the close just took down. It
  * runs inside the close's own write, with the cards read before it: the
  * close strips the asks an approval card listed, which say whether it held
- * an action. A merge answers its merge card, and a reviewer's own question
- * still on the stack outlives a done close (`CardService.retireTaskCards`),
- * so neither is lost; one put off is let go by any close.
+ * an action.
  */
 export function keepLostQuestions(
   tasks: TaskService,
   taskId: string,
   open: readonly OpenQuestion[],
 ): void {
-  const closed = tasks.get(taskId);
-  if (!closed || !TaskService.isClosed(closed)) return;
-  for (const { card, putOff } of open) {
-    if (mergingClose(closed.closedReason) && card.actions.some((action) => mergeEffectOf(action)))
-      continue;
-    if (
-      closed.status === "done" &&
-      !putOff &&
-      card.taskId === taskId &&
-      reviewedTaskOf(card, tasks)
-    )
-      continue;
+  for (const { card } of lostTo(tasks, taskId, open)) {
     const lostQuestion = questionOf(card, tasks);
     tasks.note(taskId, said("recordNoteQuestionLost", { title: lostQuestion.title }), {
       news: true,

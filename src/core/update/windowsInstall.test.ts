@@ -60,8 +60,12 @@ function installer(
   const dataRoot = join(scratchDir("inf-windows-install-"), "data");
   mkdirSync(dataRoot, { recursive: true });
   const order: string[] = [];
+  /** The file each hand-over started reads as its update still wanted, newest last, there as it starts. */
+  const wanted: string[] = [];
   const spawnImpl = vi.fn((..._args: unknown[]) => {
     order.push("spawn");
+    const marks = readdirSync(updatesIn(dataRoot)).filter((entry) => entry.endsWith(".wanted"));
+    wanted.push(...marks.map((entry) => join(updatesIn(dataRoot), entry)));
     // The installer the child is handed is the checked download, whole.
     order.push(readFileSync(join(updatesIn(dataRoot), name), "utf8"));
     options.onSpawn?.(dataRoot);
@@ -94,7 +98,7 @@ function installer(
   const saved = vi.fn(async () => {
     order.push("saved");
   });
-  return { install, plan, dataRoot, spawnImpl, end, order, saved, name };
+  return { install, plan, dataRoot, spawnImpl, end, order, saved, name, wanted };
 }
 
 const updatesIn = (dataRoot: string) => join(dataRoot, WINDOWS_UPDATES_FOLDER);
@@ -120,6 +124,7 @@ describe("the in-app Windows update", () => {
     ).toBe(
       windowsHandOverScript({
         pid: 4242,
+        wanted: f.wanted[0] as string,
         installer: join(updatesIn(f.dataRoot), f.name),
         executable: EXECUTABLE,
         resultFile: join(f.dataRoot, WINDOWS_HAND_OVER_RESULT),
@@ -149,6 +154,7 @@ describe("the in-app Windows update", () => {
     ).toBe(
       windowsHandOverScript({
         pid: 4242,
+        wanted: f.wanted[0] as string,
         installer: join(updatesIn(f.dataRoot), f.name),
         executable: EXECUTABLE,
         dataDir: openedOn,
@@ -181,6 +187,7 @@ describe("the in-app Windows update", () => {
     expect(script).toBe(
       windowsHandOverScript({
         pid: 4242,
+        wanted: f.wanted[0] as string,
         installer: join(updatesIn(f.dataRoot), f.name),
         executable: EXECUTABLE,
         resultFile: join(f.dataRoot, WINDOWS_HAND_OVER_RESULT),
@@ -239,6 +246,44 @@ describe("the in-app Windows update", () => {
     expect(existsSync(updatesIn(f.dataRoot))).toBe(false);
   });
 
+  // Intent (#3530): an update never ends the app while a dictation records or
+  // its words are not yet safe. PowerShell takes seconds to start, so the
+  // installer asks once more after it handed over and before it ends.
+  it("asks once more after the hand-over, before it ends", async () => {
+    const f = installer();
+    const beforeEnd = vi.fn(async () => {
+      f.order.push("asked");
+    });
+    await f.install(f.plan, f.saved, beforeEnd);
+    expect(f.order).toEqual(["saved", "spawn", INSTALLER, "asked", "end"]);
+    expect(existsSync(f.wanted[0] as string)).toBe(true);
+  });
+
+  // Intent (docs/alpha.md, "Words not yet sent"): Update later lets a waiting update go. The
+  // hand-over already waits for this program to end then, and must install nothing when it does,
+  // nor when a later Update hands over again; what the script makes of the file taken away is
+  // tests/windows/windows-update.spec.ts.
+  it("takes back a hand-over let go before this program ended, and hands a later update over anew", async () => {
+    const f = installer();
+    const earlier = `${JSON.stringify({ schemaVersion: 1, channel: "stable", version: "0.8.3" })}\n`;
+    writeFileSync(join(f.dataRoot, UPDATE_CHANNEL_MARKER), earlier);
+    await expect(
+      f.install(f.plan, f.saved, async () => {
+        // Its five minutes passed while words were held, so it said the update did not finish.
+        writeFileSync(join(f.dataRoot, WINDOWS_HAND_OVER_RESULT), "{}");
+        throw new Error("Update later");
+      }),
+    ).rejects.toThrow("Update later");
+    expect(f.end).not.toHaveBeenCalled();
+    expect(readFileSync(join(f.dataRoot, UPDATE_CHANNEL_MARKER), "utf8")).toBe(earlier);
+    expect(readdirSync(f.dataRoot)).toEqual([UPDATE_CHANNEL_MARKER]);
+
+    await f.install(f.plan, f.saved);
+    expect(f.end).toHaveBeenCalledTimes(1);
+    expect(f.wanted).toHaveLength(2);
+    expect(f.wanted.map((file) => existsSync(file))).toEqual([false, true]);
+  });
+
   it("hands nothing over when the new channel cannot be recorded", async () => {
     const f = installer();
     // A folder where the marker goes: the marker can be neither read nor written.
@@ -266,6 +311,7 @@ describe("the in-app Windows update", () => {
     ).toBe(
       windowsHandOverScript({
         pid: 4242,
+        wanted: f.wanted[0] as string,
         installer: join(updatesIn(f.dataRoot), f.name),
         executable: EXECUTABLE,
         resultFile: join(f.dataRoot, WINDOWS_HAND_OVER_RESULT),

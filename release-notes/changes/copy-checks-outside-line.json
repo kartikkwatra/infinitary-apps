@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "copy-checks-outside-line",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Tasks in one project no longer wait to start or close because of another project",
+      "body": "A finished task's working copy is cleaned and checked before the next task reuses it. Every project took turns for that, so a slow check or a busy project could hold up tasks everywhere. Each project now goes at its own pace, and the check itself reads far fewer files.",
+      "noPicture": "No screen changes: starts and closes that waited for another project no longer do.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

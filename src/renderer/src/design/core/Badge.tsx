@@ -1,3 +1,4 @@
+import { sentenceCase } from "@shared/sentenceCase";
 import type React from "react";
 
 export type BadgeTone = "neutral" | "accent" | "ok" | "warn" | "danger" | "outline";
@@ -32,8 +33,6 @@ export function Badge({ tone = "neutral", mono, dot, children, style }: BadgePro
         fontFamily: mono ? "var(--font-mono)" : "var(--font-ui)",
         fontSize: "var(--text-xs)",
         fontWeight: 500,
-        letterSpacing: "var(--tracking-label)",
-        textTransform: "uppercase",
         color: t.color,
         background: t.background,
         border: `1px solid ${t.border}`,
@@ -46,7 +45,7 @@ export function Badge({ tone = "neutral", mono, dot, children, style }: BadgePro
       {dot && (
         <span style={{ width: 5, height: 5, borderRadius: "50%", background: "currentColor" }} />
       )}
-      {children}
+      {typeof children === "string" ? sentenceCase(children) : children}
     </span>
   );
 }

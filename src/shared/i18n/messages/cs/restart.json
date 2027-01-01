@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "Po opětovném otevření aplikace práce nepokračuje. {reason}"
+  "restartCarriedOn": "Po opětovném otevření aplikace práce sama pokračovala.",
+  "restartNotCarriedOn": "Po opětovném otevření aplikace práce nepokračuje. {reason}",
+  "restartStopped": "Po opětovném otevření aplikace se zastavil: {reason}.",
+  "restartWaiting": "Po opětovném otevření aplikace práce nepokračuje: {reason}.",
+  "restartWhyComputerReopened": "jeho počítač se znovu otevřel a zatím nepotvrdil nový požadavek",
+  "restartWhyComputerUpdate": "jeho počítač je nejdřív potřeba aktualizovat",
+  "restartWhyMustUpdateOn": "Infinitary na {computer} je nejdřív potřeba aktualizovat",
+  "restartWhyNewGuidance": "nové pokyny přišly dřív, než se automatické obnovení potvrdilo",
+  "restartWhyNoConversation": "jeho uložená konverzace není k dispozici",
+  "restartWhyNoRequestYet": "automatické obnovení zatím nespustilo žádný požadavek",
+  "restartWhyNotResumable": "tento úkol nelze obnovit",
+  "restartWhyOutOfReach": "jeho počítač je mimo dosah nebo ještě dohání zpoždění",
+  "restartWhyRestartingOn": "Infinitary na {computer} se restartuje",
+  "restartWhySignIn": "jeho předplatné čeká na přihlášení nebo limit",
+  "restartWhySubscriptionGone": "běžel na předplatném, které Infinitary teď nenabízí",
+  "restartWhyUpdating": "Infinitary se aktualizuje",
+  "restartWhyUpdatingOn": "Infinitary na {computer} se aktualizuje"
 }

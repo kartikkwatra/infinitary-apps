@@ -14,6 +14,7 @@ This README is not a step.
 
    SQL typed in the file takes an `i18n-exempt: SQL, never shown` comment on the line above it, since the raw-words check reads it as words a person sees.
 3. Run `node scripts/migration-order.ts --write` and commit `../migrationOrder.generated.ts` with it, never editing that file by hand.
+   A change rebuilt on a batch's or practice version leaves that file as the version holds it (`docs/testing/stale-generated-files.md`).
 4. Say how the saved data stays readable in a file of its own in `docs/saved-data/`.
 
 A test that stops before a step imports its `migration` and reads `MIGRATIONS.indexOf(migration)`, never a typed number.

@@ -10,7 +10,10 @@ type IntegrationHandlers = {
 
 /** The core dispatcher validates requests and authority before these calls. */
 export function integrationHandlers(
-  services: Pick<CoreServices, "integrations" | "integrationInbox" | "integrationDiscord">,
+  services: Pick<
+    CoreServices,
+    "integrations" | "integrationInbox" | "integrationDiscord" | "cloudSandboxes" | "repos"
+  >,
   signInReturns: SignInReturns | undefined,
   say: (text: string) => void,
 ): IntegrationHandlers {
@@ -25,6 +28,23 @@ export function integrationHandlers(
       if (request.ask === "token")
         await services.integrationDiscord.replaceToken(request.id, request.token);
       else await services.integrationDiscord.chooseYou(request.id, request.member);
+      return { view: services.integrations.changed() };
+    },
+    "inf:integrations:cloud": async (request) => {
+      const { cloudSandboxes: cloud, repos } = services;
+      if (request.ask === "add") {
+        const { ask: _ask, ...account } = request;
+        return services.integrations.add("cloud-sandboxes", account);
+      }
+      if (request.ask === "key") await cloud.setKey(request.id, request.key);
+      else if (request.ask === "limits") cloud.setLimits(request.id, request.limits);
+      else if (request.ask === "first") cloud.first(request.id);
+      else {
+        if (request.repoIds.some((id) => repos.get(id)?.kind !== "project"))
+          // i18n-exempt: only a hand-made call names no project of the list
+          throw new Error("No such project.");
+        cloud.allow(request.ids, request.repoIds);
+      }
       return { view: services.integrations.changed() };
     },
     "inf:integrations:sign-in-again": (id) => services.integrations.signInAgain(id),
@@ -67,6 +87,7 @@ export function integrationHandlers(
       services.integrations.setSecret(id, slot, value),
     "inf:integrations:client": (kind, file, target) =>
       services.integrations.keepClient(kind, file, target),
+    "inf:integrations:forget-client": (kind) => services.integrations.forgetClient(kind),
     "inf:integrations:other-account": (kind, { add }) =>
       services.integrations.answerOtherAccount(kind, add),
   };

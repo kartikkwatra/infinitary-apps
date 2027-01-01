@@ -11,6 +11,8 @@ const HOME_STATES: Record<ContainerRuntime, RuntimeFact["state"]> = {
   docker: "ready",
   podman: "missing",
   container: "stopped",
+  "tart-linux": "ready",
+  "tart-macos": "ready",
 };
 const THERE: RuntimeFact[] = [
   { runtime: "docker", state: "missing" },
@@ -20,10 +22,16 @@ const THERE: RuntimeFact[] = [
 
 function asked(
   deviceId: string | null,
-  there: { inReach?: boolean; changes?: string[]; answer?: () => Promise<unknown> } = {},
+  there: {
+    guests?: boolean;
+    inReach?: boolean;
+    changes?: string[];
+    answer?: () => Promise<unknown>;
+  } = {},
 ) {
   const asks: unknown[][] = [];
   const answer = containerAppsOf(deviceId, {
+    guests: there.guests ?? false,
     fact: async (runtime) => ({ runtime, state: HOME_STATES[runtime] }),
     work: {
       inReach: () => there.inReach ?? true,
@@ -53,6 +61,23 @@ describe("a computer's container apps", () => {
     const { answer, asks } = asked("mini");
     expect(await answer).toEqual(THERE);
     expect(asks).toEqual([["mini", "inf:computer:container-apps", []]]);
+  });
+
+  // INF-18978: a project may run in a virtual machine, and a side from before that reads a list with
+  // one in it as no answer at all (docs/contract.md, "The version rule": a new member of a closed set).
+  it("name the virtual machines only to an asker that knows them, and ask only a computer that does", async () => {
+    const guests = ["tart-linux", "tart-macos"];
+    const names = async (asker: boolean) =>
+      (await asked(null, { guests: asker }).answer)?.map(({ runtime }) => runtime);
+    expect(await names(true)).toEqual(expect.arrayContaining(guests));
+    expect(await names(false)).not.toEqual(expect.arrayContaining(guests.slice(0, 1)));
+    const orders = async (changes: string[]) => {
+      const { answer, asks } = asked("mini", { guests: true, changes });
+      await answer;
+      return asks.map((ask) => ask[2]);
+    };
+    expect(await orders([CONTAINER_APP_STATES])).toEqual([[]]);
+    expect(await orders([CONTAINER_APP_STATES, "tart-guests"])).toEqual([[{ guests: true }]]);
   });
 
   it("are not asked of a computer out of reach or from before the read", async () => {

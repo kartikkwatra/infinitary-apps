@@ -1,3 +1,4 @@
 {
-  "attachCancelled": "{name} 취소됨"
+  "attachCancelled": "{name} 취소됨",
+  "attachTextGone": "첨부한 텍스트의 저장된 사본이 없거나 변경되었습니다: {files}. 선원이 읽을 수 있도록 텍스트를 다시 보내 주세요."
 }

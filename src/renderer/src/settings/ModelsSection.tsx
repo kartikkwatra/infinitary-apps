@@ -1,6 +1,7 @@
 import type { CrewSpeed } from "@shared/crewSpeed";
 import type { DecisionModelId, DecisionsSettings, DecisionsView } from "@shared/decisions";
 import type { DecisionUseRequest } from "@shared/decisionUses";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { levelWordInSentence } from "@shared/levelWords";
 import type { ModelSlotsView, ReasoningPick, Slot } from "@shared/modelSlots";
@@ -83,6 +84,7 @@ export function ModelsSection({
   accountsKey: string;
   /** A refused decisions write's words, which the Decisions group draws beside its rows. */
   decisionsError?: string | null;
+  /** A change only the home can judge is out, such as a reset: the section waits for it and says so. */
   saving?: boolean;
   slots: ModelSlotsView | null;
   routing: RoutingSettings | null;
@@ -93,18 +95,24 @@ export function ModelsSection({
   /** Kept so a kebab "Model slots" can open the board; no per-account card. */
   focusAccountId: string | null;
   onFocused: () => void;
-  onSaveRouting: (settings: RoutingSettings) => void;
+  /** `control` names what was pressed, so a refusal is not taken for another's. */
+  onSaveRouting: (settings: RoutingSettings, control: string) => void;
   routingError?: string | null;
   /**
    * Adds or removes one slot from an offering's membership - it may hold
    * more than one. Resolves false when the write was refused.
    */
-  onSetSlotMembership: (key: string, slot: Slot, on: boolean) => Promise<boolean>;
+  onSetSlotMembership: (
+    key: string,
+    slot: Slot,
+    on: boolean,
+    after?: Promise<boolean>,
+  ) => Promise<boolean>;
   onSetSpeed?: (key: string, speed: CrewSpeed) => Promise<boolean>;
   onSetReasoning?: (key: string, slot: Slot, value: ReasoningPick | null) => Promise<boolean>;
   onResetSlots: () => void;
   /** The row, never a key. */
-  onSetDecisions: (decisions: DecisionsSettings) => unknown;
+  onSetDecisions: (decisions: DecisionsSettings, asks?: boolean) => unknown;
   /** Write-only: the key goes down, the row's new state comes back. */
   onSetDecisionKey: (id: DecisionModelId, key: string) => Promise<boolean>;
   onRemoveDecisionKey: (id: DecisionModelId) => void;
@@ -141,7 +149,7 @@ export function ModelsSection({
 
   const restorePins = () => {
     if (!routing) return;
-    onSaveRouting(restoredPins(routing));
+    onSaveRouting(restoredPins(routing), "pins");
   };
 
   const pinRefFor = (model: { provider: string; id: string }) => ({
@@ -154,12 +162,10 @@ export function ModelsSection({
 
   const togglePin = (model: { provider: string; id: string }) => {
     if (!routing) return;
-    onSaveRouting({
-      ...routing,
-      pins: isPinned(model)
-        ? routing.pins.filter((pin) => servedModelKey(pin) !== servedModelKey(model))
-        : [...routing.pins, pinRefFor(model)],
-    });
+    const pins = isPinned(model)
+      ? routing.pins.filter((pin) => servedModelKey(pin) !== servedModelKey(model))
+      : [...routing.pins, pinRefFor(model)];
+    onSaveRouting({ ...routing, pins }, `pin:${servedModelKey(model)}`);
   };
 
   const inLevel = (slot: Slot) => models.filter((model) => model.slots.includes(slot)).length;
@@ -183,7 +189,7 @@ export function ModelsSection({
         newCount ? m.settingsModelsSummaryNew({ count: String(newCount) }) : "",
       ]
         .filter(Boolean)
-        .join(" · ");
+        .join(FACT_GAP);
 
   const board = (
     <section aria-label={m.settingsModelsHeading()} className="fm-subs-disclose">
@@ -199,8 +205,8 @@ export function ModelsSection({
         </span>
         <span
           style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             color: "var(--fg-3)",
             minWidth: 0,
             overflowWrap: "anywhere",
@@ -216,14 +222,14 @@ export function ModelsSection({
         style={{ padding: "0 18px 12px" }}
       >
         <p>{m.settingsModelsAutomaticChoice()}</p>
-        {/* The board is disabled while a write is out, so it says why (INF-10279). */}
+        {/* The board is off while the home judges a change it cannot draw, so it says why (INF-10279). */}
         <p
           role="status"
           data-models-saving=""
           style={{
             margin: 0,
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             color: "var(--fg-2)",
           }}
         >

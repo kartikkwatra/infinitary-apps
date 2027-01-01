@@ -308,7 +308,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     expect(clock.now - start).toBeGreaterThan(STILL_DOWN_MS);
     supervisor.watch.reconcileIdle(clock.now);
     await settle();
-    expect(inbox.outage(taskId).failures).toBe(7);
+    expect(inbox.holds.outage(taskId).failures).toBe(7);
     expect(failureWakes(ops)).toHaveLength(1);
     expect(failureWakes(ops)[0]).toContain(spent);
     expect(failureWakes(ops)[0]).toContain(
@@ -358,7 +358,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     supervisor.watch.reconcileIdle(clock.now);
     await settle();
     expect(stillDown()).toEqual([]);
-    expect(inbox.outage(taskId).failures).toBe(1);
+    expect(inbox.holds.outage(taskId).failures).toBe(1);
 
     waiting.mockRestore();
     supervisor.watch.reconcileIdle(clock.now);

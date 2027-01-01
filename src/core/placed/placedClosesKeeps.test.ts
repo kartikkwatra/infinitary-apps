@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { LeftoversReport, TaskKeep } from "@shared/leftoverPrograms";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { TaskClosedReason } from "../storage/taskRecordTypes";
@@ -21,7 +21,8 @@ import type { WorkDevices } from "./workDevices";
  * 1. A close order for a task that is still open keeps its jobs running on
  *    that computer and lists them until its own close; for a closed task it
  *    keeps them only after a merge, landing, release, answer, the captain's
- *    word or finish, and a record that is gone keeps nothing.
+ *    word or finish; a task the home holds no record of keeps them too,
+ *    listed under that computer for good.
  * 2. A job a task left running on a computer it moved off is decided by that
  *    task's own close as the jobs it holds then: kept by those same closes,
  *    handed to the open task that carries its work on, whose own close then
@@ -94,6 +95,8 @@ function sweptThere(keeps: unknown, keep: typeof KEEP): LeftoversReport {
  */
 type There = {
   closing?: (device: string) => Promise<void> | void;
+  /** That computer's answer to a close, in place of its sweep of the kept job. */
+  answers?: () => LeftoversReport | undefined;
   removing?: (order: Record<string, unknown>) => Promise<void> | void;
 };
 
@@ -112,7 +115,8 @@ function world(there: There = {}) {
         await there.closing?.(device);
         return {
           ok: true,
-          leftovers: sweptThere(order.keeps, device === STUDIO ? STUDIO_KEEP : KEEP),
+          leftovers:
+            there.answers?.() ?? sweptThere(order.keeps, device === STUDIO ? STUDIO_KEEP : KEEP),
         };
       }
       await there.removing?.(order);
@@ -186,7 +190,7 @@ describe("the jobs the captain asked to keep, at a close on a computer that runs
       keeps: boolean;
       open: boolean;
     }[] = [
-      { name: "record gone", seed: () => {}, keeps: false, open: false },
+      { name: "record gone", seed: () => {}, keeps: true, open: false },
       {
         name: "open",
         seed: (tasks) => started(tasks, TASK, "open"),
@@ -229,7 +233,7 @@ describe("the jobs the captain asked to keep, at a close on a computer that runs
                 remove: KEEP.remove,
                 folder: KEEP.folder,
                 task: TASK,
-                key: tasks.get(TASK)?.key,
+                key: tasks.get(TASK)?.key ?? TASK,
                 at: 1_000,
                 ...(scenario.open ? { untilClose: true } : {}),
               },
@@ -239,6 +243,46 @@ describe("the jobs the captain asked to keep, at a close on a computer that runs
       // The crewmate of a task that goes on elsewhere hears what the close did there.
       expect(told, scenario.name).toEqual(scenario.open ? [TASK] : []);
     }
+  });
+
+  // Review INF-24000: an answer is taken once, so what must still be taken is told apart from it.
+  it("rule 1: a job set up again after another move is listed, though its close answers the same report", async () => {
+    const { closes, keptJobs } = await leftWhileOpen();
+    keptJobs.forget(COMPUTER, KEEP.folder);
+    await closes.closeThere(COMPUTER, TASK, `move-close:${TASK}:1`);
+    expect(keptJobs.list()).toEqual([]);
+    await closes.closeThere(COMPUTER, TASK, `move-close:${TASK}:2`);
+    expect(keptJobs.list()).toMatchObject([{ folder: KEEP.folder, untilClose: true }]);
+  });
+
+  it("rule 1: a job kept there after that computer forgot the task is listed, though the close names the same order", async () => {
+    // What a retry with no computer yet was handed there ran, and its folder went with its orders.
+    let answer: LeftoversReport | undefined = {
+      stops: [{ label: "the dev server", outcome: "ran" }],
+      programs: [],
+      holders: "checked",
+    };
+    const { tasks, closes, keptJobs } = world({ answers: () => answer });
+    started(tasks, TASK, "active");
+    await closes.closeThere(COMPUTER, TASK);
+    expect(keptJobs.list()).toEqual([]);
+    // It is placed there after all, sets the job up and finishes.
+    answer = undefined;
+    tasks.close(TASK, { status: "done", reason: "finished", actor: "host" });
+    await closes.closeThere(COMPUTER, TASK);
+    expect(keptJobs.list()).toMatchObject([{ folder: KEEP.folder, task: TASK }]);
+  });
+
+  it("rule 1: a job whose record could not be saved is listed once the close is asked again", async () => {
+    const { tasks, closes, keptJobs } = world();
+    started(tasks, TASK, "active");
+    vi.spyOn(keptJobs, "record").mockImplementationOnce(() => {
+      throw new Error("ENOSPC: no space left on device");
+    });
+    await closes.closeThere(COMPUTER, TASK, `move-close:${TASK}:1`);
+    expect(keptJobs.list()).toEqual([]);
+    await closes.closeThere(COMPUTER, TASK, `move-close:${TASK}:1`);
+    expect(keptJobs.list()).toMatchObject([{ folder: KEEP.folder, untilClose: true }]);
   });
 
   it("rule 2: the task's own close decides a job it left running, for every status, reason and successor", async () => {

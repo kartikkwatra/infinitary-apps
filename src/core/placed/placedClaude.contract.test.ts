@@ -41,7 +41,11 @@ import { RecordCopy } from "./recordCopy";
  * home: the cases about the home's staged copies run against one, since a
  * current computer sends none (`record-copy-leaves-staged.md`).
  */
-const BEFORE_1997 = changesWithout("record-copy-leaves-staged");
+const BEFORE_1997 = [
+  ...(changesWithout("record-copy-leaves-staged") ?? []),
+  // Every open needs a computer that runs the app's commands (PlacedOpens.open).
+  "app-command-tool",
+];
 
 /** The plain files a session's attach stages, under its staging folder: the rest are links to skills. */
 const STAGED_PLAIN = [

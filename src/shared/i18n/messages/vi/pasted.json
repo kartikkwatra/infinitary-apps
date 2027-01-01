@@ -1,5 +1,5 @@
 {
-  "pastedFileMeta": "tệp · {lines} · {kilobytes} KB",
+  "pastedFileMeta": "tệp\u2003{lines}\u2003{kilobytes} KB",
   "pastedFileRemove": "Gỡ tệp, {lines}",
   "pastedFileRemoveNamed": "Gỡ {name}"
 }

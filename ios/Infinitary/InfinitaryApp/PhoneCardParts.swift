@@ -8,6 +8,8 @@ import UIKit
 struct PhoneCardShape: InsettableShape {
     var bottomInset: CGFloat = 0
     var inset: CGFloat = 0
+    /// The edge comes down as the pane under it shortens: let go at once, it dipped behind the bottom row and came back.
+    var animatableData: CGFloat { get { bottomInset } set { bottomInset = newValue } }
 
     func path(in rect: CGRect) -> Path {
         var frame = rect
@@ -68,7 +70,7 @@ struct PhoneTheirsChip: View {
     let theirs: PhoneTheirs
 
     var body: some View {
-        Text(theirs.label).font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary).lineLimit(1).truncationMode(.middle)
+        Text(theirs.label).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).lineLimit(1).truncationMode(.middle)
             .padding(.horizontal, 6).padding(.vertical, 2).overlay { Capsule().strokeBorder(PhoneTheme.line) }
             .accessibilityElement(children: .ignore).accessibilityLabel(theirs.label).accessibilityHint(theirs.rest)
             .accessibilityIdentifier("card-theirs")
@@ -117,7 +119,7 @@ struct PhoneRiskDots: View {
     }
 }
 
-/// Each dimension as the Mac's note reads it: "Label · level words", then the line the crewmate gave.
+/// Each dimension as the Mac's note reads it: "Label", a gap, "level words", then the line the crewmate gave.
 private struct PhoneRiskSheet: View {
     let declared: PhoneJSON
 
@@ -129,7 +131,7 @@ private struct PhoneRiskSheet: View {
                     HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space3) {
                         Circle().fill(PhoneRiskDots.color(level)).frame(width: 8, height: 8).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(dimension.label) · \(level.flatMap { dimension.levels[$0] } ?? "")")
+                            Text("\(dimension.label)\(PhoneWords.factGap)\(level.flatMap { dimension.levels[$0] } ?? "")")
                                 .font(PhoneFont.callout).foregroundStyle(PhoneTheme.text)
                             Text(declared[dimension.id]["why"].text ?? "").font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                         }
@@ -159,7 +161,7 @@ struct PhoneAfterMerge: View {
                 if !actions.isEmpty {
                     group(merges ? PhoneCardWords.requiredActionsLead : PhoneCardWords.captainStepsLead, color: PhoneTheme.warning, id: "card-required-actions") {
                         ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
-                            entry("\(action["title"].text ?? "") · \(action["target"].text ?? "")", [
+                            entry("\(action["title"].text ?? "")\(PhoneWords.factGap)\(action["target"].text ?? "")", [
                                 action["consequence"].text,
                                 action["whyOnlyYou"].text.map { PhoneMessages.cardWhyOnlyYou(reason: $0) },
                             ].compactMap { $0 } + Self.stepMomentLines(action))
@@ -173,8 +175,8 @@ struct PhoneAfterMerge: View {
                             let waits = step["waitsFor"].list.compactMap(\.text)
                             entry(key + (step["title"].text ?? ""), [
                                 step["goal"].text, waits.isEmpty ? nil : PhoneCardWords.afterMergeWait(waits),
-                                PhoneCardWords.afterMergeDoer[step["doer"].text ?? "crewmate"],
-                            ].compactMap { $0 })
+                            ].compactMap { $0 }, waits: waits.count > PhoneContract.namesInSentence ? waits : [],
+                                last: PhoneCardWords.afterMergeDoer[step["doer"].text ?? "crewmate"])
                         }
                     }
                 }
@@ -204,18 +206,21 @@ struct PhoneAfterMerge: View {
         return [tag, event].compactMap { $0 }.map { PhoneMessages.planStepAsksAfter(need: $0) }
     }
 
-    private func entry(_ title: String, _ lines: [String]) -> some View {
+    /// `waits` are the keys the wait line, the last of `lines`, leaves some of out; `last` follows them.
+    private func entry(_ title: String, _ lines: [String], waits: [String] = [], last: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(PhoneFont.callout).foregroundStyle(PhoneTheme.text)
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 Text(line).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
             }
+            if !waits.isEmpty { PhoneNamesMore(rows: waits, id: "after-merge-waits") }
+            if let last { Text(last).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary) }
         }
     }
 }
 
 /// INF-1524 piece 4: a crewmate's browser on its card, as the Mac's strip names it: Browser, the page's site and who is
-/// driving, read from its task's record. The browser itself stays on the computer. INF-4578 piece 2: a request stays up
+/// driving, read from its task's record. Its button shows the page over the app. INF-4578 piece 2: a request stays up
 /// while the captain holds its page there, so the line reads the record again as the take and the return land, and each
 /// time the computer comes in reach (INF-14068).
 struct PhoneBrowserStrip: View {
@@ -249,13 +254,7 @@ struct PhoneBrowserStrip: View {
         if fact["state"].text == "stopped" {
             line = (site, PhoneCardWords.stopLineWords[fact["stopped"].text ?? ""] ?? ""); return
         }
-        // The Mac's browserDriverOf: who holds it, else the crewmate while its turn runs, else nobody.
-        let driver: String
-        if let control = fact["control"].text { driver = control }
-        else if detail["workPosture"] != .null {
-            driver = detail["workPosture"]["state"].text == "active" && detail["workPosture"]["reason"].text == "turn" ? "crewmate" : "nobody"
-        } else { driver = ["running", "starting"].contains(detail["activity"].text ?? "") ? "crewmate" : "nobody" }
-        line = (site, PhoneCardWords.driverWords[driver] ?? "")
+        line = (site, PhoneCardWords.driverWords[PhoneBrowserFact.driver(detail)] ?? "")
     }
 }
 
@@ -291,7 +290,7 @@ struct PhoneBrowserRow: View {
     }
 
     private var label: some View {
-        Text(PhoneMessages.phoneCardBrowser()).textCase(.uppercase).font(PhoneFont.micro).tracking(PhoneFont.labelTracking).fixedSize()
+        Text(PhoneMessages.phoneCardBrowser()).font(PhoneFont.caption).fixedSize()
     }
 
     private var said: Text {
@@ -338,7 +337,7 @@ struct PhoneCardThread: View {
             }
             if working {
                 HStack(spacing: PhoneTheme.space2) {
-                    Text(PhoneCardWords.threadWorking).font(PhoneFont.mono).foregroundStyle(PhoneTheme.secondary)
+                    Text(PhoneCardWords.threadWorking).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                     ProgressView().controlSize(.mini)
                 }.accessibilityIdentifier("thread-working")
             }
@@ -493,7 +492,7 @@ struct PhoneThreadScroller: View {
             }
             if reduceMotion { move() } else { withAnimation(PhoneTheme.surfaceMove) { move() } }
         } label: {
-            Text(PhoneCardWords.threadJump(unreadCount).uppercased()).font(PhoneFont.micro)
+            Text(PhoneCardWords.threadJump(unreadCount)).font(PhoneFont.caption)
                 .foregroundStyle(unread ? PhoneTheme.accent : PhoneTheme.secondary)
                 .padding(.horizontal, PhoneTheme.space3).padding(.vertical, 6)
                 .background {
@@ -535,10 +534,10 @@ private struct PhoneThreadMessage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
-                Text(PhoneCardWords.threadWho[who] ?? who).font(PhoneFont.mono).foregroundStyle(color)
+                Text(PhoneCardWords.threadWho[who] ?? who).font(PhoneFont.caption).foregroundStyle(color)
                 // INF-2553: a reply the computer has not carried yet is marked sending where its time will be.
                 if message["sending"].flag {
-                    Text(PhoneMessages.phoneCommonSendingEllipsis()).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("thread-sending")
+                    Text(PhoneMessages.phoneCommonSendingEllipsis()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("thread-sending")
                 } else {
                     Text(time).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
                 }
@@ -558,7 +557,7 @@ private struct PhoneThreadMessage: View {
                 clarification: message["clarification"].flag
             )
             if !contributor.isEmpty {
-                Text(contributor).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
+                Text(contributor).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                     .accessibilityIdentifier("thread-contributor")
             }
             let rows = Self.settingsRows(message["answers"].list)
@@ -567,10 +566,10 @@ private struct PhoneThreadMessage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                             let said = PhoneWords.row([row.key, row.value], between: "  ")
-                            (Text(said[0]).foregroundStyle(PhoneTheme.secondary) + Text(said[1])).font(PhoneFont.mono)
+                            (Text(said[0]).foregroundStyle(PhoneTheme.secondary) + Text(said[1])).font(PhoneFont.caption)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                }.font(PhoneFont.mono).tint(PhoneTheme.secondary).accessibilityIdentifier("thread-settings")
+                }.font(PhoneFont.caption).tint(PhoneTheme.secondary).accessibilityIdentifier("thread-settings")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -761,9 +760,11 @@ struct PhonePaneClip: Shape {
 
     /// Holds the words for `seconds` while the edge moves `by` points down the screen (up when negative); `done` runs once
     /// the hold ends, or is replaced by a later move.
-    func hold(by: CGFloat, for seconds: Double, done: @escaping () -> Void) {
+    /// While the bar itself moves, `follows` is false: `edgeMoved` moves the words, and the hold only waits the move out.
+    func hold(by: CGFloat, follows: Bool, for seconds: Double, done: @escaping () -> Void) {
         finish()
         guard let scroller, let top = top(of: scroller) else { done(); return }
+        self.follows = follows
         move = by; owed = by; lastTop = top
         until = CACurrentMediaTime() + seconds
         let tick = Tick(self, done: done)
@@ -774,6 +775,55 @@ struct PhonePaneClip: Shape {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 1, maximum: most, preferred: most)
         link.add(to: .main, forMode: .common)
         self.link = link
+    }
+
+    private var follows = true
+    /// The scroller's top was laid out `by` points lower: the words move with it before the frame is drawn, where the
+    /// display link's own reading comes a frame late and drew the whole card out of place for that frame.
+    func edgeMoved(by: CGFloat) {
+        guard let scroller, by != 0 else { return }
+        let lowest = -scroller.adjustedContentInset.top
+        // With a line under the bar the top moves in two steps, and between them UIKit pulls words at their end back to an end
+        // that is about to move: at rest the second step goes on from where the first left them.
+        let still = !scroller.isTracking && !scroller.isDecelerating
+        let from = still ? kept.flatMap { CACurrentMediaTime() - $0.at < 0.3 ? $0.offset : nil } ?? scroller.contentOffset.y : scroller.contentOffset.y
+        scroller.contentOffset.y = max(from + by, lowest)
+        kept = (scroller.contentOffset.y, CACurrentMediaTime())
+    }
+    private var kept: (offset: CGFloat, at: CFTimeInterval)?
+
+    private var glide: Glide?
+    /// Carries the words `by` points on over `seconds`, beside any hold, until the reader's next touch (`endCarry`).
+    func carry(by: CGFloat, for seconds: Double) {
+        endCarry()
+        glide = scroller.map { Glide($0, by: by, for: seconds) { [weak self] in self?.kept = nil } }
+    }
+    func endCarry() { glide?.link?.invalidate(); glide = nil }
+    @MainActor private final class Glide: NSObject {
+        weak var scroller: UIScrollView?
+        private(set) var link: CADisplayLink?
+        private let by: CGFloat, seconds: Double, moved: () -> Void
+        private var gone: CGFloat = 0, spent: Double = 0, last: CFTimeInterval?
+        init(_ scroller: UIScrollView, by: CGFloat, for seconds: Double, moved: @escaping () -> Void) {
+            self.scroller = scroller; self.by = by; self.seconds = seconds; self.moved = moved
+            super.init()
+            let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+        @objc func tick(_ link: CADisplayLink) {
+            guard let scroller else { return link.invalidate() }
+            // Laying out the returning bar and row holds the first frames for 60 ms or more. Timed by the clock, the words then
+            // jumped up to 48 of their 72 points in one frame, so no frame counts for more than a sixtieth of a second.
+            spent += min(max(link.targetTimestamp - (last ?? link.timestamp), 0), 1.0 / 60); last = link.targetTimestamp
+            let part = min(spent / seconds, 1)
+            let to = by * (1 - pow(1 - part, 3))
+            // UIKit rounds every offset to a whole pixel. Counted as asked, the rounding added up to a point over a carry and left
+            // the words past their end, where the next touch sprang them back and its tap pressed nothing.
+            let was = scroller.contentOffset.y
+            scroller.contentOffset.y += to - gone; gone += scroller.contentOffset.y - was; moved()
+            if part >= 1 { link.invalidate() }
+        }
     }
 
     private func top(of scroller: UIScrollView) -> CGFloat? {
@@ -791,6 +841,7 @@ struct PhonePaneClip: Shape {
     }
 
     fileprivate func advance(at time: CFTimeInterval) {
+        guard follows else { if time >= until { finish() }; return }
         guard let scroller, let now = top(of: scroller), let last = lastTop else { return finish() }
         let moved = now - last
         scroll(scroller, by: moved)

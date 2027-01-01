@@ -32,6 +32,15 @@ since INF-10598's plan,
 on the one computer that runs work the program ran on,
 whose build binds the next run in place ([`../docs/secrets.md`](../docs/secrets.md),
 "Allow for this task").
+INF-18856 added one project-sized yes,
+For this project:
+any program in any task of one project,
+on any of the person's computers,
+with exactly these secrets,
+kept sealed the same way until the person ends it,
+the secret is replaced or the project is removed ([`../docs/secrets.md`](../docs/secrets.md),
+"For this project").
+Its project is read from the task's record at each run, never from the request.
 The task it names is the app's own channel's word for who asked, so any same-user program holding that task's channel can use the allowance while it lasts; that is the accepted boundary, not a task identity.
 Do not use secret permission as deployment, purchase, submission, release or merge consent.
 
@@ -107,6 +116,11 @@ The journal makes each use durable: after a restart a consumed use with no recor
 
 Protected rules apply conjunctively to all required secrets and operation facts; Never precedes a secret set to Always allowed, then Ask, then Allow, and no match asks (`docs/secrets.md`, "Always allowed").
 Always allowed is a per-secret setting in the protected authority record, never an Allow rule without an operation, and the administrator's `disableSecretsWithoutAsking` policy stops it from applying.
+A run also needs no card when each secret it names is covered on its own,
+by that setting,
+its task's allowance or its project's yes (`coverageOf` in [`../src/core/secrets/coverage.ts`](../src/core/secrets/coverage.ts)),
+and no saved Never or Ask meets it;
+the same policy stops project yeses.
 Rules live in a record checked by a custody key, with its head in custody, and are saved with fresh local confirmation or a signed decision from an enrolled approving computer for the exact use or revision; an Allow rule always names one operation.
 New operations begin at Ask and human Allow requires fresh system authentication, except an app sign-in's own brokered use ("App sign-ins").
 A task's ask waits for the captain until it is answered, withdrawn, a bound fact changes or its task closes; any other use, such as an app service's, ends after 300 seconds.
@@ -142,7 +156,9 @@ Changed code, dependencies, configuration, sealed records, policy or destination
 An unknown external effect is not retried; reconciliation or provider idempotency is required.
 Cleanup failure is unknown, not a claim of secure erasure.
 Removing a local record, ending future access and revoking a provider credential are distinct outcomes.
-Pending and transient permissions must not survive restart, while explicitly saved rules and a task's Allow for this task may authorize new operations, never replay an interrupted effect.
+Pending and transient permissions must not survive restart,
+while explicitly saved rules, a task's Allow for this task and a project's For this project may authorize new operations,
+never replay an interrupted effect.
 Settings and secure entry use the host capability the app supplies on macOS, Linux and Windows; each consumer migration remains separate work.
 Encrypted recovery needs a separately held recovery key; platform/non-exportable keys use their owner's recovery or enrollment.
 The private archive, native file choices, history-preserving restore coordinator and Settings recovery controls share the protected owner ([`../docs/secrets.md`](../docs/secrets.md), "Recovery boundary").

@@ -37,15 +37,17 @@ export function checkedOutRefFor(taskId: string): string {
   return `refs/infinitary/checked-out/${taskId}`;
 }
 
-/** Where the copies a task left on computers it moved off are kept, each on its own ref (`awayCopyRefFor`). */
+/** Where what the copies a task's moves left held is kept, on one ref per move (`awayCopyRefFor`). */
 export const AWAY_COPY_REF_PREFIX = "refs/infinitary/away-copy/";
 
 /**
- * Where the home keeps what a task's copy left on a computer it moved off
- * while that computer was out of reach held that never merged, once that
- * computer is back (docs/helper.md, "Moving a task off a computer that is
- * out of reach"): one ref per move, so the task's own kept ref is never
- * written over.
+ * Where the home keeps what a copy a task's move left behind holds, one ref
+ * per move, so the task's own kept ref is never written over:
+ * - the copy left on a computer that was out of reach, once that computer is
+ *   back (docs/helper.md, "Moving a task off a computer that is out of reach");
+ * - the copy any other move left, or an unfinished move made, here or on
+ *   another computer, when the first try to remove it failed
+ *   (docs/helper/working-copy-in-use.md).
  */
 export function awayCopyRefFor(taskId: string, movedAt: number): string {
   return `${AWAY_COPY_REF_PREFIX}${taskId}/${movedAt}`;

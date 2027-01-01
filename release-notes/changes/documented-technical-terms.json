@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "documented-technical-terms",
+      "reason": "Uses documented terminology in code comments, test names and developer documentation without changing the app's behavior or wording."
+    }
+  ]
+}

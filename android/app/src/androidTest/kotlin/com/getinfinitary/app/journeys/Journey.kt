@@ -315,6 +315,12 @@ abstract class Journey {
 
     protected fun tap(selector: BySelector, timeout: Long = WAIT_MS): UiObject2 = tapRedrawn(selector, timeout)
 
+    /** The record's Timeline tab makes the tab strip wider than a 320 dp screen, so it scrolls toward a tab before the tap. */
+    protected fun recordTab(tag: String, toward: Direction) {
+        runCatching { requireVisible(By.res("record-tabs"), "the record's tabs").scroll(toward, 1f) }
+        tap(By.res(tag))
+    }
+
     /**
      * Brings back the top bar and the bottom row where reading a card's words stepped them aside, as a person does with a
      * tap on the card's bar, which shows the card's count while they are aside
@@ -455,7 +461,7 @@ abstract class Journey {
             .take(DUMP_LIMIT)
     }
 
-    /** Keeps a picture of the screen in the journey's reports, as the iPhone's `picture(_:)` does. */
+    /** Keeps a picture of the screen, which the runner copies into the class's reports when it fails (`keepJourneyPictures`). */
     protected fun picture(name: String) {
         val directory = File(instrumentation.targetContext.getExternalFilesDir(null), "journey-pictures").apply { mkdirs() }
         device.takeScreenshot(File(directory, "$name.png"))
@@ -572,6 +578,16 @@ abstract class Journey {
             scrollSheet()
         }
         return requireVisible(selector, why)
+    }
+
+    /** Picks `id` (a project's id, or `all`) in the Filter sheet, which closes on the pick. */
+    protected fun pickInFilter(id: String) {
+        tap(By.res("project-filter"))
+        requireVisible(By.res("filter-sheet"), "Filter opens")
+        val row = By.res("filter-$id")
+        // A small screen shows the sheet's first rows alone.
+        sheetRow(row, "the Filter sheet's row for $id").tapWhenStill()
+        if (!waitForGone(row)) fail("A pick closes the sheet\n${dump()}")
     }
 
     /**

@@ -4,6 +4,7 @@ import {
   appliedVersions,
   columnNames,
   REVERSE_CLOSE_CONTROL_RESTORE,
+  REVERSE_CLOUD_SANDBOXES,
   REVERSE_MIGRATION_45_INBOX,
   REVERSE_MIGRATION_50,
   REVERSE_MIGRATION_57,
@@ -291,7 +292,8 @@ describe("migration 49 (a wake's durable once-identity, the primitives review P3
     // is the head: undoing it comes first.
     dropViews(reopened);
     reopened.exec(
-      REVERSE_TASK_SEARCH_INDEX +
+      REVERSE_CLOUD_SANDBOXES +
+        REVERSE_TASK_SEARCH_INDEX +
         REVERSE_SCHEDULE_NOTES +
         REVERSE_CLOSE_CONTROL_RESTORE +
         REVERSE_RUNNING_WORK +
@@ -334,7 +336,7 @@ describe("migration 74 (a turn a quit or crash cut)", () => {
     const inbox = new InboxStore(upgraded);
     expect(inbox.inFlight("t1")).toEqual([expect.objectContaining({ id, attempts: 1, cuts: 0 })]);
     // The boot reset of this build gives that attempt back and counts the cut.
-    expect(inbox.resetInFlight()).toBe(1);
+    expect(inbox.holds.resetInFlight()).toBe(1);
     expect(inbox.allFor("t1")).toEqual([expect.objectContaining({ id, attempts: 0, cuts: 1 })]);
 
     upgraded.exec(REVERSE_MIGRATION_74);

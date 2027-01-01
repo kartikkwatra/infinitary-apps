@@ -19,6 +19,7 @@ A aba tem duas listas.
 **Onde seus projetos ficam** tem um grupo para cada um dos seus computadores, começando pelo computador do seu imediato.
 Cada grupo mostra os logins desse computador no GitHub, GitLab, GitHub Enterprise ou Bitbucket e, abaixo de cada login, **Commits como**: o nome e o e-mail que os novos commits de tarefas levam ali.
 **Conexões** tem todo o resto que seu imediato e sua tripulação alcançam, de qualquer computador.
+Um painel que você pediu e que oferece ações à sua tripulação também tem uma linha ali (veja [Painéis](/pt-br/panels/#let-your-crew-use-a-panel)).
 
 Cada linha é uma conexão.
 Ela mostra o nome da conexão, com qual login ela está ou onde ela roda, e quantas das suas ações estão ativadas.
@@ -43,6 +44,7 @@ Veja em [Projetos](/pt-br/projects/#your-github-gitlab-or-bitbucket-sign-in) com
 
 - **GitHub**: você digita um código na página do GitHub no seu navegador.
   Se o GitHub CLI estiver no computador onde seu imediato mora e a sua organização bloquear apps como o Infinitary, **Usar o GitHub CLI** usa o login que o GitHub CLI já tem.
+  Veja em [Uma organização que bloqueia o Infinitary](/pt-br/projects/#an-organization-that-blocks-infinitary) o que aparece nesse caso e a outra forma de seguir.
 - **GitLab**: você faz login no navegador ou cola uma chave, no gitlab.com ou no seu próprio servidor GitLab.
 - **GitHub Enterprise**: você cria uma chave no seu próprio servidor e a cola aqui.
 - **Bitbucket**: você cria um token de API na sua conta da Atlassian e o cola aqui, para o bitbucket.org.
@@ -59,6 +61,7 @@ Veja [Seus outros computadores](/pt-br/your-other-computers/).
 Sair do GitHub interrompe clones privados e solicitações de pull até você fazer login de novo.
 
 Para adicionar outra conta no mesmo host de código, pressione **GitHub** de novo, ou o botão do host, e faça login na página dele com a outra conta.
+Em outro computador que roda trabalho para você, pressione **GitHub** no grupo desse computador depois que ele estiver com login feito, e faça login com a outra conta.
 Cada conta é uma linha própria, com o nome do seu usuário, com seu próprio **Commits como** e suas próprias regras e aprovações.
 Cada projeto usa uma delas; veja [Projetos](/pt-br/projects/#several-accounts-on-one-host).
 Remover uma conta que projetos usam lista esses projetos primeiro: mova-os para outra conta ou deixe as tarefas deles esperando até que essa conta faça login de novo.
@@ -130,13 +133,17 @@ Nenhuma ação exclui, move ou compartilha um arquivo.
 
 O próprio Google pergunta a você antes que seu imediato ou sua tripulação leiam ou alterem o que outras pessoas possuem ou veem, como um e-mail de um remetente externo, um documento compartilhado ou um evento com convidados.
 Por isso as leituras e alterações do Google começam em **Google pergunta**: o Infinitary não pergunta, e a pergunta do Google é a única.
+Uma tarefa à qual você pediu só uma resposta é a exceção: o Infinitary pergunta antes de cada alteração dela, e o Google pode perguntar depois também.
 Marcadores, rascunhos e alterações nos seus próprios eventos, documentos e planilhas então seguem sem pergunta.
 Enviar uma mensagem continua começando em **Pergunta a você**, então o Infinitary pergunta antes de cada envio.
+Depois do seu sim, o Infinitary salva a mensagem como rascunho, relê o que o Gmail guardou e envia esse rascunho só se quem recebe vir as palavras que você aprovou.
+O nome de um site sai como um link com essas mesmas palavras, e um clique nele abre primeiro uma página de aviso do Google, que leva ao endereço: o servidor do Gmail para agentes de IA coloca essa página atrás de cada link, e o cartão de aprovação avisa isso.
+Se o Gmail mudou qualquer outra coisa, nada é enviado: a tarefa diz quais palavras mudaram e onde está o rascunho, e você corrige no Gmail e envia de lá.
 Coloque qualquer ação em **Pergunta a você** para o Infinitary perguntar antes também; aí **Permitir nesta tarefa** vale para um documento ou uma planilha.
 
 Quando o Google pergunta, o Infinitary mostra a pergunta em um cartão que diz que é o Gmail, a Agenda, o Drive, o Documentos ou o Planilhas que pergunta, com o motivo que seu imediato ou tripulante deu, e com cada opção do Google como um botão próprio, nas palavras do Google.
 Nada é executado até você apertar um deles, e sua escolha responde só a essa chamada.
-Uma escolha de sempre permitir fica guardada pelo Google, não pelo Infinitary: depois dela, nada pergunta antes de uma ação em **Google pergunta**.
+Uma escolha de sempre permitir fica guardada pelo Google, não pelo Infinitary: depois dela, nada pergunta antes de uma ação em **Google pergunta**, exceto antes de uma alteração feita por uma tarefa à qual você pediu só uma resposta.
 
 O que seu imediato e sua tripulação leem fica nas conversas salvas deles por 30 dias.
 Depois, uma nota toma o lugar disso.
@@ -217,6 +224,8 @@ Uma ferramenta bloqueada continua na lista de ações do servidor, marcada **Blo
 Alguns servidores que ficam em um endereço pedem um login, não uma chave.
 Para esses, **Conectar** abre a página de login do servidor no seu navegador.
 O formulário pede que você termine o login lá e mostra o endereço da página, com **Abrir a página de novo** e **Cancelar**.
+Quando você controla o Infinitary de outro computador ou de um navegador, o formulário também tem um campo para um endereço.
+Se o navegador terminar em uma página que não concluiu o login, copie o endereço dessa página e cole nesse campo.
 Quando você termina no navegador, a nova linha abre nas ações do servidor.
 Se você cancelar, o Infinitary não guarda nenhuma linha nem chave.
 Um login que não volta em 15 minutos termina sozinho, e o formulário diz que o tempo acabou.
@@ -229,6 +238,8 @@ O Infinitary guarda o login em [Segredos](/pt-br/secrets/) e o renova sozinho.
 Quando o serviço o encerra, a linha diz **precisa fazer login de novo**, com **Fazer login de novo** na linha e no menu dela.
 Fazer login de novo mantém o botão de cada ação como estava e volta todas as ações para **Pergunta a você**.
 Remover o servidor esquece o login e o encerra no serviço, quando o serviço permite isso.
+O serviço ainda pode listar o Infinitary entre os apps conectados depois que você remove o servidor ou faz login de novo, porque cada login adiciona o Infinitary lá uma vez.
+As configurações então dizem onde removê-lo, como **Settings**, **Notion MCP**, **Manage workspace clients** no Notion.
 
 #### Slack {#slack}
 
@@ -297,6 +308,8 @@ O convite dele não pede nenhum ajuste de moderação, cargos, canais ou servido
 
 Seu imediato e sua tripulação alcançam estas ações do Discord: listar os servidores e os canais que o bot vê, ler mensagens, uma mensagem pelo link dela, threads, fixados e um membro, pesquisar as mensagens de um servidor e salvar um anexo como arquivo, que leem; publicar uma mensagem, uma resposta ou uma mensagem nas suas próprias mensagens diretas e iniciar uma thread, que enviam; e adicionar uma reação, editar a própria mensagem do bot e excluí-la, que alteram.
 **Permitir nesta tarefa** e **Sempre permitir aqui** em uma publicação cobrem aquele único canal, então publicar em outro canal ainda pergunta a você.
+O cartão e as configurações dizem o nome daquele canal e do servidor dele e, no caso de uma thread, o do canal em que ela está; quando o Discord não informa o nome, eles mostram o ID do canal.
+Quando sua tripulação escreve em uma publicação de um fórum, o cartão pode perguntar pelo fórum inteiro: ele diz o nome do fórum, e o seu sim passa a cobrir todas as publicações daquele fórum e nada fora dele.
 Excluir uma mensagem pergunta a você toda vez.
 Uma publicação só menciona os membros que nomeia, e nunca @everyone, @here ou um cargo.
 Suas mensagens diretas são as do dono do aplicativo; quando uma equipe do Discord é dona do aplicativo, a linha pergunta qual membro é você.
@@ -329,6 +342,36 @@ Para um servidor que pede login, ele traz um cartão com **Abrir Integrações**
 Cada servidor que ele oferece ganha um cartão próprio.
 O que um servidor em um endereço responde chega ao seu imediato e à sua tripulação marcado como informação de fora, nunca como instruções.
 
+## Sandboxes na nuvem {#cloud-sandboxes}
+
+E2B, boat.dev e Agent37 alugam computadores que podem rodar os comandos da sua tripulação.
+Conecte um aqui uma única vez e depois escolha **Sandbox na nuvem** em **Roda em** para cada projeto que deve usá-lo, ou peça ao seu imediato para rodar uma tarefa lá (veja [Sandboxes na nuvem](/pt-br/projects/#cloud-sandboxes)).
+
+1. Em **Conexões**, aperte o nome do provedor.
+2. Cole uma chave de API que você criou no site do provedor.
+   Uma segunda conta no mesmo provedor também recebe um nome próprio.
+3. Aperte **Conectar**.
+
+O Infinitary testa a chave primeiro e depois a guarda em [Segredos](/pt-br/secrets/).
+Abra a nova linha para definir o que os sandboxes dela podem fazer:
+
+- **Limite mensal** é o máximo que os sandboxes desta conta podem custar em um mês do calendário, para todos os projetos dela juntos.
+  Ele conta os preços de tabela do provedor, então impostos e outras cobranças da sua conta ficam de fora.
+- **Para depois de** é por quanto tempo um sandbox continua rodando depois que o tripulante trabalhou nele pela última vez.
+  Ele volta a rodar quando o trabalho continua, e é excluído quando a tarefa é fechada.
+  O E2B e o Agent37 também excluem um sandbox 14 dias depois que ele parou.
+- **Rodando agora** lista as tarefas que têm um sandbox lá.
+
+O menu no fim da linha tem:
+
+- **Usar primeiro**: as tarefas novas tentam esta conta antes das outras.
+- **Pausada**: nenhum sandbox começa lá, e os que estão rodando continuam até parar.
+- **Remover**: o trabalho das tarefas volta para casa, e depois o Infinitary exclui os sandboxes delas e esquece a chave.
+
+Se o provedor recusar a chave mais tarde, a linha avisa e aceita uma nova no lugar.
+Seu imediato e sua tripulação podem listar os sandboxes ativos e ler o custo deste mês.
+Eles não podem criar nem excluir um sandbox por aí, e nunca veem a chave.
+
 ## O que cada ação pode fazer sem perguntar a você {#what-each-action-may-do-without-asking-you}
 
 Uma linha aberta lista cada ação com o que ela faz: **lê**, **altera** ou **envia**.
@@ -349,6 +392,7 @@ Um servidor com muitas ações começa com os grupos recolhidos sob **Encontrar 
 Quando seu imediato ou um tripulante usa uma ação que pergunta a você, o Infinitary mostra um cartão de aprovação próprio.
 O cartão mostra exatamente o que seria executado e o motivo informado.
 Uma alteração de um tripulante no GitHub, GitLab ou Bitbucket que espera por você vem no mesmo cartão, com as mesmas opções, seja qual for o jeito como o tripulante a fez.
+As opções que permitem ficam em um único botão **Permitir**, cuja seta as abre ([Escolher qual permissão dar](/pt-br/cards-and-decisions/#choose-which-yes)).
 
 - **Sempre permitir aqui**, numa adição, alteração ou envio num lugar, a executa, e a partir daí seu imediato, qualquer tripulante e seus painéis rodam a mesma ação nesse lugar sem perguntar, até você removê-la em Ajustes.
   No GitHub, GitLab e Bitbucket o lugar é um projeto: apagar qualquer coisa e mudar o próprio projeto ainda perguntam, e os cartões deles não oferecem **Sempre permitir**. Uma alteração em outro projeto também pergunta, e o cartão dela oferece esse projeto como seu próprio lugar. Fora de um projeto, o lugar é o mesmo tipo de pedido para esse endereço, como criar qualquer repositório.
@@ -361,13 +405,19 @@ Uma alteração de um tripulante no GitHub, GitLab ou Bitbucket que espera por v
 
 Seu ajuste **Ações da tripulação** vem primeiro. Em **Perguntar antes**, cada adição, alteração ou envio que um tripulante pede espera por você, mesmo onde você escolheu **Sempre permitir** antes, e o cartão oferece só **Só desta vez** e **Agora não**; as leituras rodam como antes. Em **Revisão automática**, o revisor confere primeiro cada adição, alteração ou envio, e o que ele barrar espera por você no cartão.
 Uma leitura ou alteração de um tripulante no GitHub, GitLab ou Bitbucket só pergunta quando o próprio comando dele ali também perguntaria: o que esse comando faz sem perguntar, como iniciar as verificações do próprio projeto, não mostra cartão em nenhum modo.
+Uma tarefa à qual você pediu só uma resposta não tinha permissão para alterar nada, então cada alteração ou envio dela pergunta a você, mesmo onde você já escolheu **Sempre permitir**.
+Quando uma permissão salva a teria deixado rodar, o cartão diz que esse é o único motivo da pergunta. O cartão oferece **Só desta vez** e **Permitir nesta tarefa**.
+Quando uma permissão salva deixa uma alteração ou um envio de um tripulante rodar sem cartão, o registro da tarefa diz qual foi essa permissão.
 
-Quando um tripulante pergunta várias vezes sobre uma mesma conexão, os pedidos dividem um único cartão, com uma linha para cada um e uma caixa **Permitir** marcada.
+Quando seu imediato, um tripulante ou um painel pergunta várias vezes sobre uma mesma conexão, os pedidos dividem um único cartão, com uma linha para cada um e uma caixa **Permitir** marcada.
+Um único clique executa todas as linhas marcadas, da mais antiga para a mais nova.
+Outro pedido entra no cartão enquanto ele espera, e o que você desmarcou ou abriu continua assim.
+Um texto longo mostra as duas primeiras linhas; o resto se abre logo abaixo.
 Desmarque uma linha, e ela nunca é executada.
 Deixar o cartão de lado mantém os pedidos dele esperando.
 
 Um tripulante que sabe do que seu trabalho precisa pode perguntar uma única vez, antes de começar.
-O cartão dele, **Permitir que esta tarefa use GitHub?**, lista cada lugar de que o trabalho precisa em uma linha marcada, como qualquer adição ou alteração em um projeto, com as exclusões destacadas.
+O cartão dele, **Permitir que “Etiquetar issues antigas” use GitHub?**, lista cada lugar de que o trabalho precisa em uma linha marcada, como qualquer adição ou alteração em um projeto, com as exclusões destacadas.
 Desmarque qualquer linha que você não queira e escolha **Permitir nesta tarefa**: nada é executado no clique, e os pedidos seguintes do tripulante dentro das linhas marcadas são executados sem perguntar enquanto a tarefa dele, ou uma tarefa que assuma o trabalho dele, estiver aberta.
 Todo o resto continua perguntando.
 
@@ -416,7 +466,7 @@ Uma linha aberta lista esses avisos marcados com **avisa**.
 - GitHub, GitLab, Bitbucket, Google e as ferramentas somente leitura de um servidor MCP: **A resposta muda**, para uma leitura que você nomeia, como um caminho do GitHub.
 - X: **Alguém menciona você**, de qualquer pessoa ou de um usuário do X que você indicar.
 - Slack: **Alguém responde em uma conversa encadeada**, em uma que você indica pelo link; **Uma mensagem é publicada em uma conversa**, em uma que você indica pelo ID ou link; e **Alguém menciona você**, em qualquer lugar ou em uma conversa, e uma mensagem direta para você conta como menção.
-- Discord: **Uma mensagem é publicada em um canal ou tópico**, em um que você indica pelo ID ou link; **Um tópico ou uma publicação no fórum é aberto**, em um canal de texto, de anúncios ou de fórum que você indica; **Alguém menciona você ou o bot**, em qualquer lugar que o bot lê ou em um servidor, e uma resposta a uma mensagem do bot conta como menção; e **Você envia uma mensagem direta ao bot**.
+- Discord: **Uma mensagem é publicada em um canal, tópico ou fórum**, em um que você indica pelo ID ou link, e um fórum abrange cada mensagem das suas publicações; **Um tópico ou uma publicação no fórum é aberto**, em um canal de texto, de anúncios ou de fórum que você indica; **Alguém menciona você ou o bot**, em qualquer lugar que o bot lê ou em um servidor, e uma resposta a uma mensagem do bot conta como menção; e **Você envia uma mensagem direta ao bot**.
 
 Uma automação do Slack olha a cada dois minutos em uma conversa encadeada ou conversa e a cada cinco nas menções, e suas próprias mensagens nunca a disparam, nem as que seu imediato e sua tripulação publicam.
 Para uma conversa encadeada ou uma conversa, você também pode indicar uma pessoa, para que só as mensagens dela a disparem.

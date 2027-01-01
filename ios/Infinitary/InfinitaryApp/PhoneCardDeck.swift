@@ -30,6 +30,8 @@ enum PhoneSwipeThrowTarget {
 /// rebuilds its pane with a fresh body host (INF-2565). INF-11143: the depth is not part of it, so the card drawn
 /// underneath as a real pane is the same view once it comes up.
 struct PhoneCardDeckSlot: Identifiable {
+    /// The right arrow's card, loading out of sight behind the two cards underneath.
+    static let hiddenDepth = 3
     let card: PhoneCard
     let depth: Int
     var id: String { "\(card.id):\(card.faceID):\(card.isPast)" }
@@ -99,6 +101,9 @@ struct PhoneCardDeckSlot: Identifiable {
     /// one loads.
     var loads: Set<String> = []
     var prepared: String?
+    /// INF-20538: the slot of the right arrow's card when it is none of the cards underneath, whose body loads behind them.
+    /// Only the resting deck's preparation sets it, so a touch, a throw or a landing neither makes a body nor lets one go.
+    var arrow: String?
     @ObservationIgnored var preparing: Task<Void, Never>?
     @ObservationIgnored var resting: Task<Void, Never>?
     /// The deck lies still this many milliseconds before it prepares the next card.
@@ -221,6 +226,8 @@ struct PhoneCardDeckEdge: View {
         Color.clear
             .frame(maxWidth: .infinity, minHeight: 0, maxHeight: max(row.height, 1))
             .phoneCardSurface()
+            // The right arrow's card shows no edge: a third one would double the second's shadow.
+            .opacity(depth == PhoneCardDeckSlot.hiddenDepth ? 0 : 1)
             .modifier(PhoneCardDeckBehind(deck: deck, depth: depth))
     }
 }
@@ -573,7 +580,7 @@ struct PhoneSwipeMenuPopover: View {
 }
 
 /// Undo capsule taking the count's place in the pager during the 4-second hold:
-/// revert icon (`arrow.uturn.backward`), `Undo · <choice>`, or `Undo` alone in the pill beside the message box, and a
+/// revert icon (`arrow.uturn.backward`), `Undo`, a gap and the choice, or `Undo` alone in the pill beside the message box, and a
 /// draining ring.
 struct PhoneSwipeUndoCapsule: View {
     let label: String
@@ -679,7 +686,7 @@ extension PhoneCards {
         guard let shown = card else { return [] }
         let ids = stack.map(\.id)
         let hidden = deck.hold.hidden
-        var under = PhoneCardDeckOrder.underneath(shown.id, in: ids, hidden: hidden)
+        var under = PhoneCardDeckOrder.underneath(shown.id, in: ids, fresh: newCards, hidden: hidden)
         if deck.holdsDeck {
             let kept = deck.under.filter { $0 != shown.id && !hidden.contains($0) && ids.contains($0) }
             under = Array((kept + under.filter { !kept.contains($0) }).prefix(2))
@@ -687,6 +694,34 @@ extension PhoneCards {
         let cards = under.compactMap { id in stack.first { $0.id == id } }
         return cards.enumerated().reversed().map { PhoneCardDeckSlot(card: $0.element, depth: $0.offset + 1) }
             + [PhoneCardDeckSlot(card: shown, depth: 0)]
+    }
+
+    /// INF-20538: the new cards, the one set every reader of the deck's order takes, so the card the deck prepares is the
+    /// card it draws underneath and the card that comes up. One this phone showed is out of it whether or not the computer
+    /// took its sighting, or the same card would come up after every swipe until the phone reconnects.
+    var newCards: Set<String> { Set(stack.filter { !hasSeen($0) && !newRead.contains(Self.newKey($0)) }.map(\.id)) }
+
+    /// The card the right arrow brings up, the next one in the stack, when it is none of `slots`: a new card elsewhere can
+    /// come up before it. A panel's card has no body to load ahead.
+    func arrowSlot(besides slots: [PhoneCardDeckSlot]) -> PhoneCardDeckSlot? {
+        guard past == nil, visibleStack.count > slots.count else { return nil }
+        let card = visibleStack[PhoneCardRing.index(visibleIndex + 1, count: visibleStack.count)]
+        guard card.panelEntryID == nil, !slots.contains(where: { $0.card.id == card.id }) else { return nil }
+        return PhoneCardDeckSlot(card: card, depth: PhoneCardDeckSlot.hiddenDepth)
+    }
+
+    /// The deck's slots with the right arrow's loading card behind them, the one the last preparation chose.
+    var drawnSlots: [PhoneCardDeckSlot] {
+        let slots = deckSlots
+        guard let arrow = deck.arrow, past == nil, !slots.contains(where: { $0.id == arrow }) else { return slots }
+        let loading = visibleStack.lazy.map { PhoneCardDeckSlot(card: $0, depth: PhoneCardDeckSlot.hiddenDepth) }.first { $0.id == arrow }
+        return [loading].compactMap { $0 } + slots
+    }
+
+    /// The cards the resting deck prepares, in order: the ones underneath, then the right arrow's.
+    var preparedCards: [String] {
+        let slots = deckSlots
+        return slots.dropLast().reversed().map(\.id) + [arrowSlot(besides: slots)?.id].compactMap { $0 }
     }
 
     var visibleIndex: Int {
@@ -712,13 +747,14 @@ extension PhoneCards {
         deck.clearNotSent()
         deck.grabbed = true
         PhoneDraws.drew("touch")
-        if let card { deck.under = PhoneCardDeckOrder.underneath(card.id, in: stack.map(\.id), hidden: deck.hold.hidden) }
+        if let card { deck.under = PhoneCardDeckOrder.underneath(card.id, in: stack.map(\.id), fresh: newCards, hidden: deck.hold.hidden) }
         deckMoves()
     }
 
     /// INF-11143: once the deck rests its next card's body loads and the bodies it no longer needs are let go; then that
-    /// card's pane is built, a part at a turn of the run loop. None of it starts until the deck has rested a moment, so a
-    /// quick next throw meets a free main thread, and a finger that comes sooner builds the pane at its touch.
+    /// card's pane is built, a part at a turn of the run loop, then the body of the card after it loads, and last the right
+    /// arrow's (INF-20538). None of it starts until the deck has rested a moment, so a quick next throw meets a free main
+    /// thread, and a finger that comes sooner builds the pane at its touch.
     func keepDeckBodies() {
         deck.preparing?.cancel()
         guard !moving, !deck.holdsDeck, !stack.isEmpty, past == nil else { return }
@@ -729,27 +765,51 @@ extension PhoneCards {
                 guard !Task.isCancelled else { return false }
                 return !deck.holdsDeck
             }
+            /// Waits for the card's body to draw, two seconds at most; false once the deck is taken.
+            @MainActor func drew(_ slot: PhoneCardDeckSlot) async -> Bool {
+                guard slot.card.panelEntryID == nil else { return true }
+                for _ in 0..<40 where bodies.drawn([slot.card]) != [true] { guard await turn(50) else { return false } }
+                return true
+            }
             guard await turn(PhoneCardDeckState.settles) else { return }
             PhoneDraws.drew("prepare")
+            let slots = deckSlots
+            let arrow = arrowSlot(besides: slots)
+            // Off the deck's lists in the same turn that closes its body, or a later landing that draws its edge or its
+            // pane again would make that body then.
+            if let old = deck.arrow, old != arrow?.id { deck.arrow = nil }
+            if let old = deck.prepared, slots.first(where: { $0.id == old })?.depth ?? 2 > 1 { deck.prepared = nil }
+            let loads = deck.loads.intersection(slots.map(\.id) + [arrow?.id].compactMap { $0 })
+            if deck.loads != loads { deck.loads = loads }
             bodies.keep(only: keptCards)
-            guard let next = deckSlots.first(where: { $0.depth == 1 }), await turn(17) else { return }
-            guard next.card.panelEntryID == nil else { deck.prepared = next.id; return }
-            let desk = desks.desk(next.card.id, session)
-            if deck.prepared != next.id {
-                deck.loads.insert(next.id)
-                // A pane mounted before its body drew would be laid out again at every height the body reports.
-                for _ in 0..<40 where bodies.drawn([next.card]) != [true] { guard await turn(50) else { return } }
-                desk.built = .shell
+            guard let next = slots.first(where: { $0.depth == 1 }), await turn(17) else { return }
+            if next.card.panelEntryID != nil {
                 deck.prepared = next.id
+            } else {
+                let desk = desks.desk(next.card.id, session)
+                if deck.prepared != next.id {
+                    deck.loads.insert(next.id)
+                    // A pane mounted before its body drew would be laid out again at every height the body reports.
+                    guard await drew(next) else { return }
+                    desk.built = .shell
+                    deck.prepared = next.id
+                }
+                // Two frames apart: what one part puts on screen is drawn a frame after it is built, never with the next one.
+                for part in PhoneCardPart.allCases where part > desk.built {
+                    guard await turn(34) else { return }
+                    desk.built = part
+                }
             }
-            // Two frames apart: what one part puts on screen is drawn a frame after it is built, never with the next one.
-            for part in PhoneCardPart.allCases where part > desk.built {
+            let after = slots.first { $0.depth == 2 }
+            if let after, !deck.loads.contains(after.id) {
                 guard await turn(34) else { return }
-                desk.built = part
+                deck.loads.insert(after.id)
             }
-            if let after = deckSlots.first(where: { $0.depth == 2 }), !deck.loads.contains(after.id) {
+            if let arrow, deck.arrow != arrow.id {
+                if let after { guard await drew(after) else { return } }
                 guard await turn(34) else { return }
-                deck.loads = [next.id, after.id]
+                deck.loads.insert(arrow.id)
+                deck.arrow = arrow.id
             }
             PhoneDraws.drew("prepared")
         }
@@ -789,11 +849,10 @@ extension PhoneCards {
         }
     }
 
-    /// Drag moved by `dx` in Swipe to decide mode.
-    func deckSwiped(_ dx: CGFloat) {
+    /// Drag moved to `moved` in Swipe to decide mode: the finger's travel already less the first points, which
+    /// `PhoneCardPan.drag` takes off for the row and the deck alike.
+    func deckSwiped(_ moved: CGFloat) {
         guard !deck.inFlight, let card, swipedFrom == card.id, row.width > 0 else { return }
-        let start = CGFloat(PhoneSwipeDecideMotion.startPt)
-        let moved: CGFloat = dx > 0 ? max(0, dx - start) : min(0, dx + start)
         guard moved != 0, let side = PhoneSwipeSide.from(horizontalDelta: Double(moved), rightToLeft: isRightToLeft) else {
             deck.resetDrag()
             return
@@ -838,15 +897,14 @@ extension PhoneCards {
         }
     }
 
-    /// Drag ended at `dx` with horizontal `velocity` (nil if cancelled) in Swipe to decide mode.
-    func deckReleased(_ dx: CGFloat, _ velocity: CGFloat?) {
+    /// Drag ended at `moved`, measured as in `deckSwiped`, with horizontal `velocity` (nil if cancelled) in Swipe to
+    /// decide mode.
+    func deckReleased(_ moved: CGFloat, _ velocity: CGFloat?) {
         defer { swipedFrom = nil }
         guard !deck.inFlight, let card, swipedFrom == card.id, row.width > 0 else {
             if !deck.inFlight { glideDeckBack(speed: nil) }
             return
         }
-        let start = CGFloat(PhoneSwipeDecideMotion.startPt)
-        let moved: CGFloat = dx > 0 ? max(0, dx - start) : min(0, dx + start)
         guard moved != 0, let side = PhoneSwipeSide.from(horizontalDelta: Double(moved), rightToLeft: isRightToLeft) else {
             glideDeckBack(speed: velocity)
             return
@@ -947,7 +1005,7 @@ extension PhoneCards {
         deck.closeMenuState()
         let previous = stack.map(\.id)
         // Drawn now, as a touch draws it, so a card arriving in flight changes neither the card underneath nor the landing.
-        deck.under = PhoneCardDeckOrder.underneath(card.id, in: previous, hidden: deck.hold.hidden)
+        deck.under = PhoneCardDeckOrder.underneath(card.id, in: previous, fresh: newCards, hidden: deck.hold.hidden)
         let (token, landing) = beginDeckFlight()
         let drawn = deck.under.first
         if reduceMotion {
@@ -972,7 +1030,7 @@ extension PhoneCards {
         deck.landing = nil
         deck.hold.leave(card.id)
         selected = PhoneCardDeckOrder.comesUp(after: card.id, drawn: drawn, previous: previous, ids: stack.map(\.id),
-                                              hidden: deck.hold.hidden)
+                                              fresh: newCards, hidden: deck.hold.hidden)
         standDeck()
         deck.resetDrag()
         deckRested()
@@ -1174,7 +1232,7 @@ extension PhoneCards {
         let state = currentDeckCardState()
         // A question must open on the card, not send a choice through the deck’s Undo hold.
         if rowItem.action["confirmDiscard"].flag || PhoneTheirs.carefulQuestion(live.value, action: rowItem.action) != nil
-            || PhoneSwipeDecision.onMac(rowItem.action, on: live)
+            || PhoneSwipeDecision.onMac(rowItem.action, on: live) || PhoneSwipeDecision.opensBrowser(rowItem.action)
             || PhoneSwipeDecision.isSecretAction(rowItem.action, isSecretsApproval: state.isSecretsApproval) {
             glideDeckBack(speed: nil)
             deckBridge.runDirectAction?(rowItem.action)
@@ -1197,7 +1255,7 @@ extension PhoneCards {
         let version = PhoneSwipeCardVersion(card)
         let previous = stack.map(\.id)
         // The card drawn underneath while the finger held the deck, or for a menu pick the deck's next card now.
-        let drawn = deck.under.first ?? PhoneCardDeckOrder.underneath(card.id, in: previous, hidden: deck.hold.hidden).first
+        let drawn = deck.under.first ?? PhoneCardDeckOrder.underneath(card.id, in: previous, fresh: newCards, hidden: deck.hold.hidden).first
         let dir = CGFloat(side.physicalDirection(rightToLeft: isRightToLeft))
         deck.stampSide = side
         deck.stampWords = label
@@ -1238,7 +1296,7 @@ extension PhoneCards {
             let held = deck.hold.hold(version: version, label: label, payload: prepared)
             deck.heldSide = dir
             selected = PhoneCardDeckOrder.comesUp(after: card.id, drawn: drawn, previous: previous, ids: stack.map(\.id),
-                                                  hidden: deck.hold.hidden)
+                                                  fresh: newCards, hidden: deck.hold.hidden)
             past = nil
             standDeck()
             deck.resetDrag()
@@ -1388,7 +1446,11 @@ extension PhoneCards {
                       lifted: { deckReleased($0 * (isRightToLeft ? -1 : 1), $1.map { $0 * (isRightToLeft ? -1 : 1) }) },
                       undo: { undoHeld() }, shown: { card?.id }, held: { deck.heldEntry?.version.cardID },
                       rests: { !deck.holdsDeck }, takes: { currentDeckCardState().revealed && session.canChange },
-                      loaded: { bodies.drawn(deckSlots.map(\.card)).allSatisfy { $0 } })
+                      loaded: { bodies.drawn(deckSlots.map(\.card)).allSatisfy { $0 } },
+                      prepared: { deckSlots.first { $0.id == deck.prepared && desks.desk($0.card.id, session).built == .whole }?.card.id },
+                      underneath: { deckSlots.dropLast().reversed().map(\.card.id) },
+                      arrow: { drawnSlots.first { $0.depth == PhoneCardDeckSlot.hiddenDepth && bodies.drawn([$0.card]) == [true] }?.card.id },
+                      pressArrow: { page(1) }, pressNew: { showNew() })
     }
     #endif
 }
@@ -1408,6 +1470,14 @@ extension PhoneCards {
     let takes: () -> Bool
     /// The shown card and both cards underneath have drawn their bodies.
     let loaded: () -> Bool
+    /// The card whose whole pane the resting deck built.
+    let prepared: () -> String?
+    /// The cards underneath, nearest first.
+    let underneath: () -> [String]
+    /// The right arrow's card, once its body has drawn behind the cards underneath.
+    let arrow: () -> String?
+    let pressArrow: () -> Void
+    let pressNew: () -> Void
 
     /// Throws the shown card toward its main choice as a drag and flick do, the finger still for `pause` on the way.
     func throwCard(pause: Duration = .zero, meanwhile: () async -> Void = {}) async {

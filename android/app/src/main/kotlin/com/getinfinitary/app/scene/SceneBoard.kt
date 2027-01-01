@@ -1,5 +1,6 @@
 package com.getinfinitary.app.scene
 
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneBoard
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneTaskList
@@ -63,7 +64,7 @@ data class SceneTask(
             if (waitingCardId != null || answerNoteId != null) return PhoneMessages.`phoneWorkStateWaitingOnYou`()
             if (startAttemptPhase == "preparing" || startAttemptPhase == "checking") return PhoneMessages.`phoneWorkStateStarting`()
             if (blockedBy.isNotEmpty()) return PhoneMessages.`phoneWorkStateWaitingOnTask`()
-            if (status == "open" && firstmate == "handed") return "${PhoneMessages.`phoneWorkStateWorking`()} · ${PhoneMessages.`taskStatusWithFirstmate`()}"
+            if (status == "open" && firstmate == "handed") return "${PhoneMessages.`phoneWorkStateWorking`()}${FACT_GAP}${PhoneMessages.`taskStatusWithFirstmate`()}"
             if (status == "open") return if (startPolicy == "on-request") PhoneMessages.`phoneWorkStateBacklog`() else PhoneMessages.`phoneWorkStateQueued`()
             return when (activity) {
                 "running" -> PhoneMessages.`phoneWorkStateWorking`()

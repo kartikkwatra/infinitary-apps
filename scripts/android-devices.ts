@@ -111,7 +111,10 @@ export function holdsFloor(level: string, floor: SceneFloor): boolean {
   return at >= 0 && at <= SCENE_LEVELS.indexOf(floor);
 }
 
-export const SYSTEM_IMAGE = "system-images;android-36;google_apis;x86_64";
+export const systemImage = (api: number) => `system-images;android-${api};google_apis;x86_64`;
+
+/** The Android version every shape runs, the app's target. */
+export const SYSTEM_IMAGE = systemImage(36);
 
 export function avdName(shape: AndroidShape): string {
   return `infinitary-${shape}`;

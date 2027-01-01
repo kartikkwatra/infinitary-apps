@@ -1,5 +1,7 @@
 import { delimiter, win32 } from "node:path";
 import { SETTING_PREFIXES } from "../shared/envSettings";
+import { isPublicForgeHost } from "../shared/forge";
+import { addressRefusal, signedOutRefusal } from "../shared/gitRefusals";
 import { hostPlatform } from "./platform";
 import type { TaskShell } from "./session/session";
 import { DEV_STARTER_SETTING } from "./update/devStarter";
@@ -236,14 +238,15 @@ function settingsSearchPath(
  * Git that never prompts, and reaches a code host the app signs in to only
  * through the app's git endpoint (`docs/forge.md`, "Crew git through the
  * app"). Every child the core starts - host git, a crewmate's shell,
- * Claude's client and whatever it runs - carries:
+ * Claude's client and whatever it runs - carries (the app's own git that only
+ * prints an address goes without the route, `printsAddress` in `workspace/git.ts`):
  *
  * - `GIT_TERMINAL_PROMPT=0`: no child ever waits on a terminal nobody sees.
  * - `GIT_CONFIG_PARAMETERS`, read at each spawn, so a sign-in made since
  *   counts:
  *   - for each host with a sign-in here, `url.<endpoint>/forge/<host>/.insteadOf`
- *     `https://<host>/`, so git sends that host's requests to the endpoint,
- *     which adds the sign-in in the app's process;
+ *     each address in `routedAddresses`, so git sends that host's requests to
+ *     the endpoint, which adds the sign-in in the app's process;
  *   - `http.<endpoint>/.proxy` empty, since a proxy the person set for git
  *     or in `http_proxy`/`HTTPS_PROXY` cannot reach this computer's loopback;
  *   - every credential helper emptied for the endpoint, then the shipped
@@ -253,7 +256,10 @@ function settingsSearchPath(
  *   - the credential helpers emptied for each host git answers with the
  *     app's sign-in alone (`ForgeSignIns.gitHosts`), so neither the
  *     keychain's helper nor another program's sign-in answers for one the
- *     app has no sign-in to yet, and git fails at once instead.
+ *     app has no sign-in to yet; the shipped helper then only says what
+ *     passes instead (`gitRefusals.ts`), and git fails at once;
+ *   - `core.askPass` empty, which stands where a Windows shell drops the
+ *     empty `GIT_ASKPASS` (`NO_PASSWORD_WINDOW`).
  *   Every other host keeps the person's own helpers; an SSH origin is the
  *   person's own agent, untouched.
  * - `CARGO_NET_GIT_FETCH_WITH_CLI=true`, so Cargo fetches with git, and so
@@ -280,6 +286,8 @@ export type GitRoute = {
   hosts: (resetHosts: readonly string[]) => readonly string[];
   /** The hosts whose own credential helpers are set aside (`ForgeSignIns.gitHosts`). */
   resetHosts: () => readonly string[];
+  /** The logins of the accounts signed in on a host, which its clone addresses can carry. */
+  logins?: (host: string) => readonly string[];
   /** A task's key file, kept while the task runs here. */
   taskKey: (taskId: string) => string;
   /** The key file every other child carries: it fetches and pushes nothing. */
@@ -289,6 +297,14 @@ export type GitRoute = {
     refs: ReadonlySet<string> | "any",
     operation: string,
   ) => { file: string; done: () => void };
+  /** A key for one stop a closed task left, which may only delete `branches` (`GitEndpoint.cleanupKey`). */
+  cleanupKey?: (
+    taskId: string,
+    branches: Readonly<Record<string, readonly string[]>>,
+    lifetimeMs: number,
+  ) => { file: string; done: () => string[] };
+  /** The branches a closed task created through the endpoint, forgotten as they are answered. */
+  takeCreated?: (taskId: string) => Readonly<Record<string, readonly string[]>>;
 };
 
 let gitRoute: GitRoute | undefined;
@@ -313,10 +329,37 @@ function configEntry(key: string, value: string): string {
   return `'${`${key}=${value}`.replace(/'/g, "'\\''")}'`;
 }
 
-/** The helper as git runs it: through the shell, so a path with spaces is quoted. */
-function helperCommand(path: string): string {
+/**
+ * The helper as git runs it: through the shell, so a path with spaces is
+ * quoted. With `refusal`, it says those words and answers nothing.
+ */
+function helperCommand(path: string, refusal?: string): string {
   const posix = path.replace(/\\/g, "/").replace(/(["\\$`])/g, "\\$1");
-  return `!sh "${posix}"`;
+  // i18n-exempt: a shell command's argument, whose words gitRefusals.ts owns
+  const said = refusal === undefined ? "" : ` refuse '${refusal.replace(/'/g, "'\\''")}'`;
+  return `!sh "${posix}"${said}`;
+}
+
+/**
+ * The spellings of a host that git sends to the endpoint. `insteadOf`
+ * matches a prefix letter for letter, so each is its own entry; a spelling
+ * not here is refused in words (`addressRefusal`).
+ */
+function routedAddresses(host: string): string[] {
+  const names = isPublicForgeHost(host) ? [host, `www.${host}`] : [host];
+  const logins = (gitRoute?.logins?.(host) ?? []).map(encodeURIComponent);
+  return [
+    ...names.flatMap((name) => [`https://${name}/`, `http://${name}/`]),
+    ...logins.map((login) => `https://${login}@${host}/`),
+  ];
+}
+
+function routeEntries(endpoint: string, hosts: readonly string[]): string[] {
+  return hosts.flatMap((host) =>
+    routedAddresses(host).map((address) =>
+      configEntry(`url.${endpoint}/forge/${host}/.insteadOf`, address),
+    ),
+  );
 }
 
 /** The `GIT_CONFIG_PARAMETERS` entries of the app's git route (see `configureGitRoute`). */
@@ -324,11 +367,17 @@ export function gitRouteParameters(): string[] {
   if (!gitRoute) return [];
   const { endpoint, helper } = gitRoute;
   const resetHosts = gitRoute.resetHosts();
+  const routed = gitRoute.hosts(resetHosts);
   return [
-    ...resetHosts.map((host) => configEntry(`credential.https://${host}.helper`, "")),
-    ...gitRoute
-      .hosts(resetHosts)
-      .map((host) => configEntry(`url.${endpoint}/forge/${host}/.insteadOf`, `https://${host}/`)),
+    configEntry("core.askPass", ""),
+    ...resetHosts.flatMap((host) => {
+      const refusal = routed.includes(host) ? addressRefusal(host) : signedOutRefusal(host);
+      return [
+        configEntry(`credential.https://${host}.helper`, ""),
+        configEntry(`credential.https://${host}.helper`, helperCommand(helper, refusal)),
+      ];
+    }),
+    ...routeEntries(endpoint, routed),
     configEntry(`http.${endpoint}/.proxy`, ""),
     configEntry(`credential.${endpoint}.helper`, ""),
     configEntry(`credential.${endpoint}.helper`, helperCommand(helper)),
@@ -364,9 +413,7 @@ export function environmentGitRoute(
     port: Number(new URL(endpoint).port),
     keyFile: gitRoute.taskKey(taskId),
     parameters: [
-      ...gitRoute
-        .hosts(gitRoute.resetHosts())
-        .map((host) => configEntry(`url.${endpoint}/forge/${host}/.insteadOf`, `https://${host}/`)),
+      ...routeEntries(endpoint, gitRoute.hosts(gitRoute.resetHosts())),
       configEntry(`http.${endpoint}/.proxy`, ""),
     ],
   };
@@ -404,12 +451,64 @@ export function gitOperationKey(
 }
 
 /**
+ * The key one stop a closed task left carries (docs/leftover-programs.md,
+ * "At the close"): it deletes only `branches`, which that task created
+ * through this computer's endpoint, and `done` closes it and answers the
+ * refs the endpoint refused under it, so a stop whose command hid a refusal
+ * still counts as failed. Nothing before the endpoint opens.
+ */
+export function gitCleanupKey(
+  taskId: string,
+  branches: Readonly<Record<string, readonly string[]>>,
+  lifetimeMs: number,
+): { env: NodeJS.ProcessEnv; done: () => string[] } | undefined {
+  const key = gitRoute?.cleanupKey?.(taskId, branches, lifetimeMs);
+  return key ? { env: { [GIT_KEY_ENV]: key.file }, done: key.done } : undefined;
+}
+
+/** The branches a closed task created through this computer's endpoint, which it then forgets. */
+export function takeGitCreated(taskId: string): Readonly<Record<string, readonly string[]>> {
+  return gitRoute?.takeCreated?.(taskId) ?? {};
+}
+
+/**
+ * What keeps every child's git and ssh from opening a password window on
+ * the person's desktop: the app has its own sign-in, and nobody waits at
+ * that window while a crewmate works. Only the app's own signing command is
+ * let past it (`signingWindowEnv`).
+ *
+ * Empty rather than unset, since each program looks further when the name
+ * is missing: git to `core.askPass` and then `SSH_ASKPASS`, and ssh to the
+ * helper it was built with. `SSH_ASKPASS_REQUIRE` stops ssh from OpenSSH
+ * 8.4 on, even where a login shell names a helper again, as Git Bash's does.
+ * `GCM_INTERACTIVE` keeps Git Credential Manager, which Git for Windows sets
+ * up, to the sign-ins it already holds.
+ */
+const NO_PASSWORD_WINDOW = {
+  GIT_ASKPASS: "",
+  SSH_ASKPASS: "",
+  SSH_ASKPASS_REQUIRE: "never",
+  GCM_INTERACTIVE: "0",
+} as const;
+
+/** An older app's helper printed its sign-in; a child of this one never names it. */
+const OLDER_APP_HELPER = /git-askpass$/;
+
+/**
  * `hostEnv` for a program the person uses themselves, such as a terminal a
- * step opens: their own git, without the app's route, which would refuse
- * them for want of a task's key.
+ * step opens or the app opening again: their own git, without the app's
+ * route, which would refuse them for want of a task's key, and their own
+ * password helper.
  */
 export function personEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const env = hostEnv(extra);
+  for (const name of Object.keys(NO_PASSWORD_WINDOW)) {
+    if (name in extra) continue;
+    const own = process.env[name];
+    if (own === undefined || (name === "GIT_ASKPASS" && OLDER_APP_HELPER.test(own)))
+      delete env[name];
+    else env[name] = own;
+  }
   if (!gitRoute) return env;
   const own = inheritedParameters();
   if (own.length > 0) env.GIT_CONFIG_PARAMETERS = own.join(" ");
@@ -420,6 +519,20 @@ export function personEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
     else env[name] = process.env[name];
   }
   return env;
+}
+
+/**
+ * The one exception to `NO_PASSWORD_WINDOW`: the app's own signing command
+ * (`MergeSigner`) asks for a locked SSH key's passphrase in the person's own
+ * window, since the merge they asked for waits on it (docs/architecture.md,
+ * "A merge commit is signed"). Only SSH's names, undefined where the person
+ * set none: signing asks no code host, so git's own helper stays empty.
+ */
+export function signingWindowEnv(): NodeJS.ProcessEnv {
+  return {
+    SSH_ASKPASS: process.env.SSH_ASKPASS,
+    SSH_ASKPASS_REQUIRE: process.env.SSH_ASKPASS_REQUIRE,
+  };
 }
 
 /**
@@ -619,10 +732,9 @@ export function hostEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   // Electron writes this into its own environment on a Linux computer with no session
   // bus. Podman takes any address for a session, and then no container of it starts.
   if (inherited.DBUS_SESSION_BUS_ADDRESS === "disabled:") delete inherited.DBUS_SESSION_BUS_ADDRESS;
-  // An older app's helper printed its sign-in; a child of this one never names it.
-  if (/git-askpass$/.test(inherited.GIT_ASKPASS ?? "")) delete inherited.GIT_ASKPASS;
   return {
     ...inherited,
+    ...NO_PASSWORD_WINDOW,
     // The route's settings read its host lists from the sign-ins folder and
     // the projects table at each call; `extra` naming its own replaces them,
     // so they are not read for nothing (the app's own git, `workspace/git.ts`).

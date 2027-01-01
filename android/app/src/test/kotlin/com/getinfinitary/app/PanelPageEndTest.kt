@@ -1,14 +1,12 @@
 package com.getinfinitary.app
 
 import android.app.Application
-import android.net.Uri
 import android.os.Looper
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.core.app.ApplicationProvider
-import androidx.webkit.WebMessageCompat
 import com.getinfinitary.kit.JoinedMac
 import com.getinfinitary.kit.PhoneCardFileOpening
 import com.getinfinitary.kit.PhoneCardFileStore
@@ -123,9 +121,7 @@ class PanelPageEndTest {
             if (page.generation == generation || page.waiting) return
             generation = page.generation
             view = page.makeView(context, dark = true, JsonNull, textScale = 1.0)
-            Shadow.extract<Page>(view).listener.onPostMessage(
-                view, WebMessageCompat("""{"id":1,"message":{"type":"mounted"}}"""), Uri.parse(PanelPage.ORIGIN), true, NoReply,
-            )
+            view.posts("""{"type":"mounted"}""")
             living = true
             answered = true
         }

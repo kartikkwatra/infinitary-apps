@@ -11,6 +11,7 @@ import {
   integrationApprovalTitle,
 } from "../../src/shared/integrations";
 import { scratchDir } from "../helpers/scratchDirs";
+import { pressAllow } from "./allowMenu";
 import { cardBody, panelBody } from "./frames";
 import { type LaunchedApp, launchApp } from "./launch";
 import { resizeWindow } from "./layout";
@@ -146,13 +147,7 @@ test("a panel's integration call asks the captain once, and Always allow by keys
 
   await test.step("Always allow takes the line away and the panel's next call runs", async () => {
     await showCard(page, title);
-    await pressKey(
-      shownCard(page, title).getByRole("button", {
-        name: INTEGRATION_APPROVAL_WORDS.always,
-        exact: true,
-      }),
-      "Enter",
-    );
+    await pressAllow(shownCard(page, title), "always");
     await expect(panelStatusMark(page, PANEL)).toHaveCount(0);
     await pressKey(count, "Enter");
     await expect(answer).toHaveAttribute("data-fixture-answer", "ran");

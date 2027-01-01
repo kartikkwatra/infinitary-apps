@@ -30,7 +30,11 @@ export class SeatOpening {
   /** What a stop left running that may still write to the conversation's folders. */
   private readonly leftRunning = new Set<Promise<unknown>>();
 
-  constructor(private readonly clock: () => number) {}
+  constructor(
+    private readonly clock: () => number,
+    /** Told as an opening starts and as it is over. */
+    private readonly moved: () => void,
+  ) {}
 
   /**
    * Settles once nothing a stop let go of writes to the conversation's
@@ -88,6 +92,7 @@ export class SeatOpening {
       over: false,
     };
     this.now = opening;
+    this.moved();
     const timer = setTimeout(() => opening.stop("late"), OPENING_LIMIT_MS);
     try {
       const attached = attach(opening);
@@ -100,7 +105,10 @@ export class SeatOpening {
       return ended === "interrupted" ? undefined : ended;
     } finally {
       clearTimeout(timer);
-      if (this.now === opening) this.now = undefined;
+      if (this.now === opening) {
+        this.now = undefined;
+        this.moved();
+      }
     }
   }
 

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "closed-task-deletes-its-branches",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A finished task deletes the short-lived branches it pushed",
+      "body": "When a crewmate pushes a short-lived branch only to run your project's checks and asks for it to be deleted when its task ends, that deletion now happens. Before, every such deletion was refused once the task ended, so the branches stayed where your project lives. The deletion can still remove only branches that task pushed, and one that is refused now shows on the task's timeline as failed.",
+      "noPicture": "No screen changes: the branches are deleted where the project lives, and the task's timeline line reads as before.",
+      "noDocsSite": "The docs site does not describe the cleanup a task's close runs; this fix makes that cleanup work as the app already says it does.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

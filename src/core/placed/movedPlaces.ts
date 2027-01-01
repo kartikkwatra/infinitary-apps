@@ -1,6 +1,7 @@
 import { contractChange, listsChange } from "@core/connection/contractChanges";
 import type { LoadPlace } from "@shared/load";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
+import { CLOUD, type ContainerRuntime, containerRuntimeSchema } from "@shared/runsIn";
 import type { MoveEnding } from "@shared/workStay";
 import type { InboxStore } from "../storage/inboxStore";
 import type { TaskService } from "../tasks/taskService";
@@ -51,11 +52,12 @@ export class MovedPlaces {
     const record = this.options.tasks.get(taskId);
     if (!record || (record.status !== "open" && record.status !== "active")) return;
     const here = record.deviceId ?? RUNS_ON_THIS_MAC;
+    const place = record.runsIn === CLOUD && !record.deviceId ? CLOUD : here;
     const places = record.shape?.line_places ?? [];
     const woken = this.options.inbox.enqueueOnce(taskId, {
       facts: {
         kind: "computer-move-ended",
-        computer: this.options.computerName(here),
+        computer: this.options.computerName(place),
         ...(end.outcome !== "landed"
           ? {
               stayed: {
@@ -63,7 +65,9 @@ export class MovedPlaces {
                 ...(end.reason ? { reason: end.reason } : {}),
               },
             }
-          : {}),
+          : end.from === CLOUD
+            ? { offCloud: { runsIn: runtimeOf(record.runsIn) } }
+            : {}),
         runs: places.map((place) => ({
           processors: place.demand.cpu,
           memoryMib: Math.round(place.demand.memoryBytes / 1024 ** 2),
@@ -79,7 +83,15 @@ export class MovedPlaces {
   }
 }
 
-type PlaceTasks = Pick<TaskService, "listActive" | "placement">;
+/** The container app a saved Runs in names, or null for a working copy on the computer. */
+function runtimeOf(runsIn: unknown): ContainerRuntime | null {
+  return containerRuntimeSchema
+    .nullable()
+    .catch(null)
+    .parse(runsIn ?? null);
+}
+
+type PlaceTasks = Pick<TaskService, "listActiveWithLinePlaces" | "placement">;
 
 /**
  * The places due on that computer's line, null for the home's own, as lengths
@@ -92,7 +104,7 @@ export function placesDueOn(
   now: number,
 ): LoadPlace[] {
   const there = computerId ?? RUNS_ON_THIS_MAC;
-  return tasks.listActive().flatMap((record) => {
+  return tasks.listActiveWithLinePlaces().flatMap((record) => {
     const move = record.shape?.computer_move;
     if (move?.phase === "waiting" || move?.phase === "moving") return [];
     return (record.shape?.line_places ?? []).flatMap((place) =>
@@ -115,7 +127,7 @@ export function placesDueOn(
 export function placesHeld(tasks: PlaceTasks, ids: readonly string[]): void {
   if (ids.length === 0) return;
   const named = new Set(ids);
-  for (const record of tasks.listActive()) {
+  for (const record of tasks.listActiveWithLinePlaces()) {
     const mine = (record.shape?.line_places ?? []).filter((place) => named.has(place.id));
     if (mine.length > 0)
       tasks.placement.linePlacesGiven(

@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { hasBuildMenu } from "@shared/buildMenu";
+import { mergeEffectOf } from "@shared/cardActionEffects";
 import { needsOwnSettings } from "@shared/cardShellClicks";
 import {
   anythingElseOf,
@@ -7,8 +9,8 @@ import {
   type CardAnswer,
   type CardThread,
   cardAnswerer,
-  mergeEffectOf,
   onStage,
+  passesHold,
   type ShellEffect,
   scriptChooser,
 } from "@shared/cards";
@@ -21,7 +23,7 @@ import { SHARE_AGREEMENT_FIELD, SHARE_AGREEMENT_VALUE } from "@shared/listingSha
 import { tickedRequests } from "@shared/liveValidation";
 import { heldMerges } from "@shared/mergeHeld";
 import { isTurnReferencedFile } from "@shared/pictureSets";
-import { keptDraftOfAnswers } from "@shared/putOff";
+import { keptDraftOfAnswers, savesToBacklog } from "@shared/putOff";
 import { asksSecondRead } from "@shared/reviewAdvice";
 import { hasModelMenu } from "@shared/reviewModels";
 import { SECRET_BRING_CARD_WORDS } from "@shared/secretBring";
@@ -35,12 +37,12 @@ import { browserPolicyResult, isOpenBrowser } from "../browser/browserPolicy";
 import type { BrowserReturned, BrowserSlotFree, PageUnanswered } from "../browser/taskBrowsers";
 import { CARD_DRAFTS_CHANGE } from "../connection/cardCompatibility";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
-import type { IntegrationAskTaken } from "../integrations";
 import { MOVE_FROM_A_VIEW, SECRETS_FROM_A_VIEW } from "../secrets/fromAWindow";
 import { checklistApprovesNothing, StaleValidationDecisionError } from "../tasks/liveValidation";
 import { TaskService } from "../tasks/taskService";
 import { answerTaskChoice } from "./answerTaskResponse";
 import { cardClickHolds } from "./automaticChoice";
+import { BuildMenus } from "./buildMenus";
 import { carriedText, type WakeChoice } from "./captainWakes";
 import { CardBrowserClicks } from "./cardBrowserClicks";
 import { CardDecisionActions } from "./cardDecisionActions";
@@ -58,21 +60,25 @@ import {
   keepCarried,
   keptPictures,
   type NotePress,
+  pressedSettings,
   withoutCarried,
 } from "./cardSubmissionValue";
-import { CardWriteAsks, type TakenCard } from "./cardWriteAsks";
+import { CardWriteAsks } from "./cardWriteAsks";
 import { yesSaid } from "./cardYeses";
 import { recordMergeClick } from "./carefulRepair";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER } from "./crewRuntime";
 import { currentHandoff } from "./draftHandoff";
 import type { WriteAskSent } from "./githubGateway";
-import { type CardStillAsking, stillAskingOf } from "./keepsOpen";
+import type { TakenCard } from "./integrationAsks";
+import { type StillAsking, stillAskingOf } from "./keepsOpen";
 import { standingAuthorization } from "./mergeAuthorization";
 import { MergeCardActions } from "./mergeCardActions";
 import { filesRefusal as taskFilesRefusal } from "./messageHandover";
 import { PlanCritiques } from "./planCritiques";
 import type { ProjectFilter } from "./projectFilter";
+import { readerWroteCard, withReaderDataReminder } from "./readerData";
+import { quotedCard, quotedWords } from "./readerReplies";
 import { ReviewAdvices } from "./reviewAdvices";
 import { reviewedTaskOf } from "./reviewCard";
 import { reviewHistory } from "./reviewHistory";
@@ -154,6 +160,8 @@ export class CardActions {
   readonly merges: MergeCardActions;
   /** The model menu on Critique, Advise and Review carefully (docs/delivery-rigor.md, "Choosing the model that reviews"). */
   readonly reviewModels: ReviewModelMenu;
+  /** The settings menu on a plan's approval (docs/task-graph.md, "Settings picked at approval"). */
+  readonly buildMenus: BuildMenus;
   private readonly decisions: CardDecisionActions;
   private readonly browsers: CardBrowserClicks;
   private readonly forgeSignIns: CardForgeSignIns;
@@ -163,6 +171,7 @@ export class CardActions {
   constructor(private readonly core: CrewCore) {
     this.merges = new MergeCardActions(core);
     this.reviewModels = new ReviewModelMenu(core);
+    this.buildMenus = new BuildMenus(core);
     this.decisions = new CardDecisionActions(core, (card, reviewId, source, choice) =>
       this.reviewChoice(card, reviewId, source, choice),
     );
@@ -177,6 +186,11 @@ export class CardActions {
       captainFrom: () => this.captainFrom(),
       browserHeldFor: (card) => this.browsers.browserHeldFor(card),
     });
+  }
+
+  /** At start, tell each asker what a stop left untold of a press (`CardWriteAsks.tellCutPresses`). */
+  tellCutPresses(cut: Parameters<CardWriteAsks["tellCutPresses"]>[0]): void {
+    this.writeAsks.tellCutPresses(cut);
   }
 
   finishForgeSignIn(host: string, name?: string, options?: { suppressWake?: boolean }): boolean {
@@ -208,8 +222,13 @@ export class CardActions {
     // captain's command sends words typed elsewhere, a call's voice words it
     // heard, and a view that keeps no drafts sent a field of its own, so the
     // field the draft keeps stays.
-    if (!throughNow() && (!askedFromAView() || askingViewLists(CARD_DRAFTS_CHANGE)))
-      this.core.options.emptyCardField?.(thread.cardId);
+    const field = !throughNow() && (!askedFromAView() || askingViewLists(CARD_DRAFTS_CHANGE));
+    // Before the draft is told: its count reads what the put-off holds.
+    this.core.cards.putOffs.sent(thread.cardId, reply.answers ?? [], field);
+    if (field) this.core.options.emptyCardField?.(thread.cardId);
+    // The answers it sent are sent all the same, so an ended card counts them no more.
+    else if (this.core.cards.ended.has(thread.cardId))
+      this.core.options.endedCardDrafts?.ended(thread.cardId);
     return thread;
   }
 
@@ -416,7 +435,11 @@ export class CardActions {
     const decisionTaskId = card.taskId ?? associated?.id;
     if (
       source === "frame" &&
-      (chosen.effect || chosen.care || asksSecondRead(chosen) || chosen.sendDraft)
+      (chosen.effect ||
+        chosen.care ||
+        asksSecondRead(chosen) ||
+        hasBuildMenu(chosen) ||
+        chosen.sendDraft)
     ) {
       throw new Error("This action is available only from the card controls.");
     }
@@ -500,7 +523,7 @@ export class CardActions {
         !captains ||
         chosen.effect ||
         chosen.care ||
-        chosen.passes ||
+        passesHold(chosen) ||
         !card.taskId ||
         !card.offerId ||
         chosen.sendDraft !== this.merges.sendOnlyRound(card) ||
@@ -541,7 +564,11 @@ export class CardActions {
       chosen.passes === "checks" && captains
         ? this.merges.exceptionFromClick(card, actionId)
         : undefined;
-    if (chosen.passes === "checks" && captains && !exception)
+    if (
+      captains &&
+      ((chosen.passes === "checks" && !exception) ||
+        (chosen.withoutApproval && this.merges.mergeWithoutApproval(card) !== actionId))
+    )
       throw new CardChoiceUnavailableError("action-changed");
     // The captain's merge click mints his approval of the offer he was
     // reading, in the resolution's own transaction (FI3-304). A frame or
@@ -567,7 +594,12 @@ export class CardActions {
                 },
                 merge.proceedWithOpen ?? false,
                 merge.review,
-                { after: merge.after },
+                {
+                  after: merge.after,
+                  ...(this.merges.clickNeedsNoApproval(card, chosen)
+                    ? { withoutApproval: true }
+                    : {}),
+                },
               ) === "queued";
           }
         : undefined;
@@ -701,21 +733,27 @@ export class CardActions {
     // The button sends the card's answers too, so the click alone is no yes:
     // it keeps one only when they hold an answer the card named.
     const allowed = allowanceOffer && yesSaid(card.body, allowanceOffer.when, answers);
-    // A crewmate's approval card lists the asks that joined it while it
+    // A yes in an Allow menu gives what the button said when it was drawn
+    // (primitives/cards-and-consent.md, "One Allow button with a menu"): a
+    // press from a drawing of an older offer runs nothing.
+    if (captains && chosen.yes && submission !== undefined) {
+      const gesture = gestureSchema.safeParse(submission);
+      if (!gesture.success || gesture.data.remounted || gesture.data.offerId !== card.offerId) {
+        this.core.cards.showOpenCard(card.id);
+        throw new CardChoiceUnavailableError("action-changed");
+      }
+    }
+    // An approval card, whoever asked, lists the asks that joined it while it
     // waited (INF-2993 piece 2): a click answers exactly the asks of the
     // offer it showed, so a click on an older offer, or a yes that names no
-    // offer, is refused and the card shows its current list. A Not now that
-    // names no offer stands: it refuses only the card's own asks.
-    if (
-      card.taskId &&
-      card.author === "host" &&
-      effect?.kind === "request_write" &&
-      effect.integration
-    ) {
+    // offer, is refused and the card shows its current list. A Not now, or a
+    // place's own Don't allow, that names no offer stands: it runs nothing
+    // and turns down only the card's own asks.
+    if (card.author === "host" && effect?.kind === "request_write" && effect.integration) {
       const gesture = submission === undefined ? undefined : gestureSchema.safeParse(submission);
       if (
         gesture === undefined
-          ? effect.integration !== "deny"
+          ? effect.integration !== "deny" && chosen.declines !== true
           : !gesture.success || gesture.data.remounted || gesture.data.offerId !== card.offerId
       ) {
         this.core.cards.showOpenCard(card.id);
@@ -726,14 +764,15 @@ export class CardActions {
     // when the app stopped between keeping an ask and drawing it: the click
     // is refused before it resolves the card, so its saved picks stay, and
     // the card is drawn again from the asks now naming it.
+    const askedOn = card.taskId ?? associated?.id;
     if (
-      card.taskId &&
+      askedOn !== undefined &&
       card.author === "host" &&
       effect?.kind === "request_write" &&
       effect.integration &&
-      !this.core.integrationAsks.drewAsks(card.taskId, card.id, card.body, effect.ask)
+      !this.core.integrationAsks.drewAsks(askedOn, card.id, card.body, effect.ask)
     ) {
-      this.core.integrationAsks.showAsks(card.taskId, card.id);
+      this.core.integrationAsks.showAsks(askedOn, card.id);
       throw new CardChoiceUnavailableError("action-changed");
     }
     // A rule's run card answers only the rows the offer it showed drew, and
@@ -785,9 +824,9 @@ export class CardActions {
       this.core.cards.showOpenCard(card.id);
       throw new CardChoiceUnavailableError("not-ready");
     }
-    // INF-1108: the first mate's held call waits on its card's own row, which
-    // this resolution closes, so the click takes it in the same transaction.
-    const firstmateAsk =
+    // INF-1108: the first mate's and a panel's held calls wait on their card's
+    // own row, which this resolution closes.
+    const hostCard =
       !card.taskId &&
       associated &&
       card.author === "host" &&
@@ -803,9 +842,8 @@ export class CardActions {
             declined: chosen.declines === true || effect.integration === "deny",
           }
         : undefined;
-    let takenFirstmateAsk: IntegrationAskTaken | undefined;
-    // A crewmate's approval card: the click takes its rows in the write that
-    // resolves it, so a stop after the click never offers them again.
+    // An approval card: the click takes its rows in the write that resolves
+    // it, so a stop after the click never offers them again.
     let takenCard: TakenCard | undefined;
     // INF-4446: the captain's yes to a check, kept with their other yeses.
     let checkYes = false;
@@ -824,9 +862,12 @@ export class CardActions {
       ? keepCarried(chrome.carried, this.core.options.captainPlaces?.sourceComputer?.(), card)
       : undefined;
     if (kept) evidence.carried = kept.record;
+    // Only the captain's own press of this button carries its menu's picks (`hasBuildMenu`).
+    if (captains && hasBuildMenu(chosen) && chrome?.buildSettings)
+      evidence.buildSettings = pressedSettings(chrome.buildSettings, this.core.now());
     // Read before the resolve, whose write deletes the card's draft.
     const keptDraft = chosen.until
-      ? keptDraftOfAnswers(answers, this.core.options.keptCardDraft?.(card.id)?.reviewModel)
+      ? keptDraftOfAnswers(answers, this.core.options.keptCardDraft?.(card.id))
       : undefined;
     let answered: ReturnType<CardService["resolve"]>;
     try {
@@ -841,13 +882,9 @@ export class CardActions {
             card.offerId,
             merge ? { kind: "approved" } : { kind: "chose", button: chosen.label },
           );
-        if (firstmateAsk)
-          takenFirstmateAsk = this.core.options.tasks.delivery.takeWriteAsk(
-            firstmateAsk.rowId,
-            firstmateAsk.ask,
-          );
+        const rowsOn = hostCard?.rowId ?? card.taskId;
         if (
-          card.taskId &&
+          rowsOn &&
           captains &&
           card.author === "host" &&
           effect?.kind === "request_write" &&
@@ -855,7 +892,7 @@ export class CardActions {
         )
           takenCard = this.writeAsks.takeIntegrationCard(
             card.id,
-            card.taskId,
+            rowsOn,
             effect.integration,
             notAllowedAsks(answers),
           );
@@ -893,7 +930,16 @@ export class CardActions {
               reason: "cancelled",
               actor: "captain",
             });
-          else this.core.options.tasks.delivery.deferCaptainAction(card.taskId);
+          // Every other choice closes the offer as a deferral too, but only
+          // Not now puts the step off, so only it writes the timeline's
+          // put-off line; a given state is silent (`deferCaptainAction`).
+          else
+            this.core.options.tasks.delivery.deferCaptainAction(
+              card.taskId,
+              effect?.kind === "host" && effect.op === "defer-required-action"
+                ? undefined
+                : { state: "deferred" },
+            );
         }
       });
     } catch (error) {
@@ -933,6 +979,14 @@ export class CardActions {
         });
       throw new CardChoiceUnavailableError("action-changed");
     }
+    // The put-off's own write moved the task; the turn it was in stops here.
+    if (card.taskId && savesToBacklog(chosen.until))
+      this.core.hostOps.planSaved(card.taskId, {
+        actor: "captain",
+        via: "shell",
+        decision: null,
+        backlog: true,
+      });
     // An answer task another card keeps open goes on with its crewmate, while
     // the first mate already has the choice (`DeclaredCloses`).
     const closedAnswer = answered === true;
@@ -950,6 +1004,7 @@ export class CardActions {
       ...(valueJson !== undefined ? { value: valueJson } : {}),
       ...(answers ? { answers } : {}),
       ...(kept ? { carried: kept.record } : {}),
+      ...(readerWroteCard(this.core.options.tasks, card) ? { readerCard: true as const } : {}),
     };
     // Where no author hears the choice - the app carried it out, or nobody
     // reads it - the first mate is told once, with what went with it, the
@@ -1072,15 +1127,19 @@ export class CardActions {
       case "request_write": {
         // The declaration sent nothing. Only this chrome click sends the
         // kept write, once; the crewmate hears what came of it once.
-        if (firstmateAsk && takenFirstmateAsk) {
-          this.core.integrationAsks.answerFirstmateAsk(
-            firstmateAsk.rowId,
-            firstmateAsk.ask,
-            takenFirstmateAsk,
-            firstmateAsk.choice,
-            firstmateAsk.pick,
-            firstmateAsk.declined,
-          );
+        if (hostCard && takenCard) {
+          void this.core.integrationAsks
+            .answerHostCard(
+              hostCard.rowId,
+              hostCard.ask,
+              takenCard,
+              hostCard.choice,
+              hostCard.pick,
+              hostCard.declined,
+            )
+            .catch((caught: unknown) => {
+              console.warn("[crew] an approval card's outcomes were not delivered:", caught);
+            });
           return {};
         }
         if (!card.taskId || !captains) return {};
@@ -1211,7 +1270,7 @@ export class CardActions {
       const hooks = this.core.hooks();
       if (captains && hooks.notifyCaptainChoice) hooks.notifyCaptainChoice(wake, decisionTaskId);
       else hooks.notifyOp(wake, "agent", decisionTaskId);
-    } else if (card.taskId && !closedAnswer && card.author === "crewmate" && card.reviewTaskId) {
+    } else if (card.taskId && !closedAnswer && this.asksBuilder(card)) {
       // A reviewer's Review finding card (INF-4338's direction D): the
       // choice is the builder's to act on, with no first mate turn between.
       this.reviewChoice(card, card.taskId, hand, choice, kept);
@@ -1220,6 +1279,7 @@ export class CardActions {
       // reaches its still-running session as a steering message. A host
       // card's choice with no effect only closes that card. The minus
       // instead keeps it pending.
+      this.stopAdvice(card);
       this.steerChoice(card.taskId, card, hand, choice, undefined, kept, undefined, stillAsks);
     } else tellFirstmate();
     return {};
@@ -1353,7 +1413,7 @@ export class CardActions {
     browserGone?: "stopped" | "quit",
     kept?: KeptCarried,
     carriedOut?: true,
-    stillAsks?: CardStillAsking,
+    stillAsks?: StillAsking,
   ): void {
     void this.core.steer
       .steerCrewmate(
@@ -1397,9 +1457,9 @@ export class CardActions {
   ): string | undefined {
     const tasks = this.core.options.tasks;
     // An answer task's choice closes it, and the first mate's notice carries
-    // the choice, unless another card keeps the task and its crewmate.
+    // the choice, unless something keeps the task and its crewmate.
     if (!replying && card.taskId && answerTaskChoice(card, tasks.get(card.taskId), chosen.id))
-      return this.core.cards.holdingAnswer(card.taskId, card.id) && chosen.effect?.kind !== "settle"
+      return this.core.cards.holdingAnswer(card.taskId, card) && chosen.effect?.kind !== "settle"
         ? card.taskId
         : undefined;
     const asker =
@@ -1410,9 +1470,21 @@ export class CardActions {
     if (replying) return card.taskId;
     if (card.id.startsWith(FIRSTMATE_CARD_PREFIX) || !card.taskId) return undefined;
     // A reviewer's finding card's choice goes to its builder, open or closed reviewer alike.
-    if (card.author === "crewmate" && card.reviewTaskId)
-      return tasks.get(card.taskId)?.parentId ?? undefined;
+    if (this.asksBuilder(card)) return tasks.get(card.taskId)?.parentId ?? undefined;
     return card.author !== "host" ? card.taskId : asker;
+  }
+
+  /**
+   * Whether the card is a reviewer's question about the reviewed work, whose
+   * choice goes to its builder. A permission the reviewer asked for itself is
+   * not: the yes stands on the review's own task, and the builder never asked.
+   */
+  private asksBuilder(card: Card): boolean {
+    return (
+      card.author === "crewmate" &&
+      card.reviewTaskId !== undefined &&
+      !this.core.cards.asksOwnPermission(card)
+    );
   }
 
   /**
@@ -1427,6 +1499,13 @@ export class CardActions {
     if (refused) throw refused;
   }
 
+  /** Stops the advice still running on a reviewer's card once it is answered, whoever the choice goes to. */
+  private stopAdvice(card: Card): void {
+    void new ReviewAdvices(this.core).answered(card).catch((caught: unknown) => {
+      console.warn("[crew] the advice on an answered review card did not stop:", caught);
+    });
+  }
+
   /**
    * The captain's choice on a reviewer's own Review finding card goes to the
    * builder the review reads, with the review history that now holds it;
@@ -1439,12 +1518,13 @@ export class CardActions {
     choice: WakeChoice,
     kept?: KeptCarried,
   ): void {
-    void new ReviewAdvices(this.core).answered(card).catch((caught: unknown) => {
-      console.warn("[crew] the advice on an answered finding card did not stop:", caught);
-    });
+    this.stopAdvice(card);
     const review = this.core.options.tasks.get(reviewId);
     const builder = review?.parentId ? this.core.options.tasks.get(review.parentId) : undefined;
     if (!builder || TaskService.isClosed(builder)) return;
+    const quoted = quotedCard(this.core.options.tasks, card);
+    const words = quotedWords(quoted);
+    const chosen = `"${words(choice.label)}" on "${words(card.title)}"`;
     const wake: TypedWake = {
       facts: {
         kind: "review-handoff",
@@ -1453,11 +1533,12 @@ export class CardActions {
         // After the review closed, no reviewer reads the answer: the builder
         // delivers a chosen change as a new version.
         stage: review && TaskService.isClosed(review) ? "decided" : "decision",
-        excerpt:
+        excerpt: withReaderDataReminder(
           source === "host"
             ? // i18n-exempt: served to the reviewer, never shown to a person
-              `The app chose "${choice.label}" on "${card.title}" automatically, under the Decision cards setting; the captain did not pick it.`
-            : `The captain chose "${choice.label}" on "${card.title}".${carriedText(forCrewmate(choice).carried)}`,
+              `The app chose ${chosen} automatically, under the Decision cards setting; the captain did not pick it.`
+            : `The captain chose ${chosen}.${carriedText(quoted, forCrewmate(choice).carried)}`,
+        ),
         history: reviewHistory(this.core.options.tasks, builder),
       },
       once: `review-decision:${card.id}:${card.offerId ?? card.lifecycleId ?? ""}`,
@@ -1501,15 +1582,16 @@ export class CardActions {
   }
 
   /**
-   * Done on a saved answer whose task another card keeps open (outside
-   * #1940): its crewmate hears it with the card that still asks. One that
-   * declared its work finished has nothing left to do (`tellCardClosed`).
+   * Done on a saved answer whose task something keeps open (outside #1940,
+   * #3305): its crewmate hears it with the card or message that still asks. One
+   * that declared its work finished has nothing left to do (`tellCardClosed`),
+   * unless a message still waits for its answer.
    */
-  tellAnswerDone(card: Card, stillAsks: CardStillAsking): void {
+  tellAnswerDone(card: Card, stillAsks: StillAsking): void {
     const record = card.taskId ? this.core.options.tasks.get(card.taskId) : undefined;
     if (!record || TaskService.isClosed(record)) return;
-    if (record.delivery?.finishedAt !== undefined) {
-      this.core.ladder.finishedRead(record.id, this.core.now());
+    if (record.delivery?.finishedAt !== undefined && !("message" in stillAsks)) {
+      this.core.ladder.rungs.finishedRead(record.id, this.core.now());
       return;
     }
     if (!this.core.tasks.has(record.id) && !record.sessionFile) return;
@@ -1551,11 +1633,11 @@ export class CardActions {
     // (INF-2718): its read is not restarted as a turn - after an update a
     // fresh conversation raised the closed note again (INF-2662) - and the
     // idle ladder hands its close to the first mate once no card of its is
-    // up (`IdleLadder.finishedRead`). Words that rode the read wait for its
+    // up (`IdleRungs.finishedRead`). Words that rode the read wait for its
     // answer: the read and the words reach it in one turn, and the close is
     // asked once that turn ends.
     if (!duplicateOf && !withWords && record.delivery?.finishedAt !== undefined) {
-      this.core.ladder.finishedRead(taskId, this.core.now());
+      this.core.ladder.rungs.finishedRead(taskId, this.core.now());
       return;
     }
     // A record no crewmate can hear - no live session and none to resume -

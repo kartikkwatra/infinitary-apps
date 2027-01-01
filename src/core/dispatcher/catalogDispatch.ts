@@ -1,3 +1,4 @@
+import type { AsyncLocalStorage } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
 import type { AccountView } from "@shared/accounts";
 import {
@@ -12,6 +13,7 @@ import { ambientMusicTrailValue } from "@shared/ambientActions";
 import type { PastCard } from "@shared/cards";
 import { projectCostChange } from "@shared/costLimit";
 import { CREATE_PANEL_SLOT_ID } from "@shared/createPanelSlot";
+import { hostOfSignInKey } from "@shared/forgeAccounts";
 import { englishOf, said } from "@shared/i18n/said";
 import {
   type CoreInvokeChannel,
@@ -33,8 +35,14 @@ import {
 } from "@shared/panelArrangement";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import type { Layout } from "@shared/preferences";
-import type { RepoPolicyPatch, RepoSetupResult, RepoView } from "@shared/repos";
+import {
+  placeChange,
+  type RepoPolicyPatch,
+  type RepoSetupResult,
+  type RepoView,
+} from "@shared/repos";
 import type { RunbookView } from "@shared/runbooks";
+import { CLOUD } from "@shared/runsIn";
 import { devicePlace } from "@shared/signIns";
 import {
   isWindowChannel,
@@ -51,7 +59,7 @@ import { appPanelGatesOf } from "../personal/appPanelsServed";
 import { actionValue } from "../pi/appTools";
 import { listSurfaces, type SurfaceView } from "../pi/personalizeTool";
 import type { ViewWindows } from "../viewWindows";
-import { CHANGES_THERE } from "./accountHandlers";
+import { changeThere } from "./accountHandlers";
 import { accountTrail } from "./accountTrail";
 import type { createActionTrail } from "./actionTrail";
 
@@ -81,18 +89,23 @@ export function heardFromActor<A extends readonly unknown[]>(
   const { heard: _claimed, ...change } = args[0] as KnowledgeDirectionChange;
   const heard: KnowledgeDirectionHeard | undefined =
     actor.kind === "captain" ? { from: "window" } : actor.heard;
-  return [heard ? { ...change, heard } : change, ...args.slice(1)] as unknown as A;
+  // The words' time follows the request, off the published contract.
+  return [
+    heard ? { ...change, heard } : change,
+    actor.kind === "captain" ? undefined : actor.heardAt,
+  ] as unknown as A;
 }
 
 /**
  * Lines whose trail only the first mate writes: the captain's own card
- * moves and view switches leave no line. The direct card moves also avoid
+ * moves, view switches and hang-ups leave no line. The direct card moves also avoid
  * the Settings queue and the reads of the stack before and after.
  */
 const FIRST_MATE_TRAILS: ReadonlySet<ActionName> = new Set([
   "show-card",
   "card-aside",
   "card-view",
+  "call-end",
 ]);
 const CARD_VIEW_FOLLOWS = contractChange("card-view-follows");
 
@@ -127,8 +140,8 @@ export function createCatalogDispatch({
   handlers: CoreHandlers;
   runOf: ReturnType<typeof createActionTrail>["runOf"];
   trail: ReturnType<typeof createActionTrail>["trail"];
-  /** What the Scheduler said of this change, set by the automation handlers. */
-  automation: { said: string | undefined };
+  /** What the Scheduler said of the running change, set by the automation handlers. */
+  automation: AsyncLocalStorage<{ said?: string }>;
   /** The windows the first mate asks their own Settings (`../viewWindows.ts`). */
   viewWindows: ViewWindows;
 }) {
@@ -143,9 +156,11 @@ export function createCatalogDispatch({
         throw new Error("The first mate cannot run an operation outside its action catalog.");
       if (
         actor.action === "project-settings" &&
-        (rawArgs as [string, RepoPolicyPatch])[1]?.origin !== undefined
+        placeChange((rawArgs as [string, RepoPolicyPatch])[1])
       )
-        throw new Error("Where a project lives changes only on the app’s exact-change card.");
+        throw new Error(
+          "Where a project lives or contributes changes only on the app’s exact-change card.",
+        );
       const refusal = actionRefusal(line, actor) ?? line.refuses?.(rawArgs as unknown[]) ?? null;
       if (refusal) throw new Error(refusal);
       if (actor.window && !isWindowChannel(channel))
@@ -247,11 +262,7 @@ export function createCatalogDispatch({
       );
     // A change to a computer that runs work's own account or project sign-in
     // is read from what that computer says, not this Mac's.
-    const thereAt = CHANGES_THERE[channel];
-    const at = thereAt !== undefined ? args[thereAt] : undefined;
-    // The computer, as the request names it: by id, or as its options' `deviceId`.
-    const named = typeof at === "string" ? at : (at as { deviceId?: unknown } | null)?.deviceId;
-    const there = typeof named === "string" ? named : undefined;
+    const there = changeThere(channel, args);
     const stateThere = (name: ActionName) => {
       const said = there ? services.deviceSignIns.lastSaid(there) : null;
       return name === "forge-sign-out" || name === "forge-commit-identity"
@@ -383,8 +394,10 @@ export function createCatalogDispatch({
         .filter((field) => !field.includes("=") && (!sets || sets.includes(field)))
         .map((field) => ({ field, was: base[field] }));
     }
-    if (names.length) automation.said = undefined;
-    const result = (await call(channel, args)) as InvokeResponse<C>;
+    const scheduler: { said?: string } = {};
+    const result = (await (names.length
+      ? automation.run(scheduler, () => call(channel, args))
+      : call(channel, args))) as InvokeResponse<C>;
     // Every line's trail reads the window's own value from just before, so
     // an edit made there since the first mate read it is no line of its own.
     if (windowBefore !== undefined) for (const name of names) before.set(name, windowBefore);
@@ -482,9 +495,11 @@ export function createCatalogDispatch({
         const where =
           repo.runsOn === AUTOMATIC_COMPUTER
             ? "automatically"
-            : repo.runsOn
-              ? devicePlace(services.devices.list(), repo.runsOn).said.where
-              : null;
+            : repo.runsOn === CLOUD
+              ? CLOUD
+              : repo.runsOn
+                ? devicePlace(services.devices.list(), repo.runsOn).said.where
+                : null;
         trail(name, { repo, fromHere: !was?.runsOn, where }, actor);
       } else if (name === "panel") {
         const old = before.get(name) as Layout;
@@ -591,7 +606,7 @@ export function createCatalogDispatch({
         }
       } else if (ACTIONS[name].area === "automation") {
         // The Scheduler's own words of the change, as its trail.
-        if (automation.said) trail(name, { text: automation.said }, actor);
+        if (scheduler.said) trail(name, { text: scheduler.said }, actor);
       } else if (name === "show-card") {
         // The captain's own click on the Cards row is not news; Firstmate's
         // pointing is, as one feed line and never a card.
@@ -636,7 +651,11 @@ export function createCatalogDispatch({
         trail(name, integrationSignInValue(channel, args), actor);
       } else if (name === "forge-sign-out") {
         // Names the host, and the computer when it was not this Mac's sign-in.
-        trail(name, { host: args[0], ...(whereThere ? { where: whereThere } : {}) }, actor);
+        trail(
+          name,
+          { host: hostOfSignInKey(String(args[0])), ...(whereThere ? { where: whereThere } : {}) },
+          actor,
+        );
       } else if (name === "private-site-allow") {
         trail(name, { site: addedPrivateSite(before.get(name), after) }, actor);
       } else if (name === "direction") {

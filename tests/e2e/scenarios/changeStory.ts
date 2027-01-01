@@ -1,6 +1,6 @@
 import type { ChangePresentationDraft } from "@shared/changePresentation";
 import type { ScriptedArgs, ScriptedCall } from "../../helpers/scriptedCalls";
-import { MOCK_RISK } from "../mockProvider";
+import { MOCK_RISK } from "../mockCardFields";
 
 /**
  * INF-132: a scripted github.com or gitlab.com author prepares the same typed

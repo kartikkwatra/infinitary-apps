@@ -10,9 +10,53 @@ import {
   initOverflowDir,
   type MessageFile,
   overflowFilePath,
+  rebindTextPointers,
   removeOverflowFiles,
   withPastedFiles,
 } from "./overflow";
+
+// Start again must recover a verified file across computers without guessing between copies.
+describe("rebindTextPointers", () => {
+  it("replaces the exact saved path even without a generated spill name", () => {
+    const savedPath = "/Volumes/Survey archive/notes/harbour plan (west).txt";
+    const deliveredPath = "/work/temp/handover/harbour plan (west).txt";
+    expect(
+      rebindTextPointers(`full text: ${savedPath}`, [
+        { name: "harbour plan (west).txt", savedPath, deliveredPath },
+      ]),
+    ).toBe(`full text: ${deliveredPath}`);
+  });
+
+  it("leaves a retired pointer alone when different files share its generated name", () => {
+    const spill = "pasted-text-a21c87e4.txt";
+    const pointer = `[truncated 318 more characters; full text: /Volumes/Retired data/overflow/${spill}]`;
+    expect(
+      rebindTextPointers(pointer, [
+        {
+          name: "survey-north.txt",
+          savedPath: `/Volumes/North charts/overflow/${spill}`,
+          deliveredPath: "/work/temp/handover/survey-north.txt",
+        },
+        {
+          name: "survey-south.txt",
+          savedPath: `/Volumes/South charts/overflow/${spill}`,
+          deliveredPath: "/work/temp/handover/survey-south.txt",
+        },
+      ]),
+    ).toBe(pointer);
+  });
+
+  it("recognizes a generated pointer from a retired Windows overflow directory", () => {
+    const savedPath = "/var/infinitary/overflow/pasted-text-1b8c0e47.txt";
+    const deliveredPath = "/work/temp/handover/survey-notes.txt";
+    expect(
+      rebindTextPointers(
+        String.raw`[truncated 318 more characters; full text: D:\Survey archive\overflow\pasted-text-1b8c0e47.txt]`,
+        [{ name: "survey-notes.txt", savedPath, deliveredPath }],
+      ),
+    ).toBe(`[truncated 318 more characters; full text: ${deliveredPath}]`);
+  });
+});
 
 // INF-1767: a shared worker may already have run taskService.test.ts and wired
 // its overflow directory. Load an unconfigured module for this pre-boot case;

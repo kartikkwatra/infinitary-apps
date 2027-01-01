@@ -132,18 +132,51 @@ export const browserTailscaleSchema = z.discriminatedUnion("state", [
 ]);
 export type BrowserTailscale = z.infer<typeof browserTailscaleSchema>;
 
+/**
+ * Where the switch that lets any device open this computer's web address
+ * stands (docs/browser-door.md, "Any device"): `off`; `waiting`, on with no
+ * browser it could be for, so nothing is open; `opening`; `open`; `allow`, the
+ * person's Tailscale network does not let it yet; `failed`, Tailscale did not
+ * open it, and it is asked again.
+ */
+export const browserAnyDeviceSchema = z.strictObject({
+  state: z.enum(["off", "waiting", "opening", "open", "allow", "failed"]),
+});
+export type BrowserAnyDevice = z.infer<typeof browserAnyDeviceSchema>;
+
+/** The switch, for the address the person was shown. */
+export const browserAnyDeviceRequestSchema = z.strictObject({
+  on: z.boolean(),
+  name: z.string().min(1).max(253),
+});
+export type BrowserAnyDeviceRequest = z.infer<typeof browserAnyDeviceRequestSchema>;
+
 /** Settings -> Devices' browsers: each paired one, and where a browser finds this computer. */
 export const browsersViewSchema = z.strictObject({
   browsers: z.array(browserViewSchema).max(256),
   tailscale: browserTailscaleSchema,
   /** Whether the organization's policy allows a browser at all. */
   allowed: z.boolean(),
+  /** Absent while there is no address for any device to open, and from a home before `browser-any-device`. */
+  anyDevice: browserAnyDeviceSchema.optional(),
+  /** The address links carry now, which changes a link already shown. */
+  address: z.string().url().optional(),
 });
 export type BrowsersView = z.infer<typeof browsersViewSchema>;
+
+/** Where a person allows HTTPS certificates on their Tailscale network, or any device: a page of Tailscale's own. */
+export const browserTailscalePermissionSchema = z.strictObject({
+  page: z.string().url().max(2048),
+});
+export type BrowserTailscalePermission = z.infer<typeof browserTailscalePermissionSchema>;
+
+/** How long a browser's one-use link stays open, as a device's does (docs/devices.md, "The link"). */
+export const BROWSER_LINK_MS = 10 * 60_000;
 
 /** A browser's one-use link: one code, at each origin the door serves now. */
 export const browserInviteSchema = z.strictObject({
   handle: z.string().uuid(),
+  /** On the clock of the first mate's computer, which a window on another computer may not share. */
   expiresAt: z.number().int().nonnegative(),
   /**
    * The link on the first mate's own computer, at `http://localhost:<port>`;
@@ -188,6 +221,15 @@ export const browserPageFactsSchema = z.strictObject({
     .min(1)
     .max(16),
   styles: z.array(z.string().regex(/^\/[A-Za-z0-9_./-]+$/)).max(16),
+  /** Each file the page loads before the window can draw, with its bytes in the door's packed copy. */
+  files: z
+    .array(
+      z.strictObject({
+        path: z.string().regex(/^\/[A-Za-z0-9_./-]+$/),
+        bytes: z.number().int().positive(),
+      }),
+    )
+    .max(64),
   protocolVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
   appVersion: z.string().min(1).max(64),
   /** The hello's two lists of change names, as `changeLists` splits them (docs/contract.md, "Two lists of names"). */
@@ -206,8 +248,12 @@ export interface PairedBrowsersApi {
     stop: (handle: string) => Promise<{ ok: true }>;
     /** Removes a browser; its tabs are cut at once. */
     remove: (browserId: string) => Promise<{ ok: true }>;
-    /** Get the certificate: asks the Tailscale app here for the computer's HTTPS certificate. */
+    /** Get my address: asks Tailscale here for the computer's HTTPS certificate. */
     tailscaleCertificate: () => Promise<BrowsersView>;
+    /** Open Tailscale: the page that allows this computer's network such a certificate. */
+    tailscalePermission: () => Promise<BrowserTailscalePermission>;
+    /** Any device: lets a device outside the person's Tailscale network open the address, or stops it. */
+    anyDevice: (asked: BrowserAnyDeviceRequest) => Promise<BrowsersView>;
     onBrowsers: (listener: (view: BrowsersView) => void) => () => void;
     /** Whether cards notify the browser this window runs in (docs/browser-door.md, "Notifications"). */
     notificationsHere: () => Promise<NotificationsHere>;

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "swipe-to-decide-new-first",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Swipe to decide brings up new cards first on iPhone, iPad and Android",
+      "body": "With Swipe to decide on, deciding a card now brings up a card you have not seen yet while any waits, and shows it underneath before you swipe. The card you had already seen no longer comes back after each decision; once nothing new is left, the next card in the stack comes up.",
+      "noPicture": "The fix is which card comes up after a decision, which a still picture cannot show; the deck looks as it did.",
+      "noDocsSite": "The docs site's Swipe to decide section lists what a swipe does, not which card comes up after it, and stays true.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

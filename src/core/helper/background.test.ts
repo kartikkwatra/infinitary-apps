@@ -26,6 +26,7 @@ import {
   agentRunExit,
   type BackgroundContext,
   bootUnit,
+  forgetInstalled,
   moveInBackground,
   pauseNewerWork,
   readInstalled,
@@ -37,6 +38,7 @@ import {
   stopInBackground,
   writeInstalled,
 } from "./background";
+import { takeUpCarriedProxy } from "./carriedProxy";
 import { lockFolder } from "./lock";
 import { RUN_STOP_FILE } from "./windowsTask";
 
@@ -104,6 +106,29 @@ describe("running in the background", () => {
     expect(plist).toContain("<key>RunAtLoad</key>\n\t<true/>");
     expect(plist).not.toContain("EnvironmentVariables");
     expect(readInstalled(ctx.dataDir)).toEqual({ service: { label, file }, app: null });
+  });
+
+  // infinitary-labs/infinitary-apps#2149: work started by a join had none of the joining app's proxy.
+  it("runs with the proxy its join was started with, which an update keeps and leaving the home lets go", async () => {
+    const { ctx } = context();
+    const HTTPS_PROXY = "http://dev:s3cret@proxy.example.com:8080";
+    const used = async () => {
+      const env: NodeJS.ProcessEnv = {};
+      await takeUpCarriedProxy(ctx.dataDir, env);
+      return env.HTTPS_PROXY;
+    };
+    const start = { launcher: LAUNCHER, env: {}, app: null };
+    await startInBackground(ctx, { ...start, proxy: { HTTPS_PROXY } });
+    expect(await used()).toBe(HTTPS_PROXY);
+    const { service } = readInstalled(ctx.dataDir);
+    expect(readFileSync(service?.file ?? "", "utf8")).not.toContain("s3cret");
+    await startInBackground(ctx, start);
+    expect(await used()).toBe(HTTPS_PROXY);
+    await startInBackground(ctx, { ...start, proxy: {} });
+    expect(await used()).toBeUndefined();
+    await startInBackground(ctx, { ...start, proxy: { HTTPS_PROXY } });
+    forgetInstalled(ctx.dataDir);
+    expect(await used()).toBeUndefined();
   });
 
   // INF-247 and the captain on INF-255 ("Keep low priority for another user

@@ -8,7 +8,10 @@ const jobs = loadYamlFile(".github/workflows/ci.yml").jobs as Record<string, Job
 // code checks count one part of the tests a change reaches, so the job for
 // parts past the ones that start at once starts nothing
 // (release-workflows-pr-checks.test.ts holds a wider change's, INF-5493).
-const needs = { "code-checks": { outputs: { "reach-parts": "" } } };
+const needs = {
+  "code-checks": { outputs: { "reach-parts": "[]" } },
+  "journeys-list": { outputs: { "reader-parts": "[]", browser: "true" } },
+};
 const selected = (event: string, sweep = event !== "pull_request", rounds = "") =>
   Object.entries(jobs)
     .filter(
@@ -155,7 +158,9 @@ describe("the branch check's Windows-only tests", () => {
 
   it("lists them in the journeys list job and calls windows.yml with that list", () => {
     const step = ci["journeys-list"]?.steps?.find((found) => found.id === "windows-tests");
-    expect(step?.run).toBe('node scripts/unit-repeats.ts --reach --base "$CHANGE_BASE" --windows');
+    expect(step?.run).toBe(
+      'node scripts/unit-repeats.ts --reach --base "$CHANGE_BASE" --windows --branch-parts',
+    );
     const call = ci["windows-tests"];
     expect(call?.needs).toBe("journeys-list");
     expect(call?.uses).toBe("./.github/workflows/windows.yml");

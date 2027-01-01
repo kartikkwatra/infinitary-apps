@@ -101,6 +101,8 @@ function verdict(facts: {
     witnesses: () => ({ deliverable: true, accountHeld: false, outOfReach: false }),
     stuck: () => false,
     waitsForUpdate: () => false,
+    blockerAhead: () => false,
+    reviewAhead: () => false,
   };
   return reworkHold(card, host);
 }

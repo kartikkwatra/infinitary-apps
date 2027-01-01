@@ -168,8 +168,13 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
         title: "Review of the meter's first reading",
         body: "<p>Which reading should the meter show?</p>",
         actions: [
-          { id: "stale", label: "The stale one", default: true },
-          { id: "none", label: "None" },
+          {
+            id: "stale",
+            label: "The stale one",
+            follows: "Its author takes it from here.",
+            default: true,
+          },
+          { id: "none", label: "None", follows: "Its author takes it from here." },
         ],
       });
     if (verdict !== "none")
@@ -453,8 +458,13 @@ describe("the quiet look on a reviewer waiting for its builder", () => {
           title: "Which reading the meter shows",
           body: "<p>The flush can take a second.</p>",
           actions: [
-            { id: "wait", label: "Wait for it", default: true },
-            { id: "old", label: "Show the old one" },
+            {
+              id: "wait",
+              label: "Wait for it",
+              follows: "Its author takes it from here.",
+              default: true,
+            },
+            { id: "old", label: "Show the old one", follows: "Its author takes it from here." },
           ],
         });
         await endTurn(h.builder, h.taskId);

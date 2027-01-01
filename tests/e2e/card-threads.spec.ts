@@ -7,6 +7,7 @@ import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
+import { applyTaskBoardDelta } from "../../src/shared/boardDelta";
 import { CARD_CHAT_LABEL, CARD_REPLY_MAX_CHARS, type Card } from "../../src/shared/cards";
 import {
   COMPOSER_NOTICE_WORDS,
@@ -15,7 +16,7 @@ import {
   PASTED_TEXT_WORDS,
 } from "../../src/shared/composer";
 import { reportSummary } from "../../src/shared/feed";
-import { applyTaskBoardDelta, type TaskBoard, type TaskBoardDelta } from "../../src/shared/tasks";
+import type { TaskBoard, TaskBoardDelta } from "../../src/shared/tasks";
 import { MERGE_WORDS } from "../../src/shared/vocabulary";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";

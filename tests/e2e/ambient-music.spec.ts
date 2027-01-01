@@ -263,8 +263,9 @@ function savedOwnStyles(userDataDir: string) {
 // INF-5541's approved plan: asked for music of the person's own, the first
 // mate saves it as a style and it plays in the same reply; Settings shows
 // it chosen under Yours with the person's words; asked to change it, the
-// same style changes; Remove, reached by keys, brings back the default; and
-// Describe your own starts the ask in the message box.
+// same style changes; Remove, reached by keys, asks first with Cancel holding the focus
+// (outside request #2688) and, confirmed, brings back the default; and Describe your own
+// starts the ask in the message box.
 // Data: a fresh profile and the plan's own lofi style. Completion: the
 // player's playing style and the saved row. Prerequisites: Electron and the
 // built renderer; no network.
@@ -312,9 +313,18 @@ test("the first mate writes the person's own style, and Settings lists and remov
     await pressKey(style, "Tab");
     await expect(remove).toBeFocused();
     await pressKey(remove, "Enter");
+    const cancel = settingRow(page, "ambient-own").getByRole("button", {
+      name: m.settingsProjectsRemoveCancel(),
+      exact: true,
+    });
+    await expect(cancel).toBeFocused();
+    await pressKey(cancel, "Tab");
+    await expect(remove).toBeFocused();
+    await pressKey(remove, "Enter");
     await expect.poll(() => playingStyle(page)).toBe(DEFAULT_AMBIENT_STYLE);
     await expect(style).toHaveValue(DEFAULT_AMBIENT_STYLE);
     await expect(remove).toHaveCount(0);
+    await expect(style).toBeFocused();
     await expect.poll(() => savedOwnStyles(userDataDir)).toEqual([]);
 
     await focusOn(style, { focusVisible: true });

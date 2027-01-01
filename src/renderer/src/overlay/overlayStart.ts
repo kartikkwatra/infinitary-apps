@@ -19,6 +19,8 @@ import { useShellStore } from "../app/store";
  * (`inf:cards:take-notified`): that is the click's.
  */
 let drafts: DraftSync | null = null;
+/** Strict Mode starts the page twice, and a press the store hears of twice is drawn twice. */
+let unfollowChanges: (() => void) | null = null;
 
 /** The events the message box's round reads: a message sent, the first mate working, its words so far, its reply line. */
 const ROUND_EVENTS = new Set([
@@ -40,6 +42,8 @@ export function startOverlayStore(): Promise<void> {
       if (!get().thisMac) get().applyThisMac(thisMac);
     })
     .catch(() => {});
+  unfollowChanges?.();
+  unfollowChanges = window.infinitary.changes.follow((event) => get().followChange(event));
   window.infinitary.cards.onCards((cards) => get().applyCards(cards));
   // The project focus holds other projects' cards back here as in the window (docs/project-focus.md).
   projectFocus.subscribe(() => get().applyHold());
@@ -52,6 +56,7 @@ export function startOverlayStore(): Promise<void> {
   // The box takes nothing while the first-launch gate is up, as the window's does (`mainInputHeld`).
   void get().loadFirstRun();
   void get().loadLastTurn();
+  window.infinitary.conversation.onTurn((turn) => get().applyFirstmateTurn(turn));
   void get().loadFirstmateBusy();
   return readCardsAgain(get, () => set({ cardsSnapshotLoaded: true }));
 }

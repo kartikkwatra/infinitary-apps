@@ -2,14 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { ChangeRecord } from "@shared/change";
 import { contributorDisclosureLine } from "@shared/contributorDisclosure";
-import { sameRequestLink } from "@shared/forge";
+import { sameRequestLink, withoutSignIn } from "@shared/forge";
 import type { HeldAccount } from "@shared/forgeAccounts";
 import { type ChangeRequestKind, changeRequestKind } from "@shared/forgeKinds";
 import { notSignedInText } from "@shared/forges";
 import { acceptedValidation } from "@shared/liveValidation";
 import { MERGE_REVIEW_CAP, type MergeReview, type PullAuthor } from "@shared/mergeReview";
 import type { PullReview } from "@shared/pullReview";
-import { deliveryForRecord, opensPullRequest, type RepoView } from "@shared/repos";
+import { deliveryForRecord, opensPullRequest, type RepoView, reviewGateOn } from "@shared/repos";
 import type { CheckedOut, Unpushed } from "@shared/workCopies";
 import {
   branchWorkGoesInto,
@@ -41,6 +41,7 @@ import type { WorkspaceService } from "../workspace/workspaceService";
 import type { ChangePresentations } from "./changePresentations";
 import { carriedReview, type LineageFacts, type LineageQuestion } from "./mergeAuthorization";
 import { publicationRepo, requestAtRepo, savedRequestAtRepo } from "./publicationRepo";
+import { projectReviewed } from "./pullReviews";
 import { reviewCoversHead, sameFilesOf } from "./reviewCarry";
 import type { TheirStories } from "./theirStory";
 import type { TypedWake } from "./wakes";
@@ -88,6 +89,11 @@ export type ChangeDeliveryOptions = {
    */
   holdUpdates?: () => () => void;
   prepareContribution?: (taskId: string) => Promise<string | undefined>;
+  /**
+   * Hears each reading of a pushed version's checks once it is on the record,
+   * so what a merge card shows of that version can be read before the card.
+   */
+  checksRecorded?: (taskId: string) => void;
   tasks: TaskService;
   repos: RepoRegistry;
   /**
@@ -335,7 +341,8 @@ export class ChangeContext {
    */
   locate(
     taskId: string,
-    purpose: "check" | "open" = "check",
+    /** `close` reaches a pull request the task still has after its delivery moved to local-only. */
+    purpose: "check" | "open" | "close" = "check",
     on: "current" | "own" | "new-request" | { repoId?: string } = "current",
   ): { said: string; stop?: "identity" } | Located {
     const record = this.options.tasks.get(taskId.trim());
@@ -353,7 +360,10 @@ export class ChangeContext {
       return { said: `Task ${record.id}'s repository is no longer registered; cannot check CI.` };
     }
     const delivery = deliveryForRecord(record, repo?.delivery, repo);
-    if (!opensPullRequest(delivery)) {
+    if (
+      !opensPullRequest(delivery) &&
+      !(purpose === "close" && record.delivery?.prNumber !== undefined)
+    ) {
       return {
         said:
           purpose === "open"
@@ -407,7 +417,7 @@ export class ChangeContext {
       destination &&
       (identity
         ? !requestAtRepo(destination, identity)
-        : purpose === "check" &&
+        : purpose !== "open" &&
           on !== "new-request" &&
           ownNumber !== undefined &&
           !savedRequestAtRepo(record, destination, ownNumber, record.branch, ownURL))
@@ -543,6 +553,33 @@ export class ChangeContext {
       throw new ForgeError("unsupported", "this host has no pull requests to read");
     }
     return forge.pull(prNumber);
+  }
+
+  /**
+   * Pull request `prNumber` of the task's own project as its merge and its
+   * card read it. The crew's review draft, while the project's merges need a
+   * review, is read with its approvals, and its review fact then waits for
+   * one whatever the host requires (`projectReviewed`). Every reader that
+   * keeps the review or decides a merge reads it here, so none sees the
+   * host's looser answer.
+   */
+  async readPull(taskId: string, forge: Forge, prNumber: number): Promise<ForgePull> {
+    if (!forge.pull) return this.pullOf(forge, prNumber);
+    if (!this.needsProjectReview(taskId, prNumber)) return forge.pull(prNumber);
+    return projectReviewed(await forge.pull(prNumber, { approvals: true }));
+  }
+
+  /** Whether the project's own rule asks for an approval on this pull request, whatever its host requires. */
+  needsProjectReview(taskId: string, prNumber: number): boolean {
+    const record = this.options.tasks.get(taskId);
+    const target = record?.delivery?.checkTarget;
+    // Another project's pull request may carry the same number.
+    if (target?.number === prNumber && target.repoId && target.repoId !== record?.repoId)
+      return false;
+    return (
+      record?.delivery?.reviewDraft?.number === prNumber &&
+      reviewGateOn(record.repoId ? this.options.repos.get(record.repoId) : undefined)
+    );
   }
 
   /** A placed task's branch, brought here before this Mac's git reads it. */
@@ -731,7 +768,12 @@ export class ChangeContext {
           ...(pin ? { env: { INFINITARY_RANGE_ORIGIN: origin } } : {}),
         },
       ).catch(() => undefined);
-      if (configured !== origin || this.approvedOrigin(task.id) !== origin)
+      // The checkout's own address may hold the person's sign-in, which the approved one never does.
+      if (
+        configured === undefined ||
+        withoutSignIn(configured) !== origin ||
+        this.approvedOrigin(task.id) !== origin
+      )
         throw new Error(
           "The checkout does not use the approved project address. Update its origin and try again.",
         );

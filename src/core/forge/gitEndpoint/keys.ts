@@ -3,16 +3,30 @@ import { chmodSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs
 import { join } from "node:path";
 
 /**
+ * The branches one task created through an endpoint, by repository
+ * (`<host>/<repository>`, lowercase).
+ */
+export type CreatedBranches = Readonly<Record<string, readonly string[]>>;
+
+/**
  * Who holds a key to the endpoint (`docs/forge.md`, "Crew git through the
- * app"): a task's shell, every other child, which only fetches, or one
- * pushing operation of the app's own git. A key is 32 random bytes
+ * app"): a task's shell, every other child, which only fetches, one
+ * pushing operation of the app's own git, or one stop a closed task left,
+ * which may delete only the branches that task created (`cleanup`). A key is 32 random bytes
  * in hex, written to a 0600 file in a 0700 folder; the shell is told the
  * file, never the key. Only the key's digest is kept in memory.
  */
 export type KeyOwner =
   | { kind: "task"; taskId: string }
   | { kind: "fetch" }
-  | { kind: "app"; refs: ReadonlySet<string> | "any"; operation: string };
+  | { kind: "app"; refs: ReadonlySet<string> | "any"; operation: string }
+  | {
+      kind: "cleanup";
+      taskId: string;
+      branches: CreatedBranches;
+      /** The refs the endpoint refused this key, which its stop's outcome reads. */
+      refused: string[];
+    };
 
 type Held = { owner: KeyOwner; file: string; expires: number | undefined };
 
@@ -81,6 +95,28 @@ export class GitKeys {
       this.now() + APP_KEY_LIFETIME_MS,
     );
     return { file, done: () => this.drop(digest) };
+  }
+
+  /**
+   * A key for one stop a closed task left, which may only delete the
+   * branches named (`docs/leftover-programs.md`, "At the close"). `done`
+   * closes it and answers the refs refused under it; it closes by itself
+   * after `lifetimeMs`.
+   */
+  cleanup(
+    taskId: string,
+    branches: CreatedBranches,
+    lifetimeMs: number,
+  ): { file: string; done: () => string[] } {
+    const owner: KeyOwner = { kind: "cleanup", taskId, branches, refused: [] };
+    const { digest, file } = this.mint(owner, this.now() + lifetimeMs);
+    return {
+      file,
+      done: () => {
+        this.drop(digest);
+        return [...owner.refused];
+      },
+    };
   }
 
   /** Who holds this key now, or undefined for a key that opens nothing. */

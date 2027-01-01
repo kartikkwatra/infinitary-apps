@@ -75,8 +75,12 @@ test("Hooks lists exactly what would run, runs nothing until Turn on, and shows 
       const turnOn = guard.getByRole("button", { name: m.settingsHooksTurnOn(), exact: true });
       await pressKey(turnOn, "Enter");
       await expect(guard).toHaveAttribute("data-hook-state", "on");
-      const view = await hooksView(page);
-      expect(view.rows.find((each) => each.hook.event === "PreToolUse")?.state).toBe("on");
+      await expect
+        .poll(
+          async () =>
+            (await hooksView(page)).rows.find((each) => each.hook.event === "PreToolUse")?.state,
+        )
+        .toBe("on");
     });
 
     await test.step("a changed source shows Changed beside the copy that keeps running", async () => {
@@ -96,6 +100,7 @@ test("Hooks lists exactly what would run, runs nothing until Turn on, and shows 
       const again = guard.getByRole("button", { name: m.settingsHooksTurnOnAgain(), exact: true });
       await pressKey(again, "Enter");
       await expect(guard).toHaveAttribute("data-hook-state", "on");
+      await expect.poll(async () => (await pre())?.state).toBe("on");
       expect((await pre())?.approved).toBeUndefined();
       expect((await pre())?.hook.files[0]?.sha256).not.toBe(before);
     });

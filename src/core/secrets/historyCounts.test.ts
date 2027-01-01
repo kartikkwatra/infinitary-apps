@@ -237,15 +237,24 @@ describe("counted Use history", () => {
       state: "completed",
       at: first + index * 10 * 60_000,
     });
-    const record = async (use: Use, journals: UseJournal[]) => {
+    // A journal stamps each line when it is asked for and writes its lines in
+    // that order, so asking for a use's lines at once writes the same journal
+    // as waiting on each in turn. Each line is synced on its own, so the case
+    // is bound by disk time: waiting on every sync in turn, across both
+    // journals, outlasted the 5 s default on a busy computer.
+    const record = (use: Use, journals: UseJournal[]) => {
       now = use.at;
-      for (const entry of lines(use)) for (const journal of journals) await journal.append(entry);
+      return Promise.all(
+        journals.flatMap((journal) => lines(use).map((entry) => journal.append(entry))),
+      );
     };
     const journalLines = async () =>
       (await readFile(join(foldedDir, "history.jsonl"), "utf8")).trim().split("\n");
 
     const waiting = WHOLE_SIGN_IN_USES + FOLD_SIGN_IN_USES_AT - 1;
-    for (let index = 0; index < waiting; index += 1) await record(search(index), [folded, whole]);
+    await Promise.all(
+      Array.from({ length: waiting }, (_, index) => record(search(index), [folded, whole])),
+    );
     expect(await journalLines()).toHaveLength(waiting * 4);
 
     await record(search(waiting), [folded, whole]);
@@ -269,7 +278,7 @@ describe("counted Use history", () => {
 
     expect(await again.clear()).toBe("cleared");
     expect((await UseJournal.open(foldedDir, root)).history()).toEqual([]);
-  });
+  }, 30_000);
 
   // Bounded check: every list of up to 3 uses, each a search completed,
   // unknown or running, or a completed crew use, keeping 1 whole and folding

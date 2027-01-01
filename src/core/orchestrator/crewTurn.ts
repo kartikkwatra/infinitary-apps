@@ -2,7 +2,8 @@ export type TurnPause = {
   computer?: string;
   row?: number;
   unstarted?: true;
-  cost?: true;
+  /** What stopped it and holds its lane: that hold's own card, wake and feed line speak for it. */
+  held?: "cost-limit" | "account";
   /** The computer must be updated before it takes the turn (`waitForUpdateThere`). */
   behind?: true;
   /** The computer's update is a restart (`Computers.restartingOf`): its words say restarted. */

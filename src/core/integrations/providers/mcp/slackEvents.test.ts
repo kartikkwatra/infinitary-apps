@@ -5,6 +5,7 @@ import { mcpOwnAppReturn } from "@shared/integrations";
 import { SLACK_MCP_ADDRESS } from "@shared/slack";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { claimedPort } from "../../../../../tests/helpers/claimedPort";
+import { deferred } from "../../../../../tests/helpers/deferred";
 import { integrationKeys } from "../../../../../tests/helpers/integrationKeys";
 import { scratchDir } from "../../../../../tests/helpers/scratchDirs";
 import { pickFrom, seededRandom } from "../../../../../tests/helpers/seededRandom";
@@ -441,6 +442,50 @@ describe("Slack's events (INF-8274 part slack-events)", () => {
     expect(h.web.calls.length).toBe(asked);
     expect(h.slack.renewalsAsked.length).toBe(renewing);
   });
+
+  // Review INF-23432: a key refused under a sign-in since replaced signed the new one out.
+  it.each([
+    { refused: "the first time", renewals: 0 },
+    { refused: "with a key just renewed", renewals: 1 },
+  ])(
+    "leaves a new sign-in alone when Slack refuses a look of the earlier one $refused",
+    async ({ renewals }) => {
+      const h = await slackEvents();
+      const row = h.integrations.view().integrations.find((one) => one.name === "Slack")?.id ?? "";
+      const look = (cursor: string | null) =>
+        h.integrations.look(row, "message_posted", cursor, { channel: GENERAL });
+      const { cursor } = await look(null);
+      const earlier = [...h.slack.access];
+      const askedWith: (string | undefined)[] = [];
+      const [reached, over] = [deferred<void>(), deferred<void>()];
+      h.slack.hold = (bearer, reply) => {
+        if (!reply.req.url?.startsWith("/api/")) return false;
+        askedWith.push(bearer);
+        const last = askedWith.length > renewals;
+        if (last) reached.resolve();
+        void (last ? over.promise : Promise.resolve()).then(() => {
+          reply.writeHead(200, { "content-type": "application/json" });
+          reply.end(JSON.stringify({ ok: false, error: "token_revoked" }));
+        });
+        return true;
+      };
+      const looking = look(cursor).catch((error: Error) => error.message);
+      await reached.promise;
+      earlier.push(...h.slack.access);
+
+      await h.integrations.signInAgain(row);
+      over.resolve();
+
+      expect(await looking).toBe("The connection changed while saving. Open it again and retry.");
+      // The new sign-in's key never asked, was not let go of, and reads the next look.
+      expect(askedWith).toHaveLength(renewals + 1);
+      expect(earlier).toEqual(expect.arrayContaining(askedWith));
+      h.slack.hold = undefined;
+      await look(cursor);
+      expect(h.slack.renewals).toHaveLength(renewals);
+      expect(h.integrations.view().integrations.find((one) => one.id === row)?.health).toBe("ok");
+    },
+  );
 });
 
 /**

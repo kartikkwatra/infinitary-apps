@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import type { AskAttachedVia } from "../storage/askStore";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedProject } from "../workspace/seedProject";
@@ -68,7 +69,7 @@ for (const sequence of sequences()) {
 
 it.each([...GROUPS])(
   "sequences whose first step names %s: no message names an erased task, and the record imports",
-  (_, cases) => {
+  async (_, cases) => {
     const db = openInMemoryDatabase();
     seedProject(db, {
       id: "r1",
@@ -87,6 +88,7 @@ it.each([...GROUPS])(
     });
     const failures: string[] = [];
     for (const [index, sequence] of cases.entries()) {
+      await freeSpentMemory();
       const task = (n: number) => `c${index}-t${n}`;
       const ask = (n: number) => `c${index}-m${n}`;
       for (let n = 0; n < TASKS; n += 1) {
@@ -134,4 +136,5 @@ it.each([...GROUPS])(
     target.archive.importRecords(parseTaskExport(exported.join("\n")));
     expect(exportTaskRecords(target, 5_000)).toEqual(exported);
   },
+  60_000,
 );

@@ -50,7 +50,8 @@ class PhoneChrome {
         last = reading.offset
         if (delta > 0) run = if (run > 0) run + delta else delta else if (delta < 0) run = if (run < 0) run + delta else delta
         val distance = reading.travel - reading.offset
-        if (held.isNotEmpty() || reading.overflow < LEAST_OVERFLOW || reading.offset <= TOP_SLACK || distance <= END_SLACK) {
+        val ended = distance <= END_SLACK && !(hidden && reading.zone > 0)
+        if (held.isNotEmpty() || reading.overflow < LEAST_OVERFLOW || reading.offset <= TOP_SLACK || ended) {
             appear(keepingRun = true)
             return
         }
@@ -92,6 +93,9 @@ class PhoneChrome {
         if (lineShows != barHeld) appear(keepingRun = false)
         barHeld = lineShows
     }
+
+    /** The words came to rest: inside the end zone everything comes back, so nothing stays part way in. */
+    fun rested() { if (hidden && ride > 0) appear(keepingRun = false) }
 
     private fun appear(keepingRun: Boolean) {
         hidden = false

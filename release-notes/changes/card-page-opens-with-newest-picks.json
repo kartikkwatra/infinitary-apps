@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "card-page-opens-with-newest-picks",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card you open shows your newest picks from another window",
+      "body": "A card waiting behind the one you read could miss a pick you made on it in another window or on your phone, then show the older one once it came forward. A card with a preview could also put its own first setting over one you had changed elsewhere. A card now opens with your newest picks, on the desktop, iPhone, iPad and Android, and only a setting you move yourself goes to your other windows.",
+      "noPicture": "Nothing new shows on screen: a card's controls look the same and only stand at the newest picks.",
+      "noDocsSite": "The docs site says a card's picks show in every window, which now holds in these cases too.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

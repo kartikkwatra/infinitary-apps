@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "claude-privacy-choices",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "What you turned off in Claude Code stays off here",
+      "body": "If you turned off Claude Code's telemetry, error reporting or other nonessential traffic, in its own settings file or your shell, that choice did not reach the Claude your first mate and crew run. Now every Claude Infinitary starts honors it, on each computer that runs work, following that computer's own settings. The same goes for Claude Code's check of each site before it reads a page there. Live spend keeps working, since those readings never leave the computer.",
+      "noPicture": "Nothing on screen changes; the choice reaches the Claude client's environment.",
+      "docsSite": [
+        "what-leaves-your-computer"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

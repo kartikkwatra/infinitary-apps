@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -58,5 +58,54 @@ describe("an append-only log", () => {
 
     expect(await lineAt(file, spots[1] as LineSpot)).toBeUndefined();
     expect(await lineAt(join(file, "..", "gone.jsonl"), spots[0] as LineSpot)).toBeUndefined();
+  });
+
+  // A home's restart parsed each placed task's whole log on its main thread
+  // (the alpha.247 freeze record): the log thread reads the same lines at the
+  // same spots, and hands back only what its reader keeps.
+  it("reads on its own thread the lines and spots it reads on the calling one, leaving out the named keys unless a line holds the whole key", async () => {
+    const file = join(scratchDir("append-log-"), "calls.jsonl");
+    const answered = { callId: "a", after: 1, answer: { text: "é".repeat(40_000) } };
+    const reported = {
+      callId: "b",
+      after: 2,
+      answer: { text: "Reported." },
+      report: { text: "ü" },
+    };
+    writeFileSync(
+      file,
+      `${JSON.stringify(answered)}\n\n"ünïcode"\n${JSON.stringify(reported)}\n{"callId":"cut`,
+    );
+    const log = new AppendLog(file);
+    const first = Buffer.byteLength(JSON.stringify(answered));
+    // After the first line's newline and the empty line's.
+    const second = first + 2;
+    const third = second + Buffer.byteLength('"ünïcode"') + 1;
+    const spots = [
+      { at: 0, bytes: first },
+      { at: second, bytes: Buffer.byteLength('"ünïcode"') },
+      { at: third, bytes: Buffer.byteLength(JSON.stringify(reported)) },
+    ];
+
+    expect(await log.outlines(["answer"], "report")).toEqual([
+      { value: { callId: "a", after: 1 }, spot: spots[0] },
+      { value: "ünïcode", spot: spots[1] },
+      { value: reported, spot: spots[2] },
+    ]);
+    expect(scanned(log)).toEqual([
+      { value: answered, spot: spots[0] },
+      { value: "ünïcode", spot: spots[1] },
+      { value: reported, spot: spots[2] },
+    ]);
+  });
+
+  it("reads a missing log as empty on its own thread, and fails the read of one it cannot read", async () => {
+    const dir = scratchDir("append-log-");
+    expect(await new AppendLog(join(dir, "gone.jsonl")).outlines(["answer"], "report")).toEqual([]);
+    // A folder where the file belongs cannot be read on macOS, Linux or Windows.
+    mkdirSync(join(dir, "calls.jsonl"));
+    await expect(
+      new AppendLog(join(dir, "calls.jsonl")).outlines(["answer"], "report"),
+    ).rejects.toMatchObject({ code: "EISDIR" });
   });
 });

@@ -1,6 +1,10 @@
-import type { Card } from "@shared/cards";
 import type { TaskView } from "@shared/tasks";
-import { type ThreadWait, threadWait, threadWaitWords } from "@shared/threadWait";
+import {
+  type ThreadWait,
+  type ThreadWaitCard,
+  threadWait,
+  threadWaitWords,
+} from "@shared/threadWait";
 import { useBoardTasks } from "../character/crew/useCrewBoard";
 
 /** The waiting line as the thread paints it: the wait, the held class, and its one sentence. */
@@ -14,7 +18,7 @@ export type ThreadWaitLine = { on: ThreadWait["on"]; hold?: string; text: string
  * change the line with no thread message.
  */
 export function threadWaitLine(
-  card: Pick<Card, "author" | "awaiting" | "taskId" | "sentBackAt">,
+  card: ThreadWaitCard,
   task: Pick<TaskView, "workPosture" | "assignee"> | undefined,
   now: number,
 ): ThreadWaitLine | undefined {
@@ -27,9 +31,7 @@ export function threadWaitLine(
   };
 }
 
-export function useThreadWait(
-  card: Pick<Card, "author" | "awaiting" | "taskId" | "sentBackAt">,
-): ThreadWaitLine | undefined {
+export function useThreadWait(card: ThreadWaitCard): ThreadWaitLine | undefined {
   const tasks = useBoardTasks();
   const task = card.taskId ? tasks.find((row) => row.id === card.taskId) : undefined;
   return threadWaitLine(card, task, Date.now());

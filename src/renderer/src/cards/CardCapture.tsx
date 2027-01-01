@@ -96,7 +96,7 @@ export function CardCapture({ cardId }: { cardId: string }) {
     };
   }, [holds]);
   const asks = asking?.cardId === cardId;
-  // A card too short for its title and its body starts scrolled past this row.
+  // A card too short for this row and its body can stand scrolled past it.
   useEffect(() => {
     if (asks) row.current?.scrollIntoView({ block: "nearest" });
   }, [asks]);

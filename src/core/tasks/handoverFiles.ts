@@ -1,8 +1,12 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { chmod, copyFile, mkdir, readdir, realpath, rename, rm, stat } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { basename, extname, isAbsolute, join } from "node:path";
+import { Worker } from "node:worker_threads";
 import { HANDOVER_FILE_NAME, type HandoverFile } from "@shared/work";
+import { hostEnv } from "../hostEnv";
+import { hostPlatform } from "../platform";
+import { FOLDER_READ_LIMIT_MS } from "../workspace/heldReads";
 
 /**
  * Files one task hands another (INF-992, direction B): a crewmate names
@@ -66,31 +70,276 @@ async function copyVerified(from: string, to: string, size: number, sha256: stri
   await rename(part, to);
 }
 
+/** What the thread reads and writes at a time. */
+const CHUNK_BYTES = 4 * 1024 * 1024;
+
+/**
+ * The keep, as plain JavaScript a worker thread evaluates, like the
+ * transcript copy thread (`storage/sessionCopyThread.ts`). It calls the
+ * file system directly, never through Node's shared pool of four threads,
+ * so a file the system holds - macOS asking on its own screen whether the
+ * app may open it, a network volume that stopped answering - holds this
+ * thread alone and no other file read in the app.
+ *
+ * `moved[0]` counts each call that returned and `moved[1]` names the path
+ * in hand, so the main thread can tell a held file from a slow one.
+ * The source is read twice from one descriptor, once for its sha256 and
+ * once into the copy, and the copy is read back; a file that changed
+ * between them is refused. Copies are written as `<part>-<n>.part` in `dir`
+ * and named by the main thread, which owns the naming rule.
+ */
+const CORE = `
+function keepFiles(fs, crypto, joined, paths, dir, part, maxBytes, chunkBytes, moved) {
+  const buffer = Buffer.alloc(chunkBytes);
+  function step() {
+    Atomics.add(moved, 0, 1);
+  }
+  function digest(fd) {
+    const hash = crypto.createHash("sha256");
+    for (let at = 0; ; ) {
+      const count = fs.readSync(fd, buffer, 0, chunkBytes, at);
+      step();
+      if (count === 0) return hash.digest("hex");
+      hash.update(buffer.subarray(0, count));
+      at += count;
+    }
+  }
+  function copy(from, to) {
+    for (let at = 0; ; ) {
+      const count = fs.readSync(from, buffer, 0, chunkBytes, at);
+      step();
+      if (count === 0) return;
+      for (let written = 0; written < count; )
+        written += fs.writeSync(to, buffer, written, count - written, at + written);
+      step();
+      at += count;
+    }
+  }
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const kept = [];
+  for (let index = 0; index < paths.length; index++) {
+    const path = paths[index];
+    Atomics.store(moved, 1, index);
+    let real;
+    try {
+      real = fs.realpathSync(path);
+    } catch {
+      throw new Error("There is no file at " + path + " to hand on.");
+    }
+    step();
+    const info = fs.statSync(real);
+    step();
+    if (!info.isFile()) throw new Error(path + " is not a file; hand on files, never a folder.");
+    if (info.size === 0) throw new Error(path + " is empty, so there is nothing to hand on.");
+    if (info.size > maxBytes)
+      throw new Error(path + " is larger than 1 GB, the most one handed file may be.");
+    const source = fs.openSync(real, "r");
+    step();
+    try {
+      const sha256 = digest(source);
+      const to = joined(dir, part + "-" + index + ".part");
+      const target = fs.openSync(to, "w+", 0o600);
+      step();
+      try {
+        copy(source, target);
+        fs.fchmodSync(target, 0o600);
+        const size = fs.fstatSync(target).size;
+        if (size !== info.size || digest(target) !== sha256) {
+          fs.rmSync(to, { force: true });
+          throw new Error("A handed file changed while it was copied; report it again.");
+        }
+      } finally {
+        fs.closeSync(target);
+      }
+      kept.push({ path, part: to, size: info.size, sha256 });
+    } finally {
+      fs.closeSync(source);
+    }
+    step();
+  }
+  return kept;
+}
+`;
+
+const THREAD = `
+const { parentPort, workerData } = require("node:worker_threads");
+const fs = require(workerData.fs);
+const crypto = require("node:crypto");
+const { join } = require("node:path");
+parentPort.on("message", (w) => {
+  try {
+    parentPort.postMessage({
+      kept: keepFiles(fs, crypto, join, w.paths, w.dir, w.part, w.maxBytes, w.chunkBytes, w.moved),
+    });
+  } catch (error) {
+    for (let index = 0; index < w.paths.length; index++)
+      fs.rmSync(join(w.dir, w.part + "-" + index + ".part"), { force: true });
+    parentPort.postMessage({ error: error && error.message ? error.message : String(error) });
+  }
+});
+`;
+
+type KeptPart = { path: string; part: string; size: number; sha256: string };
+
+/** What a crewmate is told when a file it names stopped answering, served in English like every tool answer. */
+export function heldFileWords(
+  path: string,
+  ms: number = FOLDER_READ_LIMIT_MS,
+  platform: NodeJS.Platform = hostPlatform(),
+): string {
+  const seconds = ms / 1000;
+  // i18n-exempt: a tool answer served to a crewmate, not shown to a person
+  const held = `Reading ${path} stopped for ${seconds} seconds, so no file was handed on: the system is holding it.`;
+  if (platform !== "darwin")
+    // i18n-exempt: a tool answer served to a crewmate, not shown to a person
+    return `${held} Report it again once the disk answers, or report without it.`;
+  return [
+    held,
+    // i18n-exempt: a tool answer served to a crewmate, not shown to a person
+    "macOS may be asking on this Mac's own screen whether Infinitary may open it, and the read waits until someone answers there.",
+    // i18n-exempt: a tool answer served to a crewmate, not shown to a person
+    "Report it again once it is answered, or report without it.",
+  ].join(" ");
+}
+
+export type KeepHandoverOptions = {
+  /** How long the keep may go without one file call returning before it gives up. */
+  stallMs?: number;
+  /** The file system module the thread calls; a test names a stand-in that holds a file. */
+  fs?: string;
+  /** What the thread reads at a time; a test makes it shorter than its files. */
+  chunkBytes?: number;
+};
+
+/**
+ * A thread whose last keep finished, by the file system module it calls,
+ * so a run of reports does not start a thread for each. One that was held
+ * is never kept here: it is ended, and a later keep starts another.
+ */
+const idleThreads = new Map<string, Worker>();
+
+function keepThread(fsModule: string): Worker {
+  const idle = idleThreads.get(fsModule);
+  if (idle) {
+    idleThreads.delete(fsModule);
+    idle.removeAllListeners("exit");
+    idle.ref();
+    return idle;
+  }
+  return new Worker(`${CORE}\n${THREAD}`, {
+    eval: true,
+    env: hostEnv(),
+    workerData: { fs: fsModule },
+  });
+}
+
+/** Keep a thread for the next keep, or end it when one already waits. */
+function rest(fsModule: string, thread: Worker): void {
+  if (idleThreads.has(fsModule)) {
+    void thread.terminate();
+    return;
+  }
+  idleThreads.set(fsModule, thread);
+  thread.once("exit", () => {
+    if (idleThreads.get(fsModule) === thread) idleThreads.delete(fsModule);
+  });
+  // An idle thread keeps no process alive, as no pending file read would.
+  thread.unref();
+}
+
+/** The keep on a thread of its own, given up when no file call returns for `stallMs`. */
+function keepOnThread(
+  paths: readonly string[],
+  dir: string,
+  options: KeepHandoverOptions,
+): Promise<KeptPart[]> {
+  const stallMs = options.stallMs ?? FOLDER_READ_LIMIT_MS;
+  const fsModule = options.fs ?? "node:fs";
+  const moved = new Int32Array(new SharedArrayBuffer(8));
+  const part = `.keep-${randomUUID()}`;
+  return new Promise((resolve, reject) => {
+    const thread = keepThread(fsModule);
+    let seen = 0;
+    let since = performance.now();
+    let settled = false;
+    const onError = (error: Error) => settle(() => reject(error));
+    const onExit = () =>
+      // i18n-exempt: a tool answer served to a crewmate, not shown to a person
+      settle(() => reject(new Error("The thread keeping the handed files stopped; report again.")));
+    const settle = (finish: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearInterval(watch);
+      thread.off("error", onError);
+      thread.off("exit", onExit);
+      finish();
+    };
+    const watch = setInterval(
+      () => {
+        const count = Atomics.load(moved, 0);
+        if (count !== seen) {
+          seen = count;
+          since = performance.now();
+          return;
+        }
+        if (performance.now() - since < stallMs) return;
+        const held = paths[Atomics.load(moved, 1)] ?? dir;
+        settle(() => {
+          thread.removeAllListeners("message");
+          void thread.terminate();
+          const removeParts = () =>
+            Promise.all(
+              paths.map((_, index) => rm(join(dir, `${part}-${index}.part`), { force: true })),
+            );
+          // The copies go before the refusal, and again once the thread ends: a thread held
+          // in a system call stops only when the call returns, and may never.
+          thread.once("exit", () => void removeParts());
+          void removeParts().finally(() => reject(new Error(heldFileWords(held, stallMs))));
+        });
+      },
+      Math.max(10, stallMs / 8),
+    );
+    thread.once("message", (answer: { kept?: KeptPart[]; error?: string }) =>
+      settle(() => {
+        rest(fsModule, thread);
+        if (answer.error === undefined) resolve(answer.kept ?? []);
+        else reject(new Error(answer.error));
+      }),
+    );
+    thread.once("error", onError);
+    thread.once("exit", onExit);
+    thread.postMessage({
+      paths,
+      dir,
+      part,
+      maxBytes: HANDOVER_FILE_BYTES,
+      chunkBytes: options.chunkBytes ?? CHUNK_BYTES,
+      moved,
+    });
+  });
+}
+
 /**
  * Keeps verified copies of the files a crewmate's report names, in `dir`
  * on the computer it runs on. Each must be an absolute path to a regular,
  * non-empty file of at most 1 GB; a refusal names the path, never content.
+ * The keep gives up when no file call returns for the hold limit, which
+ * bounds a file the system holds and lets a slow one that keeps moving
+ * finish however long it takes.
  */
 export async function keepHandoverFiles(
   paths: readonly string[],
   dir: string,
+  options: KeepHandoverOptions = {},
 ): Promise<HandoverFile[]> {
-  await mkdir(dir, { recursive: true, mode: 0o700 });
-  const kept: HandoverFile[] = [];
-  for (const path of paths) {
+  for (const path of paths)
     if (!isAbsolute(path)) throw new Error(`Hand on files by absolute path: ${path} is not one.`);
-    const real = await realpath(path).catch(() => {
-      throw new Error(`There is no file at ${path} to hand on.`);
-    });
-    const info = await stat(real);
-    if (!info.isFile()) throw new Error(`${path} is not a file; hand on files, never a folder.`);
-    if (info.size === 0) throw new Error(`${path} is empty, so there is nothing to hand on.`);
-    if (info.size > HANDOVER_FILE_BYTES)
-      throw new Error(`${path} is larger than 1 GB, the most one handed file may be.`);
-    const sha256 = await sha256OfFile(real);
+  const parts = await keepOnThread(paths, dir, options);
+  const kept: HandoverFile[] = [];
+  for (const { path, part, size, sha256 } of parts) {
     const file = handoverFileName(path, sha256);
-    await copyVerified(real, join(dir, file), info.size, sha256);
-    kept.push({ file, size: info.size, sha256 });
+    await rename(part, join(dir, file));
+    kept.push({ file, size, sha256 });
   }
   return kept;
 }

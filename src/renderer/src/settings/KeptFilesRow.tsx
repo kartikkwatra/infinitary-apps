@@ -12,6 +12,7 @@ import { Button } from "../design";
 import { focusWithRing } from "../design/focus";
 import { InfoMark } from "./InfoMark";
 import { SettingRow } from "./settingRows";
+import { allSaid, rowAt } from "./settingSave";
 import { useSettingSave } from "./useSettingSave";
 
 /** Each length's words in the row's select and its question. */
@@ -86,6 +87,12 @@ export function KeptFilesRow({ remote, purges = 0 }: { remote: boolean; purges?:
     setAsking(null);
   };
 
+  const set = (length: KeptFilesLength) =>
+    void save.save(
+      () => window.infinitary.retention.setKeptFiles(length),
+      ({ refused: _said, ...now }) => ({ ...now, length }),
+      rowAt("", "length"),
+    );
   const choose = (length: KeptFilesLength) => {
     if (!view || length === view.length) return;
     // Only a shorter time can end kept files' time; it says how many go and asks once.
@@ -94,15 +101,19 @@ export function KeptFilesRow({ remote, purges = 0 }: { remote: boolean; purges?:
       setAsking({ kind: "shorter", length, count: goesNow });
       return;
     }
-    void save.save(() => window.infinitary.retention.setKeptFiles(length));
+    set(length);
   };
   const confirm = () => {
     if (!asking) return;
-    const run =
-      asking.kind === "remove"
-        ? () => window.infinitary.retention.removeKeptFiles()
-        : () => window.infinitary.retention.setKeptFiles(asking.length);
-    void save.save(run).finally(close);
+    if (asking.kind === "shorter") {
+      set(asking.length);
+      close();
+      return;
+    }
+    // How much goes, and what a computer could not delete, is the home's to say.
+    void save
+      .save(() => window.infinitary.retention.removeKeptFiles(), undefined, rowAt("", "remove"))
+      .finally(close);
   };
   const open = () => {
     setOpening(null);
@@ -138,7 +149,7 @@ export function KeptFilesRow({ remote, purges = 0 }: { remote: boolean; purges?:
   return (
     <SettingRow
       id="kept-working-files"
-      error={save.error ?? view?.refused ?? opening}
+      error={allSaid(save.error, view?.refused, opening)}
       title={m.settingsGeneralKeptFiles()}
       titleTag={<InfoMark words={m.settingsGeneralKeptFilesDescription()} />}
       description={held.map((line) => (
@@ -208,7 +219,7 @@ export function KeptFilesRow({ remote, purges = 0 }: { remote: boolean; purges?:
           <select
             ref={lengthRef}
             aria-label={m.settingsGeneralKeptFilesLength()}
-            disabled={!view || save.saving || asking !== null}
+            disabled={!view || asking !== null}
             value={asking?.kind === "shorter" ? asking.length : (view?.length ?? "week")}
             onChange={(event) => choose(event.target.value as KeptFilesLength)}
             style={{

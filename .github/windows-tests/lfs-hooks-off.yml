@@ -1,0 +1,7 @@
+# A Git LFS project cloned by the app's own git under Git for Windows
+# (docs/windows.md, "Git for Windows"): Git LFS there takes /dev/null for a
+# folder in the project, so only Windows shows its hook scripts left behind.
+# It uses no network and writes only throwaway folders under the runner
+# account's temporary folder.
+name: Clone a Git LFS project with hooks off on Windows
+test: src/core/workspace/gitLfsHooksOff.integration.test.ts

@@ -67,6 +67,7 @@ Seven start off until you turn them on: **Batched pull requests**, **Pull reques
   See [A step that waits on work](/tasks-and-crewmates/#a-step-that-waits-on-work).
 - **Heartbeat**: when started work makes no real progress for 2 hours, or after a long quiet spell, your first mate looks at what holds it up, moves it on or asks you once.
   It looks again each time that wait doubles, and never raises work you put off unless something about it changed.
+  When something outside your crew's control, such as a service refusing every request, has blocked running work for more than a day, it tells you once what blocks it, for how long, and the ways around it with their cost.
   It brings an automation you can pause in Settings → **Automation**, and turning the runbook off removes it.
 - **Self-improvement**: reviews of how your work went that propose changes to your setup, each on one card where you choose what happens to every finding.
   It brings a weekly crew review on Monday mornings, and a planning card where your first mate offers each of your code projects a development review, an architecture review and backlog upkeep, each on its own weekday.
@@ -84,6 +85,7 @@ Seven start off until you turn them on: **Batched pull requests**, **Pull reques
   It carries facts about the app and your system, never your names, paths or projects.
 - **Share**: press **Share** on a panel or runbook you made, or ask your first mate, and a crewmate gets it ready for anyone to add.
   One card shows every file and the listing as they will be public, and nothing is sent before you press **Share it publicly**.
+  A panel is shared only with two pictures of it, dark and light, which Infinitary draws from made-up data; when it cannot draw them, the card says why and nothing is shared.
 - **Advanced architecture**: maps a project's parts and how they connect, and shows what a change moves on that map.
   It is an experiment.
 - **Formal verification**: when a change makes or changes a rule that must hold in every case, such as who may do what or which order things may happen in, a crewmate checks that rule against your project's real code, with the strongest method that fits: a proof, a check of every order of events or every case up to a bound, or otherwise many generated cases, and its merge card names the rule, how it was checked and what was left unchecked.
@@ -135,6 +137,8 @@ Ask your first mate to copy a built-in runbook, such as "Copy Common workflows a
 1. Your first mate copies the whole runbook into **Your runbooks folder**, under a new name.
 2. The copy is listed under **Yours** and starts off, so nothing changes yet.
 3. Change the copy yourself, or ask your first mate to change it.
+   Testing rules, Rigor levels and Commit and PR naming keep separate, shorter rules for crewmates that change your projects, in the files whose names start with `builder`.
+   Make your change there too, or those crewmates won't follow it.
 4. Turn the copy on.
    The built-in one turns off at the same time.
 

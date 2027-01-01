@@ -29,6 +29,7 @@ import { planItemStateSchema } from "@shared/taskPlan";
 import { cutText, cutTextEnd } from "@shared/textCut";
 import { z } from "zod";
 import { bridgedToolFromShellCommand } from "../axi/appToolRegistry";
+import { lineCalls } from "../axi/lineCalls";
 import { APP_COMMAND_TOOL_NAME, runsTaskCommand, taskCommandShown } from "../axi/names";
 import {
   clipHidden,
@@ -41,8 +42,9 @@ import {
 } from "../observe/hiddenText";
 import { hideObserveText, redactObserveText } from "../observe/redact";
 import { CAPTAIN_MESSAGE_OPENINGS, CAPTAIN_WORDS_HEAD } from "../orchestrator/captainWakes";
+import { withoutReaderMarks } from "../orchestrator/readerData";
 import { shortCallId } from "../session/shortCallId";
-import { withoutOutsideWords } from "../storage/outsideDataScrub";
+import { recordedSteerText } from "../storage/outsideDataScrub";
 import { holdsPicture } from "../storage/savedPictures";
 import { spanWords, steerFiles, steerTyped } from "../storage/sentFiles";
 import { steerPictures } from "../storage/sentPictureRead";
@@ -1014,11 +1016,9 @@ function assistantLines(
     const args = (
       part.arguments && typeof part.arguments === "object" ? part.arguments : {}
     ) as JsonRecord;
-    const block = blockLine(marks, part.name, args, `${id}#${partIndex}`, at);
-    if (block) {
-      lines.push(block);
-      return;
-    }
+    const { blocks, others } = blocksOf(marks, part.name, args, `${id}#${partIndex}`, at);
+    lines.push(...blocks);
+    if (blocks.length > 0 && !others) return;
     lines.push(callLine(marks, part.name, args, shortCallId(callId), at, worktree));
   });
   flush(content.length);
@@ -1111,8 +1111,9 @@ function sentLines(
     }
   }
   // The record keeps a steer's text as `TaskTurns.recordSteer` wrote it - outside words noted,
-  // then redacted - so it is found in the prompt written the same way.
-  const read = hideObserveText(withoutOutsideWords(text, at));
+  // then redacted - so it is found in the prompt written the same way, both without a reader's
+  // marks, which speak to agents.
+  const read = hideObserveText(withoutReaderMarks(recordedSteerText(text, at)));
   const prompt = read.text;
   // Where in the prompt a steer stands, each place read once, so two steers with the same words
   // (two lines of pictures or files alone) are two places, never one place twice.
@@ -1229,7 +1230,7 @@ function placeOf(
   const split = typeof at === "number" && at >= 0 && at <= steer.text.length;
   // The record left the files block out at `filesAt`; the prompt holds both sides around it.
   const head = steerHead(steer);
-  const tail = split ? withoutWordsMarks(steer.text.slice(at)).trim() : "";
+  const tail = split ? withoutWordsMarks(withoutReaderMarks(steer.text.slice(at))).trim() : "";
   if (!head && !tail) return undefined;
   for (
     let start = prompt.indexOf(head, from);
@@ -1296,8 +1297,8 @@ function matched(prompt: string, steers: readonly TaskEvent[], taken: Set<number
 function steerHead(steer: TaskEvent): string {
   const at = steer.data?.filesAt;
   const split = typeof at === "number" && at >= 0 && at <= steer.text.length;
-  // A prompt is read without its words marks (`userTextOf`), so the record's text is matched without them.
-  return withoutWordsMarks(split ? steer.text.slice(0, at) : steer.text).trim();
+  // A prompt is read without its words marks (`userTextOf`) and a reader's, so the record's text is matched without them.
+  return withoutWordsMarks(withoutReaderMarks(split ? steer.text.slice(0, at) : steer.text)).trim();
 }
 
 /** The host's lead of a captain's message, before their words; undefined for any other prompt. */
@@ -1330,7 +1331,7 @@ function steerLine(
   const text = kept(
     typed !== undefined && files
       ? wordsWithFiles(typed, files, sent?.pictures)
-      : (captainWords(steer) ?? steer.text),
+      : (captainWords(steer) ?? withoutReaderMarks(steer.text)),
   );
   return {
     kind: "sent",
@@ -1373,6 +1374,29 @@ function placeByTime(lines: CrewLine[], line: CrewLine): void {
   const at = lines.findIndex((other) => other.at > line.at);
   if (at < 0) lines.push(line);
   else lines.splice(at, 0, line);
+}
+
+/**
+ * The blocks a call reads as, and whether it did anything else, which the call's own line then
+ * shows. A crewmate runs the app's tools as commands, several to a line; a session from before
+ * holds them as calls of the tools themselves.
+ */
+function blocksOf(
+  marks: MarksOf,
+  name: string,
+  args: JsonRecord,
+  id: string,
+  at: number,
+): { blocks: CrewLine[]; others: boolean } {
+  const line =
+    carriesCommand(name) && typeof args.command === "string"
+      ? lineCalls(args.command)
+      : { calls: [{ tool: name, args }], others: false };
+  const blocks = line.calls.flatMap(({ tool, args: fields }, index) => {
+    const block = blockLine(marks, tool, fields, index === 0 ? id : `${id}.${index}`, at);
+    return block ? [block] : [];
+  });
+  return { blocks, others: line.others || blocks.length < line.calls.length };
 }
 
 /** A call to one of the app's own tools that reads as a block, or null for an ordinary call. */

@@ -38,6 +38,35 @@ Nếu bạn chưa nêu thư mục, thuyền phó sẽ hỏi đường dẫn củ
 
 Việc ngừng dùng `kunchenguid/firstmate` hay xóa thư mục của nó luôn là bước của riêng bạn, sau khi công việc đang dở dang ở đó đã được gộp.
 
+## Điều thay thế các lệnh cũ của bạn {#what-replaces-your-old-commands}
+
+Infinitary không chạy các lệnh của `kunchenguid/firstmate`.
+Phần lớn không còn cần ở đây, còn lại bạn nhờ thuyền phó bằng lời bình thường.
+Nếu bạn gửi một lệnh theo thói quen, thuyền phó cho bạn biết nên làm gì thay vào đó.
+
+| Lệnh cũ | Trong Infinitary |
+| --- | --- |
+| `/bearings` | Mở **Tác vụ** để xem việc gì đang chạy, việc gì đang chờ bạn và việc gì đến tiếp theo, hoặc hỏi thuyền phó tình hình thế nào. |
+| `/ahoy` | Không cần: chồng thẻ của bạn đã cho bạn xem từng quyết định một. |
+| `/afk` | Không cần: công việc vẫn tiếp tục khi bạn đi vắng, và thẻ được gửi đến [ứng dụng trên điện thoại](/vi/iphone-and-ipad/). |
+| `/quiet` | Không cần: chỉ những thẻ cần đến bạn mới được gửi cho bạn. |
+| `/stow` | Không cần: cuộc trò chuyện và các tác vụ của bạn được giữ lại. Để giữ một tùy chọn, hãy nói với thuyền phó bằng lời bình thường. |
+| `/lavish-url` | Không cần: mỗi [thẻ](/vi/cards-and-decisions/) đã tương đương với một artifact của Lavish. |
+| `/updatefirstmate` | Không cần: Infinitary tự kiểm tra bản cập nhật, và Cài đặt → **Chung** [hiển thị chúng](/vi/update-and-remove/). |
+
+## Dự án trong một tổ chức giới hạn ứng dụng {#projects-in-an-organization-that-limits-apps}
+
+Một tổ chức trên GitHub có thể giới hạn những ứng dụng được mở dự án riêng tư của họ, và GitHub ẩn các dự án đó với Infinitary cho đến khi tổ chức phê duyệt.
+Thẻ chuyển nhóm các dự án đó theo tổ chức, nên bạn chỉ được hỏi một lần cho mỗi tổ chức, dù tổ chức có bao nhiêu dự án.
+Có hai cách để tiếp tục:
+
+- Một chủ sở hữu của tổ chức phê duyệt Infinitary trên trang GitHub dành cho nó.
+  Thành viên có thể gửi yêu cầu trên cùng trang đó.
+- Bạn chọn **Dùng GitHub CLI** trong Cài đặt → **Tích hợp**, trên máy tính chạy các dự án đó.
+
+Cho đến khi GitHub mở được một dự án, công việc của dự án đó ở lại trong `kunchenguid/firstmate`, nơi vẫn hoạt động như thường.
+Xem [Tổ chức chặn Infinitary](/vi/projects/#an-organization-that-blocks-infinitary) để biết về đăng nhập một lần và về tác vụ không khởi chạy được.
+
 ## Tắt quy trình này {#turning-the-runbook-off}
 
 Quy trình **Chuyển từ kunchenguid/firstmate** được bật sẵn trong Cài đặt → **Quy trình**.

@@ -1,15 +1,28 @@
 import { type DomNode, ELEMENT_TYPES, NON_COPY, textOf } from "@shared/cardHeadings";
-import { type Said, type SaidPart, said, saidMark, saidPart } from "@shared/i18n/said";
+import { FACT_GAP } from "@shared/factGap";
+import {
+  type Said,
+  type SaidPart,
+  type SaidSentence,
+  said,
+  saidMark,
+  saidPart,
+  saidSentence,
+  saidTitle,
+} from "@shared/i18n/said";
 import { isAnswerPart, type PlanNeed, type PlanPart, type PlanTagWait } from "@shared/planParts";
 import type { RequiredAction } from "@shared/requiredActions";
-import { effectiveTaskPolicies } from "@shared/taskPolicies";
 import { parseDocument } from "htmlparser2";
 import type { TaskRecord } from "../storage/taskRecords";
 import {
   CAREFUL_TICKS_NAME,
   drawsCarefulTicks,
   needWaitsForMerge,
+  type PlanBranches,
+  partInto,
+  partPolicies,
   partRepoId,
+  type WorkPlace,
 } from "../tasks/planChain";
 import { TaskGraph } from "../tasks/taskGraph";
 import { blockerCleared } from "../tasks/taskHolds";
@@ -29,7 +42,9 @@ import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
  * that approval, once that need's own chain carries every other approved
  * need (`TaskGraph.approvedBase`). A part's or step's outside event
  * (`waits_for`) is one more wait, read in its `why` words, and so is its tag
- * wait (`moment` tag), after which no approval starts the part. A step's card shows
+ * wait (`moment` tag), after which no approval starts the part. A part going
+ * into a branch other than its project's own names it, with the branch a new
+ * one is made from. A step's card shows
  * once every task it waits on is done and its event came (`captainActionReady`). Each line is a saved fact
  * (`saidMark`), so the Mac and the phone word it in their own language. A
  * plan whose every part and step starts at the captain's approval gets its
@@ -54,6 +69,8 @@ export function planPartsStrip(
   planId: string,
   input: { body?: string; planParts?: PlanPart[]; requiredActions?: RequiredAction[] },
   now: ReadonlyMap<string, NowStep> = new Map(),
+  /** The branches the parts name, as checked for this card; a part going into its project's own shows none. */
+  branches: PlanBranches = new Map(),
 ): string {
   const parts = input.planParts ?? [];
   if (!parts.length) return "";
@@ -64,16 +81,14 @@ export function planPartsStrip(
   const ticks = drawsCarefulTicks(parts);
   const line = (fact: Said, attributes = "") => saidMark(fact, "p", attributes);
   const repoOf = (part: PlanPart) => partRepoId(repos, part, planRepo);
+  const placeOf = (part: PlanPart): WorkPlace => ({
+    repo: repoOf(part),
+    into: partInto(branches, part),
+  });
   // Each row is numbered, so a part names another by its number.
   const named = (id: string) => ({ part: String([...byId.keys()].indexOf(id) + 1) });
-  const policiesOf = (part: PlanPart) => {
-    if (isAnswerPart(part)) return null;
-    const repoId = repoOf(part);
-    return effectiveTaskPolicies(
-      { kind: "work", status: "open", shape: {} },
-      repoId ? repos.get(repoId) : undefined,
-    );
-  };
+  const policiesOf = (part: PlanPart) =>
+    partPolicies(repos, part, planRepo, partInto(branches, part));
   // What clears a wait on an existing task, read as the graph reads it.
   const taskDone = (ref: string): { said: SaidPart; change?: TaskRecord } => {
     const task = tasks.resolve(ref) as TaskRecord;
@@ -90,13 +105,17 @@ export function planPartsStrip(
     if (steps.has(need.on)) return undefined;
     const other = byId.get(need.on);
     if (other)
-      return policiesOf(other) && !needWaitsForMerge(need, repoOf(other), repoOf(from))
+      return policiesOf(other) && !needWaitsForMerge(need, placeOf(other), placeOf(from))
         ? { key: `part:${other.id}`, part: other }
         : undefined;
     const task = tasks.resolve(need.on) as TaskRecord;
     return !task.delivery?.captainAction &&
       tasks.policiesOf(task) &&
-      !needWaitsForMerge(need, task.repoId ?? undefined, repoOf(from))
+      !needWaitsForMerge(
+        need,
+        { repo: task.repoId ?? undefined, into: task.shape?.into },
+        placeOf(from),
+      )
       ? { key: `task:${task.id}`, task }
       : undefined;
   };
@@ -290,12 +309,20 @@ export function planPartsStrip(
         : isAnswerPart(part)
           ? line(said("planPartAnswers"))
           : "";
+    const branch = branches.get(part.id);
+    const into = branch?.into
+      ? line(
+          branch.newFrom
+            ? said("planPartIntoNew", { branch: branch.into, from: branch.newFrom })
+            : said("planPartInto", { branch: branch.into }),
+        )
+      : "";
     return {
       key: partKey(part.id),
       id: part.id,
       number: String(at + 1),
       label: `<strong>${escapeCardText(part.title)}</strong>`,
-      lines: `${starts}${onlyIf}${plans}${ticks && !isAnswerPart(part) ? carefulTick(part, String(at + 1)) : ""}`,
+      lines: `${starts}${into}${onlyIf}${plans}${ticks && !isAnswerPart(part) ? carefulTick(part, String(at + 1)) : ""}`,
       start: startOf(waits),
       waits,
       order: PLAN_ROWS + at,
@@ -549,6 +576,7 @@ export function planCardBody(
   },
   merges: boolean,
   answer = false,
+  branches?: PlanBranches,
 ): string {
   const declared = input.requiredActions ?? [];
   const when = { now: nowSteps(options.tasks, planId, declared, input.stepsNow), kept: answer };
@@ -560,7 +588,7 @@ export function planCardBody(
         !declared.some((step) => step.when || step.waits_for || step.moment || step.at_merge))
       ? input.body
       : placePlanStrips(input.body, planStepsPanel(declared, input.body, true, when));
-  const parts = planPartsStrip(options, planId, input, when.now);
+  const parts = planPartsStrip(options, planId, input, when.now, branches);
   const steps = merges ? "" : planStepsPanel(declared, input.body, false, when);
   return placePlanStrips(input.body, `${parts}${steps}`);
 }
@@ -632,7 +660,7 @@ export function planStepsPanel(
   const items = steps
     .map(
       (step) =>
-        `<li><span>${escapeCardText(`${step.title} · ${step.target}`)}</span><p>${escapeCardText(step.consequence)}</p>${step.whyOnlyYou ? saidMark(said("cardWhyOnlyYou", { reason: step.whyOnlyYou }), "p") : ""}${asks(step)}${onlyIf(step.when, labels)}${command(step)}</li>`,
+        `<li><span>${escapeCardText(`${step.title}${FACT_GAP}${step.target}`)}</span><p>${escapeCardText(step.consequence)}</p>${step.whyOnlyYou ? saidMark(said("cardWhyOnlyYou", { reason: step.whyOnlyYou }), "p") : ""}${asks(step)}${onlyIf(step.when, labels)}${command(step)}</li>`,
     )
     .join("");
   return `<section class="inf-plan-steps" data-inf-plan-steps>${saidMark(said("cardCaptainStepsLead"), "p", 'class="inf-plan-steps-k"')}<ul>${items}</ul></section>`;
@@ -714,7 +742,13 @@ function carefulTick(part: PlanPart, number: string): string {
   const why = part.review
     ? `<p class="inf-plan-careful-why">${escapeCardText(part.review)}</p>`
     : "";
-  return `<label class="inf-plan-careful"><input type="checkbox" name="${CAREFUL_TICKS_NAME}" value="${escapeCardText(part.id)}"${recommended}> ${saidMark(said("planPartCareful", { part: number }))}</label>${why}`;
+  const follows: SaidSentence = [said("planPartCarefulFollows")];
+  const restId = `inf-plan-careful-rest-${number}`;
+  // The title is the pointer's; the keyboard's focus shows the same words on a line under the
+  // tick, which describes it to a screen reader while hidden too.
+  // i18n-exempt: element attributes; the words come from the catalog
+  const rest = saidSentence(follows, "span", `class="inf-plan-careful-rest" id="${restId}" hidden`);
+  return `<label class="inf-plan-careful"${saidTitle(follows)}><input type="checkbox" name="${CAREFUL_TICKS_NAME}" value="${escapeCardText(part.id)}"${recommended} aria-describedby="${restId}"> ${saidMark(said("planPartCareful", { part: number }))}</label>${rest}${why}`;
 }
 
 /**

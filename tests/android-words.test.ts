@@ -9,6 +9,7 @@ import {
   androidWordsReach,
 } from "../scripts/android-words.ts";
 import { before } from "../scripts/words-diff.ts";
+import { phoneFile } from "./helpers/phoneFiles";
 
 // Fix 4 of the Dec 22 phone check waste review (the captain's "Android gets the words reach iPhone has"): a regenerated
 // Android words file reaches only what each file calling a changed message reaches, as INF-6223's answer has the iPhone
@@ -68,17 +69,16 @@ describe("a regenerated Android words file", () => {
   });
 
   it("follows an import's other name for PhoneMessages", () => {
-    // PlayListingCapture.kt imports PhoneMessages as Words and calls the sample photo card's title through it; it is
-    // test code no part runs, so it reaches every part. The change is that message's line written again.
-    const capture =
-      "android/app/src/androidTest/kotlin/com/getinfinitary/app/store/PlayListingCapture.kt";
-    const sources = new Map([[capture, readFileSync(capture, "utf8")]]);
-    const after = readFileSync(ANDROID_MESSAGES, "utf8");
+    // AppInFrontTest.kt imports PhoneMessages as Words and calls the sample photo card's words through it; it is the
+    // store dialog part's own test, so it reaches that part. The change is that message's line written again.
+    const part = "android/app/src/androidTest/kotlin/com/getinfinitary/app/store/AppInFrontTest.kt";
+    const sources = new Map([[part, readFileSync(part, "utf8")]]);
+    const after = phoneFile(ANDROID_MESSAGES);
     const at = after
       .split("\n")
-      .findIndex((line) => line.includes("fun `phoneSampleCardPhotoTitle`("));
+      .findIndex((line) => line.includes("fun `phoneSampleCardPhotoBody`("));
     const diff = rewritten(after, at + 1);
-    expect(androidWordsReach(diff, after, sources, ANDROID_MESSAGES)).toEqual(every);
+    expect(androidWordsReach(diff, after, sources, ANDROID_MESSAGES)).toEqual(["store-dialog"]);
   });
 
   it("follows a function reference to a message, and still reaches no part for one the file never names", () => {
@@ -86,7 +86,7 @@ describe("a regenerated Android words file", () => {
     // every part. It never names the sample photo card's title.
     const facts = "android/kit/src/main/kotlin/com/getinfinitary/kit/PhoneTaskFacts.kt";
     const sources = new Map([[facts, readFileSync(facts, "utf8")]]);
-    const after = readFileSync(ANDROID_MESSAGES, "utf8");
+    const after = phoneFile(ANDROID_MESSAGES);
     const reach = (message: string) => {
       const at = after.split("\n").findIndex((line) => line.includes(`fun \`${message}\`(`));
       expect(at, message).toBeGreaterThan(-1);
@@ -192,8 +192,8 @@ describe("a regenerated Android card catalog file", () => {
 // "Maximum call stack size exceeded", which would have failed its phone request. Both choosers read this undo.
 it("reads back a host that lost the whole catalog in one hunk", () => {
   const cards = "android/app/src/main/assets/cards/";
-  const host = readFileSync(`${cards}CardHost.generated.js`, "utf8");
-  const catalog = readFileSync(`${cards}CardCatalog.generated.js`, "utf8");
+  const host = phoneFile(`${cards}CardHost.generated.js`);
+  const catalog = phoneFile(`${cards}CardCatalog.generated.js`);
   const end = host.indexOf("\n");
   const hunk = { oldStart: 2, removed: catalog.split("\n"), newStart: 2, added: 0 };
   // Compared as a boolean, since a failure would otherwise print 17 MB.

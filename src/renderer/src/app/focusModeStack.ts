@@ -30,7 +30,16 @@ export const NO_FOCUS_MODE: FocusModeStack = {
   focusPeek: null,
 };
 
-type Before = Partial<FocusModeStack> & { cards: Card[]; cardsSeeded: boolean };
+type Before = Partial<FocusModeStack> & {
+  cards: Card[];
+  cardsSeeded: boolean;
+  /**
+   * Cards a refused press brings back. The window dropped them at the press,
+   * so they would read as arrivals: a note would be held with its refusal
+   * unseen, and a decision would chime again.
+   */
+  returning?: ReadonlySet<string>;
+};
 
 /**
  * The cards that reach this window's stage for the first time: new to it, or
@@ -40,7 +49,7 @@ type Before = Partial<FocusModeStack> & { cards: Card[]; cardsSeeded: boolean };
 function reachingStage(prev: Before, cards: Card[]): Set<string> {
   const before = new Map(prev.cards.map((card) => [card.id, card]));
   const first = cards.filter((card) => {
-    if (!onStage(card)) return false;
+    if (!onStage(card) || prev.returning?.has(card.id)) return false;
     const was = before.get(card.id);
     if (was === undefined) return prev.cardsSeeded;
     return !onStage(was) && was.awaiting === "close-out";

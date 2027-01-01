@@ -238,7 +238,7 @@ test("on a story's table → from a view's Before shows its After, and the heade
   await clickPicture(page, STORY_PICTURES_TITLE, 1);
   const opened = await readViewer(page);
   const count = (at: number) =>
-    `${at + 1} / ${STORY_PICTURES.length} · ${STORY_PICTURES[at]?.where}`;
+    `${at + 1} / ${STORY_PICTURES.length}\u2003${STORY_PICTURES[at]?.where}`;
   expect(opened.count).toBe(count(1));
   expect(opened.caption).toBe(STORY_PICTURES[1]?.picture.alt);
   expect(opened.thumbnails).toEqual(

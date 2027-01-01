@@ -5,6 +5,7 @@ import { stagedFolders } from "@core/folderMove/due";
 import { hostPlatform } from "@core/platform";
 import { finishReset, RESET_FINISH_SEAMS, type ResetFinish } from "@core/reset/finish";
 import type { ResetOutsideKind } from "@core/reset/mark";
+import { homeSecretRunsDir, workSecretRunsDir } from "@core/secrets/runFolder";
 import { MOVE_LOCK_SUFFIX } from "@core/storage/moveLock";
 import { OWN_IDENTITY } from "@shared/codeNames";
 import { type BuildFlavor, olderUserDataFolders } from "@shared/userDataFolders";
@@ -40,15 +41,24 @@ export async function finishResetAtStart(input: {
   if (choice.kind !== "flavor")
     return finishReset(dataDir, {
       ...RESET_FINISH_SEAMS,
-      olderCopies: () => [startAttemptsPath(dataDir)],
+      olderCopies: () => [startAttemptsPath(dataDir), ...secretRunsOutside(dataDir)],
     });
   const platform = hostPlatform();
   const flavor = choice.flavor;
   return finishReset(dataDir, {
     ...RESET_FINISH_SEAMS,
-    olderCopies: () => [startAttemptsPath(dataDir), ...olderCopies(dataDir, flavor)],
+    olderCopies: () => [
+      startAttemptsPath(dataDir),
+      ...secretRunsOutside(dataDir),
+      ...olderCopies(dataDir, flavor),
+    ],
     clearOutside: (kind) => clearAtStart(kind, { platform, flavor, dataDir }),
   });
+}
+
+/** This folder's Secrets runs, the home's and its work's, where a Mac keeps them outside it. */
+function secretRunsOutside(dataDir: string): string[] {
+  return [homeSecretRunsDir(dataDir), workSecretRunsDir(join(dataDir, "work"))];
 }
 
 /**

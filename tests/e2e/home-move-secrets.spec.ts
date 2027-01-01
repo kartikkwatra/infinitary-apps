@@ -24,6 +24,7 @@ import {
 import { claimedPort } from "../helpers/claimedPort";
 import { disposableCustody } from "../helpers/disposableCustody";
 import { scratchDir } from "../helpers/scratchDirs";
+import { pressAllow } from "./allowMenu";
 import { endCommands } from "./commandRun";
 import { abilitySwitch, BUILDER, openDevices, selectDevice } from "./deviceFixtures";
 import { cardBody } from "./frames";
@@ -239,7 +240,7 @@ test("Secrets go along: one confirmation on the old home at Move now, and the ne
   const adding = shownCard(pro.page, addTitle);
   await expect(adding).toBeVisible();
   await runFromSearch(pro.app, pro.page, "focus.card-actions");
-  await pressKey(adding.getByRole("button", { name: SECRETS_WORDS.always, exact: true }), "Enter");
+  await pressAllow(adding, "always");
   await expect.poll(() => useState(pro.app, savedHere.request)).toBe("completed");
   // The use runs before the setting is saved, so its completion does not mean it is kept yet.
   await expect
@@ -495,7 +496,7 @@ test("Secrets go along: one confirmation on the old home at Move now, and the ne
     const card = shownCard(page, title);
     await expect(cardBody(page, title).locator("body")).toBeVisible();
     await runFromSearch(app, page, "focus.card-actions");
-    await pressKey(card.getByRole("button", { name: SECRETS_WORDS.once, exact: true }), "Enter");
+    await pressAllow(card, "once");
     await expect
       .poll(() =>
         app.evaluate(

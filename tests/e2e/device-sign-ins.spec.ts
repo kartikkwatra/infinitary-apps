@@ -757,8 +757,12 @@ test("a computer's own account is preferred, renamed and paused by keys from its
 
   // The computer's own account store keeps all three; the home's keeps none
   // (its record still names the account in the feed lines it showed).
-  const there = savedText(join(dataDir, "accounts"));
-  expect(there.some(({ text }) => text.includes("Studio router"))).toBe(true);
+  // The new name shows at the press, before that computer has written it.
+  await expect
+    .poll(() =>
+      savedText(join(dataDir, "accounts")).some(({ text }) => text.includes("Studio router")),
+    )
+    .toBe(true);
   const home = join(app.userDataDir, "accounts");
   const kept = existsSync(home) ? savedText(home) : [];
   expect(kept.filter(({ text }) => text.includes("Studio router"))).toEqual([]);
@@ -990,7 +994,8 @@ test("a computer signs in to GitHub through its own GitHub CLI from Settings -> 
   await expect(
     page.locator(`[data-forge-group="${deviceId}"] [data-forge-group-label]`),
   ).toHaveText(PLACE.label);
-  await expect(row).toContainText(`${DEVICE_FORGE_WORDS.deviceRole} · ${FORGE_CLI_WORDS.through}`);
+  const facts = [DEVICE_FORGE_WORDS.deviceRole, FORGE_CLI_WORDS.through];
+  await expect(row).toContainText(facts.join("\u2003"));
   await expect(aside).toHaveCount(0);
   await expect(line).toHaveCount(0);
   await regionShot(row, test.info().outputPath("computer-github-cli-row.png"));
@@ -1153,10 +1158,9 @@ test("a custom API added on a computer is kept there and its model can be placed
       )
       .toBeGreaterThan(0);
     await openIntelligence(page, deviceId);
+    const noPrice = m.settingsSpendNoPrice({ count: month?.unpriced ?? 0 });
     await expect(customApiBlock(page, accountId).spend).toContainText(
-      [m.settingsSpendNoEstimate(), m.settingsSpendNoPrice({ count: month?.unpriced ?? 0 })].join(
-        " · ",
-      ),
+      `${m.settingsSpendNoEstimate()}\u2003${noPrice}`,
     );
   } finally {
     await api.close();

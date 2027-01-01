@@ -1,0 +1,1359 @@
+{
+  "run": {
+    "id": 52654949307,
+    "run_attempt": 2,
+    "status": "completed",
+    "conclusion": "cancelled",
+    "event": "pull_request",
+    "path": ".github/workflows/batch-pull-request.yml",
+    "head_branch": "infinitary-batch/9bc30a39",
+    "head_sha": "da5ee6a684cef527a787c5d3c4e7d2d2978b10ff",
+    "head_repository": {
+      "full_name": "infinitary-labs/infinitary-apps"
+    },
+    "repository": {
+      "full_name": "infinitary-labs/infinitary-apps"
+    }
+  },
+  "jobs": [
+    {
+      "id": 162980310756,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Regenerate the phone files",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337437,
+      "runner_name": "GitHub Actions 1000337437",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980312241,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Read the batch",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337553,
+      "runner_name": "GitHub Actions 1000337553",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980313089,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Read the Android paths",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337583,
+      "runner_name": "GitHub Actions 1000337583",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980313096,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Read the Windows-relevant files",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337582,
+      "runner_name": "GitHub Actions 1000337582",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980313149,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Release notes and phone contract flag",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337581,
+      "runner_name": "GitHub Actions 1000337581",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980313233,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Read the desktop paths",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337584,
+      "runner_name": "GitHub Actions 1000337584",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980314073,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Android checks / ${{ (inputs.trigger || 'Manual request') }} · Choose the Android journeys (Linux)",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980314118,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Android checks / Merge batch · Release bundle launch",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980314131,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Watch for a stop",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 15927,
+      "runner_name": "self-hosted",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980314164,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Critical-path journey / Merge batch · Selected app journeys (Linux; serial)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337596,
+      "runner_name": "GitHub Actions 1000337596",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980314231,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Android checks / Merge batch · Android build, JVM tests and pictures (Linux)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337667,
+      "runner_name": "GitHub Actions 1000337667",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980314761,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Android checks / Manual request · Replace an older request of the same Android check",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980314773,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Android checks / Manual request · Play listing pictures",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980314808,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Linux startup / Merge batch · Automatic startup checks (Linux)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337595,
+      "runner_name": "GitHub Actions 1000337595",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980315121,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Windows installer / Merge batch · Run the Windows-only tests",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337599,
+      "runner_name": "GitHub Actions 1000337599",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980315231,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / ${{ inputs.trigger }} · Stop after ${{ (((needs.watch.outputs.stop == 'confirm') && 'a failed confirm') || 'failed code checks') }} (${{ matrix.job }})",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980315326,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Windows installer / Merge batch · Build the Windows installer",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337600,
+      "runner_name": "GitHub Actions 1000337600",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980315615,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Check verification request",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337597,
+      "runner_name": "GitHub Actions 1000337597",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980315875,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Android checks / ${{ (inputs.trigger || 'Manual request') }} · Android emulator SDK packages",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980316019,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Confirm failed Unit tests (Linux; group 1/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337608,
+      "runner_name": "GitHub Actions 1000337608",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316122,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Windows installer / ${{ ((inputs.trigger || 'Manual request')) }} · Wait for Windows 11 places (Linux)",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980316132,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Android checks / ${{ (inputs.trigger || 'Manual request') }} · Android journeys (emulator; job ${{ matrix.number }}/${{ needs.request.outputs.count }})",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980316358,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / ${{ inputs.trigger }} · Batch stopped because ${{ (((needs.watch.outputs.stop == 'confirm') && 'a confirm failed again') || 'the code checks failed') }}",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980316383,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux startup",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980316537,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; serial group 3/10)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337626,
+      "runner_name": "GitHub Actions 1000337626",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316633,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Parallel journeys (Mac; group 1/8)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337645,
+      "runner_name": "GitHub Actions 1000337645",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316667,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Replay and package (Mac)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337635,
+      "runner_name": "GitHub Actions 1000337635",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316675,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Confirm failed Unit tests (Linux; group 3/3)",
+      "status": "completed",
+      "conclusion": "failure",
+      "runner_id": 1000339043,
+      "runner_name": "GitHub Actions 1000339043",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316728,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; serial group 2/10)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337627,
+      "runner_name": "GitHub Actions 1000337627",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316762,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Code checks and build (Linux)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337621,
+      "runner_name": "GitHub Actions 1000337621",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316763,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Unit tests (Linux; group 1/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337617,
+      "runner_name": "GitHub Actions 1000337617",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316787,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Signed installer checks",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980316796,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Confirm failed Unit tests (Linux; group 2/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337604,
+      "runner_name": "GitHub Actions 1000337604",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316808,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Integration tests (Linux; group 3/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337620,
+      "runner_name": "GitHub Actions 1000337620",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316876,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Confirm failed Integration tests (Linux; group 1/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337601,
+      "runner_name": "GitHub Actions 1000337601",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316883,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Unit tests (Mac)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337632,
+      "runner_name": "GitHub Actions 1000337632",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316893,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; serial group 1/10)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337622,
+      "runner_name": "GitHub Actions 1000337622",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980316924,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Unit tests (Linux; group 3/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000339044,
+      "runner_name": "GitHub Actions 1000339044",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317010,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Confirm failed Environment checks (Linux; group 1/2)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337602,
+      "runner_name": "GitHub Actions 1000337602",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317172,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Integration tests (Linux; group 1/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337614,
+      "runner_name": "GitHub Actions 1000337614",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317193,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Parallel journeys (Mac; group 2/8)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337633,
+      "runner_name": "GitHub Actions 1000337633",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317324,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Environment checks (Linux; group 1/2)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337618,
+      "runner_name": "GitHub Actions 1000337618",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317516,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Unit tests (Linux; group 2/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337611,
+      "runner_name": "GitHub Actions 1000337611",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317546,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; serial group 7/10)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337624,
+      "runner_name": "GitHub Actions 1000337624",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317573,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Environment checks (Linux; group 2/2)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337615,
+      "runner_name": "GitHub Actions 1000337615",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317686,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Windows installer / Merge batch · Show the card overlay over a game (fresh Windows 11)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 15936,
+      "runner_name": "self-hosted",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317687,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Confirm failed Integration tests (Linux; group 2/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337606,
+      "runner_name": "GitHub Actions 1000337606",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317728,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Confirm failed Browser tests (Linux; group 1/2)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337609,
+      "runner_name": "GitHub Actions 1000337609",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317802,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Browser tests (Linux; group 1/2)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337619,
+      "runner_name": "GitHub Actions 1000337619",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317809,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Windows installer / ${{ ((inputs.trigger || 'Manual request')) }} · Update the Windows app on ${{ matrix.channel }} (fresh Windows 11${{ ((((strategy.job-total > 2) && format('; round {0}', matrix.round)) || '')) }})",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162980317837,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Integration tests (Linux; group 2/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337612,
+      "runner_name": "GitHub Actions 1000337612",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317842,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Browser tests (Linux; group 2/2)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337605,
+      "runner_name": "GitHub Actions 1000337605",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317857,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Confirm failed Environment checks (Linux; group 2/2)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337607,
+      "runner_name": "GitHub Actions 1000337607",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317869,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; serial group 5/10)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337657,
+      "runner_name": "GitHub Actions 1000337657",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317881,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; serial group 4/10)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337623,
+      "runner_name": "GitHub Actions 1000337623",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317968,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Confirm failed Integration tests (Linux; group 3/3)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337603,
+      "runner_name": "GitHub Actions 1000337603",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317978,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Parallel journeys (Mac; group 5/8)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337637,
+      "runner_name": "GitHub Actions 1000337637",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317981,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 1/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337634,
+      "runner_name": "GitHub Actions 1000337634",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980317997,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; serial group 8/10)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337656,
+      "runner_name": "GitHub Actions 1000337656",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318029,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; serial group 10/10)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337659,
+      "runner_name": "GitHub Actions 1000337659",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318088,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Windows installer / Merge batch · Install and run the Windows app (fresh Windows 11)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 15935,
+      "runner_name": "self-hosted",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318113,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 2/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337650,
+      "runner_name": "GitHub Actions 1000337650",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318231,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Parallel journeys (Mac; group 3/8)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337639,
+      "runner_name": "GitHub Actions 1000337639",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318272,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Confirm failed Browser tests (Linux; group 2/2)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337613,
+      "runner_name": "GitHub Actions 1000337613",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318293,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Parallel journeys (Mac; group 6/8)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337643,
+      "runner_name": "GitHub Actions 1000337643",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318329,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 4/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337638,
+      "runner_name": "GitHub Actions 1000337638",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318437,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; serial group 9/10)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337653,
+      "runner_name": "GitHub Actions 1000337653",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318453,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; parallel group 2/6)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337658,
+      "runner_name": "GitHub Actions 1000337658",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318470,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; serial group 6/10)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337652,
+      "runner_name": "GitHub Actions 1000337652",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318486,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Parallel journeys (Mac; group 4/8)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337630,
+      "runner_name": "GitHub Actions 1000337630",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318622,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Parallel journeys (Mac; group 7/8)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337646,
+      "runner_name": "GitHub Actions 1000337646",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318666,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; parallel group 3/6)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337628,
+      "runner_name": "GitHub Actions 1000337628",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318713,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Parallel journeys (Mac; group 8/8)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337640,
+      "runner_name": "GitHub Actions 1000337640",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318766,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; parallel group 1/6)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337625,
+      "runner_name": "GitHub Actions 1000337625",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318929,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 7/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337644,
+      "runner_name": "GitHub Actions 1000337644",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980318963,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; parallel group 6/6)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337654,
+      "runner_name": "GitHub Actions 1000337654",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980319134,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 6/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337636,
+      "runner_name": "GitHub Actions 1000337636",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980319189,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 8/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337631,
+      "runner_name": "GitHub Actions 1000337631",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980319432,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 3/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337651,
+      "runner_name": "GitHub Actions 1000337651",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980319523,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 5/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337641,
+      "runner_name": "GitHub Actions 1000337641",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980319639,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; parallel group 5/6)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337629,
+      "runner_name": "GitHub Actions 1000337629",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980319641,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 11/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337649,
+      "runner_name": "GitHub Actions 1000337649",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980319657,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 10/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337647,
+      "runner_name": "GitHub Actions 1000337647",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980320045,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Linux journeys / Merge batch · App journeys (Linux; parallel group 4/6)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337655,
+      "runner_name": "GitHub Actions 1000337655",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980320078,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 9/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337648,
+      "runner_name": "GitHub Actions 1000337648",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980320413,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 13/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 15934,
+      "runner_name": "self-hosted",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980321014,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 12/13)",
+      "status": "completed",
+      "conclusion": "success",
+      "runner_id": 1000337642,
+      "runner_name": "GitHub Actions 1000337642",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162980356619,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / ${{ inputs.trigger }} · Push the regenerated phone files",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162993766521,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Read hosted Mac allocation cancellations",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_id": 1000339571,
+      "runner_name": "GitHub Actions 1000339571",
+      "steps": [
+        {
+          "name": "Set up job"
+        }
+      ]
+    },
+    {
+      "id": 162995791343,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / ${{ inputs.trigger }} · Read the failures",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162995791762,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / Merge batch · Hosted Mac allocation retry",
+      "status": "completed",
+      "conclusion": "skipped",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162995792811,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / ${{ inputs.trigger }} · Batch passed (tree ${{ needs.batch.outputs.tree }}; base ${{ needs.batch.outputs.base }})",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162995793065,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / ${{ inputs.trigger }} · Confirm failed tests (${{ (((matrix.platform == 'mac') && 'Mac') || 'Linux') }}, later failures)",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    },
+    {
+      "id": 162995794465,
+      "run_id": 52654949307,
+      "run_attempt": 2,
+      "name": "Merge batch · Batch checks / ${{ inputs.trigger }} · Hosted Mac allocation recovered ${{ needs.read-mac-retry.outputs.replaced }} [infinitary-recovery]",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runner_id": null,
+      "runner_name": null,
+      "steps": []
+    }
+  ],
+  "annotations": {}
+}

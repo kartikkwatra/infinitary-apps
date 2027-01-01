@@ -1,5 +1,7 @@
 import type { AccountView } from "@shared/accounts";
 import { readerSheetAccount } from "@shared/allowanceReader";
+import { budgetSheetAccount } from "@shared/budget";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { AuthNotice, AuthPromptView, ProviderView } from "@shared/providers";
 import { catalogEntry, isOneActiveProvider } from "@shared/providers";
@@ -23,7 +25,7 @@ import {
   subscribeSignInFlight,
 } from "../accounts/signInFlight";
 import { codeRanOut, orderedAccounts, type SignInView } from "../accounts/signInFlow";
-import { choicesForUseOn, savingUseOn, useUseOnProjects } from "../accounts/UseOnPanel";
+import { choicesForUseOn, useUseOnProjects } from "../accounts/UseOnPanel";
 import { useCommandKeys } from "../app/keyHints";
 import { usePrivateVersion, withStandIns } from "../app/PrivateText";
 import { useShellStore } from "../app/store";
@@ -31,7 +33,9 @@ import { Button, Switch } from "../design";
 import { type AccountActions, AccountGroup, LABEL_STYLE } from "./AccountGroup";
 import { openReaderSheet, useReaderSheet } from "./AllowanceReaderSheet";
 import { HOME_GROUP } from "./accountArrival";
+import { ACCOUNT_DRAWS } from "./accountPresses";
 import { clockOf, computerTabWhy, groupRowView, rowView } from "./accountRows";
+import { openBudgetSheet } from "./BudgetSheet";
 import { CostLimitRow } from "./CostLimitRow";
 import { ComputerAccountGroups } from "./DeviceSignIns";
 import { DECISIONS_ITEM } from "./decisionsLanding";
@@ -40,9 +44,11 @@ import { ImageGenerationSection } from "./ImageGenerationSection";
 import { LIVE_VOICE_ITEM } from "./liveVoiceLanding";
 import { ModelsSection } from "./ModelsSection";
 import { checkModels, offersModelCheck, useModelChecks } from "./modelChecks";
+import { DECISION_DRAWS, MODEL_DRAWS } from "./modelPresses";
 import { PolicyLockedLine, PolicyLockedValue, useManagedPolicy } from "./policyLock";
 import { SummaryPointRow } from "./SummaryPointRow";
 import { ROW_GAP, SECTION_GAP, SettingError } from "./settingRows";
+import { rowAt, type SettingDraw } from "./settingSave";
 import { PERSONAL_RESOURCES_WORDS } from "./subscriptionsWords";
 import { UsageConnectionRow } from "./UsageConnectionRow";
 import { useSettingSave } from "./useSettingSave";
@@ -176,12 +182,10 @@ export function firstmateAccountChoices(
 export function FirstmateAccountSelect({
   choices,
   chosen,
-  saving,
   onChoose,
 }: {
   choices: readonly FirstmateAccountChoice[];
   chosen: string | null;
-  saving: boolean;
   onChoose: (accountId: string) => void;
 }) {
   const current = choices.some((choice) => choice.id === chosen) ? (chosen as string) : "";
@@ -190,7 +194,6 @@ export function FirstmateAccountSelect({
     <select
       aria-label={m.settingsSubscriptionsFirstmateAccountLabel()}
       value={current}
-      disabled={saving}
       onChange={(event) => {
         if (event.target.value) onChoose(event.target.value);
       }}
@@ -204,7 +207,7 @@ export function FirstmateAccountSelect({
       {choices.map((choice) => (
         <option key={choice.id} value={choice.id} disabled={choice.unavailable !== undefined}>
           {withStandIns(
-            choice.unavailable ? `${choice.label} · ${choice.unavailable}` : choice.label,
+            choice.unavailable ? `${choice.label}${FACT_GAP}${choice.unavailable}` : choice.label,
           )}
         </option>
       ))}
@@ -224,6 +227,10 @@ function askSensorNow(apply: (snapshot: QuotaSnapshotView | null) => void): void
     .then(apply)
     .catch(() => {});
 }
+
+/** The two changes on the Models board only the home can judge, by their places in their writers. */
+const RESET = rowAt("", "reset");
+const KEY = rowAt("", "key");
 
 /** No accounts read yet, as one value so the list's readers keep their identity. */
 const NO_ACCOUNTS: AccountView[] = [];
@@ -264,14 +271,17 @@ function imageAccountsKey(
 export function SubscriptionsTab() {
   const place = useFirstMatePlace();
   const [providers, setProviders] = useState<ProviderView[]>([]);
-  // The list is the saved state an account's edit returns to when refused.
   const accountsSave = useSettingSave(() => window.infinitary.accounts.list());
   const accounts = accountsSave.value ?? NO_ACCOUNTS;
+  // The lists below read their rows again once an edit is saved, never at its press.
+  const savedAccounts = accountsSave.saved ?? NO_ACCOUNTS;
   const [snapshot, setSnapshot] = useState<QuotaSnapshotView | null>(null);
   // A snapshot read applies only when no snapshot was pushed while it was out: that push is newer.
   const snapshotPushes = useRef(0);
   const slotSave = useSettingSave(() => window.infinitary.models.slots());
   const decisionSave = useSettingSave(() => window.infinitary.models.decisions());
+  const { refresh: refreshAccounts } = accountsSave;
+  const { refresh: refreshSlots } = slotSave;
   const personalSave = useSettingSave(() => window.infinitary.settings.getPersonalResources());
   // The organization's policy turns the switch off, read-only (docs/managed-policy.md).
   const policy = useManagedPolicy();
@@ -286,7 +296,7 @@ export function SubscriptionsTab() {
   }, [policy, refreshPersonal]);
   // A sign-in made with Settings open, here or from a locked row's Connect,
   // names its decision models at once rather than at the next poll.
-  const decisionsAccountsKey = liveVoiceAccountsKey(accounts);
+  const decisionsAccountsKey = liveVoiceAccountsKey(savedAccounts);
   const refreshDecisions = decisionSave.refresh;
   useEffect(() => {
     void decisionsAccountsKey;
@@ -296,10 +306,12 @@ export function SubscriptionsTab() {
   const slots = slotSave.value;
   const decisions = decisionSave.value;
   const routing = routingSave.value;
+  const { refresh: refreshRouting } = routingSave;
   // Firstmate's own seat: its account (beside the row menu's crew ✱) and the
   // model whose provider that account must belong to.
   const accountSave = useSettingSave(() => window.infinitary.settings.getFirstmateAccount());
   const flagshipAccountId = accountSave.value;
+  const { refresh: refreshSeatAccount } = accountSave;
   const [seatModel, setSeatModel] = useState<PiModelRefView | null>(null);
   const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [busyAccount, setBusyAccount] = useState<string | null>(null);
@@ -330,20 +342,20 @@ export function SubscriptionsTab() {
       .providers()
       .then(setProviders)
       .catch(() => {});
-    void accountsSave.refresh();
-    void accountSave.refresh();
+    void refreshAccounts();
+    void refreshSeatAccount();
     void window.infinitary.settings
       .getFirstmateModel()
       .then(setSeatModel)
       .catch(() => {});
     // The shortlist follows the routing pool, which moves when an account
     // attaches or the live catalog refreshes.
-    void slotSave.refresh();
+    void refreshSlots();
     // The Decisions group polls with the rest: a native model's row can
     // turn to `key rejected` from a background classification, and the row
     // is the only place that state is shown.
-    void decisionSave.refresh();
-  }, [accountsSave.refresh, accountSave.refresh, slotSave.refresh, decisionSave.refresh]);
+    void refreshDecisions();
+  }, [refreshAccounts, refreshSeatAccount, refreshSlots, refreshDecisions]);
 
   useEffect(() => {
     refresh();
@@ -360,16 +372,16 @@ export function SubscriptionsTab() {
         if (next) setSnapshot(next);
       })
       .catch(() => {});
-    void routingSave.refresh();
-    void personalSave.refresh();
+    void refreshRouting();
+    void refreshPersonal();
     // Status dots poll while the tab is open.
     const interval = setInterval(refresh, 10_000);
     const offSnapshot = window.infinitary.quota.onSnapshot((incoming) => {
       snapshotPushes.current += 1;
       setSnapshot(incoming);
       // The same reading can discover a changed Claude login and row label.
-      void accountsSave.refresh();
-      void slotSave.refresh();
+      void refreshAccounts();
+      void refreshSlots();
     });
     const offPrompt = window.infinitary.auth.onPrompt(setPrompt);
     const offNotice = window.infinitary.auth.onNotice((notice) => {
@@ -384,10 +396,14 @@ export function SubscriptionsTab() {
       offNotice();
       offModels();
     };
-  }, [refresh, routingSave.refresh, slotSave.refresh, personalSave.refresh, accountsSave.refresh]);
+  }, [refresh, refreshRouting, refreshSlots, refreshPersonal, refreshAccounts]);
 
-  const saveRouting = (next: RoutingSettings) => {
-    void routingSave.save(() => window.infinitary.settings.setRouting(next));
+  const saveRouting = (next: RoutingSettings, control: string) => {
+    void routingSave.save(
+      () => window.infinitary.settings.setRouting(next),
+      (now) => ({ ...now, ...next }),
+      rowAt("", control),
+    );
   };
 
   const clearAuthFlow = useCallback((providerId: string) => {
@@ -449,7 +465,7 @@ export function SubscriptionsTab() {
   };
   const cancelSignIn = () => {
     cancelled.current = true;
-    void window.infinitary.auth.cancel().catch(() => {});
+    return window.infinitary.auth.cancel().catch(() => {});
   };
 
   // Leaving this tab used to drop the busy flag while the sign-in kept
@@ -526,6 +542,17 @@ export function SubscriptionsTab() {
     [clearAuthFlow, ended],
   );
 
+  /** One edit of an account, then what follows from it: the providers, the models and Decisions. */
+  const sendEdit = accountsSave.send;
+  const editAccount = useCallback(
+    (edit: () => Promise<unknown>, draw: SettingDraw<AccountView[]>, at: string) => {
+      const made = sendEdit(edit, draw, at);
+      void made.then(refresh);
+      return made;
+    },
+    [sendEdit, refresh],
+  );
+
   /**
    * Turns this Mac's own account's Use saved resets on their own on or off
    * (docs/quota.md). Turning it on lets Codex sign in on the row first when
@@ -534,10 +561,11 @@ export function SubscriptionsTab() {
   const toggleAutoResets = useCallback(
     (account: AccountView) => {
       if (account.useSavedResets) {
-        void window.infinitary.accounts
-          .setUseSavedResets(account.id, false)
-          .catch((caught) => ended(account.providerId, account.id, caught))
-          .finally(() => void refresh());
+        void editAccount(
+          () => window.infinitary.accounts.setUseSavedResets(account.id, false),
+          ACCOUNT_DRAWS.setUseSavedResets(account.id, false),
+          rowAt(account.id, "saved-resets"),
+        );
         return;
       }
       setBusyAccount(account.id);
@@ -553,7 +581,7 @@ export function SubscriptionsTab() {
           void refresh();
         });
     },
-    [clearAuthFlow, ended, refresh],
+    [clearAuthFlow, editAccount, ended, refresh],
   );
 
   // A run-out card's Use saved resets on their own lands here with this Mac's account.
@@ -601,28 +629,30 @@ export function SubscriptionsTab() {
     if (useReaderSheet.getState().open !== readerArrival) openReaderSheet(readerArrival);
   }, [readerArrival]);
 
-  /**
-   * One edit of an account, then the list as saved: the row shows what is
-   * saved, and a refused edit rejects with its words, which the group says
-   * under the account's row.
-   */
-  const editAccount = async (edit: () => Promise<unknown>) => {
-    let refusal: unknown;
-    const saved = await accountsSave.save(async () => {
-      try {
-        await edit();
-      } catch (caught) {
-        refusal = caught;
-        throw caught;
-      }
-      return window.infinitary.accounts.list();
-    });
-    refresh();
-    if (!saved) throw refusal ?? new Error(m.settingsSaveFailed());
-  };
+  // An account's budget sheet a card named (`budget:<id>`), opened under its row.
+  const budgetArrival = useShellStore((s) =>
+    s.settingsItem?.section === "subscriptions"
+      ? budgetSheetAccount(s.settingsItem.item)
+      : undefined,
+  );
+  useEffect(() => {
+    if (budgetArrival === undefined) return;
+    useShellStore.getState().clearSettingsItem();
+    openBudgetSheet(budgetArrival);
+  }, [budgetArrival]);
+
+  /** An edit made in a form of its own, which stays open and says why it was not made. */
+  const editInForm = (
+    form: string,
+    edit: () => Promise<unknown>,
+    draw: SettingDraw<AccountView[]>,
+  ) => accountsSave.orSay(editAccount(edit, draw, form), form);
 
   const chooseFirstmateAccount = (accountId: string) => {
-    void accountSave.save(() => window.infinitary.settings.setFirstmateAccount(accountId));
+    void accountSave.save(
+      () => window.infinitary.settings.setFirstmateAccount(accountId),
+      () => accountId,
+    );
   };
 
   const useOnProjects = useUseOnProjects();
@@ -681,34 +711,69 @@ export function SubscriptionsTab() {
       else if (provider) startAdd(provider, "oauth", enterpriseHost);
     },
     rename: (account, label) =>
-      editAccount(() => window.infinitary.accounts.rename(account.id, label)),
+      editAccount(
+        () => window.infinitary.accounts.rename(account.id, label),
+        ACCOUNT_DRAWS.rename(account.id, label),
+        rowAt(account.id, "name"),
+      ),
     setEnabled: (account, enabled) =>
-      editAccount(() => window.infinitary.accounts.setEnabled(account.id, enabled)),
-    pin: (account) =>
-      editAccount(() =>
-        window.infinitary.accounts.pin(account.providerId, account.pinned ? null : account.id),
+      editAccount(
+        () => window.infinitary.accounts.setEnabled(account.id, enabled),
+        ACCOUNT_DRAWS.setEnabled(account.id, enabled),
+        rowAt(account.id, "on"),
       ),
-    keepGoing: (account) =>
-      editAccount(() =>
-        window.infinitary.accounts.keepGoing(account.id, !account.keepGoingOnCredits),
+    pin: (account) => {
+      const pinned = account.pinned ? null : account.id;
+      return editAccount(
+        () => window.infinitary.accounts.pin(account.providerId, pinned),
+        ACCOUNT_DRAWS.pin(account.providerId, pinned),
+        rowAt(account.id, "pin"),
+      );
+    },
+    tryAgain: (account) =>
+      editAccount(
+        () => window.infinitary.accounts.tryAgain(account.id),
+        ACCOUNT_DRAWS.tryAgain(account.id),
+        rowAt(account.id, "try-again"),
       ),
-    remove: (account) => editAccount(() => window.infinitary.accounts.remove(account.id)),
+    keepGoing: (account) => {
+      const on = !account.keepGoingOnCredits;
+      return editAccount(
+        () => window.infinitary.accounts.keepGoing(account.id, on),
+        ACCOUNT_DRAWS.keepGoing(account.id, on),
+        rowAt(account.id, "keep-going"),
+      );
+    },
+    remove: (account) =>
+      editAccount(
+        () => window.infinitary.accounts.remove(account.id),
+        ACCOUNT_DRAWS.remove(account.id),
+        rowAt(account.id, "remove"),
+      ),
     savedReset: applySavedReset,
     savedResets: toggleAutoResets,
     offerUseOn: (account) => ({
       projects: choicesForUseOn(useOnProjects, account.useOn),
-      onSave: savingUseOn(
-        (projects) => window.infinitary.accounts.setUseOn(account.id, projects),
-        () => editAccount(async () => {}),
-      ),
+      onSave: (projects) =>
+        editInForm(
+          `use-on:${account.id}`,
+          () => window.infinitary.accounts.setUseOn(account.id, projects),
+          ACCOUNT_DRAWS.setUseOn(account.id, projects),
+        ),
     }),
     checkReader: (command) => window.infinitary.accounts.checkAllowanceReader(command),
     saveReader: (account, command) =>
-      window.infinitary.accounts
-        .setAllowanceReader(account.id, command)
-        .then(() => accountsSave.refresh()),
+      editInForm(
+        `reader:${account.id}`,
+        () => window.infinitary.accounts.setAllowanceReader(account.id, command),
+        ACCOUNT_DRAWS.setReader(account.id, command),
+      ),
     saveBudget: (account, budget) =>
-      window.infinitary.accounts.setBudget(account.id, budget).then(() => accountsSave.refresh()),
+      editInForm(
+        `budget:${account.id}`,
+        () => window.infinitary.accounts.setBudget(account.id, budget),
+        ACCOUNT_DRAWS.setBudget(account.id, budget),
+      ),
     enterprise: (flow) => {
       const provider = providerOf(flow.providerId);
       if (!provider || flow.ended || accountOf(flow.accountId)) return undefined;
@@ -783,8 +848,8 @@ export function SubscriptionsTab() {
                 alignItems: "center",
                 gap: 10,
                 flexShrink: 0,
-                fontFamily: "var(--font-mono)",
-                fontSize: "var(--text-xs)",
+                fontFamily: "var(--font-ui)",
+                fontSize: "var(--text-sm)",
                 color: "var(--fg-3)",
                 whiteSpace: "nowrap",
               }}
@@ -827,6 +892,7 @@ export function SubscriptionsTab() {
                   busyProviderId={busyProvider}
                   busyAccountId={busyAccount}
                   actions={actions}
+                  errors={accountsSave.errors}
                   extras={(account) => ({
                     isFlagship: flagshipAccountId === account.id,
                     hasModels: hasModels(account.providerId),
@@ -837,8 +903,10 @@ export function SubscriptionsTab() {
                       setModelsFocus(account.id);
                     },
                     onResetSlots: () => {
-                      void slotSave.save(() =>
-                        window.infinitary.models.resetSlots(account.providerId),
+                      void slotSave.save(
+                        () => window.infinitary.models.resetSlots(account.providerId),
+                        undefined,
+                        RESET,
                       );
                     },
                     ...(offersModelCheck(account)
@@ -870,7 +938,6 @@ export function SubscriptionsTab() {
                         <FirstmateAccountSelect
                           choices={firstmateChoices}
                           chosen={flagshipAccountId}
-                          saving={accountSave.saving}
                           onChoose={chooseFirstmateAccount}
                         />
                       ),
@@ -885,9 +952,9 @@ export function SubscriptionsTab() {
             // the board loses the focus Call puts on it, which falls to the page.
             answered(slotSave) && answered(routingSave) ? (
               <ModelsSection
-                accountsKey={liveVoiceAccountsKey(accounts)}
+                accountsKey={decisionsAccountsKey}
                 decisionsError={decisionSave.error}
-                saving={slotSave.saving || decisionSave.saving || routingSave.saving}
+                saving={Boolean(slotSave.working ?? decisionSave.working)}
                 slots={slots}
                 routing={routing}
                 decisions={decisions}
@@ -897,42 +964,72 @@ export function SubscriptionsTab() {
                 onFocused={() => setModelsFocus(null)}
                 onSaveRouting={saveRouting}
                 routingError={routingSave.error}
-                onSetSlotMembership={(key, slot, on) =>
-                  slotSave.save(() => window.infinitary.models.setSlotMembership(key, slot, on))
+                onSetSlotMembership={(key, slot, on, after) =>
+                  slotSave.save(
+                    () => window.infinitary.models.setSlotMembership(key, slot, on),
+                    MODEL_DRAWS.membership(key, slot, on),
+                    rowAt("", `level:${key}:${slot}`),
+                    after,
+                  )
                 }
                 onSetSpeed={(key, speed) =>
-                  slotSave.save(() => window.infinitary.models.setSpeed(key, speed))
+                  slotSave.save(
+                    () => window.infinitary.models.setSpeed(key, speed),
+                    MODEL_DRAWS.speed(key, speed),
+                    rowAt("", `speed:${key}`),
+                  )
                 }
                 onSetReasoning={(key, slot, level) =>
-                  slotSave.save(() =>
-                    level === "persistent"
-                      ? window.infinitary.models.setPersistentReasoning(key, slot)
-                      : window.infinitary.models.setReasoning(key, slot, level),
+                  slotSave.save(
+                    () =>
+                      level === "persistent"
+                        ? window.infinitary.models.setPersistentReasoning(key, slot)
+                        : window.infinitary.models.setReasoning(key, slot, level),
+                    MODEL_DRAWS.reasoning(key, slot, level),
+                    rowAt("", `reasoning:${key}:${slot}`),
                   )
                 }
                 onResetSlots={() => {
-                  void slotSave.save(() => window.infinitary.models.resetSlots());
+                  void slotSave.save(() => window.infinitary.models.resetSlots(), undefined, RESET);
                 }}
-                onSetDecisions={(next) =>
-                  decisionSave.save(() => window.infinitary.models.setDecisions(next))
+                onSetDecisions={(next, asks) =>
+                  decisionSave.save(
+                    () => window.infinitary.models.setDecisions(next),
+                    asks ? undefined : DECISION_DRAWS.settings(next),
+                    rowAt("", "answerer"),
+                  )
                 }
                 onSetDecisionKey={(id, key) =>
-                  decisionSave.save(() => window.infinitary.models.setDecisionKey(id, key))
+                  decisionSave.save(
+                    () => window.infinitary.models.setDecisionKey(id, key),
+                    undefined,
+                    KEY,
+                  )
                 }
                 onRemoveDecisionKey={(id) => {
-                  void decisionSave.save(() => window.infinitary.models.removeDecisionKey(id));
+                  void decisionSave.save(
+                    () => window.infinitary.models.removeDecisionKey(id),
+                    DECISION_DRAWS.keyRemoved(id),
+                    rowAt("", `key-removed:${id}`),
+                  );
                 }}
                 onSetDecisionUse={(request) => {
-                  void decisionSave.save(() => window.infinitary.models.setDecisionUse(request));
+                  void decisionSave.save(
+                    () => window.infinitary.models.setDecisionUse(request),
+                    DECISION_DRAWS.switched(request.id, request.on),
+                    rowAt("", `use:${request.id}`),
+                  );
                 }}
               />
             ) : null
           }
-          webSearch={<WebSearchSection accountsKey={webSearchAccountsKey(accounts)} />}
+          webSearch={<WebSearchSection accountsKey={webSearchAccountsKey(savedAccounts)} />}
           imageGeneration={
-            <ImageGenerationSection accountsKey={imageAccountsKey(accounts, snapshot)} />
+            <ImageGenerationSection accountsKey={imageAccountsKey(savedAccounts, snapshot)} />
           }
-          videoGeneration={<VideoGenerationSection accountsKey={webSearchAccountsKey(accounts)} />}
+          videoGeneration={
+            <VideoGenerationSection accountsKey={webSearchAccountsKey(savedAccounts)} />
+          }
           additionalSettings={
             <>
               <CostLimitRow />
@@ -951,10 +1048,11 @@ export function SubscriptionsTab() {
                     <Switch
                       aria-label={PERSONAL_RESOURCES_WORDS.title}
                       checked={personalSave.value ?? false}
-                      disabled={personalSave.value === null || personalSave.saving}
+                      disabled={personalSave.value === null}
                       onChange={(enabled) =>
-                        void personalSave.save(() =>
-                          window.infinitary.settings.setPersonalResources(enabled),
+                        void personalSave.save(
+                          () => window.infinitary.settings.setPersonalResources(enabled),
+                          () => enabled,
                         )
                       }
                     />

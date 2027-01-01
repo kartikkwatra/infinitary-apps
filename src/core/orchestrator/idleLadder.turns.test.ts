@@ -109,7 +109,7 @@ describe("the start's idle sweep, a page of tasks per turn (INF-17647)", () => {
         else await h.pass();
       }
       // The nudged conversations open again one per turn of the main thread (INF-17249).
-      await vi.waitFor(() => expect(h.prompts()).toEqual(Array(STARTED).fill(IDLE_NUDGE_TEXT)));
+      await vi.waitFor(() => expect(h.prompts()).toEqual(new Array(STARTED).fill(IDLE_NUDGE_TEXT)));
       expect(h.ops.filter((line) => line.includes("is begun work"))).toHaveLength(PARTS);
       if (way === "sweep") expect(turns).toBe(2 + 2 + 1);
       seen.push({

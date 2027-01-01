@@ -53,10 +53,10 @@
   "shareNotesShow": "Pokaż uwagi, {notes}",
   "shareNotesTab": {
     "plural": "count",
-    "one": "Uwagi · {count}",
-    "few": "Uwagi · {count}",
-    "many": "Uwagi · {count}",
-    "other": "Uwagi · {count}"
+    "one": "Uwagi\u2003{count}",
+    "few": "Uwagi\u2003{count}",
+    "many": "Uwagi\u2003{count}",
+    "other": "Uwagi\u2003{count}"
   },
   "shareOpenLink": "Otwórz",
   "sharePausedHeading": "Ta strona jest wstrzymana",

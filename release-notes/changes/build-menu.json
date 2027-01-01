@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "id": "build-menu",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Choose settings as you approve a plan",
+      "body": "The main button of a plan that lists its tasks now has an arrow beside it. Its menu sets which computer and model the tasks run on, when they start, their priority, and whether they merge on their own or ask you first. What you pick shows in one line above the buttons and starts nothing until you press. Leave the menu alone and approving works as before. Option-Command-1 opens it. The iPhone, iPad and Android apps approve with the usual settings.",
+      "picture": {
+        "dark": "build-menu-dark.webp",
+        "light": "build-menu-light.webp",
+        "alt": "A plan card whose approve button has its settings menu open, with a row each for start, model, priority and merging, and the picks in one line above the buttons"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": {
+        "origin": "change"
+      }
+    },
+    {
+      "id": "start-time-keeps-other-waits",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A start time no longer starts a task before the work it needs",
+      "body": "A queued task with a start time began at that time even when it still waited on other tasks. It now starts at the later of the two.",
+      "noPicture": "Only when a queued task starts changed.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

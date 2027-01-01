@@ -1,18 +1,24 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { RISK_WHY_MAX } from "@shared/risk";
 import { SQL_AGENT_VIEWS } from "@shared/sql";
 import { decode } from "@toon-format/toon";
-import { describe, expect, it } from "vitest";
-import { crewmateToolsFor } from "../pi/crewmateTaskTools";
+import { afterAll, describe, expect, it } from "vitest";
+import { crewmateToolDelegate } from "../../../tests/helpers/crewmateToolDelegate";
+import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import { validateToolArgs } from "../session/toolArgs";
+import { bindTools } from "../session/tools";
 import {
   type AppToolConnection,
+  type AppToolReply,
   appToolAxi,
   type BridgeToolSpec,
   firstSentence,
   type JsonSchema,
+  retiredFields,
 } from "./appToolCommands";
 import { APP_TOOL_COMMANDS, isBridgedAppTool } from "./appToolRegistry";
-import { withAppToolWords } from "./appToolWords";
 import { parseAxiArguments, runTaskAxiCli } from "./cli";
 
 /**
@@ -26,15 +32,13 @@ import { parseAxiArguments, runTaskAxiCli } from "./cli";
  */
 
 /** What a crewmate on commands is served: the tools as `crewmateSessionSpec` binds them. */
-const COMMAND_SPECS: readonly BridgeToolSpec[] = withAppToolWords("commands", () =>
-  crewmateToolsFor("commands"),
-)
-  .filter((tool) => isBridgedAppTool(tool.name))
-  .map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    parameters: tool.parameters as unknown as JsonSchema,
-  }));
+const COMMAND_SPECS: readonly BridgeToolSpec[] = CREWMATE_TOOLS.filter((tool) =>
+  isBridgedAppTool(tool.name),
+).map((tool) => ({
+  name: tool.name,
+  description: tool.description,
+  parameters: tool.parameters as unknown as JsonSchema,
+}));
 
 type Row = { flag: string; type: string; description: string };
 type VerbHelp = {
@@ -410,7 +414,7 @@ describe("task command help gives back what each typed tool's schema gives", () 
         "why: string[]",
         "before: string[]",
         "after: string[]",
-        "views: {id: string; caption: string; kind: 'changed'|'new';",
+        "views?: {id: string; caption: string; kind: 'changed'|'new';",
         "risk: {blast: {level: 'low'|'medium'|'high'; why: string};",
       ])
         expect(story, `${verb} --story`).toContain(field);
@@ -598,23 +602,21 @@ describe("task command help gives back what each typed tool's schema gives", () 
 
   /**
    * Intent: INF-13056's approved plan, part concise-help: concise help is a
-   * fraction of the text a session on tools reads for the same 28 tools. The
+   * fraction of the same 28 tools' whole text. The
    * plan's 0.4 rested on an estimate of the first sentences' length; the
    * first sentences these descriptions have make 0.6 the bound that holds.
    */
   it("keeps the 28 verbs' concise help within 0.6 times the bridged tools' text", async () => {
-    const toolText = crewmateToolsFor("tools")
-      .filter((tool) => isBridgedAppTool(tool.name))
-      .reduce(
-        (sum, tool) =>
-          sum +
-          JSON.stringify({
-            name: tool.name,
-            description: tool.description,
-            parameters: tool.parameters,
-          }).length,
-        0,
-      );
+    const toolText = CREWMATE_TOOLS.filter((tool) => isBridgedAppTool(tool.name)).reduce(
+      (sum, tool) =>
+        sum +
+        JSON.stringify({
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.parameters,
+        }).length,
+      0,
+    );
     let concise = 0;
     for (const { command, verb } of VERBS)
       concise += (await helpText(command, [verb, "--help"])).length;
@@ -676,5 +678,117 @@ describe("task command help gives back what each typed tool's schema gives", () 
       process.exitCode = saved;
     }
     expect(sent).toEqual({ text: "Plan-json accepted", plan });
+  });
+});
+
+// Intent: INF-21966's approved plan, "work already running with the old words still ends its
+// change": the six-field story's command is read and no longer offered.
+describe("a retired field", () => {
+  const [tool] = bindTools(CREWMATE_TOOLS, crewmateToolDelegate()).filter(
+    ({ name }) => name === "show_merge_card",
+  );
+  if (!tool) throw new Error("No show_merge_card tool");
+  const spec: BridgeToolSpec = {
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.parameters as unknown as JsonSchema,
+    ...retiredFields(tool),
+  };
+  const old = {
+    title: "fix(meter): read true",
+    why: "The meter read high.",
+    changed: ["The meter reads true."],
+    checked: [{ check: "Meter test", result: "3 passed." }],
+    risk: { behavior: "medium: Every reading changes." },
+    open: [],
+  };
+
+  const dir = mkdtempSync(join(tmpdir(), "retired-field-"));
+  const file = join(dir, "story.json");
+  writeFileSync(file, JSON.stringify(old));
+  afterAll(() => rmSync(dir, { recursive: true }));
+
+  it.each([
+    ["its flag", ["--short-story", JSON.stringify(old)]],
+    ["its file flag", ["--short-story-file", file]],
+    [
+      "the whole call's input",
+      ["--input", JSON.stringify({ id: "merge-meter", short_story: old })],
+    ],
+  ])("is read from %s", async (_, given) => {
+    const calls: unknown[] = [];
+    let out = "";
+    const saved = process.exitCode;
+    const id = given[0] === "--input" ? [] : ["--id", "merge-meter"];
+    const connection: AppToolConnection = {
+      call: async (_command, _op, input) => {
+        calls.push(input);
+        return { ok: true, text: "Showed the merge card." } as unknown as AppToolReply;
+      },
+    };
+    await runTaskAxiCli(
+      appToolAxi("infinitary-change-axi", [spec], "0.0.0-test", async () => connection),
+      ["merge-card", ...id, ...given],
+      {
+        write: (chunk) => {
+          out += chunk;
+        },
+      },
+    );
+    process.exitCode = saved;
+    expect(JSON.stringify(calls), out).toContain('"short_story":{"title":"fix(meter): read true"');
+  });
+
+  it("is in no help", async () => {
+    let help = "";
+    await runTaskAxiCli(
+      appToolAxi(
+        "infinitary-change-axi",
+        [spec],
+        "0.0.0-test",
+        async (): Promise<AppToolConnection> => {
+          throw new Error("help must not connect");
+        },
+      ),
+      ["merge-card", "--help", "--full"],
+      {
+        write: (chunk) => {
+          help += chunk;
+        },
+      },
+    );
+    expect(help).toContain("--story");
+    expect(help).not.toMatch(/short[-_]story/);
+  });
+
+  // INF-22245's finding: "takes it inside short_story" sent the caller to the retired flag.
+  it.each([
+    ["a field only the retired form has", { changed: ["The meter reads true."] }],
+    ["the retired form inside another name", { args: { id: "merge-meter", short_story: old } }],
+  ])("is not named when a whole call's --input holds %s", async (_, stray) => {
+    let out = "";
+    const saved = process.exitCode;
+    await runTaskAxiCli(
+      appToolAxi(
+        "infinitary-change-axi",
+        [spec],
+        "0.0.0-test",
+        async (): Promise<AppToolConnection> => ({
+          call: async () => {
+            throw new Error("a refused call must not connect");
+          },
+        }),
+      ),
+      ["merge-card", "--input", JSON.stringify({ id: "merge-meter", ...stray })],
+      {
+        write: (chunk) => {
+          out += chunk;
+        },
+      },
+    );
+    process.exitCode = saved;
+    expect(out).toContain(Object.keys(stray)[0]);
+    expect(out).toContain("VALIDATION_ERROR");
+    expect(out).not.toMatch(/short[-_]story/);
   });
 });

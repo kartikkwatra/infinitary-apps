@@ -199,6 +199,96 @@ describe("a Bitbucket Cloud pull request", () => {
     expect(items.find((item) => item.name === "Pipeline #58 elsewhere")?.queued).toBeUndefined();
   });
 
+  // Intent: INF-23517's approved plan, "on Bitbucket Cloud, compare step names ... the status
+  // names carry the run number and branch, so they never match".
+  describe("the steps a batch is compared by", () => {
+    const UUID = "{3e2d0f20-8c8c-4174-9c65-2b9d4e3f1a23}";
+    const batch: ForgeChange = { ...change, batch: true };
+    const posted = (state: string) => ({
+      key: "pipeline-a",
+      name: "Pipeline #188 for acme/batch-3f9c21d7",
+      state,
+      url: "https://bitbucket.org/field-team/field-notes/pipelines/results/188",
+    });
+    const ended = (name: string, result: string) => ({
+      name,
+      state: { name: "COMPLETED", result: { name: result } },
+    });
+    const reading = (state: string, pipeline: () => Response) =>
+      standIn({
+        [`GET ${REPO}/commit/${HEAD}/statuses?pagelen=100`]: () =>
+          Response.json({
+            values: [
+              posted(state),
+              { key: "scan", name: "Scan", state: "SUCCESSFUL", url: "https://ci.example/9" },
+            ],
+          }),
+        [`GET ${REPO}/pipelines/188`]: pipeline,
+        [`GET ${REPO}/pipelines/${encodeURIComponent(UUID)}/steps?pagelen=100`]: () =>
+          Response.json({
+            values: [
+              ended("Test", "SUCCESSFUL"),
+              ended("Security Scan", "FAILED"),
+              ended("Lint the Dockerfile", "NOT_RUN"),
+              // Its pipeline ended while it waits for a person to press Run.
+              { name: "Push and Tag", state: { name: "PENDING", stage: { name: "PAUSED" } } },
+            ],
+          }),
+      });
+    const found = () => Response.json({ uuid: UUID, build_number: 188 });
+
+    it("names each step of a batch's finished pipelines, and reads none for another change", async () => {
+      const { forge, sent } = reading("SUCCESSFUL", found);
+      expect((await forge.checks(change)).jobs).toBeUndefined();
+      expect(sent).toHaveLength(1);
+      expect((await forge.checks(batch)).jobs).toEqual([
+        { name: "Test", state: "success" },
+        { name: "Security Scan", state: "failure" },
+        { name: "Lint the Dockerfile", state: "skipped" },
+        { name: "Push and Tag", state: "skipped" },
+      ]);
+    });
+
+    it("names none while a check still runs, or where the pipeline is gone", async () => {
+      const running = await reading("INPROGRESS", found).forge.checks(batch);
+      expect(running.items[0]?.state).toBe("pending");
+      expect(running.jobs).toBeUndefined();
+      const gone = reading("SUCCESSFUL", () => Response.json({ type: "error" }, { status: 404 }));
+      const read = await gone.forge.checks(batch);
+      expect(read).toMatchObject({ complete: true });
+      expect(read.items.map((item) => item.state)).toEqual(["success", "success"]);
+      expect(read.jobs).toBeUndefined();
+    });
+
+    it("fails the reading where Bitbucket cannot answer for the steps now", async () => {
+      const { forge } = reading("SUCCESSFUL", () => Response.json({}, { status: 502 }));
+      await expect(forge.checks(batch)).rejects.toThrow(ForgeError);
+    });
+  });
+
+  // INF-21726's careful note: a hold must not stop a task "from reading the checks they are
+  // waiting for", so a failed check names the pipeline it ran in.
+  it("names the pipeline a failed status ran in, for this repository's pipelines alone", async () => {
+    const statuses = `GET ${REPO}/commit/${HEAD}/statuses?pagelen=100`;
+    const failed = (name: string, url: string) => ({ key: name, name, state: "FAILED", url });
+    const { forge } = standIn({
+      [statuses]: () =>
+        Response.json({
+          values: [
+            failed("Tests", "https://bitbucket.org/field-team/field-notes/pipelines/results/61"),
+            failed("Elsewhere", "https://bitbucket.org/other-team/other/pipelines/results/61"),
+            failed("Lint", "https://ci.example/2"),
+          ],
+        }),
+    });
+    const items = (await forge.checks(change)).items;
+    expect(items.map(({ name, run }) => [name, run])).toEqual([
+      ["Tests", 61],
+      ["Elsewhere", undefined],
+      ["Lint", undefined],
+    ]);
+  });
+
   // The review of the CI queue reading: a rerun keeps the pipeline's first created_on and names
   // no time of its own, so its wait carries no queued time from the first attempt.
   it("reads a rerun pipeline that waits as queued with no time from its first attempt", async () => {

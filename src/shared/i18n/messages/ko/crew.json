@@ -1,6 +1,7 @@
 {
   "crewAPart": "부분",
   "crewFirstmateLabel": "일등항해사 - {state}",
+  "crewGatewayCannotStart": "지금 이 작업을 시작할 수 있는 Claude 계정이 없어요. {refusal} {way}",
   "crewLabelReview": "검토: {name}",
   "crewLabels": "선원 라벨",
   "crewNextComputers": "다음 컴퓨터",

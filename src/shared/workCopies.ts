@@ -120,3 +120,14 @@ export const sinceReadSchema = z.object({
   pathCount: z.number().int().nonnegative(),
 });
 export type SinceRead = z.infer<typeof sinceReadSchema>;
+
+/**
+ * A change built on a batch or practice version, as a review reads it: the
+ * commit that holds all of that version but the change's own work, which its
+ * lines are counted from, and the paths it changed since.
+ */
+export const changeOnBatchSchema = z.object({
+  from: commitSchema,
+  changedFiles: z.array(z.string()),
+});
+export type ChangeOnBatch = z.infer<typeof changeOnBatchSchema>;

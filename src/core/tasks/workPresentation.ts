@@ -1,5 +1,6 @@
 import type { CrewCounts, FmEvent } from "@shared/events";
 import type { WorkPosture } from "@shared/workPosture";
+import { waitsForTime } from "@shared/workPostureWords";
 import type { TaskRecord } from "../storage/taskRecords";
 import { presentationForPass, type TaskProtocol, taskChangeTriggers } from "./taskProtocol";
 import type { TaskService } from "./taskService";
@@ -201,7 +202,8 @@ export function crewTally(): {
   return {
     see(record, posture) {
       if (record.kind !== "work" || record.status !== "active") return;
-      if (posture()?.state === "active") working += 1;
+      const read = posture();
+      if (read?.state === "active" && !waitsForTime(read)) working += 1;
       else idle += 1;
     },
     // Counted, not read: every crew event asks, and planned work only counts.

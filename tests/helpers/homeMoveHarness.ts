@@ -130,6 +130,8 @@ export function destination(
   handOver?: (homeData: string) => HandOverHost,
   /** Start at login there, given its data folder and home folder; absent, it can set none. */
   homeAtLogin?: (homeData: string, homeDir: string) => HomeAtLogin,
+  /** Claude's own folder there, given its home folder; absent, it has none. */
+  claudeDir?: (homeDir: string) => string,
 ) {
   const root = scratchDir("infinitary-home-move-new-");
   const homeData = join(root, "data");
@@ -145,13 +147,14 @@ export function destination(
     start = startHome,
     atLogin = homeAtLogin,
     selfUpdate?: () => Promise<boolean | undefined>,
+    undoAgainMs?: number,
   ) =>
     new IncomingHomeMove({
       homeData,
       remoteAccessSignal,
       arrivingDir: join(homeData, "work", HOME_ARRIVING_DIR),
       homeDir,
-      claudeDir: null,
+      claudeDir: claudeDir?.(homeDir) ?? null,
       appVersion: VERSION,
       addresses: () => ["192.168.1.30:47213"],
       reach: listensEverywhere(() => ["192.168.1.30:47213"]),
@@ -165,6 +168,7 @@ export function destination(
       ...(handOver ? { handOver: handOver(homeData) } : {}),
       ...(atLogin ? { homeAtLogin: atLogin(homeData, homeDir) } : {}),
       ...(selfUpdate ? { selfUpdate } : {}),
+      ...(undoAgainMs === undefined ? {} : { undoAgainMs }),
       log: () => {},
     });
   return {

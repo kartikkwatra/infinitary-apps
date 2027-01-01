@@ -1,5 +1,6 @@
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
+import { OPENAI_UNKNOWN_KEY } from "../../src/core/call/voiceStandIn";
 
 /**
  * Stand-ins for the services a kept secret is handed to as their key
@@ -40,6 +41,12 @@ const KINDS = {
     takes: () => ({ models: [], name: "tokens/one" }),
     refuses: { status: 400, body: { error: { details: [{ reason: "API_KEY_INVALID" }] } } },
   },
+  openAi: {
+    header: "authorization",
+    lead: "Bearer ",
+    takes: () => ({ object: "list", data: [] }),
+    refuses: OPENAI_UNKNOWN_KEY,
+  },
   jev: {
     header: "authorization",
     lead: "Bearer ",
@@ -64,6 +71,11 @@ const KINDS = {
     header: "x-api-key",
     takes: () => ({}),
     refuses: { status: 401, body: {} },
+  },
+  e2b: {
+    header: "x-api-key",
+    takes: () => [],
+    refuses: { status: 401, body: { code: 401, message: "Invalid API key" } },
   },
   gitlab: {
     header: "authorization",

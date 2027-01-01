@@ -13,12 +13,12 @@ export function QuotaMeter({label,percentRemaining,pace="unknown",resetText,cloc
     {/* The label holds its ground; a cramped host truncates the value's tail
         (the reset note) with an ellipsis instead of overlapping neighbors. */}
     <div style={{display:"flex",alignItems:"baseline",justifyContent:"space-between",gap:12}}>
-      <span style={{fontSize:"var(--text-xs)",fontWeight:500,letterSpacing:"var(--tracking-label)",textTransform:"uppercase",color:"var(--fg-3)",flexShrink:0}}>{label}</span>
+      <span style={{fontSize:"var(--text-xs)",fontWeight:500,color:"var(--fg-3)",flexShrink:0}}>{label}</span>
       <span style={{fontFamily:"var(--font-mono)",fontSize:"var(--text-sm)",color:"var(--fg-2)",whiteSpace:"nowrap",minWidth:0,overflow:"hidden",textOverflow:"ellipsis"}}>
         {known?<span style={{color:"var(--fg-1)"}}>{Math.round(percentRemaining)}% left</span>:"no data"}
         {/* An unknown pace says nothing - no placeholder glyph. */}
-        {known&&(low||pace!=="unknown")&&<span> · <span style={{color}}>{low?"low":paceLabels[pace]}</span></span>}
-        {resetText&&<span style={{color:"var(--fg-3)"}}> · {resetText}</span>}
+        {known&&(low||pace!=="unknown")&&<span> <span style={{color}}>{low?"low":paceLabels[pace]}</span></span>}
+        {resetText&&<span style={{color:"var(--fg-3)"}}> {resetText}</span>}
       </span>
     </div>
     {/* The clock marker (┃): the fill position of exactly linear

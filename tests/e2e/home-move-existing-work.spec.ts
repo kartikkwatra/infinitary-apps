@@ -161,7 +161,7 @@ test("existing work at the SSH destination of a home move", async () => {
           return true;
         },
       });
-      if (!s.ok) throw Error(s.reason);
+      if (!s.ok) throw new Error(s.reason);
       return s.run;
     };
     runner = startWorker();
@@ -185,7 +185,7 @@ test("existing work at the SSH destination of a home move", async () => {
     await pressKey(now, "Enter");
     await exit;
     old = undefined;
-    if (!newer) throw Error("Move did not start the new home");
+    if (!newer) throw new Error("Move did not start the new home");
     const home = await newer;
     await resizeWindow(home.app, home.page, { width: 1200, height: 800 });
     route.withdraw(generation);
@@ -233,7 +233,7 @@ test("existing work at the SSH destination of a home move", async () => {
     // id and its GitHub sign-in, which the new home reads from it over the link.
     const leftDir = join(oldDir, "work");
     const leftGrant = new JoinedHome(leftDir).read()?.grant;
-    if (!leftGrant) throw Error("The old home kept no grant for its own work");
+    if (!leftGrant) throw new Error("The old home kept no grant for its own work");
     const left = startHelper({
       dataDir: leftDir,
       appVersion: appVersion(),
@@ -242,7 +242,7 @@ test("existing work at the SSH destination of a home move", async () => {
       retryMs: [100],
       homeFolder: join(oldDir, "home"),
     });
-    if (!left.ok) throw Error(left.reason);
+    if (!left.ok) throw new Error(left.reason);
     leftRunner = left.run;
     await expect
       .poll(() => leftRunner?.state().contact, { timeout: FIRST_CONTACT_TIMEOUT_MS })

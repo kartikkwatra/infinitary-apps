@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-phone-merge-card-test",
+      "reason": "Internal: the iPhone and Android checks of a merge card and of the card stack run as two parts instead of one that ran near its time limit, with every step kept; nothing a person sees changes."
+    }
+  ]
+}

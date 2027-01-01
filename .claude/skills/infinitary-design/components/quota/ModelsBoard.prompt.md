@@ -44,7 +44,8 @@ Where a control sits says how far it reaches (captain's pick from the three-way 
 - The Models disclosure explains automatic choice even while closed.
   A refused Decisions write, or a failed read of Decisions, shows there too while the Decisions group is not drawn.
   When an upgrade kept dormant pins, list them in saved order and offer "Restore saved pins" without enabling them by default.
-- While a change saves, the section's controls are disabled and the disclosure's always-shown body says "Saving…" in mono `--text-xs` / `--fg-2`; once it is saved, the control pressed has focus again, with its ring when a key pressed it.
+- A level, speed, reasoning, pin or use shows at its press, with every control still on, and a refusal puts it back with why.
+- While a change only the first mate's computer can judge is out, such as a reset, a decision key or a provider's pick, the section's controls are disabled and the disclosure's always-shown body says "Saving…" in mono `--text-xs` / `--fg-2`; once it is answered, the control pressed has focus again, with its ring when a key pressed it.
 - No row menu, and no action that reaches past the lane it sits in.
 
 One pill per LISTED model per level, never one per catalog id.
@@ -65,14 +66,14 @@ The first mate's model picker (Settings → Intelligence) is a native `select` o
 Beside it in the same row sits the first mate's account picker, a second mono `select` labeled "First mate account", 8px to its right and narrower (two `--space-9`), shown only when two or more accounts here of the provider of the first mate's model can answer (not paused, not needing a sign-in, ready); the two stay side by side at every window width, and the row's words wrap beside them.
 With it the row is titled "First mate model and account", and its description names the provider and says it is apart from crew work: "The model your first mate itself answers with, and the Codex account it answers on; crew work keeps its own preferred account.
 Auto tries your models for hard tasks, then normal, on demand, then simple, across your subscriptions; a change applies at the next idle moment."
-Its options are the accounts by their labels; one that cannot run the first mate stays listed as "Old team · paused" (the row's own word) and cannot be picked, and with nothing chosen yet it opens on "Not chosen yet".
+Its options are the accounts by their labels; one that cannot run the first mate stays listed as "Old team paused" (the row's own word) and cannot be picked, and with nothing chosen yet it opens on "Not chosen yet".
 Crew work's preferred account stays in the account row's menu, "Prefer for crew work", and its ✱ says "Crew work prefers this account" on rest and in its name, so the two choices never share a word.
 
 No count of unlisted models, no "show all" switch, and no newcomer badge on an unlisted model: what is not listed is not news.
 Decisions is its own setting under the lanes, not a fifth level (`docs/decision-models.md`).
 Its group has the answerer row on top: a status dot, the model answering in mono with its last answer on a smaller line beneath (the use that asked and each answer in words, wrapping rather than cut), and, when the saved choice cannot answer, one line naming it and why.
 Under it a refused Decisions write draws in `--danger`, then the list of every choice, drawn with `SupportedChoices` (`components/core/SupportedChoices.prompt.md`): Auto, A specific model, Jev and Gemini Decision 1 under their makers, and one section per decision provider, ready or locked with what it needs and its one button ("Add a TypeSafe key", "Connect OpenRouter"); a kept key's Replace and Remove sit in its maker's key menu.
-Under the list, after a `--line-1` hairline, the Uses list: the uppercase tracked micro label "Uses", then one row per way Infinitary asks a decision model, drawn from `src/shared/decisionUses.ts` alone.
+Under the list, after a `--line-1` hairline, the Uses list: the micro label "Uses", then one row per way Infinitary asks a decision model, drawn from `src/shared/decisionUses.ts` alone.
 A row is the use's name at `--text-sm` / `--fg-1`, how it helps the person and what it reads under it at `--text-xs` / `--fg-3`, and its `Switch` at the row's right edge, named by the use.
 A use Infinitary needs to work (task classification) shows on and off, its note "Always on: Infinitary needs it to work."
 A use the answering model's approval predates shows off with one `--text-xs` / `--fg-3` line, "Turning it on asks your OK for Jev once."; turning it on opens the `ConsentDialog` with that model's approval, and Not now leaves it off.

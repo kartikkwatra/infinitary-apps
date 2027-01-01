@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "gitlab-outside-pass",
+      "kind": "fix",
+      "area": "projects",
+      "title": "On GitLab, an outside service's pass no longer stands for your project's own checks",
+      "body": "When a service such as a review bot reported a pass on a new version of a merge request and your project's own pipeline had not run on it, the checks read passed and the change could merge. An outside pass could also hide your own failed pipeline. Now such a version reads as having no checks reported, a failed pipeline stays failed, and nothing merges until your pipeline runs or you say so. Projects whose checks all run outside GitLab work as before.",
+      "noPicture": "Nothing new is drawn; the same checks line reads none reported or failed where it read passed.",
+      "noDocsSite": "The docs site does not say how GitLab pipelines are read as checks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -95,6 +95,20 @@ describe("a project's saved batch record", () => {
     expect(titles(repos)).toEqual(["third"]);
   });
 
+  // INF-23273: under a project's own batch branch name the saved branch is all that tells one of
+  // its batches from a teammate's, so it outlives the batch and the line.
+  it("keeps the batch branches still to clean up when nothing else is left", () => {
+    const repos = withProject(kept(freshDatabase()));
+    const none = { line: [], receipts: [], leftOut: [] };
+    const ownBranches = [
+      { branch: "acme/batch-3fa9c1d2", origin: "https://github.com/o/meter.git", at: 1 },
+    ];
+    repos.recordBatch("meter", { ...none, ownBranches });
+    expect(repos.get("meter")?.batch).toMatchObject({ ownBranches });
+    repos.recordBatch("meter", { ...none, ownBranches: [] });
+    expect(repos.get("meter")?.batch).toBeUndefined();
+  });
+
   it("follows a record another connection saved", () => {
     const dir = scratchDir("infinitary-batch-connections-");
     writeFileSync(join(dir, "firstmate.db"), kept(freshDatabase()).serialize());

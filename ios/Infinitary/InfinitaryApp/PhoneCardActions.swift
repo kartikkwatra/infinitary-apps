@@ -70,6 +70,7 @@ extension PhoneCardPane {
         guard host.cardReady else { return }
         deckBridge?.flushBeforeTap?()
         if onMac(action) { host.notice = PhoneMessages.phoneCardsDoThisOn(computer: session.mac.name); return }
+        if PhoneSwipeDecision.opensBrowser(action) { openBrowser(action); return }
         if PhoneSecretAsk.isKeep(action) {
             if let ask = PhoneSecretAsk.of(card) { CharacterCues.pressed(card.id); keepSecrets(ask) }
             return
@@ -90,9 +91,32 @@ extension PhoneCardPane {
         }
     }
 
+    /// The press takes control on the computer and leaves the card up until Return control, so the card stays, its words
+    /// with it, and the page shows over the app.
+    private func openBrowser(_ action: PhoneJSON) {
+        guard session.showsBrowsers else {
+            host.notice = PhoneMessages.phoneBrowserUpdateThere(computer: session.mac.name)
+            return
+        }
+        let label = card.label(of: action) ?? PhoneMessages.phoneCardsChooseFallback()
+        perform {
+            pending = action["id"].text
+            defer { pending = nil }
+            let prepared = try await buildSwipeRequest(.action(action, label: label))
+            if let task = try await session.pressOpenBrowser(prepared.args, gate: .phone) {
+                messageContext.browser = PhoneBrowserOpening(task: task, card: card)
+            } else {
+                // Its browser was gone, and the press answered the card instead, words and all.
+                if replyWords == prepared.words { reply = "" }
+                host.chosen = true; onSent()
+            }
+        }
+    }
+
     /// The answers as the home reads them: one that does not list `card-answer-skipped` reads them strictly, so each skip's
     /// mark is left out and its Default goes as an answer kept as proposed (the Mac's `skippedAnswersFor`, INF-4425).
-    func sendable(_ answers: [PhoneJSON]) -> [PhoneJSON] {
+    func sendable(_ answers: [PhoneJSON]) -> [PhoneJSON] { Self.sendable(answers, session) }
+    static func sendable(_ answers: [PhoneJSON], _ session: ReadOnlySession) -> [PhoneJSON] {
         guard !session.homeReadsSkips else { return answers }
         return answers.map { answer in
             guard case .object(var fields) = answer else { return answer }
@@ -101,10 +125,11 @@ extension PhoneCardPane {
         }
     }
 
-    func sendReply() {
+    /// `answers` sends the card's picks even with no words, photos or notes beside them (Send my answers).
+    func sendReply(answers: Bool = false) {
         perform {
             let text = reply, held = PhoneCardHeld(photos: photos, notes: notes)
-            guard replyFits else { return }
+            guard replyFits || answers && text.utf16.count <= PhoneLimits.reply else { return }
             let snapshot = try await host.submissionReading()
             let reading = snapshot.value
             var payload: [String: PhoneJSON] = ["text": .string(text), "answers": .array(sendable(reading["answers"].list))]
@@ -146,14 +171,11 @@ extension PhoneCardPane {
     func putAside() {
         deckBridge?.flushBeforeTap?()
         if card.isPast { onHide(); return }
-        // An ended card's minus is Close, like its button: words in the field go with it rather than be lost.
-        // INF-5608 piece 2: so do the photos and notes in it, to a computer that takes them.
-        if card.value["ended"] != .null && (!replyWords.isEmpty || carry != .nothing && !carry.holds) { pressNote(); return }
-        let label = card.value["corner"]["label"].text ?? PhoneMessages.cardLeaveAside()
         perform {
-            let prepared = try await buildSwipeRequest(.putAside(label: label))
-            let sent = await dispatchPrepared(prepared, flyOff: .downward)
-            if sent { host.chosen = true }
+            let prepared = try await buildSwipeRequest(.putAside(label: minusLabel))
+            let closes = prepared.channel == .noteDone
+            let sent = await dispatchPrepared(prepared, flyOff: closes ? .towardMain : .downward)
+            if sent { host.chosen = true; if closes { onSent() } }
         }
     }
 
@@ -215,6 +237,7 @@ extension PhoneCardPane {
         host.onQuestioned = { step in if shown { followQuestion(step) } }
         // INF-3110: a card beside the shown one keeps its body out of accessibility, which a hidden view above it cannot do.
         host.aside = !shown; factsHost?.aside = !shown
+        host.capture?.pane(front: shown && visible && !card.isPast && card.value["ended"] == .null)
         // INF-4353: a body the row kept loaded beside the shown card drew with no pane listening, so its drawing never
         // came to tell it how the notes stand, and its frame took no Annotate. The pane tells it now; a body still
         // loading hears it when it draws.
@@ -306,7 +329,8 @@ extension PhoneCardPane {
                 showsBack: showsBack,
                 requiredUnanswered: unanswered,
                 carryHolds: carry.holds,
-                isSecretsApproval: !card.isPast && secrets?.use(card: card.id) != nil
+                isSecretsApproval: !card.isPast && secrets?.use(card: card.id) != nil,
+                unsentAnswers: sendsAnswers
             )
         }
         deckBridge.stepToUnanswered = { stepQuestion(1, unpicked: true, keyboard: false) }
@@ -330,9 +354,11 @@ extension PhoneCardPane {
             if !words.isEmpty { answers.append(PhoneCardHeld.written(words)) }
             // INF-5608 piece 2: the field's photos and queued notes go in the same press to a computer that takes them.
             let held = carry.holds ? PhoneCardHeld() : PhoneCardHeld(photos: photos, notes: notes)
+            var value = held.value(answers: answers)
+            if let picked = reviewPick(action) { value["reviewModel"] = picked.sent }
             let args: [PhoneJSON] = [
                 .string(card.id), action["id"], .string("chrome"),
-                .object(held.value(answers: answers)),
+                .object(value),
                 card.submission(reading: reading, fresh: snapshot.fresh),
             ]
             return PhoneSwipePreparedSend(
@@ -358,11 +384,14 @@ extension PhoneCardPane {
             )
 
         case .putAside(let label):
-            // An ended card's minus is Close, like its button: words, photos and notes in the field go with it.
-            if card.value["ended"] != .null && (!replyWords.isEmpty || carry != .nothing && !carry.holds) {
+            let ended = !card.isPast && card.value["ended"] != .null
+            let unsent = ended ? await session.cardDrafts.minusPutsAside(card.id) : false
+            // With nothing unsent, an ended card's minus is Close, like its button: what the field holds that no draft
+            // keeps, its photos and an older computer's words and notes, goes with it.
+            if ended, !unsent, !replyWords.isEmpty || carry != .nothing && !carry.holds {
                 return try await buildSwipeRequest(.noteDone(label: label))
             }
-            if card.value["corner"] == .null {
+            if unsent || card.value["corner"] == .null {
                 return PhoneSwipePreparedSend(
                     cardID: card.id, label: label,
                     intent: .putAside(card: card.id, lifecycle: card.lifecycleID, offer: card.offerID),

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "spending-budget-stops-spending",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A spending budget stops the spending as soon as it is spent",
+      "body": "The reply that spends an account's budget now stops the account: a running crewmate stops at its next safe point, and work goes on when the budget resets or once you raise it. Before, work could go on for up to five minutes past the budget, and Try again let everything waiting spend more. The card now names the budget and offers to raise it, and Activity records each budget you save with its amount. Your first mate still finishes the answer it is giving.",
+      "noPicture": "The card keeps its look; its words and buttons change, and work stops sooner.",
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

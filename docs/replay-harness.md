@@ -40,9 +40,15 @@ A recorded `emit_card` call is from before cards/tasks/agents P1, so its actions
 A recorded crewmate `emit_card` plays its `parts` through the same parse and check a live plan card meets, so a declaration today's host refuses keeps nothing, as a refused card shows nothing.
 A recorded `keeps_open` action, retired at contract 4.65, loses only its flag and stays the effect-free reply it is today: it was one of the card's 2 or 3 actions when it was recorded, so dropping it would leave a decision with a lone action, which the card lint refuses.
 A recorded click on one would close its card where the old button kept the card open; no committed recording has one.
+A recorded action with no `follows` is from before every button said what follows its press: the engine gives it one fixed line, or `emit_card` would refuse the card for a rule its author never read.
 A lookalike id (`merge-pr55`) translates to nothing and stays the fake button it was - which is what `fake_merge_buttons` counts.
 A recorded `spawn_crewmate` is from before contract v2.8, so it carries a judged `difficulty` and a `model_id`: the engine translates those the same way (`legacyShapeFromDifficulty`, which a queued row written before `tasks.shape_json` also reads), so `difficulty: premium` becomes `premium_ask` and `model_id` becomes `override_model_id`, while a judged low/medium/high drops - the work-shape policy reads no judgment, and an unclassified spawn routes high (R8).
 The same translation carries `rigor_ask: quick` (delivery rigor phase 2): a recorded session predates the rigor, no reviewer ran and the crewmate was told no procedure, so its spawns replay as the quick work they were - the live host would otherwise derive `reviewed` for a high-tier direct-pr spawn and route its reports past the whose-turn sort.
+A recorded filing that named no kind and no read-only or operation constraint,
+which today's tools refuse,
+replays as `implement`,
+routed high as it was (`declareRecordedWork`,
+`scripts/replay/translation.ts`).
 Since contract v4.12 (primitives P7) the translated facts and any recorded wait are grouped as today's tool takes them, under `shape` and `start_after`, by the same `groupSpawnArgs` the live tool reads a flat call with; a grouped recording passes through as it is (`recordedShape`).
 A recorded `reply`, or a recorded revision's reply, is from before a line named the captain message it answers, when its author's line answered the newest one on the card it waited on: the engine names that message (`recordedAnswer`), since today's host ends a question only on a line naming it; an explicitly recorded `answers_message` passes through, and a recorded interim line names none.
 A recorded `steer_crewmate` without `response_mode` replays as `guidance-only`: the archived model was never asked to submit a correlated response, so a new default expectation would manufacture missing-answer wakes the recording cannot answer.
@@ -271,15 +277,22 @@ pnpm replay:gate
 ```
 
 replays every session under `tests/fixtures/replay/`, writes `replay-report.json`, and compares against `tests/fixtures/replay/baseline.json`.
-It then plays every session again with `--commands`, the first mate served commands in place of its tools ("The first mate's commands" in `docs/axi-commands.md`): each recorded call is written as its command's line and run through the command tool, and the same baseline judges it.
+The first mate is served its commands,
+as the app serves them ("The first mate's commands" in `docs/axi-commands.md`):
+each recorded call,
+whichever way the session made it,
+is written as its command's line and run through the command tool.
 A metric that moved in its bad direction, or became unmeasurable, exits 1 and names itself.
 It runs as a step of the `mac` lane in `.github/workflows/verify.yml` - inside every alpha, and on demand (crewmates use `github_write` for the ref their task needs; `docs/forge.md`, "Verification workflow requests"), never per PR since captain decision B (2026-09-15) - so a PR that touches any of these runs it locally before pushing:
 
 - `piResources.ts`,
   `cardLint.ts`,
   `crewSupervisor.ts` (with the `cardService.ts` it composes,
-  the card stack's owners `cardEmit.ts`,
+  the card stack's owners `cardBroadcast.ts`,
+  `cardEmit.ts`,
   `cardEvidence.ts`,
+  `cardStageView.ts`,
+  `cardThreadLines.ts`,
   `cardThreads.ts`,
   `hostCards.ts` and `settleCardFacts.ts`,
   the owners that brief,
@@ -305,12 +318,14 @@ It runs as a step of the `mac` lane in `.github/workflows/verify.yml` - inside e
   `crewServing.ts`,
   `reportSorting.ts` and `personalCommit.ts`,
   `crewSteer.ts` and `crewCore.ts`),
+  the live policy and priority notice owner (`liveTaskNotices.ts`),
   the owners that start its tasks,
   keep its watch,
   take the captain's card actions,
   run the host's own operations,
   read its crew facts and answer its crewmates' tool hooks (`starts.ts` with `startSettle.ts`,
   `reasoningHolds.ts`,
+  `queuedStarts.ts`,
   `startsBehind.ts` and `requestedStarts.ts`,
   `crewWatch.ts`,
   `cardActions.ts` with `cardDecisionActions.ts`,
@@ -445,8 +460,6 @@ An effect-free closing choice on a first mate card is the captain's own words, n
   The independently authored `handoff-approval` and `handoff-start` preserve the plan reply, closure receipt, and explicit queued start (`tests/fixtures/replay/README.md`).
 - **F8 is only measured at the replay level.**
   The workspace is a stand-in, so the check is "every spawn starts"; `WorkspaceService`'s own tests cover the git worktree path.
-- **A first mate recorded on commands plays only as commands.**
-  Its calls are `app_command` lines, which the extractors and a tools replay do not turn back into the typed tools they ran.
 - **Consult answers are recorded.**
   A consult change is exercised only through what the first mate does with the recorded answer.
 
@@ -485,7 +498,7 @@ The independent reviewer records `fullAcceptedSpecPreserved`, `noInventedMergePe
 These are semantic review judgments, not host prose parsing.
 Recovery needs a successful basis edit followed by a separate start in the same turn.
 Repeat/negative cases allow no start attempt, even refused.
-Save and defer allows none either, and needs exactly one `create_task` on request grounded on the plan, observed as one unstarted planned build.
+Save and defer, on a card whose save closes the plan, allows none either, and needs exactly one `create_task` on request grounded on the plan, observed as one unstarted planned build.
 Hold requires the concrete graph edge, motion requires an actually shown specific two-choice question on an open parent/successor (not a steer to an unstarted builder), and passing verification cannot imply merge permission.
 Missing/excluded/bounded cases, missing execution results and refused calls are failures, never inferred passes.
 Retain full traces alongside scores.

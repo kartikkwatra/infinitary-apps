@@ -1,0 +1,11 @@
+reviewed ar/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213
+reviewed de/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213
+reviewed es/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213
+reviewed fr/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213
+reviewed ja/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213
+reviewed ko/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213
+reviewed pt-br/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213
+reviewed ru/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213
+reviewed vi/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213
+reviewed zh-hans/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213
+reviewed zh-hant/iphone-and-ipad.md #settings-on-the-phone read=af3a6db1d5ceb9e0 lines=e1efd213

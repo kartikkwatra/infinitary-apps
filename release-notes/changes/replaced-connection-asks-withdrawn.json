@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "replaced-connection-asks-withdrawn",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Approvals waiting on a connection you replaced come down before you press them",
+      "body": "When you remove or replace a connection while an approval for it waits, such as by pasting a new key, its card now comes down and whoever asked hears to ask again. Before, the card stayed up and pressing it sent nothing.",
+      "noPicture": "No view changes: the existing approval card comes down sooner.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

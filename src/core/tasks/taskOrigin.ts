@@ -2,6 +2,7 @@ import type { KeptFileRef } from "@shared/attachments";
 import type { CardAsked } from "@shared/cards";
 import { type Said, said } from "@shared/i18n/said";
 import { type AskRecord, askReceipt } from "../storage/askStore";
+import { CHOICE_LINE } from "../storage/choiceLine";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
 
@@ -115,7 +116,7 @@ export function originNoteSaid(origin: SavedOrigin, reporter?: string): Said {
         ? said("recordNoteTaskFiledForAutomation", { name: origin.name })
         : said("recordNoteTaskFiledForAnAutomation");
     case "chose":
-      return said("recordNoteTaskFiledFromChoice", { choice: origin.choice, card: origin.card });
+      return said(CHOICE_LINE, { choice: origin.choice, card: origin.card });
     case "report":
       if (reporter === undefined)
         return origin.words
@@ -205,10 +206,13 @@ export type OriginReader = {
   /** The tasks it follows up: those it was discovered from, other than those in `foundOn`. */
   followsUp(id: string): string[];
   /**
-   * The tasks a crewmate found it on (`file_followup`): a defect or risk
-   * found outside that task's work, so a message that started that work
-   * never asked for this one. A program the crewmate started for its own
-   * work, which its task waits on, is never one.
+   * The tasks it was found on: a crewmate filed it from there
+   * (`file_followup`), or the first mate filed it for what that task's
+   * change left open (`TaskGraph.linkFound`). It is a defect or risk
+   * outside that task's work, so a message that started that work never
+   * asked for this one. A program the crewmate started for its own work,
+   * which its task waits on, is never one, nor is a change named on a task
+   * that already existed, whose own origin stays its own.
    */
   foundOn(id: string): string[];
   /**
@@ -431,13 +435,13 @@ function sources(reader: OriginReader, id: string): { id: string; named: boolean
  * Work handed over is tried before the task's own origin, so a replacement's
  * own message about the move never takes the first message's place. The
  * walk goes no further than a change the first mate marked its own, or than
- * the task a crewmate found a follow-up on, which then reads "From" the
- * task it came from.
+ * the task a follow-up was found on, which then reads "From" the task it
+ * came from.
  */
 export function originAbout(reader: OriginReader, id: string): TaskOriginLine | undefined {
   if (!reader.get(id)) return undefined;
   // `beyond` marks a task reached past a change the first mate marked its
-  // own, or one a crewmate found this work on: the walk names it as where
+  // own, or one this work was found on: the walk names it as where
   // the work came from, never quotes it.
   const order: { id: string; through: number; beyond: boolean }[] = [];
   const seen = new Set<string>([id]);

@@ -236,6 +236,7 @@ describe("FirstmateAgent reply line", () => {
         title,
         goal: "Build panels in isolation",
         user_words: "file a task to build personal panels in isolation",
+        kind: "fix",
       });
       const filed = f.tasks.list().find((task) => task.title === title);
       expect(filed?.status).toBe("open");
@@ -258,7 +259,7 @@ describe("FirstmateAgent reply line", () => {
       for (const title of ["Panel build", "Panel check"]) {
         await tools
           .get("create_task")
-          ?.execute(title, { title, goal: title, user_words: "file the work" });
+          ?.execute(title, { title, goal: title, user_words: "file the work", kind: "fix" });
       }
       const build = f.tasks.list().find((row) => row.title === "Panel build");
       const check = f.tasks.list().find((row) => row.title === "Panel check");
@@ -295,9 +296,12 @@ describe("FirstmateAgent reply line", () => {
     await f.agent.converse("file the release checklist");
     const tools = toolsOf(f.specs);
     const title = "Write the release checklist";
-    await tools
-      .get("create_task")
-      ?.execute("file", { title, goal: title, user_words: "file the release checklist" });
+    await tools.get("create_task")?.execute("file", {
+      title,
+      goal: title,
+      user_words: "file the release checklist",
+      kind: "fix",
+    });
     const work = f.tasks.list().find((row) => row.title === title);
     await finish(f);
     await f.agent.converse(`pin ${work?.key}`);
@@ -442,7 +446,7 @@ describe("FirstmateAgent reply line", () => {
     for (const title of ["Panel build", "Panel check"])
       await tools
         .get("create_task")
-        ?.execute(title, { title, goal: title, user_words: "file the work" });
+        ?.execute(title, { title, goal: title, user_words: "file the work", kind: "fix" });
     const build = f.tasks.list().find((row) => row.title === "Panel build");
     const check = f.tasks.list().find((row) => row.title === "Panel check");
     if (action === "refused-start")
@@ -478,6 +482,7 @@ describe("FirstmateAgent reply line", () => {
       title: "Panel build",
       goal: "Build the panel",
       user_words: "start the panel",
+      shape: { kind: "fix" },
     });
     const build = f.tasks.list().find((row) => row.title === "Panel build");
     expect(build?.status).toBe("active");
@@ -559,7 +564,12 @@ describe("FirstmateAgent reply line", () => {
       const words = "promote latest alpha to stable release btw";
       await f.agent.converse(words);
       const tools = toolsOf(f.specs);
-      const input = { title, goal: "Promote the current alpha to stable", user_words: words };
+      const input = {
+        title,
+        goal: "Promote the current alpha to stable",
+        user_words: words,
+        constraints: [{ kind: "operation" }],
+      };
       if (path === "spawn") {
         await tools.get("spawn_crewmate")?.execute("spawn", input);
       } else {
@@ -587,6 +597,7 @@ describe("FirstmateAgent reply line", () => {
       title: "Promote the alpha",
       goal: "Promote the alpha to stable",
       user_words: "start the release",
+      shape: { kind: "fix" },
     });
     await finish(f, "Started the alpha's promotion.");
     expect(f.tasks.capture.lastTurn()?.reply).toEqual({

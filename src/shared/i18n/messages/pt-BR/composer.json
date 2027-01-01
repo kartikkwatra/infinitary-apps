@@ -5,7 +5,7 @@
   "composerFolderNotProject": "Não foi possível adicionar essa pasta como projeto.",
   "composerFolderProject": "Essa pasta já é um dos seus projetos.",
   "composerHintFeedback": "{command}: conte ao criador do Infinitary um problema ou uma ideia",
-  "composerHintReplaces": "substitui ·",
+  "composerHintReplaces": "substitui",
   "composerHintSendsAsNew": "envia como nova",
   "composerLines": {
     "plural": "count",

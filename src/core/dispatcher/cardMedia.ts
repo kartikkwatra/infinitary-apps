@@ -13,6 +13,7 @@ import {
 import type { InvokeRequest, InvokeResponse } from "@shared/ipc";
 import type { CoreServices } from "../coreServices";
 import { crewmateCardPicturesDir } from "../paths";
+import { transcriptText } from "../pi/validationEvidence";
 
 type MediaChannel =
   | "inf:cards:picture"
@@ -121,7 +122,8 @@ export function cardMediaHandlers(services: CoreServices): MediaHandlers {
       return {
         contentType:
           log.contentType === CARD_LOG_TYPES.json ? CARD_LOG_TYPES.json : CARD_LOG_TYPES.txt,
-        data: bytes.toString("base64"),
+        // Every log reader takes UTF-8 only, and a kept transcript may be UTF-16.
+        data: Buffer.from(transcriptText(bytes), "utf8").toString("base64"),
       };
     },
 

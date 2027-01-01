@@ -25,7 +25,7 @@
 .fm-topology-pager,
 .fm-topology-legend {
   color: var(--fg-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--text-xs);
 }
 .fm-topology-switch,
@@ -119,7 +119,7 @@
   border-radius: var(--radius-s);
   background: var(--bg-0);
   color: var(--fg-2);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--text-xs);
   line-height: 1.3;
   white-space: nowrap;
@@ -136,7 +136,6 @@
   color: var(--warn);
 }
 .fm-topology-mark {
-  font-family: var(--font-mono);
   font-size: var(--text-xs);
   line-height: 1.2;
 }

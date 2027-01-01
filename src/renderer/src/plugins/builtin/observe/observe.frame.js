@@ -161,6 +161,12 @@
   }
 
   /**
+   * A label's words led by a capital, as the window's labels are.
+   * @param {string} words
+   */
+  const lead = (words) => words.charAt(0).toUpperCase() + words.slice(1);
+
+  /**
    * @param {string} tone
    * @param {string} text
    * @param {{ mono?: boolean, dot?: boolean }} [options]
@@ -169,7 +175,7 @@
     const opts = options || {};
     return el("span", { class: `badge ${tone}${opts.mono ? " mono" : ""}` }, [
       opts.dot ? el("span", { class: "dot" }) : null,
-      text,
+      opts.mono ? text : lead(text),
     ]);
   }
 
@@ -247,7 +253,7 @@
           ? `${records} request${records === 1 ? "" : "s"}`
           : `${records} usage record${records === 1 ? "" : "s"}`,
     );
-    return parts.join(" · ");
+    return parts.join("\u2003");
   }
 
   /** @param {Usage} usage */
@@ -274,7 +280,7 @@
             : model.attribution === "requested"
               ? "requested model"
               : "historical label; may combine models";
-        return el("div", {}, [`${label} (${attribution}) · ${usageLine(model)}`]);
+        return el("div", {}, [`${label} (${attribution})\u2003${usageLine(model)}`]);
       }),
     ]);
   }
@@ -288,7 +294,7 @@
     if (usage.cacheRead) parts.push(`${formatTokens(usage.cacheRead)} cache`);
     if (usage.cacheWrite) parts.push(`${formatTokens(usage.cacheWrite)} cache write`);
     if (usage.cost !== undefined) parts.push(`$${usage.cost.toFixed(4)}`);
-    return parts.join(" · ");
+    return parts.join("\u2003");
   }
 
   /** @param {Session} session */
@@ -296,7 +302,7 @@
     const parts = [session.taskId];
     if (session.repo) parts.push(session.repo);
     if (session.startedAt) parts.push(formatClock(session.startedAt));
-    return parts.join(" · ");
+    return parts.join("\u2003");
   }
 
   /** @param {Turn} turn */
@@ -346,7 +352,7 @@
           // The model is its chip on the top row (the captain's 1C), never
           // a word in the identity line below.
           session.model ? modelChip(`Session model: ${session.model}`) : null,
-          session.authFailure ? badge("danger", "auth", { mono: true }) : null,
+          session.authFailure ? badge("danger", "auth") : null,
         ]),
         el("div", { class: "row-title" }, [session.title]),
         kindRoleShort[session.kind]
@@ -358,12 +364,12 @@
         // because a blank reads as a row that failed to load.
         session.routing?.reviewOf
           ? el("div", { class: "row-identity" }, [
-              `${session.routing.review ?? "awaiting verdict"} · reviews ${session.routing.reviewOf}`,
+              `${session.routing.review ?? "awaiting verdict"}\u2003reviews ${session.routing.reviewOf}`,
             ])
           : null,
         session.usage
           ? el("div", { class: "row-usage" }, [
-              `Recorded usage (${recordedModelsLabel(session.usage)}) · ${usageLine(session.usage)}`,
+              `Recorded usage (${recordedModelsLabel(session.usage)})\u2003${usageLine(session.usage)}`,
             ])
           : null,
       ],
@@ -398,12 +404,12 @@
         badge(state.tone, state.label),
         mount.running ? badge("accent", "building", { dot: true }) : null,
         mount.source === "installed"
-          ? badge("neutral", mount.by === null ? "added" : `added · ${mount.by}`)
+          ? badge("neutral", mount.by === null ? "added" : `added\u2003${mount.by}`)
           : null,
-        mount.server ? badge("neutral", "server", { mono: true }) : null,
+        mount.server ? badge("neutral", "server") : null,
       ]),
       el("div", { class: "row-title" }, [mount.title]),
-      el("div", { class: "row-identity" }, [`${mount.id} · ${facts.join(" · ")}`]),
+      el("div", { class: "row-identity" }, [`${mount.id}\u2003${facts.join("\u2003")}`]),
       mount.error ? el("div", { class: "row-role tone-danger" }, [mount.error.message]) : null,
     ]);
   }
@@ -557,7 +563,7 @@
       threads.map((thread) => {
         const last = thread.messages[thread.messages.length - 1];
         const who = last?.who ?? "host";
-        return el("span", null, [`${thread.title}: ${thread.messages.length} · last ${who}`]);
+        return el("span", null, [`${thread.title}: ${thread.messages.length}\u2003last ${who}`]);
       }),
     );
   }
@@ -590,13 +596,13 @@
           "data-observe-reread-wake": slice.wokenBy ?? "",
           "data-observe-possible": String(slice.possible),
         },
-        [`${slice.wokenBy ?? "wake not recorded"} · ${usageLine(slice, "request")}`],
+        [`${slice.wokenBy ?? "wake not recorded"}\u2003${usageLine(slice, "request")}`],
       );
     return el("div", { class: "header-usage", "data-observe-requests": "" }, [
       "Requests by kind (unmarked: request kind not recorded):",
       ...requests.kinds.map((slice) =>
         el("div", { "data-observe-request-kind": slice.kind }, [
-          `${slice.kind} · ${usageLine(slice, slice.kind === "unmarked" ? "record" : "request")}`,
+          `${slice.kind}\u2003${usageLine(slice, slice.kind === "unmarked" ? "record" : "request")}`,
         ]),
       ),
       el("div", { "data-observe-rereads": String(rereads) }, [
@@ -614,7 +620,7 @@
       requests.rereads.length > 0 ? el("div", null, ["Newest re-reads:"]) : null,
       ...requests.rereads.map((reread) =>
         el("div", { "data-observe-reread": "" }, [
-          `${formatClock(reread.at)} · ${reread.possible ? "possible · " : ""}after ${formatPause(reread.pauseMs)} · ${reread.wokenBy ?? "wake not recorded"} · ${usageLine(reread, "request")}`,
+          `${formatClock(reread.at)}\u2003${reread.possible ? "possible\u2003" : ""}after ${formatPause(reread.pauseMs)}\u2003${reread.wokenBy ?? "wake not recorded"}\u2003${usageLine(reread, "request")}`,
         ]),
       ),
     ]);
@@ -631,13 +637,12 @@
         badge(kindTone[session.kind], kindLabel[session.kind]),
         badge(statusTone[session.status], statusLabel[session.status], {
           dot: session.status === "streaming",
-          mono: true,
         }),
         session.kind === "crewmate"
           ? badge("outline", session.backend || "backend unknown", { mono: true })
           : null,
         session.model ? modelChip(`Session model: ${session.model}`) : null,
-        session.authFailure ? badge("danger", "auth", { mono: true }) : null,
+        session.authFailure ? badge("danger", "auth") : null,
       ]),
       kindRole[session.kind]
         ? el("div", { "data-observe-role": "" }, [kindRole[session.kind]])
@@ -651,7 +656,7 @@
       session.routing ? routingLine(session.routing) : null,
       threads && threads.length > 0 ? threadsLine(threads) : null,
       session.usage
-        ? el("div", { class: "header-usage" }, [`Recorded usage · ${usageLine(session.usage)}`])
+        ? el("div", { class: "header-usage" }, [`Recorded usage\u2003${usageLine(session.usage)}`])
         : null,
       session.usage ? modelUsage(session.usage) : null,
       requests ? requestsBlock(requests) : null,
@@ -681,7 +686,7 @@
     return el("div", { "data-observe-turn": turn.kind }, [
       el("div", { class: "turn-clock" }, [turn.at ? formatClock(turn.at) : "live"]),
       el("div", { class: "turn-main" }, [
-        el("div", { class: `turn-label ${tone}` }, [turnLabel(turn)]),
+        el("div", { class: `turn-label ${tone}` }, [lead(turnLabel(turn))]),
         body,
       ]),
     ]);

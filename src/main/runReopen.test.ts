@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { holderIsWindow, lockHolderKind } from "./runCommand";
-import { endRefusedLaunch, openWindowOnReopen } from "./runReopen";
+import { endRefusedLaunch, openNewCopy, openWindowOnReopen } from "./runReopen";
 
 /**
  * The captain's words on INF-4113: "The real fix: the background program
@@ -32,6 +32,8 @@ function runApp() {
 }
 
 describe("the run opened from the Dock", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("opens the app's window as a new copy and stays in the background on each click", () => {
     const run = runApp();
     openWindowOnReopen({ app: run.app, execPath: INSTALLED, args: [], open: run.open });
@@ -42,6 +44,23 @@ describe("the run opened from the Dock", () => {
     // A later click, after that window was quit, opens one again.
     run.events.emit("activate");
     expect(run.opened).toHaveLength(2);
+  });
+
+  // Outside issue #3221: the person's own terminals, which the new window's app opens, keep the
+  // password helpers they chose.
+  it("starts the window's copy with the person's own password helpers", () => {
+    vi.stubEnv("GIT_ASKPASS", "/opt/desk/askpass");
+    vi.stubEnv("SSH_ASKPASS_REQUIRE", undefined);
+    let started: NodeJS.ProcessEnv | undefined;
+    openNewCopy("/Applications/Infinitary.app", [], ((
+      _file: string,
+      _args: string[],
+      options: { env: NodeJS.ProcessEnv },
+    ) => {
+      started = options.env;
+    }) as never);
+    expect(started).toMatchObject({ GIT_ASKPASS: "/opt/desk/askpass" });
+    expect(started).not.toHaveProperty("SSH_ASKPASS_REQUIRE");
   });
 
   it("starts a development run's app folder in Electron's own bundle", () => {

@@ -43,7 +43,7 @@ export function monthSpent() {
 /** Opens the account's menu by keys once its reading is in: its row and Keep going on credits. */
 export async function openKeepGoing(page: Page): Promise<{ row: Locator; item: Locator }> {
   const row = page.locator(`[data-account-row="${ACCOUNT}"]`);
-  await expect(row.getByText("monthly", { exact: true })).toBeVisible({ timeout: 25_000 });
+  await expect(row.getByText("Monthly", { exact: true })).toBeVisible({ timeout: 25_000 });
   await pressKey(row.getByRole("button", { name: /actions$/ }), "Enter");
   return { row, item: page.locator('[data-menu-item="keep-going"]') };
 }

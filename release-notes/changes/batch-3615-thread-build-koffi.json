@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "batch-3615-thread-build-koffi",
+      "reason": "Tests only: the build that runs a worker thread's module in a plain Node process now loads koffi from node_modules, as the app does, instead of bundling it, since a merge brought koffi into the record thread's imports; nothing in the app changes."
+    }
+  ]
+}

@@ -34,13 +34,13 @@ export function openHomeInbox({
  * duplicate over a silent loss).
  */
 export function recoverHomeInbox(
-  inbox: Pick<InboxStore, "resetInFlight" | "retireTypedWakes">,
+  inbox: Pick<InboxStore, "holds" | "retireTypedWakes">,
   tasks: Pick<TaskService, "listActive">,
   runNote: Pick<RunNote, "endedUnexpectedly">,
 ): void {
   // A lane whose turn runs on a computer that runs work stays in flight:
   // that turn went on without this process (docs/helper.md).
-  inbox.resetInFlight(
+  inbox.holds.resetInFlight(
     tasks
       .listActive()
       .filter((record) => record.deviceId)

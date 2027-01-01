@@ -1,4 +1,5 @@
 import type { CardObservation } from "@shared/cards";
+import { type DeviceView, deviceLabel } from "@shared/devices";
 import type { LoadRun } from "@shared/load";
 import type { TaskTime, TaskTimeSpan } from "@shared/taskTime";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
@@ -238,7 +239,8 @@ export function startHomeTaskProtocol({
 export function attachCrewFacts(
   late: LateTaskFacts,
   supervisor: Pick<CrewSupervisor, "placement" | "moves" | "facts" | "cards" | "cardActions">,
-  computerLoads: Pick<ComputerLoads, "read">,
+  computerLoads: Pick<ComputerLoads, "read" | "namedLineWait">,
+  named: { homeName: () => string; deviceById: (id: string) => DeviceView | undefined },
 ): void {
   late.runsOn = (record) => supervisor.placement.runsOnFact(record);
   late.place = (record) => supervisor.placement.taskPlace(record);
@@ -253,5 +255,10 @@ export function attachCrewFacts(
       ? reading.runs.filter((run) => run.taskId === record.id)
       : [];
   };
+  late.lineWait = (record) =>
+    computerLoads.namedLineWait(record, (id) => {
+      const device = id === null ? undefined : named.deviceById(id);
+      return id === null ? named.homeName() : device ? deviceLabel(device) : id;
+    });
   late.cardStack = supervisor;
 }

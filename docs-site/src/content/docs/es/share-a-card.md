@@ -8,8 +8,6 @@ Quien tenga el enlace ve la tarjeta en una página web, dibujada como la dibuja 
 Puede votar sus opciones y botones y dejar notas sobre sus palabras e imágenes, en vivo con todos los demás que tienen el enlace, y tú ves lo que dijeron en la tarjeta en Infinitary.
 No hay cuentas ni permisos: el enlace es el acceso.
 
-Compartir funciona en las versiones alfa y estables a partir de 0.8.20.
-
 ## Compartir una tarjeta {#share-a-card}
 
 Abre el menú **⋯** de la tarjeta, en su esquina superior, y elige **Compartir…**, justo después de **Buscar en esta tarjeta**.
@@ -31,6 +29,17 @@ Los archivos adjuntos se quedan en tu computadora, y la página solo muestra su 
 Una tarjeta que ejecuta scripts propios solo muestra una página de aviso en la web, y el panel lo dice antes de que crees el enlace.
 
 Las tarjetas que inician sesión, pagan, abren un secreto o piden tu consentimiento no se pueden compartir, ni tampoco las tarjetas que plantea el propio Infinitary.
+
+## Vista previa en publicaciones y chats {#preview-in-posts-and-chats}
+
+Cuando publicas un enlace, las apps muestran con él una imagen y un título.
+El panel para compartir muestra exactamente lo que mostrarán: tu nombre, si la tarjeta pide opinión o es para leer, cuántas opciones tiene y hasta cuándo está abierta, nunca una palabra de la tarjeta.
+Quien vea el enlace los ve, las apps pueden conservarlos después de que el enlace termine, y nuestro servicio para compartir puede leerlos mientras responde a una solicitud del enlace.
+
+Desactiva **Vista previa en publicaciones y chats** para mostrar la misma imagen que cualquier otro enlace; el siguiente enlace empieza con tu última elección.
+Una tarjeta que ejecuta scripts siempre muestra esa imagen.
+Para añadir una vista previa a un enlace que ya creaste, presiona **Actualizar enlace** y vuelve a copiar el enlace, porque su dirección cambió.
+El panel ofrece esto solo mientras nuestro servicio para compartir acepta vistas previas.
 
 ## Después de compartir {#after-you-share}
 
@@ -72,6 +81,7 @@ En tu primera semana compartiendo, el límite es de 3 enlaces de hasta 7 días; 
 La tarjeta se sella en tu computadora con una clave que forma parte del enlace, después del `#`.
 Los navegadores nunca envían esa parte, así que el servicio para compartir solo guarda lo que no puede abrir.
 La primera vez que un navegador abre un enlace, su página lo indica, y el servicio para compartir cuenta un espectador, sin dirección y sin nada que identifique el enlace ni el navegador.
+La imagen y el título de **Vista previa en publicaciones y chats** son la única parte que puede leer, y solo mientras responde a una solicitud del enlace.
 Consulta [Lo que sale de tu computadora](/es/what-leaves-your-computer/#a-card-you-share-as-a-link).
 
 Una organización puede desactivar la función de compartir con `disableCardSharing`; consulta [Administrar Infinitary en tu organización](/es/manage-in-your-organization/).

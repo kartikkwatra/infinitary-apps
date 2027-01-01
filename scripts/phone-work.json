@@ -33,9 +33,27 @@
       "launches": 1
     }
   },
+  "cards-end": {
+    "iphone": {
+      "reads": 700,
+      "launches": 1
+    }
+  },
+  "cards-new-version": {
+    "iphone": {
+      "reads": 110,
+      "launches": 1
+    }
+  },
   "cards-copy": {
     "iphone": {
       "reads": 200,
+      "launches": 1
+    }
+  },
+  "cards-capture": {
+    "iphone": {
+      "reads": 900,
       "launches": 1
     }
   },
@@ -53,7 +71,13 @@
   },
   "cards-merge": {
     "iphone": {
-      "reads": 994,
+      "reads": 1151,
+      "launches": 1
+    }
+  },
+  "cards-stack": {
+    "iphone": {
+      "reads": 795,
       "launches": 2
     }
   },
@@ -65,7 +89,11 @@
   },
   "cards-drafts": {
     "iphone": {
-      "reads": 517,
+      "reads": 925,
+      "launches": 2
+    },
+    "ipad": {
+      "reads": 887,
       "launches": 2
     }
   },
@@ -119,7 +147,7 @@
   },
   "cards-revised-scroll": {
     "iphone": {
-      "reads": 700,
+      "reads": 1134,
       "launches": 1
     }
   },
@@ -255,17 +283,47 @@
   },
   "settings-pages": {
     "iphone": {
-      "reads": 955,
+      "reads": 967,
       "launches": 1
     },
     "ipad": {
-      "reads": 892,
+      "reads": 910,
+      "launches": 1
+    }
+  },
+  "settings-community": {
+    "iphone": {
+      "reads": 1007,
+      "launches": 1
+    },
+    "ipad": {
+      "reads": 958,
+      "launches": 1
+    }
+  },
+  "settings-items": {
+    "iphone": {
+      "reads": 794,
+      "launches": 1
+    },
+    "ipad": {
+      "reads": 692,
       "launches": 1
     }
   },
   "take-over": {
     "iphone": {
       "reads": 1193,
+      "launches": 1
+    }
+  },
+  "browser": {
+    "iphone": {
+      "reads": 1384,
+      "launches": 1
+    },
+    "ipad": {
+      "reads": 555,
       "launches": 1
     }
   },
@@ -333,21 +391,21 @@
   },
   "cards-share": {
     "iphone": {
-      "reads": 305,
+      "reads": 419,
       "launches": 1
     },
     "ipad": {
-      "reads": 309,
+      "reads": 437,
       "launches": 1
     }
   },
   "tasks-rest": {
     "ipad": {
-      "reads": 120,
+      "reads": 212,
       "launches": 1
     },
     "iphone": {
-      "reads": 120,
+      "reads": 152,
       "launches": 1
     }
   },
@@ -473,6 +531,16 @@
     "ipad": {
       "reads": 161,
       "launches": 1
+    }
+  },
+  "panels-folded": {
+    "iphone": {
+      "reads": 452,
+      "launches": 4
+    },
+    "ipad": {
+      "reads": 499,
+      "launches": 4
     }
   }
 }

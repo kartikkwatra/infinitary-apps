@@ -1170,7 +1170,7 @@ describe("the reviewed tier (delivery rigor phase 2)", () => {
         ),
       );
       // The review risk note remains; retired findings counts do not ride it.
-      expect(card?.body).toContain('title="Passed 0123456 · risk low. one test file changed."');
+      expect(card?.body).toContain('title="Passed 0123456\u2003risk low. one test file changed."');
       expect(
         await supervisor.settling.settle.settleTask(builderId, "merge-pr", undefined, "captain"),
       ).toContain("Change #55");

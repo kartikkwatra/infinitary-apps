@@ -7,6 +7,7 @@ import type { CutOff } from "@shared/authFailure";
 import { REFRESH_TOKEN_LAPSED } from "@shared/credentialHealth";
 import { isCustomApiProvider } from "@shared/customApi";
 import * as m from "@shared/i18n/messages.generated";
+import { CODEX_PROVIDER_ID } from "@shared/providers";
 import {
   KEYCHAIN_VALUE_FAILURE_THERE,
   learnsCredits,
@@ -49,6 +50,7 @@ import {
 } from "../quota/fetchQuota";
 import type { ProviderOutcome } from "../quota/outcome";
 import { claudeAccessOutcome } from "../quota/outcome";
+import { codexLoginHash } from "../quota/providers/codex";
 import {
   type PushedQuotaStore,
   pushedCredits,
@@ -303,6 +305,9 @@ export function createOwnAccounts(options: OwnAccountsOptions): OwnAccounts {
   };
 }
 
+/** The least time between two reads of one key's limit that nobody asked for. */
+const SPENDING_LIMIT_ASK_MS = 60_000;
+
 /**
  * The allowance side of `createOwnAccounts`, over a store already built;
  * a test that keeps its own vault builds it with this alone.
@@ -326,6 +331,32 @@ export function ownAllowance(
   let readerStarted = 0;
   // What a reading with more left than a held refusal ends (`SensorOptions.refusalEnded`).
   let refusalEnded: ((accountId: string) => void) | undefined;
+  const limitsAsked = new Map<string, number>();
+  /**
+   * Asks each key held on a limit set at OpenRouter whether money is left,
+   * which ends a hold whose limit was raised there. OpenRouter limits how
+   * often one address may ask, so only the person's own ask skips the wait.
+   */
+  const spendingLimits = async (asked: boolean): Promise<void> => {
+    await Promise.all(
+      vault.list().map(async ({ id, enabled }) => {
+        if (!enabled || !vault.cutOff(id)?.spendingLimit) return;
+        const last = limitsAsked.get(id);
+        if (!asked && last !== undefined && now() - last < SPENDING_LIMIT_ASK_MS) return;
+        limitsAsked.set(id, now());
+        const answer = await vault.spendingLimits.key(id).catch(() => undefined);
+        // A refused key shows no limit at all: its next turn meets the 401, which asks for the sign-in.
+        if (answer === undefined || answer === "unread") return;
+        if (answer === "rejected" || !answer.spent) vault.spendingLimits.end(id);
+        else
+          vault.noteCutOff(id, {
+            class: "no_headroom",
+            spendingLimit: true,
+            ...(answer.resetsAt !== undefined ? { resetsAt: answer.resetsAt } : {}),
+          });
+      }),
+    );
+  };
   const sensed = (
     accountId: string,
     windows: QuotaWindowView[],
@@ -428,7 +459,15 @@ export function ownAllowance(
       return undefined;
     }
     const dir = claudeFolderOf(vault, accountId, claude.configDir);
-    if (dir === undefined) return vault.resolveForQuota(accountId);
+    if (dir === undefined) {
+      const auth = await vault.resolveForQuota(accountId);
+      const login =
+        auth?.apiKey && vault.get(accountId)?.providerId === CODEX_PROVIDER_ID
+          ? codexLoginHash(auth.apiKey)
+          : undefined;
+      if (login) vault.noteCredentialRead(accountId, { login });
+      return auth;
+    }
     // Access set up for Claude Code serves no subscription allowance, and
     // its sign-in is not the store's: the store is not read.
     const access = await claude.access();
@@ -601,7 +640,7 @@ export function ownAllowance(
           write: (accountId, wait) => vault.setQuotaWait(accountId, wait),
         },
         onAccepted: (accountId, windows, plan) => {
-          vault.noteAccepted(accountId);
+          vault.noteAccepted(accountId, "reading");
           // A plan other than the last reading's can change what the account
           // is offered: its list is read now.
           if (plans.changed(accountId, plan)) void store.readAccount(accountId);
@@ -611,11 +650,13 @@ export function ownAllowance(
           // More usage credits than when a credits-only model was refused: it serves again.
           vault.modelHolds.noteCreditsLeft(accountId, room.creditsLeft);
         },
+        onRejected: (accountId) => vault.noteRejected(accountId),
         now,
       });
     },
     reading: (refresh) => async (reason) => {
       try {
+        await spendingLimits(reason === "demand" || reason === "account-changed");
         return await refresh(reason);
       } finally {
         void served.retryDeferred();

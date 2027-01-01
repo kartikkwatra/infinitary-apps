@@ -1,0 +1,134 @@
+name: intake-thank-yous
+
+# Thanks the author of each outside issue and merged outside pull request once
+# the work it led to is out (docs/outside-intake.md, "Thanked on GitHub";
+# docs/public-ci.md, "Intake"). It runs no model and names no secret.
+# scripts/intake/thank-yous.mjs finds the items from the Outside-issue lines of
+# main's commits and posts each reply once; GITHUB_THANKS in
+# scripts/intake/sending.mjs turns it off.
+
+on:
+  # The release run publishes with the job's own token, and GitHub starts no
+  # run for that, so this follows the run's end, as release-announce.yml does.
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  # Catches a release whose run started nothing here, and an iPhone version the
+  # App Store began to offer, which no run of this project ends with.
+  schedule:
+    - cron: "23 */4 * * *"
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Say what it would post and write nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Two runs at once could each find the same item unanswered.
+concurrency:
+  group: intake-thank-yous
+  cancel-in-progress: false
+
+jobs:
+  thank:
+    if: >-
+      github.repository == 'infinitary-labs/infinitary-apps' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.head_branch == 'main'))
+    # Its name leads with what started it (scripts/ci-job-names.mjs).
+    name: ${{ github.event_name == 'workflow_run' && 'Release run' || github.event_name == 'schedule' && 'Every four hours' || 'Manual request' }} · Thank people whose work shipped
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+      # A label or comment on a pull request needs this beside issues: write.
+      pull-requests: write
+    steps:
+      # Every commit and tag, without file contents, since the script asks git
+      # which release holds a commit and which paths it changed.
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &thank-checkout
+          fetch-depth: 0
+          fetch-tags: true
+          filter: blob:none
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/intake
+            scripts/intake-labels.mjs
+            scripts/triage-mark.mjs
+            docs/outside-intake.md
+          sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *thank-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Thank them
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}
+        with:
+          script: |
+            const { thankRun } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/intake/thank-yous.mjs`);
+            await thankRun({ github, context, core, temp: process.env.RUNNER_TEMP, preview: process.env.PREVIEW === "true" });
+      - name: Keep what it did
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: intake-thank-yous
+          path: ${{ runner.temp }}/thanked.json
+          if-no-files-found: ignore

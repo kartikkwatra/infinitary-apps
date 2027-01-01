@@ -99,6 +99,19 @@ describe("a round of the last turn above the input", () => {
     });
   });
 
+  // The captain's pick for an interrupted message: "It waits, marked Interrupted, with Try again beside it".
+  it("offers Try again beside Interrupted, and not once the message is taken back", () => {
+    const interrupted: LastRound = {
+      askId: "ask-1",
+      you: "Check the Linux lane",
+      reply: { text: "Stopped", interrupted: true },
+    };
+    const { html, mate } = render(interrupted);
+    expect(mate).toMatchObject({ state: "reply", words: "Interrupted" });
+    expect(html).toMatch(/data-try-again="ask-1"[^>]*>Try again</);
+    expect(render({ ...interrupted, takenBack: true }).html).not.toContain("data-try-again");
+  });
+
   it("shows the reply once the turn has ended, read out once, and a problem in its own state", () => {
     const reply = render({ you: "Remember that I squash", reply: { text: "Noted" } });
     expect(reply.mate).toEqual({

@@ -68,8 +68,9 @@ export function piToolOf(tool: BoundTool): ToolDefinition {
       // Let Pi's coercing validator decide pass or fail first so calls Pi
       // accepts after coercion (optional nulls, numeric strings, single items)
       // still run unchanged.
+      let accepted: Record<string, unknown>;
       try {
-        return validateToolArguments(piSchemaTool, {
+        accepted = validateToolArguments(piSchemaTool, {
           type: "toolCall",
           id: "",
           name: tool.name,
@@ -81,6 +82,10 @@ export function piToolOf(tool: BoundTool): ToolDefinition {
         if (!checked.ok) throw new Error(checked.message);
         throw piError;
       }
+      // Pi lets a field inside an object through unread, so the app's own check names it.
+      const checked = validateToolArgs(tool, accepted);
+      if (!checked.ok) throw new Error(checked.message);
+      return accepted;
     },
     execute: async (_toolCallId, params) => {
       const output = await tool.run(params);

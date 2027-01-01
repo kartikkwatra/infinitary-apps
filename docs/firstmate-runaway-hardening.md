@@ -49,7 +49,7 @@ the turn reads that it is still running and goes on,
 the command goes on by itself,
 and its answer or refusal arrives once,
 as a `command-answered` wake on the first mate's lane.
-`CommandWaits` (`src/core/orchestrator/commandWaits.ts`) wraps every tool `buildFirstmateTools` serves, so typed tools and commands are bounded alike.
+`CommandWaits` (`src/core/orchestrator/commandWaits.ts`) wraps every tool `buildFirstmateTools` serves, so every command is bounded.
 
 - **It is never run twice because its first answer was late.**
   While a command runs outside its turn, and until its wake is handed to a turn, the same call runs nothing: it reads that the command still runs, or takes the answer in place of the wake.
@@ -114,6 +114,10 @@ a turn that ignores its limit gets that limit's one stop,
 the quiet line at 10 minutes and the quiet card at 20 (the captain's answer of 2026-12-27,
 "only a press ends a turn that ignores its limit").
 The press names the turn it is for (`interruptible`), so one that arrives after that turn ended changes nothing.
+It comes from a window's message box or command search (`docs/composer.md`,
+"Interrupting your first mate") or from the quiet card's Interrupt (the `interrupt-firstmate` host op);
+a desktop view that does not list `interrupt-first-mate` gets that button with no effect to read,
+and its click still interrupts.
 
 1. The session is told to stop (`ModelSession.endTurn`, answered by the bounds' watcher for every backend), and the commands the turn waits on leave it and are told to stop.
 2. After `END_TURN_WAIT_MS` (5 seconds) a session that has not ended its turn is let go of (`letGoNow`) and its prompt is settled for it,
@@ -183,15 +187,27 @@ as its context grows ("The first mate's own point" below),
 or before the context reaches a price step in the model's listed prices (`inputTokensAbove`),
 where every input token costs more,
 when that comes sooner.
-A crewmate served the app's tools as commands (`docs/axi-commands.md`, "The switch") carries fewer tokens than one served them as tools, so under Automatic its point comes sooner by the difference, read from what its own session was served: each bridged tool's name, description and schema, less the command lines served in their place, at four characters a token (`unservedToolTokens`, `automaticCompaction`).
-The first mate served commands (`docs/axi-commands.md`, "The first mate's commands") does the same on Claude and on Pi: its point comes sooner by the typed tools and prompt a seat served tools would be sent, less its command tool, `read_more` and the prompt that lists the commands (`seatUnservedToolTokens`), about 9,000 tokens at four characters a token.
-Each then summarizes after the same work as a session served tools,
+A crewmate is served the app's tools as commands (`docs/axi-commands.md`,
+"Served as commands"),
+which take fewer tokens than the tools served by name would,
+so under Automatic its point comes sooner by the difference,
+read from what its own session was served:
+each bridged tool's name,
+description and schema,
+less the command lines served in their place,
+at four characters a token (`unservedToolTokens`,
+`automaticCompaction`).
+The first mate (`docs/axi-commands.md`,
+"The first mate's commands") does the same on Claude and on Pi:
+its point comes sooner by what its tools would take served by name,
+less its command tool,
+`read_more` and the prompt that lists the commands (`seatUnservedToolTokens`),
+about 9,000 tokens at four characters a token.
+Each then summarizes after about the same work as before commands,
 and its smaller start holds on every call;
 a price step stays where it is,
-since it prices the tokens actually sent,
-and a session served tools keeps 300,000,
-the first mate as the floor its own point rises from.
-Four characters a token counts a schema's dense JSON as fewer tokens than a provider does, so the point never falls below where a session served tools would summarize.
+since it prices the tokens actually sent.
+Four characters a token counts a schema's dense JSON as fewer tokens than a provider does, so the point never comes sooner than those tools' own size accounts for.
 A number (150,000, 200,000, 300,000 or 500,000) is a ceiling that wins over price steps (the captain's answer on INF-6693's plan), the same for every session, and the row names the models on the person's accounts that charge more past it (`priceSteps`, Copilot's left out); "Each model's limit" states no rule, so Pi's own trigger applies (`summaryCompaction`).
 The first mate's seat and a crewmate at home read the setting at every prompt,
 so a changed point reaches a conversation already open at its next message;
@@ -239,12 +255,42 @@ A custom connection's smaller first try that stopped for length ends nothing by 
 when the try at the whole allowance then fails for another reason,
 such as a network error,
 the conversation stays and its summary is tried again later.
-A summary failed for any other reason, such as a spent allowance or a sign-in, keeps its existing path.
+A summary the provider refuses for anything but its size ends the conversation too, unless the provider refuses everything ("A refused summary" below).
+A summary failed for any other reason, such as an outage, a spent allowance or a sign-in, keeps its existing path.
 A custom connection raises the same limit itself (`readCustomApiWithPi`).
 The first mate's and a crewmate's Pi prompt is measured whole, the new prompt included, against its model's window, less the smaller of Pi's 16,384 and the session's compaction reserve, which is smaller on a custom connection's small window, before it is sent, and one that cannot fit even after a summary ends as the context limit with no request built (`docs/inbox.md`, "The honest retry").
 The same measure summarizes before sending while a summary still fits: Pi's clamp counts its summary request at 3.5 characters a token, above the conversation's own count, so near a full window the summary stops fitting before the conversation does (issue #984).
 When the request Pi's compactor would send now, as that clamp counts it, would leave the summary less than the session's compaction reserve above the clamp's 4,096-token margin, the conversation is summarized before the prompt goes (`summaryCrowded`); a summary that fails there fails nothing, since the prompt fits without it; one that fails at the limit (`summaryAtLimit`), or that the watched request bound cuts, refuses every later summary at once, the prompt is still sent and answered, and the conversation ends as the context limit at the next prompt, with nothing sent (`SummaryGuard.early`).
 Automatic and a number below the window summarize at their own point first, since a summary there still fits; on a large-window model, 500,000 and "Each model's limit" summarize where the summary still fits instead of at Pi's trigger.
+
+### A refused summary
+
+A provider can answer a conversation's turns and still refuse its summary, and the same summary is refused again before every later turn (outside issues #2815 and #3701).
+Whether a request was refused is read where it is sent (`readRefusal`, `src/core/pi/requestRefusal.ts`):
+by the HTTP status its client names,
+else by the error code of a stream that had already answered 200 or by a stop reason that declines to answer,
+and only then by the words a turn's own failure is read with (`isProviderRefusal`).
+So neither Pi's "Summarization failed:" before the provider's words nor a body with no words hides one,
+and a 400 is one even where its words read as a refused sign-in's.
+A 403 counts too, on a summary alone, since a moderation, a content filter and a firewall answer with it ([quota](quota.md)):
+whether the account is refused everything is the next request's to say.
+An ordinary turn's 403 stays a sign-in's (`isRefusedStatus`).
+A sign-in the provider did not accept (401), a spent allowance, a rate limit, an outage and a request over its size are no refusal: each keeps its own way back.
+
+An account or model that is refused everything fails its summary the same way, and its conversation is sound.
+The next ordinary request tells the two apart, never the ones before it, since a conversation reaches its summary by being answered (`SummaryRefusals`, `src/core/pi/summaryRefusals.ts`):
+- answered, the summary alone is refused, and the conversation ends at the next prompt with nothing sent;
+- failed, the conversation stays, and its summary is tried again only once an ordinary request is answered.
+
+No summary is sent meanwhile, before a prompt or by Pi on its own (`compaction.enabled`), so a refused one is never repeated.
+A prompt that still fits goes without one.
+A prompt that does not fit cannot be that next request, so one small ordinary question goes first on the same model and effort (`askSmallQuestion`, `src/core/pi/rollingSession.ts`):
+answered, the turn fails with `contextOverflow` and `summaryRefused` and its owner opens a fresh conversation;
+failed, its own failure ends the turn as any other request's would.
+The state is the open session's, so a conversation reopened after a restart of the app may try its refused summary once more.
+A session on the Claude client leaves its summaries to that client, and a local model's keeps its own path.
+
+### The fresh conversation
 
 An exhausted backend context recovery carries `contextOverflow: true` on `turn_failed`: Claude reads the typed terminal reason, and Pi uses its runtime's overflow classifier after its recoverable attempt has settled.
 The first mate records that failed turn and its usage, keeps the old transcript, forgets only that backend's resume pointer, and opens a fresh conversation with the bounded seat digest.
@@ -253,16 +299,50 @@ As on any provider failure, a kept attachment is named as omitted rather than si
 The recovery makes the kept words due immediately and reports the new conversation in the feed without asking the captain to Retry.
 It makes one such attempt until a turn succeeds; a refusal in the fresh conversation follows the ordinary visible failure and backoff path rather than an automatic renewal loop.
 No failure line recommends a stronger model as a way out of the same oversized conversation.
+A first mate conversation that breaks a custom connection's text or tool rule (`replyRefused` with `conversation` on `turn_failed`,
+[custom connections](custom-api.md)) takes the same recovery (`conversationSpent`),
+since every later turn in it would be refused before anything is sent;
+the digest and the feed line name that cause instead of the limit.
+So does one whose provider refused to summarize it (`summaryRefused`), which the person is told once:
+the feed's line for the new conversation says the last one could not be summarized,
+and the failed turn writes no line of its own (`writesFeedLine`) and no reply line under the kept message, which the new conversation answers.
+The provider's words ride that failed turn,
+and no reader takes them for a refused sign-in,
+for the first mate (`turnFailureReason`) or a crewmate (`CrewTurns.endTurn`),
+since the model answers on that sign-in.
 
 A crewmate's turn that fails with `contextOverflow` is no provider outage either (`CrewRenewals.recoverContext`).
 The first one lets the full conversation go, keeps its file, and opens a fresh one through the conversation restart path (`changed: "context"`), which tells the crewmate why, serves its brief, and names where the earlier transcript is kept.
 The rows the failed turn held go again once, as the fresh conversation's first turn, except the brief row, which the restart already serves; a failed turn that held only the brief still takes that turn.
 The feed says so, and the first mate is not woken.
+Where the provider refused to summarize it (`summaryRefused`),
+the restart,
+the task record and the feed name that cause instead of the limit,
+and the feed's line is the only one:
+the failed turn's record writes none.
 A second refusal in that fresh conversation, before any turn there ends clean, is not retried: its rows are acknowledged, since they are already in the conversation that overflowed, and the first mate is woken once with the failed turn (`turn-failed`) to act on.
 That conversation is marked full (`TaskRuntime.contextSpent`): whatever next wakes the task - a steer, a check or job result, a card answer or reply, the stall card's Nudge - opens another fresh conversation the same way and goes there as its first turn, instead of failing in the full one again.
-The wake says the conversation has to be replaced and names `update_task unstick restart`, which replaces it at once (`CrewRenewals.unstick`), and the crewmate's failure line on the feed, the task record and the stall card says it goes on in a new conversation (`crewProblem`), whatever words the provider used, since the failed turn's record keeps `contextOverflow` beside them; the first mate's own failure line keeps "try again", since its full conversation stays.
+The wake says the conversation has to be replaced and names `update_task unstick restart`, which replaces it at once (`CrewRenewals.unstick`).
+The crewmate's failure line on the feed,
+the task record and the stall card reads the failed turn's record,
+which keeps `contextOverflow` beside the provider's words,
+whatever they were:
+after the first refusal it says the crewmate goes on in a new conversation,
+and after the second that it stopped and that a message or Nudge starts a new one (`crewProblem`,
+`conversationSpent`);
+one the provider refused to summarize reads so in both, never as too long;
+a model whose window cannot hold the crewmate's instructions, tools and output limit (`windowTooSmall`) opens no fresh conversation, since one fails the same way,
+and its line and the first mate's wake say the task needs a model with a larger window;
+the stall card's Nudge sentence says Nudge starts it again in a new conversation with its saved work.
+The first mate's own failure line keeps "try again", since its full conversation stays.
 Each fresh conversation waits for something to wake it, so a brief that alone overflows fails once per wake, never in a loop.
-The mark lives in memory: after an app restart the full conversation reopens unmarked, and its next overflow is recovered as a first one.
+The second refusal's record names the full conversation's resume token (`conversationSpent`),
+so the mark outlives an app restart (outside issue #529):
+`unstick restart` reads it while no conversation is open,
+and the conversation reopened as it was takes the mark again,
+so the next wake opens a fresh one without prompting the full one (`TaskTurns.conversationFull`).
+A move or a reroute opens it unmarked, since another model's window may hold it.
+A refused `unstick restart` names what reaches the task instead: a steer, which starts its next turn if it is stopped, or a move to the model the captain names.
 
 ### The first mate's own point
 

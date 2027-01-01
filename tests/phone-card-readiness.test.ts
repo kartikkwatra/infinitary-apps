@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { startPhoneHome } from "./helpers/phoneHome";
 import { scratchDir } from "./helpers/scratchDirs";
 
-// INF-7136: the phone check's cards-merge part (PhoneJourney+CardsMerge.swift, verifyCardReadiness) waits for the
+// INF-7136: the phone check's cards-stack part (PhoneJourney+CardsStack.swift, verifyCardReadiness) waits for the
 // card the test home holds to reach the phone's stage each time the home releases it. A host revision keeps an open
 // card's hold (`CardService.put`), so the home lifts the hold as the app does; this reads that release over the
 // published contract on every change, where the part itself runs only on a phone Mac.

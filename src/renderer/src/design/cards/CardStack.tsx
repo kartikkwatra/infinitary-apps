@@ -1,4 +1,5 @@
 import type { CardPresentation } from "@shared/cards";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -46,7 +47,7 @@ function newWords(kinds: readonly CardPresentation[]): string {
   return NEW_KIND_WORDS.flatMap(([kind, words]) => {
     const count = kinds.filter((each) => each === kind).length;
     return count > 0 ? [words({ count })] : [];
-  }).join(" · ");
+  }).join(FACT_GAP);
 }
 
 type CommandKeyHint = { keys?: string | undefined; "aria-keyshortcuts"?: string | undefined };
@@ -363,8 +364,8 @@ export function CardStack({
                   style={{
                     gridArea: "1 / 1",
                     visibility: showCardCount ? "visible" : "hidden",
-                    fontFamily: "var(--font-mono)",
-                    fontSize: "var(--text-xs)",
+                    fontFamily: "var(--font-ui)",
+                    fontSize: "var(--text-sm)",
                     color: "var(--fg-3)",
                     lineHeight: "28px",
                     whiteSpace: "nowrap",
@@ -429,9 +430,7 @@ export function CardStack({
                     description={m.uiCardStackMarkShownRead()}
                   />
                 ) : (
-                  <Badge tone="accent" mono>
-                    {words}
-                  </Badge>
+                  <Badge tone="accent">{words}</Badge>
                 )}
               </span>
             )}
@@ -531,7 +530,6 @@ function NewBadgeButton({
     >
       <Badge
         tone="accent"
-        mono
         style={{
           boxShadow: hover ? "inset 0 0 0 1px var(--accent)" : undefined,
           transition: "box-shadow var(--dur-fast) var(--ease-out)",

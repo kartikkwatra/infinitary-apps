@@ -1,5 +1,8 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer as createTlsServer } from "node:https";
+import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { collectorTlsFixture } from "../../../../../tests/helpers/collectorTlsFixture";
 import { allowIntegrationReads } from "../../../../../tests/helpers/integrationApprovals";
 import { integrationKeys } from "../../../../../tests/helpers/integrationKeys";
 import {
@@ -103,5 +106,65 @@ describe("a signed-in MCP server whose version probe answer carries another id",
     );
     expect(listed.refused).toBeUndefined();
     expect(listed.text).toContain(`1. ${SAMPLE_NOTES[0]}`);
+  });
+});
+
+/**
+ * INF-10299: over HTTP the version probe is the first request, and the MCP
+ * client reports its failure as "Version negotiation probe failed: ..." with
+ * a raw address or Node's own advice in it. The person reads the app's
+ * sentence for what happened instead.
+ */
+describe("an MCP server whose address fails its first request", () => {
+  const servers: Server[] = [];
+  const listen = async (server: Server): Promise<number> => {
+    servers.push(server);
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    return (server.address() as AddressInfo).port;
+  };
+  afterEach(async () => {
+    for (const server of servers.splice(0))
+      await new Promise<void>((done) => server.close(() => done()));
+  });
+
+  /** What adding a server at `runs` is refused with, once no row was left behind. */
+  const refusalOf = async (runs: string): Promise<unknown> => {
+    const { service, close } = serviceIn(scratchDir("mcp-refusal-"));
+    opened.push({ service, close });
+    const refusal = await service.add("mcp", { name: "Notes", runs }).then(
+      () => undefined,
+      (error: unknown) => (error as Error).message,
+    );
+    expect(service.view().integrations).toEqual([]);
+    return refusal;
+  };
+
+  it("says the server could not be reached when its address refuses the connection", async () => {
+    // Port 1 is privileged, so no other test's server can be answering there.
+    expect(await refusalOf("https://127.0.0.1:1/mcp")).toBe("The server could not be reached.");
+  });
+
+  it("says the certificate could not be verified when no authority here signed it", async () => {
+    const tls = collectorTlsFixture(scratchDir("mcp-refusal-tls-"));
+    const port = await listen(
+      createTlsServer({ cert: tls.serverCert, key: tls.serverKey }, (_request, reply) =>
+        reply.end(),
+      ),
+    );
+    expect(await refusalOf(`https://127.0.0.1:${port}/mcp`)).toBe(
+      "The server's certificate could not be verified.",
+    );
+  });
+
+  it("says what to do about a redirect in the app's words alone", async () => {
+    const port = await listen(
+      createServer((_request, reply) => {
+        reply.writeHead(307, { location: "https://notes.example.test/mcp" });
+        reply.end();
+      }),
+    );
+    expect(await refusalOf(`http://127.0.0.1:${port}/mcp`)).toBe(
+      "The server redirected the request elsewhere; add the address it ends at instead.",
+    );
   });
 });

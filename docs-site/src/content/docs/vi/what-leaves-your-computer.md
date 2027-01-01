@@ -17,6 +17,20 @@ Với Amazon Bedrock được gửi qua địa chỉ của tổ chức bạn, d�
 
 Thông tin đăng nhập của bạn ở lại trên máy tính của bạn.
 
+## Những gì Claude Code tự gửi {#what-claude-code-sends-on-its-own}
+
+Với công việc chạy bằng Claude, chính Claude Code cũng gửi báo cáo về cách nó hoạt động, trừ khi bạn tắt chúng: số liệu sử dụng tới Anthropic và các dịch vụ ghi nhật ký của công ty khác, còn báo cáo lỗi tới dịch vụ theo dõi lỗi của một công ty khác.
+Trước khi đọc một trang web, Claude cũng gửi cho Anthropic tên của trang đó để đối chiếu với danh sách các trang không an toàn.
+Những gì bạn đã tắt cho Claude Code vẫn tắt trong Infinitary, dù bạn đặt trong tệp cài đặt `~/.claude/settings.json` hay trong shell của bạn: `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` và các công tắc khác mà [trang về việc sử dụng dữ liệu của Claude Code](https://code.claude.com/docs/en/data-usage) liệt kê.
+Bước kiểm tra trang này tắt khi tệp đặt `skipWebFetchPreflight` thành `true`.
+Thay đổi trong tệp có hiệu lực vào lần tiếp theo Claude khởi động, còn thay đổi trong shell có hiệu lực vào lần tiếp theo Infinitary khởi động.
+Tệp là nơi chắc chắn nhất để đặt công tắc: Infinitary chỉ hỏi shell của bạn một lần khi khởi động, và nếu shell mất hơn ba giây để trả lời, các công tắc trong đó có thể bị bỏ sót.
+Mỗi máy tính chạy công việc làm theo lựa chọn trên chính máy tính đó.
+Infinitary vẫn hiển thị chi phí công việc của Claude: Claude Code chỉ báo chi phí đó cho Infinitary trên cùng máy tính, không gửi đi nơi nào khác.
+Khi đặt `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, Claude Code cũng báo cho Infinitary ít hơn: một mô hình mà Anthropic chỉ cung cấp cho tài khoản của bạn có thể không có trong danh sách mô hình, và hạn mức Claude của bạn có thể chưa được đọc khi không có ai ngồi trước máy Mac.
+
+Với Antigravity, các thủy thủ của bạn làm theo lựa chọn **Enable Telemetry** được lưu cùng tài khoản Google của bạn.
+
 ## Những lần thủy thủ đoàn tìm kiếm trên web {#web-searches-your-crew-makes}
 
 Khi thủy thủ tìm kiếm trên web, những từ họ tìm kiếm rời khỏi máy, tới một nguồn bạn cho phép dưới **Tìm kiếm trên web** trong Cài đặt → **Trí tuệ**, kèm khóa API của bạn khi nguồn đó là một dịch vụ bạn đã thêm.
@@ -40,6 +54,13 @@ Không có gì khác từ dự án của bạn đi kèm.
 Tắt **Tạo video** trong Cài đặt → **Trí tuệ** thì không có gì được gửi đi.
 Xem [Tạo video](/vi/subscriptions-and-quota/#video-generation).
 
+## Mã trong sandbox đám mây {#code-in-a-cloud-sandbox}
+
+Khi bạn để các tác vụ của một dự án, hoặc một trong số đó, chạy trong sandbox đám mây, mã của dự án, các tệp của tác vụ và các lệnh đến nhà cung cấp bạn đã cho phép: E2B, boat.dev hoặc Agent37.
+Chúng đến tài khoản của chính bạn ở đó, và chỉ sau khi bạn cho phép điều này cho dự án ấy.
+Các lần đăng nhập của bạn ở lại trên máy tính của bạn, và một bí mật chỉ vào sandbox cho một lần chạy bạn cho phép.
+Xem [Sandbox đám mây](/vi/projects/#cloud-sandboxes).
+
 ## Dự án của bạn đến nơi lưu trữ dự án {#your-projects-go-where-they-live}
 
 Thủy thủ làm việc trong một bản sao làm việc của dự án trên máy tính của bạn.
@@ -52,7 +73,8 @@ Khi thủy thủ chuẩn bị bản sao làm việc hoặc làm tác vụ, thủ
 
 Các máy tính và điện thoại bạn thêm sẽ liên lạc với máy tính nơi thuyền phó của bạn ở.
 Cài đặt → **Thiết bị** cho biết cách chúng tìm thấy máy đó.
-**Qua internet** hiển thị “Không bao giờ. Infinitary không mở máy tính này ra internet.”
+**Qua internet** cho biết Infinitary chỉ mở máy tính này ra internet khi **Cho phép mọi thiết bị mở địa chỉ web của bạn** đang bật.
+Mục này tắt cho đến khi bạn bật; khi bật, người lạ có thể vào được trang đó, nhưng chỉ trình duyệt bạn kết nối bằng mã dùng một lần mới vào được bên trong.
 
 Khi bạn bật thông báo trong một trình duyệt đã ghép nối, máy tính của bạn gửi tiêu đề và những từ đầu của mỗi thẻ mới đến dịch vụ thông báo đẩy của chính trình duyệt đó, do Google, Mozilla, Microsoft hoặc Apple vận hành.
 Chúng được mã hóa đầu cuối, nên chỉ trình duyệt đó đọc được: dịch vụ biết có một thông báo đã đến, nhưng không bao giờ biết nội dung.
@@ -66,6 +88,7 @@ Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
 Khi bạn nhấn **Tạo liên kết** hoặc **Cập nhật liên kết** trong bảng Chia sẻ của một thẻ, thẻ đó được gửi đến dịch vụ chia sẻ của chúng tôi, được niêm phong trên máy tính của bạn bằng một khóa là một phần của liên kết, nên chúng tôi không đọc được.
 Nó chỉ mang theo những gì bảng đã hiện cho bạn: những gì bạn đã ẩn vẫn được ẩn, còn chuỗi trao đổi, tác vụ và tệp đính kèm ở lại trên máy tính của bạn.
 Các phiếu và ghi chú trên trang được niêm phong theo cùng cách, và máy tính của bạn đọc lại chúng để hiện trên thẻ.
+Ngoại lệ là hình và tiêu đề mà bảng hiện trong **Xem trước trong bài đăng và cuộc trò chuyện**: ai thấy liên kết cũng thấy chúng, và dịch vụ chia sẻ của chúng tôi đọc được chúng trong lúc trả lời một yêu cầu mở liên kết.
 **Kết thúc liên kết** xóa tất cả.
 Xem [Chia sẻ thẻ dưới dạng liên kết](/vi/share-a-card/).
 
@@ -140,6 +163,7 @@ Lần kiểm tra đó không gửi nội dung nào của bạn và không gửi 
 Lần kiểm tra đầu tiên mỗi ngày, và lần đầu tiên mỗi tháng, cũng cho biết đó là lần đầu tiên, để Infinitary Labs có thể đếm số máy tính dùng Infinitary.
 Việc này diễn ra bất kể công tắc **Chẩn đoán** đang thế nào, và bản cài bằng Homebrew không gửi thông tin này.
 Ứng dụng chỉ tải phiên bản mới xuống khi bạn chọn cập nhật.
+Nếu lượt tải đó chậm hoặc bị ngắt, Infinitary có thể lấy cùng tệp đó từ GitHub, khi ấy GitHub thấy địa chỉ internet nơi yêu cầu được gửi đi, như mọi trang web khác.
 Bạn cũng có thể tự nhấn **Kiểm tra bản cập nhật**.
 Xem [Cập nhật và gỡ bỏ Infinitary](/vi/update-and-remove/).
 
@@ -150,6 +174,11 @@ Yêu cầu này nêu phiên bản danh sách đang có, nên danh sách không �
 Nó không mang theo tài khoản, ID hay số đếm nào, cũng không có gì về bạn, công việc của bạn hay những gì bạn tìm.
 GitHub thấy địa chỉ internet nơi yêu cầu được gửi đi, như mọi trang web khác.
 Khi bạn mở một mục trong danh sách hoặc yêu cầu thêm mục đó, các tệp của nó đến từ kho công khai của tác giả trên GitHub.
+Hai tệp khác bên cạnh danh sách, số lần mỗi mục được thêm và những gì mỗi quy trình chứa, cũng được đọc theo cách đó.
+Trong **Cộng đồng**, hình ảnh của một bảng cũng đến từ kho của tác giả khi bạn cuộn tới bảng, và tệp thứ hai trong hai tệp đó cũng cho biết hình nào là đúng.
+Khi bạn thêm một mục lúc **Chẩn đoán** đang bật, Infinitary Labs được cho biết đó là mục nào, chỉ bằng ID công khai của nó, để hiển thị tổng số của mục đó cho mọi người.
+Không có gì được tính khi **Chẩn đoán** đang tắt, và một lượt tính không gửi đến được sẽ bị bỏ.
+Thẻ mà bạn dùng để thêm mục cho biết khi nào lượt thêm được tính.
 
 ## Đọc chính tả {#dictation}
 
@@ -160,7 +189,7 @@ Mỗi máy tính có phím đọc chính tả, công tắc và mô hình giọng
 
 ## Thẻ dùng camera hoặc micro của bạn {#a-card-that-uses-your-camera-or-microphone}
 
-Những gì thẻ thấy hoặc nghe qua camera hoặc micro bạn đã cho phép vẫn ở trên máy tính đó cho đến khi bạn nhấn vào thứ gì đó trong thẻ.
+Những gì thẻ thấy hoặc nghe qua camera hoặc micro bạn đã cho phép vẫn ở trên máy tính hoặc điện thoại đó cho đến khi bạn nhấn vào thứ gì đó trong thẻ.
 Một lần nhấn có thể gửi đi một phần nhỏ trong đó cùng với câu trả lời của bạn, chẳng hạn điểm số, một chuyển động hoặc một khoảnh khắc âm thanh.
 Phần đó đến thuyền phó hoặc thủy thủ đã viết thẻ, và vì thế đến nhà cung cấp mà họ dùng để suy nghĩ.
 Xem [Thẻ dùng camera hoặc micro của bạn](/vi/cards-and-decisions/#a-card-that-uses-your-camera-or-microphone).
@@ -177,6 +206,7 @@ Cuộc gọi từ điện thoại hoặc máy tính bảng của bạn gửi gi�
 Infinitary giữ những lời đã nghe và đã nói dưới dạng chữ trên máy tính của bạn, và không bao giờ giữ âm thanh.
 Trên các bản alpha, nó cũng giữ trong một tuần một ghi chú về 20 giây đầu của mỗi cuộc gọi, để tìm vì sao cuộc gọi mở đầu bị cắt: mỗi phần mười giây to đến đâu và mỗi bên nói lúc nào, kèm số từ, nhưng không bao giờ giữ lời nói hay âm thanh.
 Khóa Gemini ở lại trên máy tính của bạn, trong [Bí mật](/vi/secrets/), và Infinitary chỉ gửi khóa đến Google, để liệt kê các mô hình trực tiếp của Google và mở từng cuộc gọi.
+Khóa OpenAI bạn thêm trong Giọng nói trực tiếp cũng ở lại đó, và chỉ được gửi đến OpenAI, để kiểm tra khóa và mở từng cuộc gọi.
 
 ## Chẩn đoán, công tắc duy nhất gửi đến chúng tôi {#diagnostics-the-one-switch-that-sends-to-us}
 
@@ -195,11 +225,12 @@ Chẩn đoán gửi các sự kiện sử dụng ẩn danh:
 - việc bạn chia sẻ một thẻ bằng **Tạo liên kết**, không kèm gì của thẻ hay liên kết,
 - và, từ iPhone, iPad hoặc điện thoại Android bạn đã thêm, việc mở ứng dụng, việc thiết lập, một tin nhắn được gửi và một thẻ được trả lời.
 
-Điện thoại Android còn gửi mức chất lượng mà cảnh thủy thủ đoàn đã ổn định: đầy đủ, nhẹ hoặc tiết kiệm.
+Điện thoại Android còn gửi phiên bản Android, lần chạy trước của ứng dụng đã kết thúc thế nào, chẳng hạn bình thường hay do sự cố, và mức chất lượng mà cảnh thủy thủ đoàn đã ổn định: đầy đủ, nhẹ hoặc tiết kiệm.
 Mỗi sự kiện mang phiên bản ứng dụng và một ID cài đặt ngẫu nhiên.
 ID này không gắn với bất cứ điều gì về bạn hay máy tính của bạn, và được thay mới mỗi khi Chẩn đoán được tắt rồi bật lại.
 Không có chữ nào bạn viết, không có tên và không có đường dẫn nào được gửi: không bao giờ có cuộc trò chuyện, mã nguồn hay thẻ.
 Điện thoại của bạn không tự gửi gì; máy tính của bạn gửi các sự kiện của điện thoại theo cùng công tắc đó.
+Công tắc này cũng áp dụng cho việc đếm những gì được thêm từ **Cộng đồng**; xem [Bảng và quy trình được chia sẻ](#shared-panels-and-runbooks).
 
 Để xem chính xác những gì sẽ được gửi, hãy mở **Những gì sẽ rời khỏi máy tính này** dưới mục **Chia sẻ**.
 Mục này hiển thị ID cài đặt, những gì đang chờ gửi, những gì đã gửi, và mọi sự kiện Chẩn đoán có thể gửi.

@@ -1,5 +1,7 @@
 import { basename, join, relative, sep } from "node:path";
-import { lstat, open, readdir } from "../plainFs";
+import type { UnremovedMounts } from "@shared/folderMounts";
+import { folderMounts } from "../folderMounts";
+import { open, readdir } from "../plainFs";
 import { git } from "./git";
 import { hasAttribute } from "./macFiles";
 
@@ -80,33 +82,43 @@ async function unknownToGit({ dir, checkout }: Marked): Promise<boolean> {
 }
 
 /**
- * Whether the folder holds something its tool did not make: a mounted
- * volume, or a linked working copy, whose `.git` is a file and which a crew
- * may keep in an ignored folder. A cache's own downloads are whole clones,
- * whose `.git` is a folder. A folder that cannot be read counts as holding.
+ * Whether the folder holds a linked working copy, which its tool did not
+ * make: its `.git` is a file, and a crew may keep one in an ignored folder.
+ * A cache's own downloads are whole clones, whose `.git` is a folder. A
+ * folder that cannot be read counts as holding.
  */
-async function holdsMore(dir: string, volume: number): Promise<boolean> {
+async function holdsWorkingCopy(dir: string): Promise<boolean> {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => null);
   if (!entries) return true;
   for (const entry of entries) {
     if (entry.name === ".git" && entry.isFile()) return true;
-    if (!entry.isDirectory()) continue;
-    const child = join(dir, entry.name);
-    const stat = await lstat(child).catch(() => null);
-    if (stat?.dev !== volume || (await holdsMore(child, volume))) return true;
+    if (entry.isDirectory() && (await holdsWorkingCopy(join(dir, entry.name)))) return true;
   }
   return false;
 }
 
-/** Every marked cache under `root`, never `root` itself, that git has no part in and that holds nothing else. */
-export async function markedCaches(root: string, platform: NodeJS.Platform): Promise<string[]> {
-  const volume = (await lstat(root).catch(() => null))?.dev;
-  if (volume === undefined) return [];
+/**
+ * Every marked cache under `root`, never `root` itself, that git has no part
+ * in and that holds nothing else. `mounts` is why some of them stay: a disk
+ * mounted in one, or one that is on a disk mounted in `root`.
+ */
+export async function markedCaches(
+  root: string,
+  platform: NodeJS.Platform,
+): Promise<{ caches: string[]; mounts?: UnremovedMounts }> {
   const found: Marked[] = [];
   await marked(root, null, platform, found);
   const caches: string[] = [];
+  let mounts: UnremovedMounts | undefined;
   for (const each of found) {
-    if (!(await holdsMore(each.dir, volume)) && (await unknownToGit(each))) caches.push(each.dir);
+    // First: a disk's own folders that nobody may read, as a Mac or Windows
+    // volume has, would read as a working copy and hide why the cache stays.
+    const held = await folderMounts(each.dir, root);
+    if (held !== "none") {
+      if (mounts !== "mounted") mounts = held;
+    } else if (!(await holdsWorkingCopy(each.dir)) && (await unknownToGit(each))) {
+      caches.push(each.dir);
+    }
   }
-  return caches;
+  return { caches, ...(mounts ? { mounts } : {}) };
 }

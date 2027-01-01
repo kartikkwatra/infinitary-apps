@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Run one advisor on one case: run-one.sh <arm: codex|claude> <case>
+# Run one adviser on one case: run-one.sh <arm: codex|claude> <case>
 # REVIEW_ADVICE_EVAL_MODEL names the model; without it, codex takes its sign-in's default, since a plan serves some models only.
 # Reads the case folder build-cases.ts wrote and leaves the verdict, stream and timing under runs/.
 set -u

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-release-steps",
+      "reason": "Repository release tooling: the workflow, script and written procedure that take an Android build from testers to everyone on Google Play; nothing in the apps changes."
+    }
+  ]
+}

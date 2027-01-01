@@ -184,7 +184,7 @@ second model. One more wording round needs more questions than you allowed.</p>
  * scroller holds the reading place and marks its scrolled edge, with the
  * words in a sandboxed frame of their own origin, as tall as they are.
  */
-function FramedCard({ id, scrolls }: { id: string; scrolls: number }) {
+function FramedCard({ id, scrolls, revised }: { id: string; scrolls: number; revised?: string }) {
   const ref = useCardReadingPlace(id, true);
   return (
     <ResponseCard
@@ -193,8 +193,11 @@ function FramedCard({ id, scrolls }: { id: string; scrolls: number }) {
       corner={false}
       minHeight={0}
       bodyRef={ref}
-      // The body's room in that card, with no air under the frame, so the body scrolls `scrolls` px.
-      bodyStyle={{ flex: "none", height: SCROLLER, paddingBottom: 0 }}
+      {...(revised === undefined
+        ? // The body's room in that card, with no air under the frame, so the body scrolls `scrolls` px.
+          { bodyStyle: { flex: "none", height: SCROLLER, paddingBottom: 0 } }
+        : // A card at its full height, whose body gives way to a line its head gains.
+          { revised, style: { height: SCROLLER + 120 } })}
     >
       <iframe
         title="Card body"
@@ -223,18 +226,22 @@ async function framedVisit(id: string, scrolls: number): Promise<HTMLDivElement>
   return host.querySelector("[data-card-body]") as HTMLDivElement;
 }
 
+/** How much of what a body scrolls is the title and the lines under it, which open the scroller. */
+const lead = (body: HTMLElement) =>
+  (body.querySelector("[data-card-lead]") as HTMLElement).offsetHeight;
+
 test("a person's wheel over the words takes a card to its top when its place is past the body's end", async () => {
   const id = "read-fold-closed";
   const open = await framedVisit(id, FOLD_OPEN);
-  expect(open.scrollHeight - open.clientHeight).toBe(FOLD_OPEN);
-  open.scrollTop = FOLD_OPEN;
+  expect(open.scrollHeight - open.clientHeight).toBe(FOLD_OPEN + lead(open));
+  open.scrollTop = open.scrollHeight;
   await frames();
   for (const made of copies.splice(0)) made.retire();
 
   const closed = await framedVisit(id, FOLD_CLOSED);
-  expect(closed.scrollHeight - closed.clientHeight).toBe(FOLD_CLOSED);
+  expect(closed.scrollHeight - closed.clientHeight).toBe(FOLD_CLOSED + lead(closed));
   // The closest the body comes to the place it cannot hold.
-  expect(closed.scrollTop).toBe(FOLD_CLOSED);
+  expect(closed.scrollTop).toBe(FOLD_CLOSED + lead(closed));
   let heard = 0;
   closed.addEventListener("wheel", () => heard++);
   const ended = new Promise((done) => closed.addEventListener("scrollend", done, { once: true }));
@@ -250,4 +257,85 @@ test("a person's wheel over the words takes a card to its top when its place is 
   // The top they scrolled to is the card's reading place now.
   const again = await framedVisit(id, FOLD_CLOSED);
   expect(again.scrollTop).toBe(0);
+});
+
+// INF-18817's approved plan: "A row that joins keeps earlier ticks, opened
+// text and the reading place." The first row to join adds the Revised line
+// above the words, about 21 px, which left the scroll offset as it was and
+// moved every word down by it.
+test("the words being read stay where they are as a revision adds a line to the card's head and takes it off", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  copies.push({
+    retire: () => {
+      root.unmount();
+      host.remove();
+    },
+  });
+  const draw = async (revised: string) => {
+    flushSync(() =>
+      root.render(<FramedCard id="read-head-grows" scrolls={600} revised={revised} />),
+    );
+    await frames();
+  };
+  await draw("");
+  const body = host.querySelector("[data-card-body]") as HTMLDivElement;
+  const words = host.querySelector("iframe") as HTMLIFrameElement;
+  const card = host.querySelector("[data-response-card]") as HTMLElement;
+  const top = () => words.getBoundingClientRect().top - card.getBoundingClientRect().top;
+
+  // At its start nothing is read past, so the first words move down with the line.
+  const start = top();
+  await draw("Revised 9:12 AM");
+  expect(top() - start).toBeGreaterThan(10);
+  expect(body.scrollTop).toBe(0);
+  await draw("");
+  expect(top()).toBeCloseTo(start, 0);
+
+  body.scrollTop = 200;
+  await frames();
+  const read = top();
+  const plain = lead(body);
+  await draw("Revised 9:12 AM");
+  expect(lead(body) - plain).toBeGreaterThan(10);
+  expect(top()).toBeCloseTo(read, 0);
+  await draw("");
+  expect(lead(body)).toBe(plain);
+  expect(top()).toBeCloseTo(read, 0);
+});
+
+// INF-513: paging away and back keeps the place. A task record comes back
+// before its facts are read, so the lines above its words are drawn together
+// with the words, after the body was first measured.
+test("a card whose head and words are drawn together comes back to its reading place", async () => {
+  const id = "read-late-head";
+  const read = await framedVisit(id, FOLD_OPEN);
+  read.scrollTop = PLACE;
+  await frames();
+  for (const made of copies.splice(0)) made.retire();
+
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  copies.push({
+    retire: () => {
+      root.unmount();
+      host.remove();
+    },
+  });
+  // The words' first frame is a floor's height, as before a record's facts are read.
+  flushSync(() => root.render(<FramedCard id={id} scrolls={-SCROLLER} revised="" />));
+  await frames();
+  const body = host.querySelector("[data-card-body]") as HTMLDivElement;
+  const plain = lead(body);
+  expect(body.scrollTop).toBe(0);
+  flushSync(() =>
+    root.render(<FramedCard id={id} scrolls={FOLD_OPEN} revised="Revised 9:12 AM" />),
+  );
+  await frames();
+  const grown = lead(body) - plain;
+  expect(grown).toBeGreaterThan(10);
+  // The same words are at the top: the line that joined above them scrolls too.
+  expect(body.scrollTop).toBe(PLACE + grown);
 });

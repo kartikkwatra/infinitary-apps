@@ -1,15 +1,28 @@
-Infinitary cho Android giữ bạn kết nối với Infinitary trên máy tính của bạn, nơi một thuyền phó và thủy thủ đoàn các tác nhân AI làm việc trên dự án của bạn bằng chính gói đăng ký mô hình của bạn.
+Infinitary là studio AI của riêng bạn. Một thuyền phó nhận yêu cầu của bạn, lên kế hoạch và giao từng phần cho thủy thủ đoàn gồm các tác nhân AI. Họ làm việc cạnh nhau trên chính máy tính của bạn. Việc nào cần bạn sẽ trở về dưới dạng một thẻ.
 
-Từ điện thoại, bạn có thể:
-- Trả lời các thẻ thuyền phó đưa đến bạn: một lựa chọn, một kế hoạch cần chấp thuận, một thay đổi cần hợp nhất.
-- Gửi tin nhắn và ảnh cho thuyền phó, và bắt đầu, tiếp tục, định hướng hoặc dừng tác vụ.
-- Xem mọi tác vụ và việc mỗi thủy thủ đang làm, và theo dõi hoạt động trên máy tính của bạn ngay khi nó diễn ra.
-- Giữ nhiều máy tính, chẳng hạn một máy ở nhà và một máy ở chỗ làm, và chuyển qua lại giữa chúng.
+Ứng dụng này đưa thủy thủ đoàn đó đến điện thoại của bạn.
 
-Xem việc đang chờ bạn ngay trên tiện ích ở màn hình chính. Nhấn giữ biểu tượng ứng dụng để gửi tin nhắn, xem việc đang chờ hoặc mở một thẻ. Trên máy tính bảng và thiết bị gập, bạn có thể xem Tác vụ bên cạnh Trang chủ nếu có đủ chỗ. Trên thiết bị gập được hỗ trợ, bố cục có thể chia theo nếp gập.
+Trả lời thẻ, không phải trò chuyện
+Mỗi thẻ hỏi một quyết định và vẽ ra cho bạn: một kế hoạch cần duyệt, các lựa chọn để so sánh, hoặc một thay đổi đã xong kèm rủi ro và bằng chứng. Trả lời bằng một chạm hoặc bằng lời của bạn.
 
-Công việc của bạn vẫn là của bạn. Tin nhắn và câu trả lời của bạn chỉ đến máy tính của chính bạn, qua một kết nối được mã hóa chỉ tin cậy khóa của máy tính đó. Để thẻ từ máy tính vẫn đến được với bạn khi ứng dụng đóng, điện thoại cũng đăng ký với dịch vụ chuyển tiếp thông báo của Infinitary, dịch vụ này chỉ chuyển đi những thẻ đã niêm phong mà nó không thể đọc. Ứng dụng không gửi gì đến nhà cung cấp AI, không cần tài khoản và không có quảng cáo.
+Bắt đầu công việc từ bất cứ đâu
+Nói với thuyền phó điều bạn muốn, thêm ảnh nếu có ích. Bắt đầu, làm tiếp, điều hướng hoặc dừng bất kỳ tác vụ nào và xem từng thủy thủ đang làm gì.
 
-Bắt đầu: cài Infinitary trên máy tính Mac, Windows hoặc Linux của bạn từ getinfinitary.com, rồi mở Cài đặt, Thiết bị, Một điện thoại, và quét mã bằng ứng dụng này.
+Giao việc vặt
+Thuyền phó có thể lặp lại công việc theo lịch và mang kết quả về cho bạn bằng một thẻ.
+
+Luôn trong tầm mắt
+Tiện ích ở màn hình chính cho thấy việc đang chờ và ai đang làm. Các bảng bạn đã tạo trên máy tính cũng đi cùng. Máy tính bảng và thiết bị gập hiển thị tác vụ và trang chủ cạnh nhau.
+
+Máy tính của bạn, gói đăng ký của bạn
+Thủy thủ đoàn chạy trên chính máy tính Mac, Windows hoặc Linux của bạn, với các gói đăng ký AI bạn đã có. Kết nối nhiều máy tính và chuyển qua lại giữa chúng.
+
+Công việc của bạn vẫn là của bạn
+Tin nhắn và câu trả lời của bạn chỉ đến máy tính của chính bạn, qua một kết nối được mã hóa chỉ tin cậy khóa của máy tính đó. Để thẻ từ máy tính vẫn đến được với bạn khi ứng dụng đóng, điện thoại cũng đăng ký với dịch vụ chuyển tiếp thông báo của Infinitary, dịch vụ này chỉ chuyển đi những thẻ đã niêm phong mà nó không thể đọc. Ứng dụng không gửi gì đến nhà cung cấp AI, không cần tài khoản và không có quảng cáo. Mã của ứng dụng là mã nguồn mở.
+
+Một số thẻ có thể dùng camera hoặc micro của bạn khi thẻ đang mở, chẳng hạn một trò chơi nhỏ theo dõi chuyển động của bạn. Mỗi lần, bạn là người cho phép ngay trên thẻ, ứng dụng hiển thị suốt thời gian đang bật, và không có gì thẻ thấy hoặc nghe được gửi đi cho đến khi bạn nhấn vào thứ gì đó trong thẻ.
+
+Bắt đầu
+Cài Infinitary trên máy tính Mac, Windows hoặc Linux của bạn từ getinfinitary.com, rồi mở Cài đặt, Thiết bị, Một điện thoại, và quét mã bằng ứng dụng này.
 
 Chưa có máy tính? Chạm Xem thử bản mẫu để dùng thử ứng dụng với công việc giả lập.

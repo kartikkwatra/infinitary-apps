@@ -1,4 +1,5 @@
 import { said, saidLine } from "@shared/i18n/said";
+import { NO_COMPUTER_YET } from "@shared/workStay";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { moveTargetRepository, type ProjectMoveContext, refuseRemoteless } from "./projectMove";
@@ -175,7 +176,9 @@ export function refuseRepositoryMove(
  * waited there (started work there is active with `backlogSince`), with no
  * working copy, conversation or
  * computer, so its next start makes a working copy in `target` and opens a
- * new conversation from the same brief. Its key, record, the captain's
+ * new conversation from the same brief. That conversation counts its events
+ * from the first, on the same computer too, so the task's stay ends here and
+ * its next one begins (docs/helper.md, "A task's stay"). Its key, record, the captain's
  * words and consents, its waits and its parts stay as they are.
  */
 export function restartInRepository(
@@ -213,6 +216,8 @@ export function restartInRepository(
     shape: withShapeKey(record.shape, "home_copy", undefined),
     updatedAt: at,
   });
+  const { execution } = writer.store;
+  if (execution.exists()) execution.advanceStay(record.id, NO_COMPUTER_YET);
   const line = saidLine(said("feedRepositoryRestarted", { repository: target.name }));
   writer.addEvent({
     taskId: record.id,

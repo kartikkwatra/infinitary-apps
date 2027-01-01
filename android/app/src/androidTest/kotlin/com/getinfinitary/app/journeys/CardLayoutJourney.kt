@@ -104,9 +104,11 @@ abstract class CardLayoutJourney : Journey() {
      * Whether the card's choice shows whole inside the card, where a press lands on it: absent when scrolled away, and
      * shorter than the touch row when the card clips it.
      */
-    protected fun pressable(card: Listed, choice: String): Boolean = runCatching {
+    protected fun pressable(card: Listed, choice: String): Boolean = pressableTag(card, "card-action-$choice")
+
+    protected fun pressableTag(card: Listed, tag: String): Boolean = runCatching {
         val frame = frame(card, 2_000) ?: return false
-        val bounds = frame.findObject(By.res("card-action-$choice"))?.visibleBounds ?: return false
+        val bounds = frame.findObject(By.res(tag))?.visibleBounds ?: return false
         bounds.height() >= dp(TOUCH_ROW_DP) - 1 && inside(bounds, frame.visibleBounds, whole = true)
     }.getOrDefault(false)
 

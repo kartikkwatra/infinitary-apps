@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
+import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
-import { bundleGraphicsProcess } from "../../../tests/helpers/graphicsBundle";
+import { buildGraphicsUseHelper } from "../../../scripts/build-load-supervisor";
 import { hostEnv } from "../hostEnv";
-import { forkChildProcess } from "../sql/forkChildProcess";
 import { GraphicsReader, type GraphicsReading } from "./graphicsReader";
+import { macGraphics } from "./macGraphics";
 
 const exec = promisify(execFile);
 
@@ -28,15 +29,20 @@ async function listed(): Promise<Map<number, number>> {
 // INF-17878's approved plan: "Read the chip's busy share and each program's graphics time from
 // the system's graphics driver entries, natively, starting no program. A Mac that does not answer
 // shows no graphics figure, never 0", read since INF-19706 by one lasting process apart from the
-// app. `ioreg`, the system's own printer of those entries, is the independent reader; a virtual
+// app, the program it ships (scripts/graphics-use.c). `ioreg`, the system's own printer of those entries, is the independent reader; a virtual
 // Mac has no Apple chip of its own, so there both list none.
 describe.skipIf(process.platform !== "darwin")("the graphics chip's driver entries", () => {
   it("reads each program's time as ioreg prints it, or nothing where ioreg lists no chip", async () => {
-    const forks = forkChildProcess(await bundleGraphicsProcess());
+    buildGraphicsUseHelper();
+    const program = macGraphics({
+      packaged: false,
+      resourcesDir: "",
+      appDir: resolve(import.meta.dirname, "../../.."),
+    });
     let ended = false;
     const reader = new GraphicsReader({
       spawn: () => {
-        const child = forks.spawn();
+        const child = program.spawn();
         child.onExit(() => {
           ended = true;
         });

@@ -80,6 +80,7 @@ const CREW_COMMENT = {
 const github = (open: object[]) => `const issues = ${JSON.stringify(open)};
 const answer = ({ pathname, searchParams }) => {
   const path = pathname.replace("/repos/infinitary-labs/infinitary-apps", "");
+  if (path === "/actions/artifacts") return { artifacts: [] };
   if (path.startsWith("/actions/")) return { workflow_runs: [] };
   if (path.startsWith("/collaborators/octo-maintainer/")) return { permission: "write" };
   if (path.startsWith("/collaborators/")) return { permission: "none" };
@@ -107,8 +108,8 @@ console.log(JSON.stringify({ type: "result", num_turns: 1, result }));
 /** What only a real runner can do: installing packages and starting the real Claude Code. */
 const NOT_HERE = /npm install|install-claude\.sh|start-check\.mjs/;
 
-/** The jobs a run finished, what its list started, and why each failed job failed. */
-type Ran = { results: Record<string, string>; batches: string[]; said: string };
+/** The jobs a run finished, what its list started, the issues whose digests it kept, and why each failed job failed. */
+type Ran = { results: Record<string, string>; batches: string[]; digests: number[]; said: string };
 
 /**
  * Runs the workflow whole at `now`; `kept` holds the artifacts earlier runs left, by name. The job
@@ -176,7 +177,7 @@ function runWorkflow(
         // A plain name that matches nothing fails the job; a pattern does not.
         if (!found.length && step.with!.name) passed = false;
         for (const [, saved] of found) cpSync(saved, text(step.with!.path!), { recursive: true });
-      } else if (step.run?.includes("newest-artifact.mjs")) {
+      } else if (step.run?.includes('newest-artifact.mjs --name "intake-shadow-$kind"')) {
         // tests/intake-shadow-newest.integration.test.ts runs this step itself.
         for (const kind of ["ledger", "cursor"])
           if (kept.has(`intake-shadow-${kind}`))
@@ -247,10 +248,16 @@ function runWorkflow(
     done[id] = { result, outputs: ran[0]!.outputs };
   }
   for (const [name, saved] of artifacts) kept.set(name, saved);
+  const digests = artifacts.get("intake-digests");
   const batches = JSON.parse(done.list!.outputs.batches!) as { items: string }[];
   return {
     results: Object.fromEntries(Object.entries(done).map(([id, { result }]) => [id, result])),
     batches: batches.map((batch) => batch.items),
+    digests: digests
+      ? JSON.parse(readFileSync(join(digests, "digests.json"), "utf8")).items.map(
+          (item: { number: number }) => item.number,
+        )
+      : [],
     said,
   } satisfies Ran;
 }
@@ -270,11 +277,15 @@ describe("an intake shadow run whose reader gives one batch no usable answer", {
       draft: "success",
       check: "success",
       judge: "success",
+      close: "success",
       gate: "success",
       post: "success",
       "hand-off": "skipped",
+      "keep-digests": "success",
       "keep-cursor": "success",
     });
+    // INF-20605: the closers weigh an issue against older ones by these; the failed batch has none.
+    expect(first.digests).toEqual(Array.from({ length: 20 }, (_, i) => 501 + i));
 
     const second = runWorkflow(kept, { now: "2026-12-25T08:09:08Z", bad: "521" });
     expect(second.batches).toEqual([SECOND_BATCH]);
@@ -293,7 +304,7 @@ describe("an intake shadow run whose reader gives one batch no usable answer", {
     const { "hand-off": handOff, ...ran } = second.results;
     // The posting step runs only on GitHub, so nothing here is owed a hand-off.
     expect(handOff).toBe("skipped");
-    expect(Object.values(ran)).toEqual(Array(8).fill("success"));
+    expect(Object.values(ran)).toEqual(new Array(10).fill("success"));
     const third = runWorkflow(kept, { now: "2026-12-25T08:33:32Z", bad: null });
     expect(third.batches).toEqual([]);
   });

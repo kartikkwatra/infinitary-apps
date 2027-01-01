@@ -58,7 +58,7 @@ describe("a one-at-a-time provider's group", () => {
       true,
     );
     expect(oneActiveCaption(seats.get("a1") ?? { place: "first", inUse: true })).toBe(
-      "one at a time · none active",
+      "one at a time, none active",
     );
   });
 

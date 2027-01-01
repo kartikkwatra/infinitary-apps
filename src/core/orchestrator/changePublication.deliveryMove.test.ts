@@ -2,13 +2,13 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { insertTask, setup } from "../../../tests/helpers/prCiHarness";
+import { insertTask, recordPr, setup } from "../../../tests/helpers/prCiHarness";
 import { opens, storyFixture } from "../../../tests/helpers/savedStory";
 import { stageChangePresentation } from "../pi/changePresentation";
 
 // Integration cohort (docs/test-cohorts.md): real git at the run's own
-// priority, the one test 0.95 s at its fastest of five runs on a loaded Mac,
-// so five times fits vitest's 5 s default and the file sets no budget.
+// priority, each test about a second at its fastest on a loaded Mac, so five
+// times fits vitest's 5 s default and the file sets no budget.
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -16,15 +16,15 @@ vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
 
-// INF-12624: show_merge_card on a task whose story was kept for a local merge
-// before its delivery moved to a pull request, through the walk the tool takes.
-describe("a story kept for a local merge, after the task's delivery moves to a pull request", () => {
-  async function moved() {
+// show_merge_card on a task whose delivery moved between a local merge and a
+// pull request after its story was prepared, through the walk the tool takes.
+describe("a saved story after the task's delivery moves", () => {
+  async function moved(starts: "local-only" | "direct-pr" = "local-only") {
     const at = setup();
     const { repo } = await at.repos.setup({ kind: "init", name: "moved-delivery" });
     at.repos.configure(repo.id, { delivery: "direct-pr" });
     insertTask(at.tasks, { repoId: repo.id, repoDir: repo.path, worktreeDir: repo.path });
-    at.tasks.updateFields("ab12cd34", { policies: { delivery: "local-only" } }, "firstmate");
+    at.tasks.updateFields("ab12cd34", { policies: { delivery: starts } }, "firstmate");
     const run = (...args: string[]) =>
       execFileSync("git", ["-C", repo.path, ...args])
         .toString()
@@ -92,7 +92,7 @@ describe("a story kept for a local merge, after the task's delivery moves to a p
     expect(stale.stop).toEqual({
       step: "story",
       missing:
-        "Story revision 1 was prepared for a local merge, before this task's delivery moved where the project lives. Pass story again at this version, keeping its base and title.",
+        "Story revision 1 was prepared for a local merge, before this task's delivery moved where the project lives. Pass story again at this version, keeping its title.",
       by: "crewmate",
     });
     expect(opens(at)).toBe(0);
@@ -103,5 +103,31 @@ describe("a story kept for a local merge, after the task's delivery moves to a p
     expect(at.forge.change?.body).toContain("Keep the approved explanation\\.");
     const card = await at.service.publication.completionPresentation("ab12cd34", 2);
     expect(card).toMatchObject({ title: "fix: keep the meter's reading", revision: 2 });
+  });
+
+  it("keeps the next revision for the local merge after a pull request task moves to local-only", async () => {
+    const { at, head, stage } = await moved("direct-pr");
+    const hosted = await at.service.mergeCard.walk("ab12cd34", await stage());
+    expect(hosted).toMatchObject({ ready: { revision: 1, head } });
+    expect(opens(at)).toBe(1);
+    recordPr(at.tasks, 42);
+    at.tasks.updateFields("ab12cd34", { policies: { delivery: "local-only" } }, "firstmate");
+    const stale = await at.service.mergeCard.walk("ab12cd34");
+    expect(stale.stop).toEqual({
+      step: "story",
+      missing:
+        "Story revision 1 was prepared for where the project lives, before this task's delivery moved to local-only. Pass story again at this version, keeping its base and title.",
+      by: "crewmate",
+    });
+    const walk = await at.service.mergeCard.walk("ab12cd34", await stage());
+    expect(walk.stop).toBeUndefined();
+    expect(walk).toMatchObject({ ready: { revision: 2, head } });
+    // The local merge opens, publishes and pushes nothing.
+    expect(opens(at)).toBe(1);
+    const card = await at.service.publication.completionPresentation("ab12cd34", 2);
+    expect(card).toMatchObject({ title: "fix: keep the meter's reading", revision: 2 });
+    // The pull request the task opened before the move is still its own to close.
+    expect(await at.service.merges.close("ab12cd34")).toMatchObject({ ok: true });
+    expect(at.forge.calls).toContain("close fm/task-ab12cd34");
   });
 });

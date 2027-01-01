@@ -60,7 +60,7 @@ const MAX_LINES=8;
 // The mock of the app's composer (the app's src/renderer/src/design/voice/VoiceInput.tsx is the reference):
 // a pill at one line, growing upward to 8 lines with the radius held at --prompt-radius; the foot row
 // (hint + send) appears once the draft is multi-line, and recording keeps the draft on screen.
-export function VoiceInput({mode="idle",keybindHint="type, or press/hold right ⌥ to talk",disabled=false,value="",onChange,level=0.6,onActivate,onAbandon,onAccept,onSubmit,onFocusChange,onKeystroke,call,width=560,style}){
+export function VoiceInput({mode="idle",keybindHint="type, or press/hold right ⌥ to talk",disabled=false,value="",onChange,level=0.6,onActivate,onAbandon,onAccept,onSubmit,onFocusChange,onKeystroke,call,interrupt,width=560,style}){
   const [focus,setFocus]=React.useState(false);
   const [wrapped,setWrapped]=React.useState(false);
   const [fence,setFence]=React.useState(false);
@@ -82,6 +82,8 @@ export function VoiceInput({mode="idle",keybindHint="type, or press/hold right �
   },[value,width,foot]);
   const shell={display:"flex",flexDirection:"column",width,boxSizing:"border-box",minHeight:"var(--prompt-height)",padding:"0 10px",borderRadius:"var(--prompt-radius)",background:"transparent",border:"1px solid "+(recording||onCall||focus?"var(--line-2)":"var(--line-1)"),boxShadow:recording||onCall?"var(--glow-accent)":focus?"var(--focus-ring)":"var(--shadow-1)",transition:"border-color var(--dur-med) var(--ease-out),box-shadow var(--dur-med) var(--ease-out)",...style};
   const send=<IconButton label="Submit" tone="accent" onClick={onSubmit} style={{background:"var(--accent-dim)",flexShrink:0}}>{VIco.up}</IconButton>;
+  // Just before Call or Submit while the first mate works; over the empty field's end, so the hint keeps its place.
+  const stop=interrupt&&!disabled?<IconButton label={interrupt.stopping?"Interrupting…":"Interrupt your first mate"} onClick={interrupt.stopping?undefined:interrupt.onInterrupt} style={{flexShrink:0,opacity:interrupt.stopping?0.4:1}}><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/></svg></IconButton>:null;
   const keys=(e)=>{
     if(e.key!=="Enter"){onKeystroke&&onKeystroke();return;}
     e.preventDefault();
@@ -94,11 +96,12 @@ export function VoiceInput({mode="idle",keybindHint="type, or press/hold right �
   // Plain click focuses the input for typing; voice activation is keybind-only (onActivate is wired by the host to the key, not to click).
   // Disabled (the first-launch gate): no typing, no submit; the stage's caption says what to do.
   return <div style={shell}>
-    {showText&&<div style={{display:"flex",alignItems:"center",gap:10,flex:"1 0 auto",padding:"12px 0"}}>
+    {showText&&<div style={{display:"flex",alignItems:"center",gap:10,flex:"1 0 auto",padding:"12px 0",position:"relative"}}>
       <textarea ref={ref} data-voice-input-field="" rows={1} value={value} disabled={disabled} readOnly={recording} onChange={onChange}
         onFocus={()=>{setFocus(true);onFocusChange&&onFocusChange(true);}} onBlur={()=>{setFocus(false);onFocusChange&&onFocusChange(false);}}
         onKeyDown={keys} onSelect={(e)=>setFence(insideOpenFence(e.currentTarget.value,e.currentTarget.selectionStart))} placeholder={keybindHint}
         style={{flex:1,minWidth:0,resize:"none",background:"transparent",border:"none",outline:"none",fontFamily:"var(--font-ui)",fontSize:"var(--text-md)",lineHeight:"var(--leading-body)",color:"var(--fg-1)",padding:"0 8px",paddingRight:foot?50:8,opacity:recording?0.55:1}}/>
+      {!foot&&stop?<span style={value?{display:"flex",margin:"-4px 0"}:{position:"absolute",insetBlock:0,insetInlineEnd:call&&call.onCall&&!onCall?42:0,display:"flex",alignItems:"center"}}>{stop}</span>:null}
       {!foot&&sendable&&!disabled?send:!foot&&!disabled&&call&&call.onCall&&!onCall?<IconButton label="Call your first mate" onClick={call.onCall} style={{flexShrink:0,margin:"-4px 0"}}>{VIco.phone}</IconButton>:null}
     </div>}
     {foot&&<div style={{display:"flex",alignItems:"center",gap:10,paddingBottom:recording&&!showText?0:8,minHeight:recording&&!showText?50:undefined}}>
@@ -106,11 +109,13 @@ export function VoiceInput({mode="idle",keybindHint="type, or press/hold right �
         <IconButton label="Abandon" tone="danger" onClick={onAbandon}>{VIco.x}</IconButton>
         <div style={{flex:1,minWidth:0}}><Waveform level={level}/></div>
         <IconButton label="Accept" tone="ok" onClick={onAccept}>{VIco.check}</IconButton>
+        {stop}
         {send}
       </>:<>
         <span style={{flex:1,display:"flex",alignItems:"center",gap:4,padding:"0 8px",fontSize:"var(--text-sm)",color:"var(--fg-3)"}}>
-          {fence?<>in a code block <KeyCap>⏎</KeyCap> adds a line · <KeyCap>⌘⏎</KeyCap> sends</>:<><KeyCap>⏎</KeyCap> send · <KeyCap>⇧⏎</KeyCap> new line</>}
+          {fence?<>in a code block <KeyCap>⏎</KeyCap> adds a line <KeyCap>⌘⏎</KeyCap> sends</>:<><KeyCap>⏎</KeyCap> send <KeyCap>⇧⏎</KeyCap> new line</>}
         </span>
+        {stop}
         {sendable&&!disabled?send:null}
       </>}
     </div>}

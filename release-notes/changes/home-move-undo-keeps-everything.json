@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "home-move-undo-keeps-everything",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Opening Infinitary during a move no longer starts a second first mate",
+      "body": "While your first mate moves to another computer, or that move is being taken back, Infinitary on that computer now opens a window that says so and starts no first mate. Taking a move back no longer deletes what a first mate wrote there: it is kept in a folder that the computer it left names. When an open file holds this up, both computers name the file, and it goes on by itself once you close the program.",
+      "noPicture": "The new window is three lines of text that shows only in the middle of a move, on the computer being moved to.",
+      "docsSite": [
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

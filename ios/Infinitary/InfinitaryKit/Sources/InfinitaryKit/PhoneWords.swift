@@ -35,6 +35,9 @@ public struct PhoneSaid: Decodable, Equatable, Sendable {
 /// The catalog's words on the phone (docs/i18n.md, "On the phone"): the Apple string files the message compiler
 /// writes into this package, worded in the phone's language, and the Mac's saved facts worded from them.
 public enum PhoneWords {
+    /// What stands between separate facts in one line of text: an em space, as the Mac's `FACT_GAP`.
+    public static let factGap = "\u{2003}"
+
     /// The language the phone words the catalog in: the string files' language iOS chose for this phone.
     public static var language: String { Bundle.module.preferredLocalizations.first ?? "en" }
 
@@ -73,17 +76,35 @@ public enum PhoneWords {
         return counts[name] == nil ? String(format: "\u{200F}" + message, locale: locale, arguments: fills) : "\u{200F}" + line
     }
 
+    /// What each message fills, its count included, in the order its Apple format numbers them: the Mac's `MESSAGE_FILLS`.
+    static let fills = messageTable.fills
+
+    /// The fill whose count picks each plural message's form.
+    static let counts = messageTable.counts
+
+    /// `messageFills` read once, by bytes: splitting it by characters takes many times as long.
+    private static let messageTable: (fills: [String: [String]], counts: [String: String]) = {
+        var fills: [String: [String]] = [:]
+        var counts: [String: String] = [:]
+        for line in messageFills.utf8.split(separator: UInt8(ascii: "\n")) {
+            let columns = line.split(separator: UInt8(ascii: "\t"), omittingEmptySubsequences: false).map { String(Substring($0)) }
+            fills[columns[0]] = columns[1].utf8.split(separator: UInt8(ascii: ",")).map { String(Substring($0)) }
+            if !columns[2].isEmpty { counts[columns[0]] = columns[2] }
+        }
+        return (fills, counts)
+    }()
+
     /// The parts of a row the phone joins in one text, such as a project's name and where its task runs, as pieces that
     /// each keep a style of their own and joined are the row.
     ///
     /// In a language read right to left, a row that holds any of its letters is led by a right-to-left mark and each part
     /// is set apart, so the parts stand in the language's order and a Latin name keeps its own. A row all in Latin
     /// letters stays as it is, reading left to right as on Android and the desktop.
-    public static func row(_ parts: [String], between: String = " · ") -> [String] {
+    public static func row(_ parts: [String], between: String = PhoneWords.factGap) -> [String] {
         row(parts, between: between, rightToLeft: Source.phone.rightToLeft)
     }
 
-    static func row(_ parts: [String], between: String = " · ", rightToLeft: Bool) -> [String] {
+    static func row(_ parts: [String], between: String = PhoneWords.factGap, rightToLeft: Bool) -> [String] {
         let turns = rightToLeft && parts.contains(where: holdsRightToLeft)
         return parts.enumerated().map { at, part in
             (at == 0 ? (turns ? "\u{200F}" : "") : between) + (turns ? apart(part) : part)
@@ -99,11 +120,11 @@ public enum PhoneWords {
 
     static func row(key: String, title: String, then words: [String], rightToLeft: Bool) -> [String] {
         guard rightToLeft, ([title] + words).contains(where: holdsRightToLeft) else {
-            return [key + " ", title] + words.map { " · " + $0 }
+            return [key + " ", title] + words.map { factGap + $0 }
         }
         let named = opensRightToLeft(title) == true
             ? ["\u{200F}" + apart(key) + " ", apart(title)] : ["\u{200F}\u{2066}" + key + " ", title + "\u{2069}"]
-        return named + words.map { " · " + apart($0) }
+        return named + words.map { factGap + apart($0) }
     }
 
     /// Words after a separator in a text of their own, beside the text they follow: in a language read right to left the
@@ -111,7 +132,7 @@ public enum PhoneWords {
     public static func following(_ words: String) -> String { following(words, rightToLeft: Source.phone.rightToLeft) }
 
     static func following(_ words: String, rightToLeft: Bool) -> String {
-        rightToLeft ? "\u{200F} · " + apart(words) : " · " + words
+        rightToLeft ? "\u{200F}" + factGap + apart(words) : factGap + words
     }
 
     /// Words set apart in their own direction (U+2068 to U+2069), as Android's `PhoneWords.apart` does. Words all in
@@ -159,6 +180,9 @@ public enum PhoneWords {
             guard let note = numbered(said, 0, locale: locale) else { return nil }
             return word(PhoneSaid(m: "feedNoted", a: ["text": .words(note)]), locale: locale)
         }
+        // A list or a tally can stand as the whole fact, such as the Automatic wait naming each computer's reasons.
+        if said.m == PhoneContract.saidList { return list(said, locale: locale) }
+        if said.m == PhoneContract.saidTally { return tally(said, locale: locale) }
         guard let blanks = fills[said.m] else { return nil }
         let count = counts[said.m]
         var filled: [CVarArg] = []
@@ -188,21 +212,23 @@ public enum PhoneWords {
         return format(said.m, filled, locale: locale)
     }
 
-    /// A list fill in the phone's language, as the Mac's `saidList` shapes it and `formatList` words it: the listed
-    /// messages under "0", "1" and on, each with no blanks of its own, or nil when any is not one this catalog words.
+    /// A list in the phone's language, as the Mac's `saidList` shapes it and `formatList` words it: the listed messages
+    /// under "0", "1" and on, each one's own fills under its number and a dot, or nil when the list is empty or any
+    /// message is not one this catalog words.
     private static func list(_ part: PhoneSaid, locale: Locale) -> String? {
         let given = part.a ?? [:]
         var items: [String] = []
-        for at in 0..<given.count {
-            guard case .words(let name)? = given[String(at)], let item = word(PhoneSaid(m: name, a: nil), locale: locale)
-            else { return nil }
+        var at = 0
+        while given[String(at)] != nil {
+            guard let item = numbered(part, at, locale: locale) else { return nil }
             items.append(item)
+            at += 1
         }
         return items.isEmpty ? nil : PhoneFormats.list(items, locale: locale)
     }
 
     /// A tally fill in the phone's language, as the Mac's `saidTally` shapes it and `wordSaid` words it: the tallied
-    /// messages under "0", "1" and on, each one's own fills under its number and a dot, joined by a middle dot, or nil
+    /// messages under "0", "1" and on, each one's own fills under its number and a dot, joined by the gap, or nil
     /// when the tally is empty or any message is not one this catalog words.
     private static func tally(_ part: PhoneSaid, locale: Locale) -> String? {
         let given = part.a ?? [:]
@@ -213,7 +239,7 @@ public enum PhoneWords {
             items.append(item)
             at += 1
         }
-        return items.isEmpty ? nil : items.joined(separator: " · ")
+        return items.isEmpty ? nil : items.joined(separator: PhoneWords.factGap)
     }
 
     /// The message a fact keeps under a number, its own fills under that number and a dot, in the phone's language: a

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "swipe-to-decide-shorter",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Swipe to decide needs a shorter swipe",
+      "body": "With Swipe to decide on, a card on your iPhone, iPad or Android phone now decides after about a quarter less finger movement. A card you let go of before that still glides back, a quick flick still works, and Undo still stays for 4 seconds.",
+      "noPicture": "This changes how far a finger moves before a card decides; the card, its bookmark and Undo look the same.",
+      "noDocsSite": "The iPhone and iPad page says what a swipe chooses and names no distance, so it stays true.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

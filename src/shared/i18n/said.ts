@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FACT_GAP } from "../factGap.ts";
 import { currentLanguage, inLanguage, languageLocale } from "./current.ts";
 import { formatList, formatTime } from "./format.ts";
 import { SOURCE_LANGUAGE } from "./languages.ts";
@@ -134,7 +135,7 @@ export const SAID_TALLY = "[tally]";
 /**
  * Messages that each fill their own blanks with words, counts and times,
  * worded one after another with a middle dot between them where the fact is
- * shown, as the app tallies a reading ("3 passed · 1 failed"). A blank
+ * shown, as the app tallies a reading ("3 passed  1 failed"). A blank
  * takes it as a message part named `SAID_TALLY`: each message's name sits
  * under "0", "1" and on, and what it fills under its place and its blank's
  * name ("0.count"), so a fact holding counted items stays one level deep and
@@ -147,7 +148,7 @@ export function saidTally(parts: readonly SaidPart[]): SaidPart {
 
 /** A tally fill in the reader's language, or undefined when it is empty or any of its messages is one this catalog cannot word. */
 function wordTally(fills: Said["a"]): string | undefined {
-  return wordNumbered(fills)?.join(" · ");
+  return wordNumbered(fills)?.join(FACT_GAP);
 }
 
 /**
@@ -325,7 +326,8 @@ export function wordSentence(parts: readonly SentencePart[]): string | undefined
     if (worded === undefined) return undefined;
     words.push(worded);
   }
-  const line = words.join(" ");
+  // The space between facts stands alone, with no plain spaces around it.
+  const line = words.join(" ").replaceAll(` ${FACT_GAP} `, FACT_GAP);
   return line.charAt(0).toLocaleUpperCase(languageLocale()) + line.slice(1);
 }
 

@@ -73,7 +73,7 @@ struct PhoneTaskFactsTests {
     @Test func aTaskHandedToTheFirstMateReadsWorking() throws {
         let cases = try fixture().cases
         let handed = try #require(cases.first { $0.name == "handed to the first mate" }).row
-        #expect(handed.state == "Working · With your first mate")
+        #expect(handed.state == "Working\u{2003}With your first mate")
         #expect(handed.group == .working)
         #expect(PhoneTaskList.word(handed) == "first mate")
         let assigned = try #require(cases.first { $0.name == "assigned to the first mate" }).row
@@ -88,7 +88,7 @@ struct PhoneTaskFactsTests {
     @Test func writesAPlansCountsInItsRegionsDigits() throws {
         let row = try #require(fixture().cases.first { $0.name == "a long plan, folded and clipped" }).row
         let counts = PhoneTaskFacts.planCounts(try #require(row.plan).items)
-        for (region, done, skipped) in [("ar_EG", "٨ of ٢٣", "· ١ skipped"), ("ar_AE", "8 of 23", "· 1 skipped")] {
+        for (region, done, skipped) in [("ar_EG", "٨ of ٢٣", "١ skipped"), ("ar_AE", "8 of 23", "1 skipped")] {
             let locale = Locale(identifier: region)
             #expect(counts.countWords(locale: locale) == done)
             #expect(PhoneWords.format("uiTaskFactsPlanSkipped", [counts.skipped], locale: locale) == skipped)

@@ -74,15 +74,32 @@ export type TailscaleAppReading =
   | { state: "ready"; name: string; addresses: string[] };
 
 const STATUS_TIMEOUT_MS = 5_000;
+/** Tailscale's own service answers which page it is. */
+const PERMISSION_TIMEOUT_MS = 10_000;
 /** `tailscale cert` asks Let's Encrypt through Tailscale's servers, which can take a while. */
 const CERT_TIMEOUT_MS = 120_000;
 
-function run(command: string, args: string[], timeout: number): Promise<string> {
+/**
+ * The Mac app's program is its window and its command line in one, and takes
+ * itself for the window unless its environment looks like a terminal's (TERM,
+ * SHLVL). An app macOS opened has neither, and then it prints a window's error
+ * in place of the answer and still exits 0. This asks for the command line;
+ * Tailscale on Linux and Windows does not read it.
+ */
+export const commandLineEnv = () => hostEnv({ TAILSCALE_BE_CLI: "1" });
+
+/** Asks the Tailscale app's command line, and answers what it printed. */
+export function run(command: string, args: string[], timeout: number): Promise<string> {
   return new Promise((done, fail) => {
     execFile(
       command,
       args,
-      { env: hostEnv(), timeout, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
+      {
+        env: commandLineEnv(),
+        timeout,
+        maxBuffer: 4 * 1024 * 1024,
+        windowsHide: true,
+      },
       (error, stdout, stderr) => {
         if (error) fail(new Error(String(stderr).trim() || error.message));
         else done(String(stdout));
@@ -135,6 +152,34 @@ export async function tailscaleRulesOff(command: string | null): Promise<boolean
     return prefsSchema.parse(JSON.parse(prefs)).NetfilterMode === 0;
   } catch {
     return false;
+  }
+}
+
+const permissionSchema = z.object({ Complete: z.boolean().nullish(), URL: z.string().nullish() });
+
+/**
+ * The page of Tailscale's own that turns on HTTPS certificates for the app's
+ * network, which `tailscale serve` prints for a person to open, or the one that
+ * lets any device in, `tailscale funnel`'s; null when it
+ * names none or this version of the app has no such command. `tailscale serve`
+ * itself would change what the computer serves, so the question it asks first is
+ * asked alone; the command line prints it after a line of its own, `# doing …`.
+ */
+export async function tailscalePermissionPage(
+  command: string | null,
+  feature: "serve" | "funnel" = "serve",
+): Promise<string | null> {
+  if (!command) return null;
+  try {
+    const out = await run(
+      command,
+      ["debug", "localapi", "POST", `query-feature?feature=${feature}`],
+      PERMISSION_TIMEOUT_MS,
+    );
+    const answer = permissionSchema.parse(JSON.parse(out.slice(out.indexOf("{"))));
+    return (!answer.Complete && answer.URL) || null;
+  } catch {
+    return null;
   }
 }
 

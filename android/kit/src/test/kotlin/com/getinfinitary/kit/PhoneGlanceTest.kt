@@ -117,6 +117,16 @@ class PhoneGlanceTest {
         assertEquals(6, record.working)
     }
 
+    // Issue #1174: the widget's working total is the header's, with a task waiting for a time on the board (t-2, which
+    // was working and listed).
+    @Test fun aTaskWaitingForATimeCountsAsTheHeaderDoes() {
+        val changed = board(mapOf("t-2" to mapOf("updatedAt" to 1_793_984_400_000, "workPosture" to mapOf("state" to "active", "reason" to "timed-wait"))))
+        val record = PhoneGlance.of(mac, changed, cards, at = 1.0, colors = null)
+        assertEquals(5, record.working)
+        assertEquals(PhoneProjectFocus.pills(changed).working, record.working)
+        assertEquals(false, record.tasks.any { it.id == "t-2" })
+    }
+
     // INF-7418's review: a task resting at Working's end, waiting on others or put off by you, is not working in the
     // counts, so it never takes a working row, however recently it was written.
     @Test fun aRestingTaskTakesNoWorkingRow() {

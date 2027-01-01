@@ -67,12 +67,13 @@ try {
     getRunbookStates: () => ({}),
     setRunbookStates: () => {},
   });
-  // The builder fixture's stated facts: implement work on a direct-pr project at standard care.
+  // The builder fixture's stated facts: implement work on a direct-pr project at standard care,
+  // served as a builder's session is, short text and guides included.
   const builderPrompt = buildCrewmateSystemPrompt(
     undefined,
     undefined,
     undefined,
-    undefined,
+    { delivery: "direct-pr", rigor: "standard", builder: true },
     undefined,
     undefined,
     undefined,
@@ -83,8 +84,19 @@ try {
         delivery: "direct-pr",
         care: "standard",
         backend: "pi",
+        builder: true,
       }),
     ),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
   );
   const out = values.out as string;
   mkdirSync(out, { recursive: true });

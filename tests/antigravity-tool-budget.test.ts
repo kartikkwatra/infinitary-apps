@@ -12,6 +12,7 @@ import { CREWMATE_TOOLS } from "../src/core/pi/crewmateTaskTools";
 import { type BoundTool, bindTools } from "../src/core/session/tools";
 import { crewmateToolDelegate } from "./helpers/crewmateToolDelegate";
 import { firstmateTools } from "./helpers/firstmateTools";
+import { overListLine } from "./helpers/promptBudget";
 
 /**
  * Intent: issue #324 and the captain's words on INF-9197, "we should make it
@@ -26,15 +27,24 @@ import { firstmateTools } from "./helpers/firstmateTools";
 /** The most the app's own tools may take of the budget; the rest is the person's. */
 const CEILING = 17_000;
 
+/**
+ * Where the prompt-budget check on main asks for a trim of the crewmate list
+ * (docs/testing.md, "The prompt budget's two lines"). The captain approved it
+ * after the ceiling, the list's only line, failed three changes and two
+ * batches in one day.
+ */
+const CREWMATE_WARNING = 16_000;
+
 function servedBy(tools: readonly BoundTool[]) {
   return new AcpToolServer(tools).served;
 }
 
 describe("Antigravity's tool budget", () => {
-  it("serves every crewmate tool well under the budget, cutting none", () => {
+  it("serves every crewmate tool under its hard line, cutting none", () => {
     const served = servedBy(bindTools(CREWMATE_TOOLS, crewmateToolDelegate()));
     expect(served.map((tool) => tool.name)).toEqual(CREWMATE_TOOLS.map((tool) => tool.name));
-    expect(agyListTokens(served)).toBeLessThanOrEqual(CEILING);
+    const lines = { warning: CREWMATE_WARNING, limit: CEILING };
+    expect(overListLine("Crewmate tool list", lines, agyListTokens(served))).toEqual([]);
     expect(agyCut(served)).toEqual([]);
   });
 
@@ -129,6 +139,45 @@ describe("Antigravity's tool budget", () => {
     expect(served).not.toMatch(
       /Who to tell|A label's text|A task key|The first line|A key's shape/,
     );
+  });
+
+  it("drops an inner object's empty list of fields and nothing else a schema says", () => {
+    // Intent: the first test's ceiling, met by leaving out only what says nothing: a list that
+    // passed it by one token held a merge batch.
+    const open = { type: "object", properties: {}, additionalProperties: true };
+    const parameters = {
+      type: "object",
+      properties: {
+        result: open,
+        rows: { type: "array", items: open },
+        note: {
+          type: "object",
+          properties: { properties: { type: "string" } },
+          additionalProperties: false,
+        },
+      },
+      additionalProperties: false,
+    } as unknown as BoundTool["parameters"];
+    const tool = (name: string, schema: BoundTool["parameters"]) =>
+      ({ name, label: name, description: name, parameters: schema }) as BoundTool;
+    const [filled, empty] = servedBy([
+      tool("save", parameters),
+      tool("list", { type: "object", properties: {} } as unknown as BoundTool["parameters"]),
+    ]);
+    expect(filled?.inputSchema).toEqual({
+      type: "object",
+      properties: {
+        result: { type: "object", additionalProperties: true },
+        rows: { type: "array", items: { type: "object", additionalProperties: true } },
+        note: {
+          type: "object",
+          properties: { properties: { type: "string" } },
+          additionalProperties: false,
+        },
+      },
+      additionalProperties: false,
+    });
+    expect(empty?.inputSchema).toEqual({ type: "object", properties: {} });
   });
 
   it("reads which of the app's tools the program says it cut, by bare or prefixed name", () => {

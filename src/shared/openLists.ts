@@ -4,6 +4,7 @@ import { deliverableSchema, workKindSchema } from "./routingPolicy";
 import { taskMatchPlaceSchema } from "./taskMatch";
 import { taskKindSchema } from "./tasks";
 import { usageReportingRefusalReasonSchema, usageWorkKindSchema } from "./usage";
+import { recordRefusalSchema } from "./usageWrapped";
 import { workSetupReasonSchema } from "./workSetup";
 
 /**
@@ -38,6 +39,8 @@ export const VIEW_OPEN_LISTS: ReadonlyArray<{
   { list: appFollowReasonSchema, unknown: "installation" },
   // Where a search's words matched: a place this view cannot name draws no line, as the title does.
   { list: taskMatchPlaceSchema, unknown: "title" },
+  // Why Wrapped has no numbers: a reason this view cannot name is shown as none.
+  { list: recordRefusalSchema, unknown: null },
 ];
 
 type Issue = {

@@ -6,6 +6,7 @@ import { JoinedHome } from "@core/devices/joinedHome";
 import { folderHolder, lockFolder } from "@core/helper/lock";
 import type { AbilityChoice } from "@shared/deviceAbilities";
 import type { ThisMac } from "@shared/devices";
+import type { FirstMatesView } from "@shared/firstMates";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { otherMac, stopEachTest } from "../../tests/helpers/shellStandIns";
@@ -68,6 +69,43 @@ describe("a computer that joined to run work only", () => {
         | undefined;
     await air.until(() => told()?.takesWork === true);
     expect(told()?.workSetup).toBeUndefined();
+  });
+
+  // Its home never welcomes the window, which named it by the address it dials instead.
+  it("names its home as that home told its work, in the window and on its row while another is shown", async () => {
+    const pro = await otherMac({}, { joinsFromAnotherMac: true });
+    const studio = await otherMac();
+    const { grant, joinedDir } = await joinedEarlier(await pro.link("mac", WORK_ONLY));
+    const work = workHere();
+    const air = shell(joinedDir, work);
+    await air.shell.start();
+    await air.until(() => air.view().controlOff === true);
+    await air.until(() => new JoinedHome(work.dataDir).read()?.grant.deviceId === grant.deviceId);
+    // Until its work is first welcomed, nothing here knows the name.
+    const address = grant.at.slice(0, grant.at.lastIndexOf(":"));
+    expect(air.view().name).toBe(address);
+
+    // What the run writes at its first welcome, which its home gives only to a computer it lets work.
+    new JoinedHome(work.dataDir).name("MacBook Pro");
+    const told = () =>
+      air.pushes.filter(({ channel }) => channel === "inf:devices:this-mac").at(-1)?.payload as
+        | Extract<ThisMac, { role: "view" }>
+        | undefined;
+    await air.until(() => told()?.name === "MacBook Pro");
+
+    await expect(air.shell.join(await studio.link("mac"))).resolves.toEqual({ ok: true });
+    await air.until(() => air.shell.firstMatesView().shown !== PRIMARY);
+    const row = () => air.shell.firstMatesView().rows.find((each) => each.id === PRIMARY);
+    expect(row()).toMatchObject({ name: "MacBook Pro", reach: "cannot-control" });
+    const listed = () =>
+      (
+        air.pushes.filter(({ channel }) => channel === "inf:devices:first-mates").at(-1)?.payload as
+          | FirstMatesView
+          | undefined
+      )?.rows.find((each) => each.id === PRIMARY)?.name;
+    // A new name reaches the list pushed to Settings, though the row's reach is unchanged.
+    new JoinedHome(work.dataDir).name("Kitchen Mac");
+    await air.until(() => listed() === "Kitchen Mac");
   });
 
   it("says why its work could not start, and sets it up on Try again", async () => {

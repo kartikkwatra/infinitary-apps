@@ -1,5 +1,6 @@
 import type { RemoteApprovals, RowsDecision } from "./approvals";
 import type { ProtectedSecrets } from "./protected";
+import { leavesComputers } from "./recipient";
 
 /** Resolve the scope from the waiting uses, never from a list of keys supplied by the signer. */
 export function checkSignedUses(
@@ -12,7 +13,8 @@ export function checkSignedUses(
 ) {
   const authority = owner.authority();
   if (!authority) return undefined;
-  const lasting = decision.kind === "always" || decision.kind === "short";
+  const lasting =
+    decision.kind === "always" || decision.kind === "short" || decision.kind === "project";
   if (lasting && !computer) return undefined;
   if (decision.kind === "always" && !owner.standing()) return undefined;
   const visible = new Set(keys.filter((entry) => entry.discoverable).map((entry) => entry.ref));
@@ -22,9 +24,12 @@ export function checkSignedUses(
     const broker = owner.describeBrokered(request);
     if (!program && !broker) return undefined;
     if (decision.kind === "task" && !program?.forTask) return undefined;
+    if (decision.kind === "project" && !owner.offersProject(request)) return undefined;
     if (decision.kind === "short" && (!broker?.shortReadEligible || uses.length !== 1))
       return undefined;
     if (decision.kind === "always" && broker?.shortReadEligible) return undefined;
+    // A run at a provider asks each time, so no card of one offers a lasting yes to sign.
+    if (decision.kind === "always" && program && leavesComputers(program.facts)) return undefined;
     for (const secret of program?.secrets ?? broker?.secrets ?? [])
       if (decision.kind !== "always" || visible.has(secret.ref)) refs.add(secret.ref);
   }

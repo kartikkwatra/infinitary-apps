@@ -15,7 +15,7 @@
   "wrappedLabelTasks": "المهام المنتهية",
   "wrappedLabelTokens": "الرموز",
   "wrappedModelShare": "{name} {share}",
-  "wrappedNameAndBrand": "{name} · {brand}",
+  "wrappedNameAndBrand": "{name}\u2003{brand}",
   "wrappedNoteCalls": "اتخذتُها",
   "wrappedNoteCost": "بالأسعار المعلنة",
   "wrappedNoteCourse": "من قراراتي",
@@ -30,7 +30,7 @@
   "wrappedOneLinePerDay": "خط لكل يوم",
   "wrappedOrbitLineOne": "من أفراد الطاقم يعملون",
   "wrappedOrbitLineTwo": "في الوقت نفسه",
-  "wrappedOrbitTitle": "{brand} · {when}",
+  "wrappedOrbitTitle": "{brand}\u2003{when}",
   "wrappedOtherModels": "أخرى",
   "wrappedRunUnit": {
     "plural": "count",

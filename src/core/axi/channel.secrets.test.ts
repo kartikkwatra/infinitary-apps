@@ -9,7 +9,9 @@ import { describe, expect, it, vi } from "vitest";
 import { channelFixture, shell } from "../../../tests/helpers/axiChannelFixture";
 import { bundleAxiProcess } from "../../../tests/helpers/axiProcessBundle";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
+import { integrationKeys } from "../../../tests/helpers/integrationKeys";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { stalledReads } from "../../../tests/helpers/stalledReads";
 import { hostEnv } from "../hostEnv";
 import type { SecretAskInput } from "../secrets/asks";
 import { SecretBrings } from "../secrets/bring";
@@ -218,6 +220,38 @@ describe("the Secrets command's disposable operation proof", () => {
       { env: { SERVICE_TOKEN: "s1" }, argv: ["./missing.sh"], cwd: process.cwd() },
       { env: { SERVICE_TOKEN: "s1" }, argv: ["/bin/sh"], cwd: process.cwd() },
     ]);
+  });
+
+  // Intent: issue #3433: a pre-check whose command is about to be stopped leaves
+  // the line of work on a stalled keyring instead of taking a turn nobody waits for.
+  it("drops a pre-check waiting on a stalled store just before its command is stopped", async () => {
+    const kept = integrationKeys();
+    await kept.keys.put({
+      ref: "staging-token",
+      label: "Staging token",
+      value: "invented-staging-token",
+      expectedVersion: 0,
+      expectedRevision: null,
+      environment: "",
+    });
+    const channel = await openChannel();
+    const grant = channel.grant("stalled", { secrets: kept.keys.commandFor({ task: "stalled" }) });
+    const k = stalledReads(kept.custody);
+    const checked = shell(
+      grant,
+      ["check", "--env", '{"STAGING_TOKEN":"staging-token"}', "--", "/bin/sh"],
+      {},
+      SECRETS_COMMAND,
+    );
+    await vi.waitFor(() => expect(k.waiting()).toBe(1), { timeout: 20_000 });
+    expect(k.limits).toHaveLength(1);
+    // A command's process is stopped after 60 seconds, so its answer goes out before that.
+    expect(k.limits[0]).toBeLessThan(60_000);
+    expect(k.limits[0]).toBeGreaterThan(50_000);
+    k.over();
+    expect(decode((await checked).stdout)).toMatchObject({ check: { problem: "unavailable" } });
+    await k.wake();
+    expect(k.served()).toBe(0);
   });
 
   // Intent: outside report #791: a multi-word --reason that lost its quotes, in

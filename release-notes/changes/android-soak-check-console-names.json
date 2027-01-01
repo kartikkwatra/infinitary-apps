@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-soak-check-console-names",
+      "reason": "Repository release tooling: the hourly Android check reads the version from the release names Play Console writes; nothing in the apps changes."
+    }
+  ]
+}

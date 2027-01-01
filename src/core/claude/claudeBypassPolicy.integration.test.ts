@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Settings } from "@anthropic-ai/claude-agent-sdk";
 import type { GateAction } from "@shared/actionGate";
 import type { CrewApproval } from "@shared/approvalMode";
@@ -114,7 +114,7 @@ let api: StubApi;
 
 beforeAll(async () => {
   tools = await firstmateTools();
-  const prompt = buildFirstmateSystemPrompt("claude");
+  const prompt = buildFirstmateSystemPrompt();
   api = await startStubApi((body) =>
     (body.system ?? []).some(
       (block) =>
@@ -251,7 +251,7 @@ describe("a Claude Code policy that turns permission bypass off and leaves auto 
 
   it("keeps the policy's deny rule on the first mate's own tool in ask-first mode", async () => {
     const b = claudeSeatBox(api, undefined, {
-      permissions: { ...BYPASS_OFF.permissions, deny: ["mcp__infinitary__crew_status"] },
+      permissions: { ...BYPASS_OFF.permissions, deny: ["mcp__infinitary__app_command"] },
     });
     const result = await seatCallsCrewStatus(b);
     expect(result).not.toContain("No crew right now.");
@@ -301,6 +301,36 @@ describe("a Claude Code policy that turns permission bypass off and leaves auto 
     expect(gate.asked).toEqual([expect.objectContaining({ tool: "Bash", runtimeReviews: true })]);
   });
 
+  // INF-18981's rule: "every redirected call reaches the action gate under a name it judges". A
+  // working copy inside its container has the client send the call on to a tool of the app's, which
+  // no allow rule covers: the client's reviewer meets it once, and its block holds.
+  it("reviews a command that runs inside the task's container, as any other", async () => {
+    const inside: TaskShell = {
+      env: {},
+      path: [resolve(__dirname, "../../../resources/axi-bin")],
+      enter: "/bin/bash",
+      inside: { start: () => Promise.reject(new Error("no file here")), give: async () => {} },
+    };
+    for (const verdict of [ALLOWS, BLOCKS]) {
+      const b = claudeSeatBox(api, undefined, BYPASS_OFF);
+      const gate = standInGate(true);
+      const run = await crewRuns(
+        b,
+        "curl -s https://example.invalid/x; touch MARKER",
+        verdict,
+        undefined,
+        { mode: "auto" },
+        gate.ask,
+        inside,
+      );
+      expect(run).toMatchObject({ failed: [], ran: verdict === ALLOWS });
+      expect(run.reviewed).toBeGreaterThan(0);
+      expect(run.reviews[0]).toContain("example.invalid");
+      expect(gate.asked[0]).toMatchObject({ tool: "Bash", runtimeReviews: true });
+      if (verdict === BLOCKS) expect(run.result).toContain("[Data Exfiltration]");
+    }
+  });
+
   it("keeps the policy's deny rule", async () => {
     const b = claudeSeatBox(api, undefined, {
       permissions: { ...BYPASS_OFF.permissions, deny: ["Bash(touch:*)"] },
@@ -328,7 +358,7 @@ describe("a Claude Code policy that turns permission bypass off and leaves auto 
 
 // INF-15107's review, the captain's answer "Measure on the real Claude client first, then
 // document the result": a release build serves a Claude crewmate the app's tools as commands
-// (docs/axi-commands.md, "The switch"), so under a policy that turns bypass off its report is a
+// (docs/axi-commands.md, "Served as commands"), so under a policy that turns bypass off its report is a
 // Bash line in auto mode, no longer a call of the app's own tool server. The real launcher
 // reaches a real task channel; the report's own tool is a stand-in that keeps what it was sent.
 describe("a crewmate served the app's tools as commands, under a Claude Code policy", () => {

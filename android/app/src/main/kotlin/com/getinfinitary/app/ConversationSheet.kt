@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneConversation
 import com.getinfinitary.kit.PhoneConversationPage
 import com.getinfinitary.kit.PhoneConversationRound
@@ -64,6 +65,7 @@ import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.PhoneShownRound
 import com.getinfinitary.kit.PhoneTurnLine
+import com.getinfinitary.kit.waitsAsk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -96,6 +98,9 @@ class ConversationKept(cards: Boolean = false, opened: String? = null, shown: Bo
 
     /** A tile opened `card` on Home, which may already show it. */
     fun tileOpened(card: String) { opened = card; shown = false }
+
+    /** Lets the tile's card go, so the Conversation stays away once Home shows another. */
+    fun letGo() { opened = null; shown = false }
 
     /**
      * Home shows `card`, the computer's card in view or null, and `onHome` says whether Home is on screen at all. True once
@@ -336,7 +341,7 @@ private fun CardsView(
                 Tile(done.card.id, done.card.title, done.card.presentation, done.card.taskKey, openCard)
                 val act = if (done.round.kind == PhoneConversationRound.Kind.choice) PhoneMessages.`shellConversationYouChose`(`label` = done.round.you)
                 else PhoneMessages.`shellConversationYouReplied`(`words` = done.round.cue)
-                Text("$act · ${ConversationTime.whenAt(done.at)}", style = PhoneFonts.caption, color = palette.small, maxLines = 2,
+                Text("$act${FACT_GAP}${ConversationTime.whenAt(done.at)}", style = PhoneFonts.caption, color = palette.small, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
         }
@@ -347,7 +352,7 @@ private fun CardsView(
 private fun Section(title: String, id: String, rows: @Composable () -> Unit) {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxWidth().testTag("conversation-section-$id"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-        Text(title.uppercase(), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.semantics { heading() })
+        Text(title, style = PhoneFonts.caption, color = palette.small, modifier = Modifier.semantics { heading() })
         rows()
     }
 }
@@ -407,8 +412,8 @@ private fun Recorded(session: PhoneSession, round: PhoneConversationRound, worki
     val reply = round.reply
     when {
         answer != null -> Mate(answer.text, problem = false, crewmate = answer.who == "crewmate", working = false)
-        reply != null -> Mate(reply.whole, problem = reply.problem == true, crewmate = false, working = false)
-        working -> Mate(null, problem = false, crewmate = false, working = true)
+        reply != null -> Mate(reply.whole, problem = reply.problem == true, crewmate = false, working = false, tryAgain = round.waitsAsk, session = session)
+        working -> Mate(null, problem = false, crewmate = false, working = true, session = session)
     }
 }
 
@@ -416,20 +421,22 @@ private fun Recorded(session: PhoneSession, round: PhoneConversationRound, worki
 private fun Turn(session: PhoneSession, shown: PhoneShownRound, working: Boolean) {
     val words = shown.words
     val live = shown.live
-    val replies = shown.standing.mapNotNull { it.reply }
+    val answered = shown.standing.filter { it.reply != null }
+    val replies = answered.mapNotNull { it.reply }
     val busy = working || live?.turn?.working == true
     if (words == null || words.text.isNotEmpty() || live?.heard == true) You(
         session, words?.parts?.inked(LocalPalette.current.muted) ?: AnnotatedString(shown.standing.joinToString(" ") { it.cue }),
         shown.round, spoken = true, hearing = words?.text?.isEmpty() == true && live?.turn?.hearing == true,
     )
     replies.forEachIndexed { index, reply ->
-        Mate(reply.whole, problem = reply.problem == true, crewmate = false, working = busy && index == replies.lastIndex)
+        Mate(reply.whole, problem = reply.problem == true, crewmate = false, working = busy && index == replies.lastIndex,
+            tryAgain = answered[index].waitsAsk, session = session)
     }
     if (replies.isNotEmpty()) return
     when (val line = live?.let(PhoneCallTurns::line)) {
         is PhoneTurnLine.Answer -> Mate(line.text, problem = false, crewmate = false, working = working)
         is PhoneTurnLine.Said -> Mate(line.text, problem = false, crewmate = false, working = working)
-        PhoneTurnLine.Working, null -> if (busy) Mate(null, problem = false, crewmate = false, working = true)
+        PhoneTurnLine.Working, null -> if (busy) Mate(null, problem = false, crewmate = false, working = true, session = session)
     }
 }
 
@@ -440,7 +447,7 @@ private fun You(session: PhoneSession, words: AnnotatedString?, round: PhoneConv
     var showsReplaced by remember(round?.id) { mutableStateOf(false) }
     val struck = round?.takenBack == true
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (round?.through == true) Text(PhoneMessages.`shellLastTurnFromCommand`(`command` = "infinitary-axi"), style = PhoneFonts.micro, color = palette.small)
+        if (round?.through == true) Text(PhoneMessages.`shellLastTurnFromCommand`(`command` = "infinitary-axi"), style = PhoneFonts.caption, color = palette.small)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (struck) Text(PhoneMessages.`shellLastTurnReverted`(), style = PhoneFonts.caption, color = palette.small,
                 modifier = Modifier.testTag("conversation-reverted"))
@@ -459,7 +466,7 @@ private fun You(session: PhoneSession, words: AnnotatedString?, round: PhoneConv
             SentRows(session, round.sent, round.files)
             round.replaces?.let { replaced ->
                 Text(
-                    PhoneMessages.`shellConversationEdited`() + if (showsReplaced) " ▴" else " ▾", style = PhoneFonts.micro, color = palette.small,
+                    PhoneMessages.`shellConversationEdited`() + if (showsReplaced) " ▴" else " ▾", style = PhoneFonts.caption, color = palette.small,
                     modifier = Modifier.clickable(role = Role.Button) { showsReplaced = !showsReplaced }.testTag("conversation-edited"),
                 )
                 if (showsReplaced) Text(replaced.ifBlank { PhoneMessages.`phoneComposerPictureOnly`() }, style = PhoneFonts.caption.ownDirectionFromLeading(),
@@ -470,18 +477,25 @@ private fun You(session: PhoneSession, words: AnnotatedString?, round: PhoneConv
 }
 
 @Composable
-private fun Mate(words: String?, problem: Boolean, crewmate: Boolean, working: Boolean) {
+private fun Mate(
+    words: String?, problem: Boolean, crewmate: Boolean, working: Boolean,
+    /** The message an interrupt set aside, which these words answer. */
+    tryAgain: String? = null,
+    session: PhoneSession? = null,
+) {
+    val stopping = session?.firstmateTurn?.collectAsState()?.value?.stopping == true
     val palette = LocalPalette.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-        if (crewmate) Text(PhoneMessages.`shellConversationCrewmate`(), style = PhoneFonts.mono, color = palette.small)
+        if (crewmate) Text(PhoneMessages.`shellConversationCrewmate`(), style = PhoneFonts.caption, color = palette.small)
         else Box(Modifier.padding(top = 5.dp).size(10.dp).background(if (working) palette.hot else palette.accent, CircleShape))
-        SelectionContainer(Modifier.weight(1f)) {
+        SelectionContainer(Modifier.weight(1f, fill = tryAgain == null)) {
             Text(
-                words ?: PhoneMessages.`phoneComposerWorking`(), style = PhoneFonts.callout.ownDirectionFromLeading(),
+                words ?: if (stopping) PhoneMessages.`shellInterrupting`() else PhoneMessages.`phoneComposerWorking`(), style = PhoneFonts.callout.ownDirectionFromLeading(),
                 color = when { words == null -> palette.muted; problem -> palette.danger; else -> palette.text },
                 modifier = Modifier.testTag("conversation-words"),
             )
         }
+        if (tryAgain != null && session != null) TryAgain(session, tryAgain, PhoneFonts.callout)
     }
 }
 
@@ -510,7 +524,7 @@ private fun Tile(id: String, title: String, presentation: String, taskKey: Strin
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(Modifier.size(6.dp).background(tone, CircleShape))
-            Text(kind, style = PhoneFonts.micro, color = tone)
+            Text(kind, style = PhoneFonts.caption, color = tone)
         }
         Text(title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         taskKey?.let { Text(it, style = PhoneFonts.mono, color = palette.small) }

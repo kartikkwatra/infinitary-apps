@@ -3,7 +3,7 @@ import {
   type CardQuestionsGap,
   cardQuestionsBytes,
   cardQuestionsSchema,
-} from "@shared/cards";
+} from "@shared/cardAnswers";
 import type { FrameAnswers } from "@shared/plugins/bridge";
 
 /**

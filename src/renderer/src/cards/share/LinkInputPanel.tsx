@@ -1,4 +1,5 @@
 import type { CardLinkInput, LinkNote, LinkVoter } from "@shared/cardLinkInput";
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
@@ -44,8 +45,8 @@ const VISUALLY_HIDDEN: React.CSSProperties = {
 };
 
 const COUNT: React.CSSProperties = {
-  fontFamily: "var(--font-mono)",
-  fontSize: "var(--text-xs)",
+  fontFamily: "var(--font-ui)",
+  fontSize: "var(--text-sm)",
   color: "var(--fg-2)",
 };
 
@@ -121,7 +122,7 @@ export function LinkInputCount({ cardId }: { cardId: string }) {
   const counts = useCardLinkCounts(cardId);
   const open = useLinkInputPanel((s) => s.open);
   if (!counts) return null;
-  const words = `${m.cardLinkVoteCount({ count: counts.votes })} · ${m.cardLinkNoteCount({ count: counts.notes })}`;
+  const words = `${m.cardLinkVoteCount({ count: counts.votes })}${FACT_GAP}${m.cardLinkNoteCount({ count: counts.notes })}`;
   return (
     <button
       type="button"

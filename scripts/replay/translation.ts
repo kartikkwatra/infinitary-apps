@@ -4,7 +4,11 @@
  * it meant through today's tools and today's schema.
  */
 
-import { currentConstraint } from "../../src/core/orchestrator/intentBrief.ts";
+import {
+  currentConstraint,
+  type SpawnConstraint,
+  undeclaredWorkRefusal,
+} from "../../src/core/orchestrator/intentBrief.ts";
 import {
   preansweredQuestions,
   unmarkedSkippableQuestions,
@@ -14,10 +18,16 @@ import { groupSpawnArgs } from "../../src/core/pi/crewTools.ts";
 import { legacyShapeFromDifficulty } from "../../src/core/routing/policy.ts";
 import type { LegacyTaskStatus } from "../../src/core/tasks/seedTask.ts";
 import { LEGACY_CLOSE_CONTROL_IDS } from "../../src/shared/cardLeave.ts";
-import { type CardAction, isPreviewBody } from "../../src/shared/cards.ts";
+import { type CardAction } from "../../src/shared/cards.ts";
+import { isPreviewBody } from "../../src/shared/cardBodyShape.ts";
 import { migrateLegacyActions } from "../../src/shared/legacyCardActions.ts";
 import type { IntelligenceBucket } from "../../src/shared/modelSlots.ts";
-import { type WorkShape, workShapeSchema } from "../../src/shared/routingPolicy.ts";
+import {
+  isAnswerKind,
+  type WorkKind,
+  type WorkShape,
+  workShapeSchema,
+} from "../../src/shared/routingPolicy.ts";
 import { stringColumn, type TableRow } from "../recorded-tables.ts";
 import type { JsonRecord } from "./recording.ts";
 
@@ -77,6 +87,27 @@ export function recordedShape(args: JsonRecord): void {
   if (shape.rigor && facts.rigor_ask === undefined) {
     args.shape = { ...facts, rigor_ask: shape.rigor };
   }
+  declareRecordedWork(args, (args.shape ??= {}) as JsonRecord);
+}
+
+/**
+ * A recording from before both filing tools refused undeclared work (#3364)
+ * may name no kind and no read-only or operation mark. The host recorded
+ * that as a change of unknown kind, routed high, so it replays as
+ * `implement`, the change kind routed the same with no verified basis.
+ * `facts` holds the call's kind: the args themselves for create_task, their
+ * `shape` for spawn_crewmate.
+ */
+export function declareRecordedWork(args: JsonRecord, facts: JsonRecord): void {
+  const intent = {
+    goal: "",
+    userWords: "",
+    ...(args.constraints ? { constraints: args.constraints as SpawnConstraint[] } : {}),
+    ...(args.personal_ui === true ? { kind: "personal-ui" as const } : {}),
+  };
+  const kind = facts.kind as WorkKind | undefined;
+  // An answer kind with no mark stays as recorded, and today's refusal answers it.
+  if (!isAnswerKind(kind) && undeclaredWorkRefusal(intent, facts)) facts.kind = "implement";
 }
 
 /** A recorded row's work shape, read through today's schema; null when it carries none. */
@@ -169,6 +200,9 @@ function markRecommended(
   );
 }
 
+/** The line of a button recorded before its author had to give one. */
+const RECORDED_FOLLOWS = "Recorded before buttons said what follows.";
+
 /**
  * A recorded card's actions in P1's vocabulary. The sessions were recorded
  * under the reserved-id contract, so the ids the host used to dispatch on
@@ -183,7 +217,8 @@ function markRecommended(
  * answers). A recorded click on one would close the card where the old
  * button kept it open; no committed recording has one. A lookalike id
  * ("merge-pr55") stays a reply with no effect, which is exactly what the
- * fake-button metric counts.
+ * fake-button metric counts. An action recorded before each button said what
+ * follows its press gets `RECORDED_FOLLOWS`, or today's tool refuses the card.
  */
 export function recordedActions(raw: unknown): CardAction[] {
   if (!Array.isArray(raw)) return [];
@@ -196,9 +231,13 @@ export function recordedActions(raw: unknown): CardAction[] {
   // A recorded close control (`later`, `keep`, `dismiss`) duplicated the ×
   // every card had when it was recorded, so the replay keeps reading it as
   // that close, not as a choice (INF-3108 keeps them on live cards).
-  return migrateLegacyActions(actions).filter(
-    (action) => action.effect || !LEGACY_CLOSE_CONTROL_IDS.has(action.id),
-  );
+  return migrateLegacyActions(actions)
+    .filter((action) => action.effect || !LEGACY_CLOSE_CONTROL_IDS.has(action.id))
+    .map((action) =>
+      action.effect || action.until || action.follows
+        ? action
+        : { ...action, follows: RECORDED_FOLLOWS },
+    );
 }
 
 /**

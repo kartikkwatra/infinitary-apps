@@ -18,10 +18,11 @@ public enum PhoneReportWriter: String, Decodable, Sendable {
         self.init(rawValue: card.author)
     }
 
-    /// The first mate's reply holds words a model wrote: not the app's own problem line, nor a message withdrawn unread.
+    /// The first mate's reply holds words a model wrote: not the app's own problem line, nor a message withdrawn unread or
+    /// interrupted.
     public static func wrote(_ reply: PhoneConversationRound.Reply?) -> Bool {
         guard let reply else { return false }
-        return reply.problem != true && reply.withdrawn != true
+        return reply.problem != true && reply.withdrawn != true && reply.interrupted != true
     }
 }
 

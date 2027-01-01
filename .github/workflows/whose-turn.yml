@@ -1,0 +1,133 @@
+name: whose-turn
+
+# Whose turn each open outside issue and pull request is (scripts/turn-labels.mjs;
+# docs/outside-intake.md, "Whose turn it is"): every 30 minutes it reads every
+# open one, decides from what happened on it whether it waits on the
+# maintainers, its author or anyone, and corrects the labels that say so where a
+# failed, late or overlapping run left them wrong or missing. It comments on
+# nothing, and closes, approves and merges nothing.
+#
+# It checks out only its scripts and the page that holds the crew's opening
+# line, runs no pull request's code, uses no secret beyond its own token, and
+# runs on GitHub's own machines. Started by hand it writes nothing unless
+# dry_run is turned off.
+
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Show what it would correct and change no label
+        type: boolean
+        default: true
+
+# A read of the project; the job names the writes it needs.
+permissions:
+  contents: read
+
+concurrency:
+  group: whose-turn
+  cancel-in-progress: false
+
+jobs:
+  recheck:
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Manual request' || 'Every 30 minutes' }} · Whose turn it is
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # GitHub refuses a label on a pull request to a token without pull request
+    # writes, even with issue writes.
+    permissions:
+      checks: read
+      contents: read
+      issues: write
+      pull-requests: write
+      statuses: read
+    steps:
+      # A checkout GitHub refuses or leaves hanging ends here, waits until
+      # GitHub takes the job's token, then runs once more (docs/testing.md,
+      # "A checkout GitHub refuses or leaves hanging").
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &recheck-checkout
+          persist-credentials: false
+          sparse-checkout: |
+            docs/outside-intake.md
+            scripts/check-file-flag.mjs
+            scripts/ci-job-names.mjs
+            scripts/failed-checks.mjs
+            scripts/intake-labels.mjs
+            scripts/intake/discord-mark.mjs
+            scripts/intake/draft-check.mjs
+            scripts/intake/outside.mjs
+            scripts/intake/turn-facts.mjs
+            scripts/intake/whose-turn.mjs
+            scripts/triage-mark.mjs
+            scripts/turn-labels.mjs
+          sparse-checkout-cone-mode: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: &wait-for-token |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *recheck-checkout
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        with:
+          # GitHub answers a large query with a server error now and then.
+          retries: 3
+          script: |
+            const {pathToFileURL} = require('node:url');
+            const {recheckTurns} = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/turn-labels.mjs`).href);
+            await recheckTurns({
+              github, context, core,
+              dryRun: process.env.DRY_RUN === 'true',
+              indexPath: `${process.env.RUNNER_TEMP}/turns.json`,
+            });
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: whose-turn
+          path: ${{ runner.temp }}/turns.json
+          if-no-files-found: ignore
+          retention-days: 1

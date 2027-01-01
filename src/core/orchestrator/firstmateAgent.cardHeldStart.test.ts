@@ -29,8 +29,13 @@ describe("FirstmateAgent start held by its own open card", () => {
     title: "Each alpha leaves your App Store Connect key on the Mac",
     body: "<p>Every alpha cut leaves the notarization key in the Mac's home folder.</p>",
     actions: [
-      { id: "start-fix", label: "Start the fix now", default: true },
-      { id: "leave", label: "Leave it in the backlog" },
+      {
+        id: "start-fix",
+        label: "Start the fix now",
+        follows: "Its author takes it from here.",
+        default: true,
+      },
+      { id: "leave", label: "Leave it in the backlog", follows: "Its author takes it from here." },
     ],
   };
 
@@ -51,6 +56,7 @@ describe("FirstmateAgent start held by its own open card", () => {
       title: followUp,
       goal: "The signing job removes the key it writes when the job ends.",
       user_words: "what did the alpha cut review find?",
+      kind: "fix",
     });
     const task = f.tasks.list().find((row) => row.title === followUp);
     if (!task) throw new Error("No follow-up.");
@@ -339,8 +345,13 @@ describe("FirstmateAgent start held by its own open card", () => {
       title: "Your panel layout has two options",
       body: "<p>The panel can sit on the left or the right.</p>",
       actions: [
-        { id: "left", label: "Keep it on the left", default: true },
-        { id: "right", label: "Move it to the right" },
+        {
+          id: "left",
+          label: "Keep it on the left",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "right", label: "Move it to the right", follows: "Its author takes it from here." },
       ],
     });
     const other = f.supervisor.cards.snapshot().find((shown) => shown.id !== f.card.id);

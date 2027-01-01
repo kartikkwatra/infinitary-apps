@@ -253,7 +253,7 @@ class Bridge {
       await this.endTurn();
     } else if (event === "fail" && this.running) {
       for (const row of this.running) this.nameOf(row).returned = true;
-      this.inbox.releaseAfterProviderFailure(this.running.map((row) => row.id));
+      this.inbox.holds.releaseAfterProviderFailure(this.running.map((row) => row.id));
       await this.endTurn();
     } else if (event === "wait") {
       await vi.advanceTimersByTimeAsync(STEP);
@@ -264,7 +264,7 @@ class Bridge {
       for (const row of this.running ?? []) this.nameOf(row).returned = true;
       this.running = undefined;
       await vi.advanceTimersByTimeAsync(SECOND);
-      this.inbox.resetInFlight();
+      this.inbox.holds.resetInFlight();
       this.freeAt = Date.now();
       this.lastTurnEnd = undefined;
       this.lane = this.open();

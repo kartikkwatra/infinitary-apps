@@ -25,6 +25,7 @@ Ajoutez un bloc `concurrency` au workflow qui lance vos vérifications.
 Le premier groupe arrête une version remplacée de la même branche : quand un équipier pousse à nouveau, l’exécution de l’ancienne version est annulée.
 Le second groupe, sur le job, laisse passer une exécution lourde à la fois et fait attendre les autres dans l’ordre.
 Les lots utilisent des branches dont le nom commence par `infinitary-batch/`, si bien qu’un lot a sa propre place et n’attend jamais derrière l’exécution d’une tâche.
+Si vous [nommez vous-même les branches de vos lots](#name-your-batches-branches), écrivez ce nom ici à la place.
 
 ```yaml
 concurrency:
@@ -102,6 +103,21 @@ pipelines:
 Un pipeline dont les étapes n’ont pas démarré se lit comme en attente dans la file de sa CI.
 Les fichiers de Bitbucket n’ont aucune clé qui arrête une version remplacée d’une branche, si bien que le pipeline d’une ancienne version garde sa place jusqu’à ce qu’il se termine ou que quelqu’un l’arrête.
 Ces lignes suivent la documentation de Bitbucket et n’ont pas été exécutées sur un dépôt de test.
+
+## Nommer les branches de vos lots {#name-your-batches-branches}
+
+Pour donner aux branches des lots un nom à vous, ouvrez le projet dans **Réglages → Projets** et écrivez-le dans **Nom de branche des lots**, par exemple `acme/batch-`.
+Le prochain lot reçoit alors une branche comme `acme/batch-1a2b3c4d` ; un lot déjà ouvert garde sa branche.
+
+Quand vous enregistrez, l’app cherche l’ancien nom dans les fichiers de votre projet. Si vos fichiers de vérifications le nomment, rien n’est encore enregistré, et vous choisissez :
+
+- **Ajouter d’abord `acme/batch-`** : un équipier ajoute le nouveau nom à côté de l’ancien, et les lots gardent l’ancien nom jusqu’à la fusion de ce changement.
+- **L’utiliser maintenant** : le prochain lot prend le nouveau nom, et les vérifications qui ne démarrent que sur l’ancien ne s’y exécutent pas.
+
+L’équipier lit aussi les règles hors de vos fichiers auxquelles il a accès, comme un ensemble de règles de branches, et vous demande avant d’en modifier une ; un motif dans Jenkins ou un autre service de vérification reste à modifier par vous.
+Une fois qu’un lot au nouveau nom a fusionné avec ses vérifications réussies et que plus rien n’utilise l’ancien nom, un second changement retire l’ancien nom, avec votre accord.
+Sur GitHub, GitLab et Bitbucket Cloud, une vérification exécutée sur le dernier lot qui ne démarre pas sur le premier lot portant un nouveau nom, ou qui y est ignorée, retient ce lot, et le lot indique son nom.
+Cela ne concerne ni Bitbucket Data Center, ni les résultats qu’un autre service de CI envoie à GitLab ou à Bitbucket.
 
 ## Demander au second {#ask-the-first-mate}
 

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "mounted-disks-outlive-tasks",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Closing a task no longer deletes files on a mounted disk",
+      "body": "When a disk or another folder was mounted inside a task's working copy, build cache or other files, removing them could also delete what was on that disk. Infinitary now leaves the folder where it is and says why on the task. It removes the folder later, once nothing is mounted there. Resetting Infinitary leaves such a folder in place too.",
+      "noPicture": "Nothing on screen changes but one line on the task's timeline, in the look its other lines have.",
+      "noDocsSite": "The settings page says when a closed task's files go, which stays true; that a mounted disk holds a folder back is rare and said on the task itself.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

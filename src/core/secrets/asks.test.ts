@@ -56,13 +56,13 @@ function fixture(
       unlock: async () => {
         unlocks += 1;
         // As the Linux Unlock: no store answers no; no keyring runs the store's prompt.
-        if (custody.lacks === "no-store") return false;
+        if (custody.lacks === "no-store") return "locked";
         if (custody.lacks === "no-keyring") {
-          if (prompt === "dismissed") return false;
+          if (prompt === "dismissed") return "locked";
           custody.lacks = undefined;
         }
         custody.state = "open";
-        return true;
+        return "opened";
       },
       raise: (card) => {
         cards.push(card);
@@ -320,7 +320,7 @@ describe("asking to keep a secret", () => {
     expect(
       await f.settings.keep({ pass: first.pass, values: [{ field: "s1", value: VALUE }] }),
     ).toEqual({ kept: false, words: SECRET_ASK_CARD_WORDS.notSaved });
-    const lock = SECRET_ASK_CARD_WORDS.lock(false, process.platform === "darwin");
+    const lock = SECRET_ASK_CARD_WORDS.lock(undefined, process.platform === "darwin");
     expect(f.cards.at(-1)?.body).toContain(lock.title);
     expect(f.cards.at(-1)?.body).toContain(escapeCardText(lock.how));
     expect(f.cards.at(-1)?.actions.map((action) => action.label)).toEqual([

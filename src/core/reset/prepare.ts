@@ -34,7 +34,7 @@ export type ResetPrepareDeps = {
   discardTask: (id: string) => Promise<unknown>;
   /** Waits until a closed task's stops and keeps have run. */
   leftoversSettled: (id: string) => Promise<unknown>;
-  /** Waits until every working copy a close handed back to the worktree pool is parked (`WorktreePool.settled`). */
+  /** Waits until every closed task's working copy is saved, then parked in the pool (`TaskClosing.workspacesRetired`, `WorktreePool.settled`). */
   worktreesSettled: () => Promise<unknown>;
   /** Jobs kept running past their task, by id. */
   keptJobs: () => readonly { id: string }[];
@@ -100,8 +100,8 @@ export async function prepareReset(
   const tasks = deps.openTasks().map((task) => task.id);
   await Promise.all(tasks.map((id) => attempt(() => deps.discardTask(id), RESET_PROGRAMS_MS)));
   await attempt(() => Promise.all(tasks.map((id) => deps.leftoversSettled(id))), RESET_PROGRAMS_MS);
-  // A close hands its working copy back to the pool, which finishes the
-  // return after the close resolves: it cleans the copy, then renames it
+  // A close saves its working copy and hands it back to the pool after the
+  // close resolves, and the pool cleans the copy, then renames it
   // with `git worktree move`, rewriting the project's link to it. Git
   // truncates that link before writing it, so an undo reading it then sees
   // an empty path and keeps a link that points into the folder the reset

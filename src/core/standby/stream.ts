@@ -6,12 +6,11 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
-  rmSync,
   statSync,
   watch,
   writeFileSync,
 } from "node:fs";
-import { open, readFile } from "node:fs/promises";
+import { open, readFile, rm } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import {
   STANDBY_APPLY_ORDER,
@@ -36,21 +35,24 @@ import { z } from "zod";
 import { encodeClaudeProjectDir } from "../claude/claudeTranscript";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { writePrivate } from "../devices/identity";
+import { DATABASE_SIDECARS } from "../files/heldTogether";
 import { type StepRunner, unstepped } from "../freeze/passSteps";
 import {
   CLAUDE_FOLDERS,
   CLAUDE_PREFIX,
-  DATABASE_SIDECARS,
   hashFile,
+  KEPT_JOBS_RECORD,
   listRecordInTurns,
-  MOVE_ONLY_ROOTS,
   RECORD_ROOTS,
   SKIPPED_IN_TASK,
+  signInStays,
   type WalkOptions,
 } from "../homeMove/record";
 import { hostPlatform } from "../platform";
+import { removeTreeSync } from "../removeWhole";
 import { privateCopyApart } from "../storage/privateCopyApart";
 import type { LogFolding } from "../storage/sqliteThread";
+import { ChangeFiles } from "./changeFiles";
 import { type CopyFile, CopySender, CopyStopped } from "./copyPacks";
 import { packPages } from "./keeper";
 import { Endings, type Known, knownFile } from "./known";
@@ -74,6 +76,11 @@ export type StandbyStreamHost = {
   speaksCopy: (deviceId: string) => boolean;
   /** Its version lists `standby-copy-packs`, so a full copy's files cross in packs; none from before. */
   speaksPacks?: (deviceId: string) => boolean;
+  /**
+   * Its version lists `standby-kept-jobs`, so its copy takes the record of
+   * kept jobs, which one from before would take for its own on a takeover.
+   */
+  speaksKeptJobs?: (deviceId: string) => boolean;
   /** Hears each computer come into reach and go; answers its own unsubscribe. */
   onReach: (listener: (deviceId: string) => void) => () => void;
   /**
@@ -127,7 +134,8 @@ type Entry =
       path: string;
       pageSize: number;
       dbPages: number;
-      /** The kept file of its packed pages, and their bytes. */
+      /** The kept file of its packed pages (`ChangeFiles`), and their bytes. */
+      file: string;
       bytes: number;
     }
   /** A file of the record changed, appeared or went: its content is read when it is sent. */
@@ -208,6 +216,7 @@ export class StandbyStream {
   private seq = 0;
   private entries: Entry[] = [];
   private keptBytes = 0;
+  private readonly changeFiles: ChangeFiles;
   /** A full copy's size as last measured: the most the home keeps of the stream. */
   private recordBytes = 0;
   private readonly logs: StandbyLogs;
@@ -259,6 +268,7 @@ export class StandbyStream {
   private readonly leaving = new Map<string, Follower>();
 
   constructor(private readonly host: StandbyStreamHost) {
+    this.changeFiles = new ChangeFiles(host.stagingDir, host.log);
     this.logs = new StandbyLogs({
       abs: (path) => this.abs(path),
       readSoon: () => this.schedule(),
@@ -339,6 +349,8 @@ export class StandbyStream {
         each.copyAt === null || kept === null ? (kept ?? each.copyAt) : Math.max(kept, each.copyAt),
       );
     }
+    // With a copy to follow, `activate` cleared it.
+    if (!this.active) this.changeFiles.clear();
     for (const deviceId of standbys.dropping) void this.dropThere(deviceId);
     this.emit();
   }
@@ -636,11 +648,25 @@ export class StandbyStream {
     if (!this.disposed) this.host.emit(this.views());
   }
 
+  /**
+   * Clears staged copies, saying what refused rather than throwing: what
+   * stays costs only disk space until the next start clears it, so it never
+   * stops a send. `ChangeFiles` clears the whole folder by the same rule.
+   */
+  private clear(path: string): void {
+    try {
+      removeTreeSync(path);
+    } catch (error) {
+      // i18n-exempt: a log line, never shown to a person
+      this.host.log(`could not clear the staged copies: ${String(error)}`);
+    }
+  }
+
   /** Begins watching the record and reading the logs, once any computer is named. */
   private activate(): void {
     if (this.active || this.disposed) return;
     this.active = true;
-    rmSync(this.host.stagingDir, { recursive: true, force: true });
+    this.changeFiles.clear();
     mkdirSync(join(this.host.stagingDir, "log"), { recursive: true, mode: 0o700 });
     this.stream = randomUUID();
     this.seq = 0;
@@ -699,7 +725,7 @@ export class StandbyStream {
     this.logs.giveBack();
     this.entries = [];
     this.keptBytes = 0;
-    rmSync(this.host.stagingDir, { recursive: true, force: true });
+    this.changeFiles.clear();
   }
 
   private abs(path: string): string {
@@ -726,8 +752,9 @@ export class StandbyStream {
   private keepPages(path: string, { pageSize, dbPages, pages }: PagesChange): boolean {
     const seq = this.seq + 1;
     const packed = packPages(pages);
+    const file = this.changeFiles.change(this.stream, seq);
     try {
-      writeFileSync(join(this.host.stagingDir, "log", `${seq}`), packed, { mode: 0o600 });
+      writeFileSync(file, packed, { mode: 0o600 });
     } catch (error) {
       // A change that cannot be kept cannot be sent: every copy takes a full copy instead.
       this.host.log(
@@ -744,6 +771,7 @@ export class StandbyStream {
       path,
       pageSize,
       dbPages,
+      file,
       bytes: packed.length,
     });
     return true;
@@ -752,7 +780,6 @@ export class StandbyStream {
   private push(entry: Entry): void {
     this.entries.push(entry);
     this.keptBytes += entry.bytes;
-    this.trim();
   }
 
   /** Lets go of changes every copy has, and of the oldest once more than a full copy is kept. */
@@ -760,20 +787,26 @@ export class StandbyStream {
     const acks = [...this.followers.values()].map((follower) => follower.ack ?? -1);
     const lowest = acks.length ? Math.min(...acks) : this.seq;
     const bound = Math.max(this.recordBytes, PIECE);
-    while (this.entries.length) {
-      const first = this.entries[0];
-      if (!first) break;
-      if (first.seq > lowest && this.keptBytes <= bound) break;
-      this.entries.shift();
-      this.keptBytes -= first.bytes;
-      rmSync(join(this.host.stagingDir, "log", `${first.seq}`), { force: true });
+    let gone = 0;
+    for (const entry of this.entries) {
+      if (entry.seq > lowest && this.keptBytes <= bound) break;
+      this.keptBytes -= entry.bytes;
+      gone += 1;
     }
+    // One cut: taken off one at a time, each moves every change behind it.
+    if (gone) this.letGo(this.entries.splice(0, gone));
+  }
+
+  /** Removes the kept files of changes no longer in the queue. */
+  private letGo(entries: readonly Entry[]): void {
+    this.changeFiles.remove(
+      entries.flatMap((entry) => (entry.kind === "pages" ? [entry.file] : [])),
+    );
   }
 
   /** A log read part way was lost: a new stream, and every copy takes a full copy. */
   private restartStream(): void {
-    for (const entry of this.entries)
-      rmSync(join(this.host.stagingDir, "log", `${entry.seq}`), { force: true });
+    this.letGo(this.entries);
     this.entries = [];
     this.keptBytes = 0;
     this.stream = randomUUID();
@@ -802,7 +835,7 @@ export class StandbyStream {
       const parts = path.split("/");
       if (parts[0] === "crewmates" && parts.length >= 3 && SKIPPED_IN_TASK.has(parts[2] ?? ""))
         return null;
-      return path;
+      return signInStays(path) ? null : path;
     }
     if (!this.host.claudeDir) return null;
     for (const [index, folder] of CLAUDE_FOLDERS.entries()) {
@@ -964,6 +997,7 @@ export class StandbyStream {
       }
     }
     this.looks?.seen(seen);
+    this.trim();
     if (this.seq !== before) {
       for (const follower of this.followers.values()) follower.wake?.();
       this.emit();
@@ -1181,6 +1215,12 @@ export class StandbyStream {
       if (hello.stream === this.stream && hello.seq >= oldest && hello.seq <= this.seq) {
         follower.ack = hello.seq;
         follower.ackAt = hello.at;
+        // A copy that took up the change since the record was last touched
+        // has no record of kept jobs yet: it is touched again for it.
+        if (this.active && this.carries(follower, KEPT_JOBS_RECORD)) {
+          this.dirty.add(KEPT_JOBS_RECORD);
+          this.schedule();
+        }
       } else {
         follower.copyAt = hello.at ?? follower.copyAt;
         await this.fullCopy(follower);
@@ -1242,7 +1282,7 @@ export class StandbyStream {
       last = entry.seq;
       lastAt = entry.at;
       if (entry.kind === "pages") {
-        const packed = readFileSync(join(this.host.stagingDir, "log", `${entry.seq}`));
+        const packed = readFileSync(entry.file);
         const base = {
           kind: "pages" as const,
           seq: entry.seq,
@@ -1261,6 +1301,7 @@ export class StandbyStream {
         continue;
       }
       if (lastTouch.get(entry.path) !== entry.seq) continue;
+      if (!this.carries(follower, entry.path)) continue;
       const change = await this.fileChange(follower, entry, sentNow);
       if (change) {
         changes.push(change);
@@ -1282,6 +1323,11 @@ export class StandbyStream {
       if (sent) follower.sent.set(path, sent);
       else follower.sent.delete(path);
     }
+  }
+
+  /** Whether the copy on that computer takes the record's file at `path`. */
+  private carries(follower: Follower, path: string): boolean {
+    return path !== KEPT_JOBS_RECORD || (this.host.speaksKeptJobs?.(follower.deviceId) ?? false);
   }
 
   /** What a touched file is now, as a change: gone, added to, or whole. */
@@ -1361,7 +1407,7 @@ export class StandbyStream {
       await this.sendFileBlob(follower, own, known.sha256, known.size);
       return { kind: "file", ...base, sha256: known.sha256, size: known.size };
     } finally {
-      rmSync(own, { force: true });
+      this.clear(own);
     }
   }
 
@@ -1407,7 +1453,7 @@ export class StandbyStream {
       } catch {
         return null;
       } finally {
-        rmSync(copy, { force: true });
+        await rm(copy, { force: true });
       }
     }
     try {
@@ -1480,7 +1526,7 @@ export class StandbyStream {
       if (stopped()) throw new CopyStopped();
     };
     const dir = join(this.host.stagingDir, "full", follower.deviceId);
-    rmSync(dir, { recursive: true, force: true });
+    removeTreeSync(dir);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     try {
       // One turn: nothing writes between the logs' end and each database's read pinned.
@@ -1508,7 +1554,7 @@ export class StandbyStream {
       const pages = new Set(this.pagesPaths());
       const listed = (
         await listRecordInTurns(this.host.userData, this.host.claudeDir, this.walkOptions())
-      ).filter((entry) => !pages.has(entry.path) && !MOVE_ONLY_ROOTS.includes(entry.path));
+      ).filter((entry) => !pages.has(entry.path) && this.carries(follower, entry.path));
       going();
       this.recordBytes =
         listed.reduce((sum, entry) => sum + entry.size, 0) +
@@ -1636,7 +1682,7 @@ export class StandbyStream {
       follower.total = undefined;
       this.trim();
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      this.clear(dir);
     }
   }
 

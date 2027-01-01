@@ -8,9 +8,9 @@ import {
 } from "@shared/cardAnswers";
 import type { CardDraft, CardDraftChange, CardDraftChanged } from "@shared/cardDrafts";
 import { NOTE_DONE_ACTION_ID } from "@shared/cardLeave";
-import { type QuestionForm, type QuestionOption, questionForms } from "@shared/cardQuestions";
+import { type QuestionForm, questionForms, untouchedAnswers } from "@shared/cardQuestions";
 import { opensSettings, takesTaskBrowser } from "@shared/cardShellClicks";
-import type { Card, CardAction, ShellEffect } from "@shared/cards";
+import { type Card, type CardAction, passesHold, type ShellEffect } from "@shared/cards";
 import { cardVersionOf } from "@shared/cardVersion";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 import { asksSecondRead } from "@shared/reviewAdvice";
@@ -85,7 +85,7 @@ export function heldForClick(action: CardAction): boolean {
   return Boolean(
     action.effect ||
       action.care ||
-      action.passes ||
+      passesHold(action) ||
       asksSecondRead(action) ||
       action.until ||
       action.sendDraft,
@@ -121,26 +121,23 @@ export function voiceHoldOf(
   fromPhone = false,
 ): VoiceHold | undefined {
   if (clickOnlyForVoice(action, holds.skippingReviews, answers)) return "click";
-  if (fromPhone && leftToTheComputer(action)) return "click";
+  if (fromPhone && (takesTaskBrowser(action) || leftToTheComputer(action))) return "click";
   return heldForVoice(action, holds) ? "yes" : undefined;
 }
 
 /**
  * A button a phone's own tap leaves to the first mate's computer, so a call
  * from a phone leaves it there too (docs/live-voice.md, "From a phone"):
- * Settings and the other doors that open on the computer, a task's browser
- * the captain takes over there, and a Secrets decision, which asks for the
- * computer's own confirmation. A phone's tap sends a few Secrets choices
- * that hand nothing out, such as a bring's Don't bring; the voice leaves
- * those to the tap as well.
+ * Settings and the other doors that open on the computer, and a Secrets
+ * decision, which asks for the computer's own confirmation. A phone's tap
+ * sends a few Secrets choices that hand nothing out, such as a bring's Don't
+ * bring; the voice leaves those to the tap as well. A task's browser is not
+ * one: the phone takes it over, but only by a tap, since the phone checks it
+ * is the captain first.
  */
 export function leftToTheComputer(action: Pick<CardAction, "effect">): boolean {
   const effect = action.effect;
-  return (
-    opensSettings(action) ||
-    takesTaskBrowser(action) ||
-    (effect?.kind === "host" && effect.op === "secrets-decision")
-  );
+  return opensSettings(action) || (effect?.kind === "host" && effect.op === "secrets-decision");
 }
 
 function refused(refusal: string): VoiceCardActResult {
@@ -302,45 +299,6 @@ function hasAnswer(answers: readonly FrameAnswer[], name: string): boolean {
 }
 
 /**
- * What a press sends for each question the captain left untouched, as the
- * card's frame sends it on a click (`frameFormScript.ts`, `answerOf`): the
- * answer the body opens with (a checked option, a select's opening value, a
- * field's prefilled words), unchanged; else, for a question the captain may
- * skip (not required, with options its author marked), those options as its
- * Default, marked skipped (INF-4425). The draft holds only the captain's own
- * changes, so a question absent from it is untouched.
- */
-function untouchedAnswers(forms: readonly QuestionForm[], draft: CardDraft): FrameAnswer[] {
-  return forms.flatMap((question): FrameAnswer[] => {
-    if (draft.answers.some((answer) => answer.name === question.name)) return [];
-    const labelled = (options: QuestionOption[]) =>
-      options.some((option) => option.label !== "")
-        ? { labels: options.map((option) => option.label) }
-        : {};
-    if (question.opening.length > 0)
-      return [
-        {
-          name: question.name,
-          values: question.opening.map((option) => option.value),
-          ...labelled(question.opening),
-          changed: false,
-        },
-      ];
-    const marked = question.options.filter((option) => option.recommended);
-    if (question.required || marked.length === 0) return [];
-    return [
-      {
-        name: question.name,
-        values: marked.map((option) => option.value),
-        ...labelled(marked),
-        changed: false,
-        skipped: true,
-      },
-    ];
-  });
-}
-
-/**
  * A button the card in front shows at the version the voice read. One held
  * for the click arms unless the call `confirmed` it; a click-only one never
  * presses.
@@ -376,7 +334,7 @@ function press(
     if (open) return refused(CARD_ACT_REFUSALS.unanswered(open.label || open.name));
   }
   const answers = withAnythingElse(
-    [...draft.answers, ...untouchedAnswers(forms, draft)],
+    [...draft.answers, ...untouchedAnswers(forms, draft.answers)],
     draft.words,
   );
   const submission: CardSubmission = {

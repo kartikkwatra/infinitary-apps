@@ -908,14 +908,22 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   // room is the menu's whole height, never its box, which a frame shorter than it caps.
   useLayoutEffect(() => {
     const menu = menuRef.current;
-    const root = rootRef.current?.getBoundingClientRect().top ?? 0;
-    const top = menu ? menu.getBoundingClientRect().top - root : 0;
-    const room =
-      menuDrawn && menu
-        ? Math.ceil(top + menu.scrollHeight + menu.offsetHeight - menu.clientHeight) + 8
-        : 0;
-    setMenuRoom((held) => (held === room ? held : room));
-  });
+    if (!menuDrawn || !menu) {
+      setMenuRoom(0);
+      return;
+    }
+    const measure = () => {
+      const root = rootRef.current?.getBoundingClientRect().top ?? 0;
+      const top = menu.getBoundingClientRect().top - root;
+      setMenuRoom(Math.ceil(top + menu.scrollHeight + menu.offsetHeight - menu.clientHeight) + 8);
+    };
+    measure();
+    // The items too: a menu held to a short frame's height keeps its box as they grow.
+    const observer = new ResizeObserver(measure);
+    observer.observe(menu);
+    for (const item of menu.children) observer.observe(item);
+    return () => observer.disconnect();
+  }, [menuDrawn]);
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {

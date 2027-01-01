@@ -4,9 +4,9 @@ import { crewmateTool, stringEnum } from "../session/tools";
 
 /**
  * `guide`: a crewmate's rules for one kind of work, read whole when that work
- * comes (`crewGuides.ts`). It is served only as a command
- * (`COMMAND_ONLY_TOOLS`) and bound only where the session's prompt names it
- * (`CrewmateToolDelegate.guides`), so the words and the command always agree.
+ * comes (`crewGuides.ts`). It is bound only where the session's prompt names
+ * it (`CrewmateToolDelegate.guides`), so the words and the command always
+ * agree.
  * A computer that runs work answers it from its own build, asking its home
  * nothing (`RUN_THERE_TOOLS`).
  */
@@ -24,13 +24,14 @@ export const CREW_GUIDE_TOOL = crewmateTool({
   label: "Open a guide",
   description:
     // i18n-exempt: served to agents in English
-    "Read one guide whole: the rules for writing cards, recording demos, keeping evidence, keychain work or the risk radar. Your instructions name the moment each is for.",
+    "Read one guide whole: the rules for writing cards, recording demos, asking consent, keeping evidence, keychain work or the risk radar. Your instructions name the moment each is for.",
   parameters: PARAMETERS,
   bind: ({ guides, evidenceDir, tempDir, cardBodiesDir }) =>
     guides
       ? ({ name }: Static<typeof PARAMETERS>) => ({
           text: crewGuideText(name, {
             folders: { evidenceDir, tempDir, cardBodiesDir },
+            builder: guides === "builder",
           }),
         })
       : undefined,

@@ -67,6 +67,7 @@ Siete empiezan desactivados hasta que los activas: **Batched pull requests**, **
   Consulta [Un paso que espera al trabajo](/es/tasks-and-crewmates/#a-step-that-waits-on-work).
 - **Heartbeat**: cuando un trabajo empezado no avanza de verdad durante 2 horas, o tras un largo rato de calma, tu primer oficial mira qué lo frena, lo hace avanzar o te pregunta una vez.
   Vuelve a mirarlo cada vez que esa espera se duplica, y nunca menciona un trabajo que aplazaste salvo que algo haya cambiado en él.
+  Cuando algo fuera del control de tu tripulación, como un servicio que rechaza cada solicitud, bloquea un trabajo en curso durante más de un día, te dice una vez qué lo bloquea, desde cuándo y qué alternativas hay con su coste.
   Trae una automatización que puedes pausar en Configuración → **Automatización**, y desactivar el manual la quita.
 - **Self-improvement**: revisiones de cómo fue tu trabajo que proponen cambios en tu configuración, cada una en una tarjeta donde eliges qué pasa con cada hallazgo.
   Trae una revisión semanal de la tripulación los lunes por la mañana, y una tarjeta de planificación donde tu primer oficial ofrece a cada uno de tus proyectos de código una revisión de desarrollo, una revisión de arquitectura y un mantenimiento del backlog, cada uno en su propio día laborable.
@@ -84,10 +85,11 @@ Siete empiezan desactivados hasta que los activas: **Batched pull requests**, **
   Lleva datos sobre la app y tu sistema, nunca tus nombres, rutas ni proyectos.
 - **Compartir**: pulsa **Compartir** en un panel o manual que hiciste, o pídeselo a tu primer oficial, y un tripulante lo prepara para que cualquiera pueda agregarlo.
   Una tarjeta muestra cada archivo y la ficha tal como serán públicos, y no se envía nada antes de que pulses **Compartir públicamente**.
+  Un panel solo se comparte con dos imágenes suyas, una oscura y una clara, que Infinitary dibuja con datos inventados; si no puede dibujarlas, la tarjeta dice por qué y no se comparte nada.
 - **Advanced architecture**: traza un mapa de las partes de un proyecto y de cómo se conectan, y muestra lo que un cambio mueve en ese mapa.
   Es un experimento.
 - **Formal verification**: cuando un cambio crea o modifica una regla que debe cumplirse en todos los casos, como quién puede hacer qué o en qué orden pueden ocurrir las cosas, un tripulante comprueba esa regla contra el código real de tu proyecto, con el método más fuerte que encaje: una demostración, una comprobación de cada orden de eventos o de cada caso hasta un límite, o si no en muchos casos generados, y su tarjeta de fusión nombra la regla, cómo se comprobó y qué quedó sin comprobar.
-  La tarjeta los muestra en un bloque titulado Formal verification que lista cada regla como una fila encabezada, en inglés, por cómo se comprobó, por ejemplo Property test · 2,000 cases tried, y solo escribe Proof para una demostración real; al pulsar una fila ves lo que encontró la comprobación, cada punto sin comprobar tiene su propia fila Not checked, y el pie de la tarjeta cuenta las reglas comprobadas.
+  La tarjeta los muestra en un bloque titulado Formal verification que lista cada regla como una fila encabezada, en inglés, por cómo se comprobó, por ejemplo Property test 2,000 cases tried, y solo escribe Proof para una demostración real; al pulsar una fila ves lo que encontró la comprobación, cada punto sin comprobar tiene su propia fila Not checked, y el pie de la tarjeta cuenta las reglas comprobadas.
   Un cambio sin una regla así solo añade una línea a su informe.
   Es un experimento.
 
@@ -135,6 +137,8 @@ Pide a tu primer oficial que copie un manual incluido, como «Copia Common workf
 1. Tu primer oficial copia el manual entero en **Tu carpeta de manuales**, con un nombre nuevo.
 2. La copia aparece en **Tuyos** y empieza desactivada, así que todavía no cambia nada.
 3. Cambia la copia tú mismo, o pide a tu primer oficial que la cambie.
+   Testing rules, Rigor levels y Commit and PR naming guardan reglas aparte, más cortas, para los tripulantes que cambian tus proyectos, en los archivos cuyo nombre empieza por `builder`.
+   Haz tu cambio también ahí, o esos tripulantes no lo seguirán.
 4. Activa la copia.
    El manual incluido se desactiva al mismo tiempo.
 

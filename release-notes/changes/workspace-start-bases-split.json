@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "workspace-start-bases-split",
+      "reason": "Internal: where a task's work starts, the default workspace and the branch a review is measured from move out of the workspace service into files of their own; nothing a person sees changes."
+    }
+  ]
+}

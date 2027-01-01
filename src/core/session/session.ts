@@ -4,11 +4,12 @@ import type { CutOff } from "@shared/authFailure";
 import type { CrewSpeed, SpeedSelection } from "@shared/crewSpeed";
 import type { FmEvent } from "@shared/events";
 import type { PersistentSelection, persistentAskSchema, Reasoning } from "@shared/reasoning";
-import type { ContainerRuntime } from "@shared/runsIn";
+import type { EnvironmentKind } from "@shared/runsIn";
 import type { SourceIdentity } from "@shared/selfSource";
 import type { SkippedProjectFile } from "@shared/skippedProjectFiles";
 import type { ToolObservation } from "@shared/toolCompletion";
 import type { z } from "zod";
+import type { Start } from "../../../worker-environments/lib/files.ts";
 import type { RunbookSkillFiles, ServedRunbook } from "../../shared/runbooks";
 import type { JobOutput } from "../jobs/jobManager";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
@@ -249,6 +250,15 @@ export type TaskShell = {
    * it, no command of the session starts on the computer itself.
    */
   enter?: string;
+  /** The files such a session's own file tools work on, when its working copy is in there too. */
+  inside?: InsideFiles;
+};
+
+export type InsideFiles = {
+  /** Starts a command inside, with no shell between. */
+  start: Start;
+  /** Puts inside what the app wrote in the task's folders since, for the session to find it there. */
+  give: () => Promise<void>;
 };
 
 /**
@@ -264,6 +274,8 @@ export type { PersistentSelection };
 
 export type SessionSpec = {
   homeSource?: SourceIdentity;
+  /** The computer it runs on adds no Infinitary source facts: the task's project is not the app. */
+  withoutSource?: true;
   /**
    * The machine the session runs on (D-11): "local" for this Mac, or a
    * computer that runs work by its device id, which only that computer's
@@ -314,11 +326,12 @@ export type SessionSpec = {
    */
   fenced?: true;
   /**
-   * The container runtime the session's commands run in, on the computer that
-   * runs it (docs/worker-environments.md, "In the app"): that computer opens
-   * the container before the session and refuses the open where it cannot.
+   * What the session's commands run in: a container runtime of the computer
+   * that runs it or, on the home alone, a cloud sandbox
+   * (docs/worker-environments.md, "In the app"). That computer opens the
+   * environment before the session and refuses the open where it cannot.
    */
-  runsIn?: ContainerRuntime;
+  runsIn?: EnvironmentKind;
   /**
    * The provider's own web search with the coding set (Claude's client
    * WebSearch, the Pi factory's Codex `web_search`): false takes it away, as
@@ -368,6 +381,11 @@ export type SessionSpec = {
   projectFilesSkipped?: (files: readonly SkippedProjectFile[]) => void;
   runbookSkills?: RunbookSkillFiles[];
   /**
+   * Told why this conversation goes on without `runbookSkills`, each time it
+   * could not write them to its staging folder (`unstagedRunbookSkills.ts`).
+   */
+  runbookSkillsUnstaged?: (reason: string) => void;
+  /**
    * The runbooks the home served this session, whose text is in its
    * instructions and whose skills are `runbookSkills`: a computer that runs
    * work holds them to its own policy (`sessionPolicy`).
@@ -375,10 +393,9 @@ export type SessionSpec = {
   runbooks?: ServedRunbook[];
   tools: readonly BoundTool[];
   /**
-   * Bound app tools the session holds as task commands in its shell instead
-   * of in `tools`, when its runtime's switch serves commands
-   * (docs/axi-commands.md, "The switch"); absent, its shell is granted the
-   * bridged ones among `tools`, which it is also served.
+   * Bound app tools the session runs as commands, in its shell or through its
+   * command tool, and never among `tools` (docs/axi-commands.md); absent on a
+   * session that holds none, such as a one-shot question.
    */
   appCommands?: readonly BoundTool[];
   /**
@@ -387,11 +404,6 @@ export type SessionSpec = {
    * channel"): its shell, if any, is granted none of them.
    */
   appCommandTool?: true;
-  /**
-   * Command-only app tools (`COMMAND_ONLY_TOOLS`) a session on tools holds in
-   * its shell alone: its shell is granted them beside the bridged ones among `tools`.
-   */
-  shellCommands?: readonly BoundTool[];
   shape: SessionShape;
   bounds?: SessionBounds;
   /**
@@ -736,7 +748,8 @@ export type ModelSession = {
    * detaches (`CrewSessions.letGoIdleClients`).
    */
   letGoIdle?(): Promise<boolean>;
-  dispose(): void;
+  /** `move`: its task goes on at once on another account or model, which a computer holding it is told. */
+  dispose(why?: "move"): void;
   /** Resolves once the backend's client is gone and its store is free. */
   closed(): Promise<void>;
 };

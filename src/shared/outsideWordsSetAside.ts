@@ -5,7 +5,7 @@ import { outsideDueSchema } from "./savedOutsideData.ts";
 export const SET_ASIDE_WORDS_CHANGE = "set-aside-words";
 
 /**
- * The order the home sends a computer that runs work about the words from
+ * The order an earlier first mate sends a computer that runs work about the words from
  * outside in what a move or join set aside there: its task folders, a first
  * mate's own record and the Claude client's files for both
  * (`set-aside-words.md`; docs/task-retention.md, "Words from outside"):

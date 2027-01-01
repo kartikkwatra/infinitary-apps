@@ -64,7 +64,7 @@ export type ClaudeAccountCardsOptions = {
   onTerminalLogin: (accountId: string) => boolean;
   /** Whether the account runs on access set up for Claude Code rather than a sign-in. */
   onAccess: (accountId: string) => boolean;
-  /** Whether a spent allowance cut the account off (`AccountVault.cutOff` `no_headroom`). */
+  /** Whether the account's spent allowance takes no crew turn (`AccountNow.spent`). */
   spent: (accountId: string) => boolean;
   /**
    * That computer's started tasks still bound to the account that do not

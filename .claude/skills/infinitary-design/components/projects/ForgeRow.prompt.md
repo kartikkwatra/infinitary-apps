@@ -1,5 +1,5 @@
 The shared host sign-in pieces Settings -> Integrations draws in the first mate's computer's group and in each other computer's group alike: the host chip, the code aside, the key aside and GitLab's browser aside (`src/renderer/src/settings/ForgeSection.tsx`, `ForgeBrowserAside.tsx`).
-The tab's intro, the "Where your projects live" box and its computer groups, each code-host row ("GitHub · octo" over "clones and pushes · 2 actions"), its Commits as row, the order of a group's foot chips and what shows before anything is connected are `components/integrations/IntegrationRow`'s; this page describes none of them.
+The tab's intro, the "Where your projects live" box and its computer groups, each code-host row ("GitHub octo" over "clones and pushes 2 actions"), its Commits as row, the order of a group's foot chips and what shows before anything is connected are `components/integrations/IntegrationRow`'s; this page describes none of them.
 Another computer's own code step is `components/devices/SignInOnAMac`'s, and Settings -> Projects holds no sign-in.
 ```jsx
 <HostChip host={{host:"github.com",name:"GitHub"}} busy={false} onConnect={signIn}/>  // "+ GitHub"

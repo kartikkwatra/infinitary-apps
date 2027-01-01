@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "codex-typing-during-send",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "Typing pauses less when you send a large message to Codex",
+      "body": "In a conversation with several pictures, the desktop app can now respond to your typing while it compresses the message for Codex.",
+      "noPicture": "The message box looks the same; only the delay before a keystroke appears changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

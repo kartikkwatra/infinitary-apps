@@ -1,0 +1,11 @@
+reviewed ar/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d
+reviewed de/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d
+reviewed es/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d
+reviewed fr/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d
+reviewed ja/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d
+reviewed ko/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d
+reviewed pt-br/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d
+reviewed ru/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d
+reviewed vi/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d
+reviewed zh-hans/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d
+reviewed zh-hant/manage-in-your-organization.md #allow-only-some-kinds-of-remote-connection read=b0270b2b45cef28d lines=2c77c963,745ed68d

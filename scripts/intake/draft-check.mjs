@@ -117,9 +117,27 @@ export function fillAuthor(body, author) {
   return body.replace(/(^|[^A-Za-z0-9._+-])@author(?![A-Za-z0-9-])/g, (_, before) => `${before}@${login}`);
 }
 
+/**
+ * The reply as a person on Discord gets it, who may have no account here ("Filed from Discord"):
+ * the page's `@author` is taken out, and its "please say here" and "say so here" name their thread. It takes out only
+ * the ways the page's replies and a drafter's thanks address someone; any other `@author` stays, and
+ * the check's mention rule then refuses the draft.
+ */
+export function forDiscord(body) {
+  if (typeof body !== "string") return body;
+  return body
+    .replace(/, @author, (?=for\b)/g, " ")
+    .replace(/(^|\n|[.!?] )@author, (\S)/g, (_, before, next) => `${before}${next.toUpperCase()}`)
+    .replace(/\b(thank you|thanks|hello|hi),? @author(?=[,.!]|\s+for\b)/gi, "$1")
+    .replace(/\bplease\s+say\s+here(?=\s+what\s+happened\b)/g, "please say in your Discord thread")
+    .replace(/\bsay\s+so\s+here(?=\.)/g, "say so in your Discord thread");
+}
+
+/** The page's words said to `author`, or to nobody when it is null, a person on Discord. */
+const addressed = (template, author) => (author === null ? forDiscord(template) : template.replace("@author", () => `@${author}`));
+
 function fillRelease(template, author, release, releaseUrl) {
-  return template
-    .replace("@author", () => `@${author}`)
+  return addressed(template, author)
     .replace("[release](release page)", () => `[${release}](${releaseUrl})`);
 }
 
@@ -130,7 +148,17 @@ function readWelcomeReleaseTemplate(pagePath) {
     .match(/\bWhen that reply went out [^\r\n]+?word for word, "([^"\r\n]+)"/)?.[1];
 }
 
-/** Renders the expected thank-you body paragraph from the page's template. */
+/** The whole part-shipped reply from the page's template, or null when the page does not hold it as expected; `author` null is a person on Discord. */
+export function renderWelcomeRelease({ author, release, releaseUrl, prerelease, pagePath = DEFAULT_PAGE_PATH }) {
+  const templates = readMethodTemplates(pagePath);
+  const template = readWelcomeReleaseTemplate(pagePath);
+  const alpha = `[ ${templates.alphaSentence}]`;
+  if (!template?.startsWith("@author, ") || !template.includes("[release](release page)") || !template.includes(alpha)) return null;
+  const body = fillRelease(template.replace(alpha, prerelease ? alpha.slice(1, -1) : ""), author, release, releaseUrl);
+  return `${templates.crewmateLine}\n\n${body}`;
+}
+
+/** Renders the expected thank-you body paragraph from the page's template; `author` null is a person on Discord. */
 export function renderThankYouBody({
   templates,
   itemKind,
@@ -175,7 +203,7 @@ function seenInPart(draft, version) {
 
 /**
  * The whole reply to a bug the crew does not take ("Which bugs the crew takes"), from the page's words.
- * `seen` is what a run on `reproducedOn` showed of a bug the crew saw only in part.
+ * `seen` is what a run on `reproducedOn` showed of a bug the crew saw only in part, and `author` null is a person on Discord.
  */
 export function renderBugWelcome({ author, reproducedOn, seen, repo = DEFAULT_REPO, pagePath = DEFAULT_PAGE_PATH }) {
   const markdown = readFileSync(pagePath, "utf8");
@@ -190,10 +218,27 @@ export function renderBugWelcome({ author, reproducedOn, seen, repo = DEFAULT_RE
     .replace("**what**", () => seen)
     .replace(/\*\*version\*\*|(?<= on )version(?=\.$)/, () => reproducedOn);
   const said = [NOT_REPRODUCED, REPRODUCED_ON, SAW_IN_PART]
-    .reduce((text, choice) => text.replace(choice, () => (choice === kept ? sentence : "")), body)
-    .replace("@author", `@${author}`)
+    .reduce((text, choice) => text.replace(choice, () => (choice === kept ? sentence : "")), addressed(body, author))
     .replace(`github.com/${DEFAULT_REPO}/`, `github.com/${repo}/`)
     .replace(/ {2,}/g, " ");
+  return `${line}\n\n${said}\n\n${mark.replace(/^`|`$/g, "")}`;
+}
+
+/**
+ * The whole reply that closes an issue a release already covers, given its `release`, or one the
+ * open issue `older` covers ("Closed on GitHub"), from the page's words; `author` null is a person on Discord.
+ */
+export function renderClosing({ author, release, releaseUrl, prerelease = false, older, pagePath = DEFAULT_PAGE_PATH }) {
+  if (Boolean(release) === Boolean(older)) throw new Error("A closing reply names a release or an older issue, and never both");
+  const section = readFileSync(pagePath, "utf8").split(/^### Closed on GitHub\r?$/m)[1];
+  if (!section) throw new Error("docs/outside-intake.md has no '### Closed on GitHub' section");
+  const [line, body, mark] = extractBlockquoteAfter(section, release ? "For a fix:" : "For a repeat:");
+  const alpha = `[ ${readMethodTemplates(pagePath).alphaSentence}]`;
+  const holds = release ? ["@author", "[release](release page)", alpha] : ["@author", "#older"];
+  if (!mark || !holds.every((part) => body.includes(part))) throw new Error("Unexpected shape of a closing reply in docs/outside-intake.md");
+  const said = release
+    ? fillRelease(body.replace(alpha, () => (prerelease ? alpha.slice(1, -1) : "")), author, release, releaseUrl)
+    : addressed(body, author).replace("#older", `#${older}`);
   return `${line}\n\n${said}\n\n${mark.replace(/^`|`$/g, "")}`;
 }
 
@@ -328,6 +373,7 @@ function extractStrategyQuotes(draft, explicitQuotes = []) {
 export function checkDraft({
   draft,
   author,
+  fromDiscord = false,
   itemKind,
   noMark = false,
   prerelease,
@@ -341,6 +387,8 @@ export function checkDraft({
   labels,
   maintainerNamed = false,
   stopped = false,
+  closing = false,
+  older,
   repo = DEFAULT_REPO,
   docsOrigin = DEFAULT_DOCS_ORIGIN,
   pagePath = DEFAULT_PAGE_PATH,
@@ -434,14 +482,18 @@ export function checkDraft({
 
   // 4. Mentions of author only
   const mentions = extractMentions(normalized);
-  const expectedAuthor = author ? String(author).replace(/^@/, "").toLowerCase() : null;
+  // Null addresses nobody, and undefined is an author the caller did not give.
+  const to = fromDiscord ? null : author ? String(author).replace(/^@/, "") : undefined;
+  const expectedAuthor = to ? to.toLowerCase() : null;
   for (const login of mentions) {
     if (!expectedAuthor || login.toLowerCase() !== expectedAuthor) {
       problems.push({
         check: "mentions",
         message: expectedAuthor
           ? `Mention @${login} is not the item author @${expectedAuthor}.`
-          : `Unexpected mention @${login} with no item author specified.`,
+          : fromDiscord
+            ? `Mention @${login}: this issue came from Discord, so its reply mentions no account.`
+            : `Unexpected mention @${login} with no item author specified.`,
       });
     }
   }
@@ -489,10 +541,10 @@ export function checkDraft({
         check: "thank-you-template",
         message: "Thank-you check requires --item-kind issue or pull.",
       });
-    } else if (!author || !release || !releaseUrl) {
+    } else if (to === undefined || !release || !releaseUrl) {
       problems.push({
         check: "thank-you-template",
-        message: "Thank-you check requires --author, --release and --release-url.",
+        message: "Thank-you check requires --author or --from-discord, --release and --release-url.",
       });
     } else {
       if (reproducedOn) {
@@ -511,7 +563,7 @@ export function checkDraft({
       const expectedBody = renderThankYouBody({
         templates,
         itemKind,
-        author: String(author).replace(/^@/, ""),
+        author: to,
         release,
         releaseUrl,
         reproducedOn,
@@ -548,32 +600,35 @@ export function checkDraft({
     const refuse = (message) => problems.push({ check: "welcome-release-template", message });
     if (thankYou || reproducedOn !== undefined || allowAnswerParagraph) {
       refuse("--welcome-release does not allow --thank-you, --reproduced-on or --allow-answer-paragraph.");
-    } else if (itemKind !== "issue" || !author || !release || !releaseUrl || typeof prerelease !== "boolean") {
-      refuse("--welcome-release requires --item-kind issue, --author, --release, --release-url and --prerelease true or false.");
+    } else if (itemKind !== "issue" || to === undefined || !release || !releaseUrl || typeof prerelease !== "boolean") {
+      refuse("--welcome-release requires --item-kind issue, --author or --from-discord, --release, --release-url and --prerelease true or false.");
     } else {
-      const template = readWelcomeReleaseTemplate(pagePath);
-      const alpha = `[ ${templates.alphaSentence}]`;
-      if (!template?.startsWith("@author, ") || !template.includes("[release](release page)") || !template.includes(alpha)) {
-        refuse("Could not read the unmarked release reply template from An offer still unanswered.");
-      } else {
-        const body = fillRelease(template.replace(alpha, prerelease ? alpha.slice(1, -1) : ""),
-          String(author).replace(/^@/, ""), release, releaseUrl);
-        if (normalized !== `${templates.crewmateLine}\n\n${body}`) {
-          refuse(`The unmarked release reply must match the template word for word. Expected body: ${body}`);
-        }
-      }
+      const expected = renderWelcomeRelease({ author: to, release, releaseUrl, prerelease, pagePath });
+      if (expected === null) refuse("Could not read the unmarked release reply template from An offer still unanswered.");
+      else if (normalized !== expected) refuse(`The unmarked release reply must match the template word for word. Expected: ${expected}`);
+    }
+  }
+
+  // A closing reply goes out with no click, so its words are the page's
+  if (closing) {
+    const refuse = (message) => problems.push({ check: "closing-template", message });
+    if (itemKind !== "issue" || to === undefined || Boolean(older) === Boolean(release && releaseUrl && typeof prerelease === "boolean")) {
+      refuse("--closing requires --item-kind issue, --author or --from-discord, and either --older or all of --release, --release-url and --prerelease.");
+    } else {
+      const expected = renderClosing({ author: to, release, releaseUrl, prerelease, older, pagePath });
+      if (normalized !== expected) refuse(`A closing reply is word for word the page's. Expected: ${expected}`);
     }
   }
 
   // 8. A bug's pull-request-welcome reply goes out with no click, so its words are the page's and it goes out once
   if (bug && disposition === PR_WELCOME) {
     const refuse = (message) => problems.push({ check: "bug-welcome", message });
-    if (!author) refuse("A bug's pull-request-welcome reply is checked with --author.");
+    if (to === undefined) refuse("A bug's pull-request-welcome reply is checked with --author or --from-discord.");
     else if (reproducedOn !== undefined && !STEP_VERSION_RE.test(reproducedOn)) refuse(`"${reproducedOn}" is not a version a reproduce step names.`);
     else {
       const seen = reproducedOn && seenInPart(normalized, reproducedOn);
       if (seen !== undefined && !SEEN_RE.test(seen)) refuse(`What the crew saw is a few plain words in the page's sentence, not "${seen}".`);
-      const expected = renderBugWelcome({ author: String(author).replace(/^@/, ""), reproducedOn, seen, repo, pagePath });
+      const expected = renderBugWelcome({ author: to, reproducedOn, seen, repo, pagePath });
       const [line, body, mark] = expected.split("\n\n");
       const said = normalized.split(/\n{2,}/).map((p) => p.trim());
       // One paragraph before the mark answers a comment that says a shipped fix did not work.
@@ -598,10 +653,11 @@ export function checkDraft({
   }
 
   // 10. A reply that turns an idea down can be wrong, so it asks its author what it missed
-  if (!bug && !stopped && itemKind !== "pull" && disposition === "declined" && !normalized.replace(/\s+/g, " ").includes(templates.invitation))
+  const invitation = to === null ? forDiscord(templates.invitation) : templates.invitation;
+  if (!bug && !stopped && itemKind !== "pull" && disposition === "declined" && !normalized.replace(/\s+/g, " ").includes(invitation))
     problems.push({
       check: "idea-invitation",
-      message: `A reply that turns an idea down ends, before its mark, with: ${templates.invitation} Pass --bug for a bug, or --stopped when the maintainer stopped work the crew had promised.`,
+      message: `A reply that turns an idea down ends, before its mark, with: ${invitation} Pass --bug for a bug, or --stopped when the maintainer stopped work the crew had promised.`,
     });
 
   // 11. Quoted STRATEGY.md lines present verbatim on main
@@ -645,6 +701,7 @@ function main() {
     options: {
       file: { type: "string" },
       author: { type: "string" },
+      "from-discord": { type: "boolean", default: false },
       "item-kind": { type: "string" },
       "no-mark": { type: "boolean", default: false },
       prerelease: { type: "string" },
@@ -658,6 +715,8 @@ function main() {
       labels: { type: "string" },
       "maintainer-named": { type: "boolean", default: false },
       stopped: { type: "boolean", default: false },
+      closing: { type: "boolean", default: false },
+      older: { type: "string" },
       repo: { type: "string", default: DEFAULT_REPO },
       "docs-origin": { type: "string", default: DEFAULT_DOCS_ORIGIN },
       page: { type: "string", default: DEFAULT_PAGE_PATH },
@@ -671,12 +730,14 @@ function main() {
   if (values.help) {
     console.log(
       [
-        "Usage: node scripts/intake/draft-check.mjs [--file PATH] --author LOGIN [--item-kind issue|pull]",
+        "Usage: node scripts/intake/draft-check.mjs [--file PATH] --author LOGIN|--from-discord [--item-kind issue|pull]",
         "       [--no-mark] [--prerelease true|false] [--thank-you --release TAG --release-url URL [--reproduced-on TAG] [--allow-answer-paragraph]]",
         "       [--welcome-release --item-kind issue --release TAG --release-url URL --prerelease true|false]",
         "       [--bug --labels \"needs triage,bug\" [--reproduced-on VERSION] [--allow-answer-paragraph]] for a reply to a bug",
         "       [--maintainer-named] for an idea's pr-welcome reply the maintainer's own words asked for",
+        "       [--closing --item-kind issue (--older N | --release TAG --release-url URL --prerelease true|false)] for a reply that closes a fixed or repeated issue",
         "       [--stopped] for the declined reply to work the maintainer stopped",
+        "       --from-discord in place of --author for an issue from a person on Discord, whose reply mentions nobody",
         "Reads the draft from --file or stdin and prints JSON { ok, disposition, problems }. Exits 1 when any check fails.",
       ].join("\n"),
     );
@@ -696,6 +757,7 @@ function main() {
   const result = checkDraft({
     draft,
     author: values.author,
+    fromDiscord: values["from-discord"],
     itemKind: values["item-kind"],
     noMark: values["no-mark"],
     prerelease,
@@ -708,6 +770,8 @@ function main() {
     bug: values.bug,
     maintainerNamed: values["maintainer-named"],
     stopped: values.stopped,
+    closing: values.closing,
+    older: values.older === undefined ? undefined : Number(values.older),
     labels: values.labels?.split(",").map((name) => name.trim()).filter(Boolean),
     repo: values.repo,
     docsOrigin: values["docs-origin"],

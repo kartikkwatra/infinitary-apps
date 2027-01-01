@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "repository-move-same-computer",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A task that moves to another repository on the same computer finishes again",
+      "body": "When a task moved to another repository of its project and started again on the same connected computer, your first mate could stop hearing it, so it showed as running for good and its report never arrived. It now hears the task from its first step to its last. A task already stuck this way picks up again, with the messages waiting for it, once Infinitary restarts on this version on your first mate's computer.",
+      "noPicture": "No screen changes: the task finishes where it used to show as running for good.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

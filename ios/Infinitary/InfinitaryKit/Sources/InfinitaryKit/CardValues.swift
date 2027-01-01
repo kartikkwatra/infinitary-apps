@@ -40,10 +40,12 @@ public enum PhoneJSON: Codable, Sendable, Equatable {
 
 /// The "You asked" line's message: when the captain sent it and their words, whole (INF-1610).
 /// A question's words, shared by the card's asked line and the conversation's question bubble.
-/// Folded, whitespace runs together; opened, the original paragraphs remain (INF-1963, INF-2219).
+/// Folded, whitespace runs together, save the gap between a click's words and what was written with it; opened, the
+/// original paragraphs remain (INF-1963, INF-2219).
 public func phoneQuestionWords(_ text: String, open: Bool) -> String {
-    let words = open ? text.trimmingCharacters(in: .whitespacesAndNewlines)
-        : text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let words = open ? trimmed
+        : trimmed.split { $0.isWhitespace && String($0) != PhoneWords.factGap }.joined(separator: " ")
     return words.isEmpty ? PhoneMessages.phoneAskedPicture() : words
 }
 
@@ -85,12 +87,12 @@ public struct PhoneAsked: Equatable, Sendable {
     public var shown: String {
         guard kind == .chose else { return text }
         let written = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return written.isEmpty ? (choice ?? "") : "\(choice ?? "") · \(written)"
+        return written.isEmpty ? (choice ?? "") : "\(choice ?? "")\(PhoneWords.factGap)\(written)"
     }
     /// Folded, the lines of a long message run together; opened, its paragraphs stay as written.
     public func words(open: Bool) -> String { phoneQuestionWords(shown, open: open) }
-    /// "You asked · 9:10 AM", with the date in front when it was not today, as the Mac writes it, then
-    /// "· through 3 tasks" when the source is on another task; "From INF-2081" for the nearest task.
+    /// "You asked", a gap, "9:10 AM", with the date in front when it was not today, as the Mac writes it, then
+    /// "through 3 tasks" when the source is on another task; "From INF-2081" for the nearest task.
     public func label(now: Date = Date(), calendar: Calendar = .current) -> String {
         if kind == .from { return PhoneMessages.phoneAskedFrom(key: key ?? "") }
         let name: String
@@ -144,6 +146,13 @@ public struct PhoneCard: Decodable, Identifiable, Sendable, Equatable {
         if action["confirmDiscard"].flag { return PhoneMessages.cardMergeDiscard() }
         return action["label"].text.map { worded.text($0, body: value["body"].text, said: action["labelSaid"]) }
     }
+    /// What follows a button's press, in the phone's language from the fact the computer sent beside it, as the Mac's
+    /// `followsWords`: the desktop's tooltip, read here as the button's hint. Nil on a past card's button and on one
+    /// written before the line.
+    public func follows(of action: PhoneJSON) -> String? {
+        guard !isPast else { return nil }
+        return action["follows"].text.map { worded.text($0, said: action["followsSaid"]) }
+    }
     /// A live note's one button, Done or Got it, and its rest words, in the phone's language from the facts the computer
     /// sent beside them, as the Mac's `wordedNoteDone`; the words as sent by a computer from before those facts. Nil on a
     /// card the computer gave no such button.
@@ -152,7 +161,7 @@ public struct PhoneCard: Decodable, Identifiable, Sendable, Equatable {
         guard let label = done["label"].text else { return nil }
         return (worded.text(label, said: done["said"]["label"]), worded.text(done["restWords"].text ?? "", said: done["said"]["restWords"]))
     }
-    /// The computer's line on a card its author ended (INF-3071), in the phone's language from the fact saved beside it,
+    /// The computer's line on a card its author or its task's close ended, in the phone's language from the fact saved beside it,
     /// as the Mac's `endedLineWords`; the English as saved on a card ended before that fact. Nil on a card not ended.
     public var endedLine: String? {
         let ended = value["ended"]
@@ -190,6 +199,11 @@ public struct PhoneCard: Decodable, Identifiable, Sendable, Equatable {
         return value["theirs"]["story"].text.map { "\(offer):\($0)" } ?? offer
     }
     public var lifecycleID: String? { value["lifecycleId"].text }
+    /// The card's version as the home names it to a call's voice (`cardVersionOf`, `src/shared/cardVersion.ts`).
+    public var version: String? {
+        let offer = offerID ?? "", opening = lifecycleID ?? ""
+        return offer.isEmpty && opening.isEmpty ? nil : "\(offer)/\(opening)"
+    }
     public var currentUpdateID: String? { value["currentUpdateId"].text }
     public var currentUpdateSeen: Bool { value["currentUpdateSeen"].flag }
     public var actions: [PhoneJSON] { value["actions"].list }
@@ -241,7 +255,7 @@ public struct PhoneCard: Decodable, Identifiable, Sendable, Equatable {
     public var isPast: Bool { value["ending"] != .null }
     /// Minimized on the Mac: still open, but off its stack.
     public var minimized: Bool { value["minimized"] == .bool(true) }
-    /// A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cards.ts):
+    /// A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cardStanding.ts):
     /// it asks nothing until its crewmate shows the newer version, so its task never waits on the captain for it.
     /// The search reads the whole body, so ask it last (INF-18779).
     public var mergeHeld: Bool {

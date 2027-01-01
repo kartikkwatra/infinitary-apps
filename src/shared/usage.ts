@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { usageCostSourceSchema } from "./events";
 import type { WorkKind } from "./routingPolicy";
+import {
+  type UsageQuery,
+  usageQuerySchema,
+  usageTaskCostsQuerySchema,
+  usageTasksQuerySchema,
+} from "./usageReadArgs.ts";
 
 /**
  * Settings → Usage (docs/usage.md): the recorded model usage across the
@@ -9,25 +15,6 @@ import type { WorkKind } from "./routingPolicy";
  * estimated dollars) is the window's own choice, so every number here
  * carries both.
  */
-
-export const USAGE_PERIODS = ["7d", "30d", "all"] as const;
-export const usagePeriodSchema = z.enum(USAGE_PERIODS);
-export type UsagePeriod = z.infer<typeof usagePeriodSchema>;
-
-/**
- * Which work: everything, task work (a task's own turns and the supporting
- * model calls made for it), the Firstmate's own conversation, or other
- * work - model calls tied to no task, or to a task the record no longer has.
- */
-export const USAGE_SCOPES = ["all", "task", "firstmate", "other"] as const;
-export const usageScopeSchema = z.enum(USAGE_SCOPES);
-export type UsageScope = z.infer<typeof usageScopeSchema>;
-
-export const usageQuerySchema = z.strictObject({
-  period: usagePeriodSchema,
-  scope: usageScopeSchema,
-});
-export type UsageQuery = z.infer<typeof usageQuerySchema>;
 
 /** What Usage opens on: all work, the last 30 days. */
 export const DEFAULT_USAGE_QUERY: UsageQuery = { period: "30d", scope: "all" };
@@ -227,21 +214,6 @@ export type UsageReporting = z.infer<typeof usageReportingSchema>;
 
 /** Recent tasks: ten at first, ten more each time the captain asks. */
 export const USAGE_TASK_PAGE = 10;
-/** The most tasks one read lists. */
-export const USAGE_TASKS_MAX = 5000;
-
-export const usageTaskSortSchema = z.enum(["newest", "highest-cost"]);
-export type UsageTaskSort = z.infer<typeof usageTaskSortSchema>;
-
-/** Recent tasks over a period and kind of work, ordered before the limit. */
-export const usageTasksQuerySchema = z.strictObject({
-  period: usagePeriodSchema,
-  scope: usageScopeSchema,
-  limit: z.number().int().min(1).max(USAGE_TASKS_MAX),
-  sort: usageTaskSortSchema.optional(),
-});
-export type UsageTasksQuery = z.infer<typeof usageTasksQuerySchema>;
-
 /**
  * One task's usage in the period. `reported` says how many records named
  * each token category and `costReported` how many priced records split
@@ -266,14 +238,6 @@ export const usageTasksSchema = z.object({
   matching: z.number(),
 });
 export type UsageTasks = z.infer<typeof usageTasksSchema>;
-
-/**
- * Cost per task (docs/usage.md): the finished tasks a period's chart needs,
- * each counted with its reviews. The read reaches back one window before
- * the period starts, so the period's first point has a full window.
- */
-export const usageTaskCostsQuerySchema = z.strictObject({ period: usagePeriodSchema });
-export type UsageTaskCostsQuery = z.infer<typeof usageTaskCostsQuerySchema>;
 
 /** The days before each point whose finished tasks make its median. */
 export const COST_WINDOW_DAYS = 7;

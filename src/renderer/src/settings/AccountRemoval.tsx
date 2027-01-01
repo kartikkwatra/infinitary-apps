@@ -1,9 +1,9 @@
 import type { ForgeSignInView } from "@shared/forges";
-import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import { namedLine } from "@shared/namedList";
 import type { RepoView } from "@shared/repos";
 import { useState } from "react";
-import { Button } from "../design";
+import { Button, NamedLines } from "../design";
 
 /**
  * The projects that use one code-host account, as Remove reads them
@@ -40,11 +40,12 @@ export function AccountRemoval({
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  // The account the projects are moving to, or null.
+  const [moving, setMoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const name = account.login ?? account.host;
   const moveTo = async (to: string) => {
-    setBusy(true);
+    setMoving(to);
     setError(null);
     try {
       for (const repo of projects)
@@ -52,7 +53,7 @@ export function AccountRemoval({
       onDone();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
-      setBusy(false);
+      setMoving(null);
     }
   };
   return (
@@ -61,19 +62,24 @@ export function AccountRemoval({
       data-account-removal={account.key ?? account.host}
       className="fm-integrations-renamed"
     >
-      <p>
-        {m.settingsIntegrationsAccountProjects({
-          account: name,
-          projects: formatList(projects.map((repo) => repo.name)),
-        })}
-      </p>
+      <div style={{ marginBlock: "1em" }}>
+        <NamedLines
+          lines={[
+            namedLine(
+              projects.map((repo) => repo.name),
+              (named) => m.settingsIntegrationsAccountProjects({ account: name, projects: named }),
+            ),
+          ]}
+        />
+      </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-2)" }}>
         {others.map((other) => (
           <Button
             key={other.user}
             size="sm"
             variant="secondary"
-            disabled={busy}
+            disabled={moving !== null}
+            pending={moving === other.user}
             data-account-move={other.user}
             onClick={() => void moveTo(other.user)}
           >
@@ -83,13 +89,13 @@ export function AccountRemoval({
         <Button
           size="sm"
           variant="secondary"
-          disabled={busy}
+          disabled={moving !== null}
           data-account-leave=""
           onClick={onDone}
         >
           {m.settingsIntegrationsLeaveProjectsWaiting()}
         </Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+        <Button size="sm" variant="ghost" disabled={moving !== null} onClick={onCancel}>
           {m.settingsIntegrationsKeepAccount()}
         </Button>
       </div>

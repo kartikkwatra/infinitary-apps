@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "device-setup-not-now-journeys",
+      "reason": "Test-only: the journeys that turn down a joined computer's setup card press Not now once the card has drawn what that computer reported; nothing in the app changes."
+    }
+  ]
+}

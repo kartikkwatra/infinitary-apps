@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AllowYes } from "@shared/allowMenu";
 import { type Card, FIRSTMATE_CARD_META } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { SECRETS_WORDS, type SecretsView, type SecretUseAnswer } from "@shared/secrets";
@@ -103,7 +104,7 @@ export class SecretOffers {
     group: string,
     title: string,
     body: string,
-    actions: { label: string; run: Offer["run"]; kind?: SecretUseAnswer }[],
+    actions: { label: string; run: Offer["run"]; kind?: SecretUseAnswer; yes?: AllowYes }[],
     taskId?: string,
   ): void {
     this.drop(group);
@@ -136,6 +137,7 @@ export class SecretOffers {
         ...(i === 0
           ? { default: true, variant: "primary" as const }
           : { variant: "ghost" as const }),
+        ...(action.yes ? { yes: action.yes } : {}),
         effect: { kind: "host" as const, op: "secrets-decision" as const, arg: action.id },
       })),
     });

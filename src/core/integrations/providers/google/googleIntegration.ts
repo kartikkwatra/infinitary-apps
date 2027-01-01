@@ -14,6 +14,7 @@ import type {
   IntegrationKeyField,
   IntegrationSignInTarget,
 } from "../../binding";
+import { EndingKeys } from "../../endingKeys";
 import { type IntegrationKeys, REDACTED } from "../../secrets";
 import type { GoogleClient, GoogleEndpoints } from "./client";
 import { isGoogleClientId, readGoogleClientFile } from "./clientFile";
@@ -34,15 +35,18 @@ import {
 import {
   GOOGLE_REQUEST_TIMEOUT_MS,
   type GoogleTokenExchange,
+  issuedFrom,
   type LoopbackSignInOptions,
 } from "./signIn";
 import {
   GOOGLE_FIRST_ID,
   type GoogleAccountFolder,
   type GoogleClientRecord,
+  type GoogleEnding,
   GoogleSignInStore,
   googleAccountFolders,
   googleAccountId,
+  googleEndingsSchema,
   googleSlotFolder,
   newGoogleSlot,
   removeGoogleSlot,
@@ -170,6 +174,8 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
   let registered = false;
   /** Code exchanges of sign-ins in progress with an account's own client, by a one-use id. */
   const exchanges = new Map<string, { own: GoogleClientRecord; form: Record<string, string> }>();
+  /** Keys of sign-ins just removed, renewed once more only to revoke them, with the client they were made with. */
+  const forgetting = new Map<string, RenewingClient>();
   /** Each account by its connection id, made as its folder is first met. */
   const accounts = new Map<string, GoogleAccount>();
   /** The slot the next further account takes, before anything of it is on disk. */
@@ -238,15 +244,38 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
     fetchImpl,
     ...(runClient ? { runClient } : {}),
     register: () => register(),
-    forgetting: new Map<string, RenewingClient>(),
+    endings: new EndingKeys<GoogleEnding>({
+      root: options.root,
+      file: "google-ending.json",
+      schema: googleEndingsSchema,
+      keys: options.keys,
+      refsOf: ({ key, own }) => [key, own?.secret],
+      named: (ref) => {
+        let unread = false;
+        for (const { store, clients } of all()) {
+          const record = store.read();
+          const own = clients.read();
+          if (record?.key === ref || own?.secret === ref) return true;
+          if ((!record && store.present()) || (!own && clients.present())) unread = true;
+        }
+        return unread ? undefined : false;
+      },
+      revoke: async (ending, token) => {
+        const kept = () =>
+          ending.account !== undefined && shared.grantKept(ending.account, ending.client);
+        if (kept()) return;
+        const access = token ?? (await tokenToRevoke(ending));
+        // The account can have signed in again while its old key renewed.
+        if (!kept()) await revoke(access);
+      },
+    }),
     exchangeAs: (own) => exchangeAs(own),
-    revoke: (token) => revoke(token),
     grantKept: (account, client, except) =>
       signedIn().some((entry) => {
         if (entry === except) return false;
         const record = entry.record();
+        if (!record) return true;
         return (
-          record !== undefined &&
           (account === undefined || record.account.toLowerCase() === account.toLowerCase()) &&
           record.client === client
         );
@@ -292,7 +321,7 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
           if (typeof ref !== "string") return undefined;
           // Only a key an account's own sign-in names, renewed as that account's client.
           const renewing =
-            shared.forgetting.get(ref) ??
+            forgetting.get(ref) ??
             signedIn()
               .map((account) => account.renewsWith(ref))
               .find((found) => found !== undefined);
@@ -333,6 +362,36 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
       });
     } catch {
       // Unreachable: the sign-in is forgotten here regardless.
+    }
+  };
+
+  /**
+   * An access key to revoke a removed sign-in with, when none is in memory:
+   * its lasting key renewed once more, under the same sign-in consent as
+   * every renewal. None once its client is gone, or for a sign-in Google is
+   * not told of (`GoogleEnding.account`).
+   */
+  const tokenToRevoke = async (ending: GoogleEnding): Promise<string | undefined> => {
+    const { key: ref, client, own } = ending;
+    if (!ref || !ending.account) return undefined;
+    if (client ? own?.id !== client : !runClient) return undefined;
+    register();
+    forgetting.set(ref, client && own ? { own } : {});
+    try {
+      const used = await options.keys.use({
+        id: randomUUID(),
+        reason: m.integrationsMcpRevokeReason({ name: INTEGRATION_KIND_NAMES.google }),
+        broker: GOOGLE_BROKER,
+        input: { ref },
+      });
+      const response = used.state === "completed" ? used.result : undefined;
+      if (!(response instanceof Response) || !response.ok) return undefined;
+      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      return issuedFrom(body, options.now())?.accessToken;
+    } catch {
+      return undefined;
+    } finally {
+      forgetting.delete(ref);
     }
   };
 
@@ -462,8 +521,10 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
     held = undefined;
     was.stop();
     const { other } = was;
-    if (!shared.grantKept(other.account, other.own?.id)) await revoke(other.issued.accessToken);
-    await options.keys.forgetHidden(other.key);
+    const token = shared.grantKept(other.account, other.own?.id)
+      ? undefined
+      : other.issued.accessToken;
+    await shared.endings.end(other.trying, token);
     options.changed();
   };
 
@@ -471,11 +532,12 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
     /**
      * The one move at start: a sign-in an earlier version kept in its own
      * file goes into Secrets now, rather than at its first renewal. Only the
-     * first account was ever kept there.
+     * first account was ever kept there. What an earlier run of the app was
+     * still ending as it closed ends now too.
      */
     moveKeys: async () => {
       const first = all()[0];
-      await first?.moveKeys();
+      await Promise.all([first?.moveKeys(), shared.endings.endLeft()]);
     },
     kind: "google",
     keyField,
@@ -497,6 +559,7 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
       await targetOf(target).keepClient({ id, secret: Buffer.from(secret, "utf8") });
     },
     keepClient: (client, target) => targetOf(target).keepClient(client),
+    forgetClient: () => next().forgetClient(),
     signIn: async (signal, settle, over, target) => {
       await letHeldGo();
       const account = targetOf(target);
@@ -529,7 +592,7 @@ export function googleIntegration(options: GoogleIntegrationOptions): Integratio
       held = undefined;
       was.stop();
       const account = accountAt(freshPlace());
-      account.adopt(was.other);
+      await account.adopt(was.other);
       options.changed();
       return account.id;
     },

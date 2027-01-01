@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "left-home-stops-preparing",
+      "reason": "Internal: an iPhone and iPad test ends each Home it shows so its deck prepares no more cards, and a later test no longer counts them; the app itself is unchanged."
+    }
+  ]
+}

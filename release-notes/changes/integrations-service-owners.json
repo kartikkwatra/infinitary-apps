@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "integrations-service-owners",
+      "reason": "Internal: the integrations service keeps a call's reach, the roster, events, additions and edits in files of their own, with every call and answer unchanged; nothing a person sees changes."
+    }
+  ]
+}

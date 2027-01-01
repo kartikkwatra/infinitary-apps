@@ -278,7 +278,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
         compose.onNodeWithTag("task-record").assertIsDisplayed()
         picture("task-record-facts")
         for ((tag, words) in listOf(
-            "model" to "gpt-6.1-terra", "reasoning" to "High", "change" to "#612", "checks" to "2 passed · 1 skipped in 14m",
+            "model" to "gpt-6.1-terra", "reasoning" to "High", "change" to "#612", "checks" to "2 passed\u20031 skipped in 14m",
             "reasoning-note" to "Reasoning one step lower for Quick rigor.",
         )) compose.onNodeWithTag("task-record-$tag").assertTextEquals(words)
     }
@@ -747,7 +747,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
 
         computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to JsonArray(read + held))
         until { computer.answer(); compose.onAllNodesWithTag("phone-notice").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("phone-notice").assertTextContains("NEW CARD").assertTextContains("Relight the lamp")
+        compose.onNodeWithTag("phone-notice").assertTextContains("New card").assertTextContains("Relight the lamp")
         val pill = compose.onNodeWithTag("phone-notice").fetchSemanticsNode().boundsInRoot
         val row = compose.onNodeWithTag("focus-row").fetchSemanticsNode().boundsInRoot
         assertTrue("The pill sits under the focus row, leaving its × and count uncovered", pill.top >= row.bottom)
@@ -938,6 +938,27 @@ class PhoneScreensTest : PhoneScreenFixture() {
         assertEquals(1, asked(computer, PhoneRequest.`takeBack`, before).size)
     }
 
+    /**
+     * At a small text size the one-line bubble stands shorter than the revert icon's 32 dp, so the newest row keeps that
+     * height once the icon leaves: a message box at the top, under a stylus, never moves for it.
+     */
+    @Test @Config(fontScale = 0.85f) fun theNewestRowKeepsItsHeightWhenTheRevertIconLeaves() {
+        val computer = StandInComputer(mapOf(
+            PhoneRequest.`lastTurn`.raw to freshTurn(),
+            PhoneRequest.`takeBack`.raw to PhoneJson.obj("outcome" to JsonPrimitive("withdrawn")),
+        ))
+        inReach(computer, changes = listOf(PhoneContract.takeBackMessage))
+        focusTheBox()
+        until { showing("last-turn-revert") }
+        val bubble = compose.onNodeWithTag("last-turn-you", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("The one-line bubble stands shorter than the icon at this text size", with(compose.density) { bubble.height + 12.dp.toPx() < 32.dp.toPx() })
+        val withIcon = compose.onNodeWithTag("last-turn").fetchSemanticsNode().boundsInRoot.height
+        compose.onNodeWithTag("last-turn-revert").performClick()
+        until { showing("last-turn-reverted") }
+        compose.onNodeWithTag("last-turn-revert").assertDoesNotExist()
+        assertEquals(withIcon, compose.onNodeWithTag("last-turn").fetchSemanticsNode().boundsInRoot.height, 0.5f)
+    }
+
     /** A computer that refuses the take back leaves the message standing, with the icon, and says why. */
     @Test fun aRefusedTakeBackLeavesTheMessageStanding() {
         val computer = StandInComputer(mapOf(
@@ -1001,7 +1022,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
         until { computer.answer(); compose.onAllNodesWithTag("card-c-chart").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("card-c-buoys").assertDoesNotExist()
         compose.onNodeWithTag("card-kind").assertTextEquals("Past")
-        compose.onNodeWithTag("past-ending").assertTextContains("You chose Publish the chart · ", substring = true)
+        compose.onNodeWithTag("past-ending").assertTextContains("You chose Publish the chart\u2003", substring = true)
         compose.onNodeWithTag("past-sent-words").assertTextEquals("${PhoneCardWords.sentWithChoice} Use the March soundings")
         compose.onNodeWithTag("card-action-publish").assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Chosen"))
@@ -1040,7 +1061,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
     }
 
     /**
-     * INF-13695, as the iPhone returns to it (`PhoneJourney+CardsMerge.swift`): a past card covers the card being read, and
+     * INF-13695, as the iPhone returns to it (`PhoneJourney+CardsStack.swift`): a past card covers the card being read, and
      * hiding it turns the row back to that card. The card being read slid into the place of the card put aside before it.
      */
     @Test fun hidingAPastCardTurnsBackToTheCardItCovered() {
@@ -1137,7 +1158,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
             until { computer.answer(); compose.onAllNodesWithTag("card-c-chart").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("card-c-buoys").assertDoesNotExist()
             compose.onNodeWithTag("card-kind").assertTextEquals("Past")
-            compose.onNodeWithTag("past-ending").assertTextContains("You chose Publish the chart · ", substring = true)
+            compose.onNodeWithTag("past-ending").assertTextContains("You chose Publish the chart\u2003", substring = true)
         }
         fun recordTab(tab: String) {
             until { computer.answer(); compose.onAllNodesWithTag("record-tab-$tab").fetchSemanticsNodes().isNotEmpty() }

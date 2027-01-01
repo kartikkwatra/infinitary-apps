@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "github-finds-fixed-and-repeated-issues",
+      "reason": "Repository automation: GitHub's intake workflow looks for issues a release already fixed or an older open issue covers, and posts nothing while its setting is off. The app does not change."
+    }
+  ]
+}

@@ -35,14 +35,14 @@ export function CommunityTab() {
   const community = useCommunity();
   const shown = useCommunityTab();
   const {
-    readMine,
+    openMine,
     find: { look },
   } = community;
   // What the person made or added may have changed since this page opened, with nothing telling the window.
   useEffect(() => {
     if (shown === "find") void look();
-    if (shown === "mine") void readMine();
-  }, [shown, look, readMine]);
+    if (shown === "mine") void openMine();
+  }, [shown, look, openMine]);
   const tabs = [
     { id: "find", label: m.communityTabFind() },
     { id: "added", label: m.settingsAddedPanels() },

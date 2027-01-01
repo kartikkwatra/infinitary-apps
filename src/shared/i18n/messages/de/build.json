@@ -1,0 +1,23 @@
+{
+  "buildMenuAsProject": "Wie dieses Projekt",
+  "buildMenuAsSoonAsItCan": "So bald wie möglich",
+  "buildMenuAsksFirstDetail": "Auch wo eine Ihrer Regeln das Zusammenführen erlauben würde",
+  "buildMenuAt": "Um",
+  "buildMenuAutomatic": "Automatisch",
+  "buildMenuChevron": "Einstellungen für {button} wählen",
+  "buildMenuChevronPicked": "Einstellungen für {button} wählen, jetzt {picks}. Entf löscht sie",
+  "buildMenuComputer": "Computer",
+  "buildMenuHead": "Einstellungen für {button}",
+  "buildMenuHighPriority": "Hohe Priorität",
+  "buildMenuLowPriority": "Niedrige Priorität",
+  "buildMenuMergesOnItsOwnDetail": "Sobald die Prüfungen bestanden sind, bei jedem Risiko",
+  "buildMenuMerging": "Zusammenführen",
+  "buildMenuNone": "Diese Schaltfläche bietet jetzt keine Einstellungen",
+  "buildMenuReading": "Einstellungen werden gelesen",
+  "buildMenuSet": "Festlegen",
+  "buildMenuStart": "Start",
+  "buildMenuStartTime": "Startzeit",
+  "buildMenuStartsAt": "Startet um {time}",
+  "buildMenuUnread": "Die Einstellungen konnten nicht gelesen werden",
+  "buildMenuUsual": "Übliche Einstellungen"
+}

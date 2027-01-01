@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { sentenceCase } from "@shared/sentenceCase";
 import * as m from "../../src/shared/i18n/messages.generated";
 import {
   GOOGLE_DATA_KEPT,
@@ -142,7 +143,9 @@ test("X connects through the person's own app from its setup by keys, and its ro
     });
 
     await test.step("the row keeps X's address, names the @handle and offers only the plan's tools", async () => {
-      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+        timeout: 30_000,
+      });
       await expect(row).toContainText("@standin_person");
       expect([...x.clients.keys()]).toEqual([clientId]);
       expect(x.lasting.size).toBe(1);

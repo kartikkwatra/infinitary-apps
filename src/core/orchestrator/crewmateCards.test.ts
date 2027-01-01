@@ -128,7 +128,7 @@ const SIGN_IN = {
   body: "<p>Aurora needs your account to hold the fare, so I paused the browser on its sign-in page.</p>",
   browser_handoff: HANDOFF,
   actions: [
-    { id: "leave", label: "Leave waiting" },
+    { id: "leave", label: "Leave waiting", follows: "Its author takes it from here." },
     {
       id: "sign-in",
       label: "Open browser and sign in",
@@ -158,7 +158,7 @@ function sendCard(...asks: string[]) {
     title: "Send the release issue to the notes project",
     body: "<p>The notes project tracks each release, so I asked to open its issue there.</p>",
     actions: [
-      { id: "not-now", label: "Not now" },
+      { id: "not-now", label: "Not now", follows: "Its author takes it from here." },
       ...asks.map((ask) => ({
         id: "",
         label: "",
@@ -281,7 +281,11 @@ describe("a crewmate's card that asks to send a kept write", () => {
     await h.emitCard.run(sendCard(ask.id));
     const card = h.own()[0];
     expect(card?.actions).toEqual([
-      expect.objectContaining({ id: "not-now", label: "Not now" }),
+      expect.objectContaining({
+        id: "not-now",
+        label: "Not now",
+        follows: "Its author takes it from here.",
+      }),
       expect.objectContaining({
         id: "send",
         label: sendWriteWords("GitHub"),
@@ -320,7 +324,7 @@ describe("a crewmate's card that asks to send a kept write", () => {
   it("refuses a send for an ask that is not this task's, an integration's, one already sent, and two sends on one card", async () => {
     const h = await crewmateOn();
     await expect(h.emitCard.run(sendCard("wa-unknown"))).rejects.toThrow(
-      "Card refused: ask wa-unknown is not on this task. Name the id github_write or an integration's call answered with.",
+      "Card refused: ask wa-unknown is not on this task. Name the id infinitary-forge-axi write or an integration's call answered with.",
     );
     h.tasks.delivery.keepWriteAsk(h.taskId, heldCall("ia000000000001"));
     await expect(h.emitCard.run(sendCard("ia000000000001"))).rejects.toThrow(
@@ -374,7 +378,7 @@ describe("a crewmate's write on a card", () => {
       title: "Which level comes first",
       body: "<p>The forest or the cave.</p>",
       actions: [
-        { id: "forest", label: "Forest", default: true },
+        { id: "forest", label: "Forest", follows: "Its author takes it from here.", default: true },
         { id: "cave", label: "Cave" },
       ],
     });
@@ -386,8 +390,8 @@ describe("a crewmate's write on a card", () => {
       expected_revision: before?.revision,
       contribution_reason: "The sea level is built too.",
       actions: [
-        { id: "forest", label: "Forest", default: true },
-        { id: "sea", label: " " },
+        { id: "forest", label: "Forest", follows: "Its author takes it from here.", default: true },
+        { id: "sea", label: " ", follows: "Its author takes it from here." },
       ],
     });
     expect(result.text).toContain(
@@ -1162,7 +1166,10 @@ describe("integration calls held for the captain", () => {
     h.tasks.delivery.keepWriteAsk(h.taskId, held);
     h.supervisor.integrationAsks.askIntegration(h.taskId, held);
     expect(h.own()).toEqual([
-      expect.objectContaining({ author: "host", title: "Allow Add a note on Notes?" }),
+      expect.objectContaining({
+        author: "host",
+        title: "Let “Build a small…” use “Add a note” on Notes?",
+      }),
     ]);
     seedTask(h.tasks, { id: "t-closed", title: "Old notes", status: "running" });
     h.tasks.close("t-closed", { status: "dropped", reason: "cancelled", actor: "host" });
@@ -1182,14 +1189,17 @@ describe("integration calls held for the captain", () => {
     })) as NonNullable<CrewSupervisorOptions["sendTakenIntegrationAsk"]>;
     const h = setup(fakeCrewmate(), { sendTakenIntegrationAsk, panelAskAnswered });
     const ask = heldCall("ia000000000020", "panel");
-    const cardId = h.supervisor.integrationAsks.askIntegrationForPanel(ask);
+    const { card: cardId } = h.supervisor.integrationAsks.askIntegrationForPanel(ask);
     const row = h.tasks.capture.openCardTaskFor(cardId);
     expect(row?.delivery?.writeAsks).toEqual([expect.objectContaining({ id: ask.id })]);
     expect(
       h.supervisor.cards.snapshot().find((card) => card.id === cardId)?.taskId,
     ).toBeUndefined();
 
-    h.supervisor.cardActions.act(cardId, "once");
+    h.supervisor.cardActions.act(cardId, "once", "chrome", undefined, {
+      id: "gesture-0001",
+      offerId: h.supervisor.cards.get(cardId)?.offerId,
+    });
     await tick();
     expect(sendTakenIntegrationAsk).toHaveBeenCalledTimes(1);
     expect(panelAskAnswered.mock.calls).toEqual([[ask.id, false]]);
@@ -1204,7 +1214,10 @@ describe("integration calls held for the captain", () => {
     const ask = heldCall("ia000000000030", "firstmate");
     const cardId = h.supervisor.integrationAsks.askIntegrationForFirstmate(ask);
     const row = h.tasks.capture.openCardTaskFor(cardId);
-    h.supervisor.cardActions.act(cardId, "once");
+    h.supervisor.cardActions.act(cardId, "once", "chrome", undefined, {
+      id: "gesture-0001",
+      offerId: h.supervisor.cards.get(cardId)?.offerId,
+    });
     await tick();
     expect(sendTakenIntegrationAsk).toHaveBeenCalledTimes(1);
     expect(h.tasks.get(row?.id ?? "")?.delivery?.writeAsks?.[0]?.outcome).toEqual({
@@ -1278,7 +1291,10 @@ describe('a crewmate\'s standing yes beside a kept write (docs/forge.md, "A yes 
     await expect(
       h.emitCard.run({
         ...crowded,
-        actions: [...crowded.actions, { id: "edit", label: "Change the reply" }],
+        actions: [
+          ...crowded.actions,
+          { id: "edit", label: "Change the reply", follows: "Its author takes it from here." },
+        ],
         standing: STANDING,
       }),
     ).rejects.toThrow("so the card declares at most its send and one other action.");

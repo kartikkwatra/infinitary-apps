@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "careful-live-eval-load-time",
+      "reason": "Tests only: the careful live evaluation tests call the harness their file already loaded instead of starting a process that loads it again for each test; nothing the app ships changes."
+    }
+  ]
+}

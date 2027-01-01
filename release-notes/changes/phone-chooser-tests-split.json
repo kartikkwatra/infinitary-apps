@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-chooser-tests-split",
+      "reason": "Internal: the phone check chooser's tests move unchanged out of one file into a file for each thing they check; nothing a person sees changes."
+    }
+  ]
+}

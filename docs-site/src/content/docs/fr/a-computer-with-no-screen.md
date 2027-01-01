@@ -28,7 +28,7 @@ Cette page fait la même installation à la main, avec des commandes.
 - **Un compte ordinaire là-bas, pas root.**
   Connectez-vous à ce compte par SSH pour chaque étape ci-dessous.
 - **Un réseau commun aux deux ordinateurs.**
-  Infinitary n’ouvre jamais un ordinateur à Internet : placez donc les deux ordinateurs sur le même réseau privé, comme Tailscale, sauf s’ils partagent un réseau local.
+  Vos autres ordinateurs ne peuvent pas l’atteindre par Internet : placez donc les deux ordinateurs sur le même réseau privé, comme Tailscale, sauf s’ils partagent un réseau local.
 - **Infinitary sur votre autre ordinateur, pas encore configuré.**
   Vous rejoignez votre second depuis son premier lancement.
   Si vous y avez déjà configuré un second, voir [Si votre autre ordinateur a déjà un second](#if-your-other-computer-already-has-a-first-mate).
@@ -49,6 +49,22 @@ sudo apt install ./infinitary-*.deb
 
 Sous Fedora, installez le .rpm de la même façon, avec `sudo dnf install ./infinitary-*.rpm`.
 Le paquet installe aussi git et Xvfb, dont Infinitary a besoin pour s’y exécuter.
+
+Sous NixOS, installez-le depuis la configuration de votre système.
+Copiez le lien de la recette Nix sur la page des téléchargements, puis enregistrez la recette à côté de votre configuration :
+
+```sh
+sudo curl -L -o /etc/nixos/infinitary.nix <the link you copied>
+```
+
+Ajoutez le paquet à cette configuration, puis exécutez `sudo nixos-rebuild switch` :
+
+```nix
+environment.systemPackages = [ (pkgs.callPackage ./infinitary.nix { }) ];
+```
+
+La recette apporte aussi git et Xvfb.
+Si votre configuration est un flake dans un dépôt git, exécutez d’abord `git add` sur la recette, car Nix ne lit que les fichiers que git connaît.
 
 Sur un autre système Linux x64 ou ARM64, téléchargez l’AppImage et autorisez son exécution avec `chmod +x`.
 Elle a besoin de git, de Xvfb et de FUSE 2, ainsi que de bibliothèques qu’un ordinateur de bureau possède et qui manquent souvent à un serveur, comme GTK 3.
@@ -72,7 +88,7 @@ sudo loginctl enable-linger <your account>
 ```
 
 Après la connexion, vous trouverez aussi cette commande dans **Réglages → Appareils** si l’ordinateur a encore besoin d’une autorisation pour démarrer avant votre connexion.
-Choisissez **Exécuter via SSH** pour l’exécuter depuis votre fenêtre avec votre propre clé SSH.
+Choisissez **Exécuter via SSH** pour l’exécuter depuis votre fenêtre, avec une clé SSH ou le mot de passe de ce compte.
 
 Pour vérifier qu’Infinitary s’exécute, utilisez `infinitary status`.
 
@@ -146,6 +162,9 @@ Vous vous reconnectez là-bas à vos abonnements, et les [Secrets](/fr/secrets/)
 
 Installez le nouveau paquet de la même façon qu’à l’étape 1.
 Infinitary y remarque la nouvelle version, s’arrête et redémarre dessus de lui-même.
+
+Sous NixOS, enregistrez la nouvelle recette à la place de l’ancienne comme à l’étape 1, puis exécutez `sudo nixos-rebuild switch`.
+Exécutez ensuite à nouveau `infinitary start-at-boot` : d’ici là, l’ancienne version continue de tourner sur cet ordinateur.
 
 Pour autoriser les mises à jour sans mot de passe d’un paquet Ubuntu ou Fedora, choisissez **Exécuter via SSH** à côté de la commande sur la ligne de mise à jour de l’ordinateur de votre second.
 Vérifiez le compte, l’adresse et la commande, puis saisissez le mot de passe administrateur et choisissez **Exécuter la commande**.

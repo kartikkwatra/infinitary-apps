@@ -28,6 +28,11 @@ import type { ClientBackgroundTask, ClientTaskEnd } from "./session";
  * hears how each task ended only while its client goes. So a task its
  * crewmate stopped is never laid on the update, and a subagent its crewmate
  * resumed, which runs again under the id it had, has each run's end told.
+ *
+ * The ask of outside request #3600 adds a task's move to another account,
+ * which ends its client: a background task the move stopped says the move
+ * did, also when its computer stops or crashes before the client is gone,
+ * and one that ended by itself meanwhile is told as it really ended.
  */
 
 const SEED = 0x8738;
@@ -68,10 +73,12 @@ type Truth =
   | "stopped-by-itself"
   | "unseen"
   | "crashed"
-  | "client-gone";
+  | "client-gone"
+  | "moved";
 
 /** What one end told its crewmate, in the same words; a cut-off is read first, as its wake's words are. */
 function said(facts: Extract<WakeFacts, { kind: "job-exit" }>): Truth {
+  if (facts.moved) return "moved";
   if (facts.unseen) return "unseen";
   if (facts.interrupted === "crash") return "crashed";
   if (facts.interrupted === "quit" || facts.paused) return "stopped";
@@ -243,14 +250,15 @@ class World {
         durationMs: 10,
         tail: "done",
       });
-    } else if (roll < 0.44) {
+    } else if (roll < 0.42) {
       if (!side.up) return;
       this.clientSays(work, this.pick(owners) as string);
-    } else if (roll < 0.47) {
+    } else if (roll < 0.48) {
       const owner = this.pick(owners) as string;
       if (!side.up) return;
-      this.clientEnds(work, owner);
-    } else if (roll < 0.5) {
+      if (this.random() < 0.7) this.clientMoves(work, owner);
+      else this.clientEnds(work, owner);
+    } else if (roll < 0.51) {
       if (!side.up) return;
       if (this.saving.delete(work)) this.trace.push("the update is let go");
       else {
@@ -375,6 +383,36 @@ class World {
       if (!task.ended) this.owed.set(task.id, "client-gone");
     this.clients.delete(owner);
     this.side(work).ends.clientEnded(owner);
+  }
+
+  /**
+   * The owner's task moves to another account: its client says how some of
+   * its tasks ended as it goes, and the computer may stop or crash before it
+   * is gone.
+   */
+  private clientMoves(work: boolean, owner: string): void {
+    this.trace.push(`${owner} moves to another account`);
+    const { ends } = this.side(work);
+    const tasks = this.clients.get(owner) ?? new Map<string, ClientBackgroundTask>();
+    ends.clientMoving(owner);
+    for (const task of [...tasks.values()].filter((each) => !each.ended)) {
+      const own = this.random() < 0.3;
+      this.owed.set(task.id, own ? "completed" : "moved");
+      if (own || this.random() < 0.6) {
+        const output = { path: `/tmp/tasks/${task.id}.output` };
+        const ended: ClientTaskEnd = own
+          ? { status: "completed", summary: "found it", output }
+          : { status: "stopped", by: "close", output };
+        tasks.set(task.id, { ...task, ended });
+        ends.clientNamed(owner, [...tasks.values()]);
+      }
+      this.trace.push(`${task.id} ${own ? "completed" : "stopped"} by the move`);
+    }
+    this.clients.delete(owner);
+    const roll = this.random();
+    if (roll < 0.5) this.stop(work, roll < 0.2);
+    // A crash leaves nobody to hear the client go.
+    if (roll < 0.2 || roll >= 0.5) ends.clientEnded(owner);
   }
 
   /**

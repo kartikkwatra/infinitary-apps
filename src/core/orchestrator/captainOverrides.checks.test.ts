@@ -24,6 +24,8 @@ import {
   softHoldWords,
   standingOverrideWords,
 } from "@shared/holds";
+import { inLanguage } from "@shared/i18n/current";
+import { englishOf, wordSaid } from "@shared/i18n/said";
 import {
   CHECK_WORDS,
   MERGE_ANYWAY_WORDS,
@@ -48,8 +50,10 @@ import {
 } from "../../../tests/helpers/crewHarnessGit";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { asTheVoice } from "../askedFromTheCommand";
+import { inSeatCommands } from "../axi/appToolWords";
 import { standingBaselineChecks } from "../tasks/dependencyWaits";
 import { seedTask } from "../tasks/seedTask";
+import { savedSaid } from "../tasks/taskFeed";
 import { CHECK_FAILS_ON_MAIN_WORDS } from "./checkVerdicts";
 import { COMPLETION_REVISED_WHILE_RUNNING } from "./crewmateCards";
 import { renderWake } from "./wakes";
@@ -98,7 +102,7 @@ describe("CrewSupervisor", () => {
         const h = await failedChecks();
         expect(
           (await h.supervisor.settling.settle.settleTaskDetailed(h.taskId, "merge-pr")).text,
-        ).toContain(softHoldWords("checks", "firstmate"));
+        ).toContain(inSeatCommands(softHoldWords("checks", "firstmate")));
         expect(
           h.supervisor.overrides.declareOverride(h.taskId, {
             words,
@@ -119,7 +123,7 @@ describe("CrewSupervisor", () => {
         h.forge.headSha = "fixed0004";
         expect(
           (await h.supervisor.settling.settle.settleTaskDetailed(h.taskId, "merge-pr")).text,
-        ).toContain(softHoldWords("checks", "firstmate"));
+        ).toContain(inSeatCommands(softHoldWords("checks", "firstmate")));
         expect(h.forge.merges).toEqual([]);
         h.forge.headSha = APPROVED;
         await h.supervisor.settling.settle.settleTaskDetailed(h.taskId, "merge-pr");
@@ -144,7 +148,10 @@ describe("CrewSupervisor", () => {
           until: "task",
         });
         expect(notices()).toEqual([
-          standingOverrideWords({ words, holds: ["checks"], until: "task" }, "github_write"),
+          standingOverrideWords(
+            { words, holds: ["checks"], until: "task" },
+            "infinitary-forge-axi write",
+          ),
         ]);
         expect(h.supervisor.facts.crewStatus(h.taskId)[0]?.override).toEqual({
           passes: "the checks for the rest of this task",
@@ -166,7 +173,7 @@ describe("CrewSupervisor", () => {
         expect(h.tasks.get(h.taskId)?.delivery?.override).toBeUndefined();
         expect(
           (await h.supervisor.settling.settle.settleTaskDetailed(h.taskId, "merge-pr")).text,
-        ).toContain(softHoldWords("checks", "firstmate"));
+        ).toContain(inSeatCommands(softHoldWords("checks", "firstmate")));
         h.supervisor.overrides.declareOverride(h.taskId, {
           words,
           holds: ["checks"],
@@ -313,11 +320,16 @@ describe("CrewSupervisor", () => {
           prUrl: "https://github.com/o/r/pull/7",
           words: `${MERGE_ANYWAY_WORDS}, on the card "Ready to merge"`,
         });
-        expect(
-          h.tasks
-            .timeline(h.taskId)
-            .some((event) => event.actor === "captain" && event.text.includes(MERGE_ANYWAY_WORDS)),
-        ).toBe(true);
+        const overridden = h.tasks
+          .timeline(h.taskId)
+          .find((event) => event.actor === "captain" && event.text.includes(MERGE_ANYWAY_WORDS));
+        expect(overridden).toBeDefined();
+        // Activity words the override in the reader's language from the fact the row saved.
+        const fact = savedSaid(overridden?.data?.said);
+        expect(fact && englishOf(fact)).toBe(overridden?.text);
+        expect(inLanguage("de", () => fact && wordSaid(fact))).toMatch(
+          /^Wegen deiner Worte halten diese Punkte diese Version nicht mehr zurück: /,
+        );
       });
 
       // INF-15546, part voice-held-presses of INF-15533's approved plan: a
@@ -659,9 +671,11 @@ describe("CrewSupervisor", () => {
             "Absence evidence stored for this version",
           );
         });
-        await vi.waitFor(() => expect(h.forge.merges).toEqual([NO_CI]));
+        await vi.waitFor(() =>
+          expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "merged" }),
+        );
+        expect(h.forge.merges).toEqual([NO_CI]);
         expect(h.forge.sends).toBe(1);
-        expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "merged" });
         expect(h.authorization()?.status).toBe("consumed");
         expect(h.tasks.get(h.taskId)?.delivery?.override).toBeUndefined();
       });
@@ -724,7 +738,7 @@ describe("CrewSupervisor", () => {
         h.supervisor.addFirstmateCard({ ...question, title: "Merge it now?", taskId: h.taskId });
         expect(
           (await h.supervisor.settling.settle.settleTaskDetailed(h.taskId, "merge-pr")).text,
-        ).toContain(softHoldWords("decisions", "firstmate"));
+        ).toContain(inSeatCommands(softHoldWords("decisions", "firstmate")));
         h.supervisor.closeCard(
           `card-${h.taskId}-unit`,
           { kind: "crewmate", taskId: h.taskId },
@@ -750,7 +764,7 @@ describe("CrewSupervisor", () => {
           holds: ["waits", "checks"],
           until: "version",
         });
-        await vi.waitFor(() => expect(strip()).toContain("the waits · the checks"));
+        await vi.waitFor(() => expect(strip()).toContain("the waits\u2003the checks"));
         expect(strip()).toContain(
           'title="Your words pass the waits and the checks for this version: &quot;Merge it past the waits; I tried it myself.&quot;"',
         );

@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { fakeClockEachTest, tick } from "../../../tests/helpers/firstmateHarness";
 import { refusedInstall, SOL, TERRA } from "../../../tests/helpers/firstmateRefusal";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
@@ -17,7 +18,9 @@ fakeClockEachTest();
  *
  * A bounded check on the real agent, its lane and its database: after a
  * message its account refused once, every order of four steps out of the seven
- * below. The expected tries are counted here from the rule's sentence.
+ * below. The expected tries are counted here from the rule's sentence (`acts`).
+ * Orders that make the same acts share one run: a run for every order took the
+ * test past its limit on GitHub's Linux machines.
  */
 type Step = {
   name: string;
@@ -47,17 +50,50 @@ function* orders(length: number): Generator<Step[]> {
   for (const rest of orders(length - 1)) for (const step of STEPS) yield [...rest, step];
 }
 
+/** A step of an order as the rule's sentence counts it. */
+type Act = {
+  name: string;
+  event: Step["event"];
+  /** How the try this step starts ends; absent when the step may start none. */
+  end?: Step["end"];
+  /** The card offers Move during that try, and the captain presses it. */
+  moved: boolean;
+  /** The refusals in a row and the chosen model, once the step is over. */
+  inARow: number;
+  chosen: typeof SOL;
+};
+
+function acts(order: readonly Step[]): Act[] {
+  let inARow = 1;
+  let chosen = SOL;
+  return order.map(({ name, event, end, moves }) => {
+    const asked = event === "message" || event === "retry" || inARow < 3;
+    const moved = moves === true && inARow >= 3 && chosen === SOL;
+    if (asked) inARow = end === "refused" ? inARow + 1 : 0;
+    if (moved) {
+      // The kept messages go to the chosen model at once, whose refusal is its first.
+      chosen = TERRA;
+      inARow = 1;
+    }
+    return { name, event, ...(asked ? { end } : {}), moved, inARow, chosen };
+  });
+}
+
 it("asks the refused model again only for the captain, and moves only on their press", async () => {
   let checked = 0;
+  const ran = new Set<string>();
   for (const order of orders(LENGTH)) {
+    checked += 1;
+    const run = acts(order);
+    const made = run.map(({ event, end, moved }) => `${event} ${end} ${moved}`).join(", ");
+    if (ran.has(made)) continue;
+    ran.add(made);
     let t = refusedInstall();
     await t.agent.converse("which tasks are open?");
     await tick();
     await t.refuse();
-    let inARow = 1;
-    let chosen = SOL;
     const told: string[] = [];
-    for (const { name, event, end, moves } of order) {
+    for (const { name, event, end, moved, chosen } of run) {
       told.push(name);
       const said = told.join(" -> ");
       if (event === "restart") {
@@ -74,25 +110,18 @@ it("asks the refused model again only for the captain, and moves only on their p
         t.press("retry-firstmate");
         await tick();
       }
-      const asked = event === "message" || event === "retry" || inARow < 3;
+      const asked = end !== undefined;
       expect(t.prompts().length - before, said).toBe(asked ? 1 : 0);
-      const moved = moves === true && inARow >= 3 && chosen === SOL;
       if (moved) {
         t.press("move-flagship");
         await tick();
       }
-      if (asked) {
-        if (end === "refused") await t.refuse();
-        else await t.fail("upstream 529 overloaded");
-        inARow = end === "refused" ? inARow + 1 : 0;
-      }
+      if (end === "refused") await t.refuse();
+      else if (end === "outage") await t.fail("upstream 529 overloaded");
       if (moved) {
-        // The kept messages go to the chosen model at once, whose refusal is its first.
-        chosen = TERRA;
         expect(t.prompts().length - before, said).toBe(2);
         expect(t.last().prompts.join("\n"), said).toContain("which tasks are open?");
         await t.refuse();
-        inARow = 1;
       }
       expect(t.prompts().length - before, said).toBe(moved ? 2 : asked ? 1 : 0);
       expect(t.settings.getFirstmateModel(), said).toEqual(chosen);
@@ -102,15 +131,20 @@ it("asks the refused model again only for the captain, and moves only on their p
           TERRA.id,
         );
     }
-    if (inARow >= 3) {
+    if ((run.at(-1)?.inARow ?? 0) >= 3) {
       t.press("move-flagship");
       await tick();
       expect(t.settings.getFirstmateModel(), told.join(" -> ")).toEqual(TERRA);
       expect(t.last().modelRef(), told.join(" -> ")).toEqual(TERRA);
       expect(t.last().prompts.join("\n"), told.join(" -> ")).toContain("which tasks are open?");
     }
+    t.db.close();
     t.agent.dispose();
-    checked += 1;
+    await freeSpentMemory();
   }
   expect(checked).toBe(STEPS.length ** LENGTH);
-}, 240_000);
+  // At any point two of the seven steps are one act: before the third refusal
+  // in a row the card offers no Move, and after it time starts no try, so none
+  // ends in an outage.
+  expect(ran.size).toBe((STEPS.length - 1) ** LENGTH);
+}, 450_000);

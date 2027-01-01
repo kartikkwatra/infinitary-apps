@@ -15,7 +15,7 @@ import type { ScriptedCall } from "../helpers/scriptedCalls";
 import { seedDelivery } from "../helpers/taskDelivery";
 import { waitForFirstmateIdle } from "./crew";
 import { cardBody } from "./frames";
-import { seedRepo } from "./githubStub";
+import { type GitHubStub, seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
 import { type LaunchedApp, launchApp } from "./launch";
 import { MOCK_MODEL_ID, MOCK_PROVIDER_ID } from "./mockModels";
 import { seedProject } from "./projectSeed";
@@ -32,14 +32,18 @@ import { pressKey, pressWindowKey, typeInto } from "./windowKeys";
  * infinitary-batch/ and the task's own branch with nothing filed or changed,
  * and the task's details name the branch while it is not the project's own.
  * The project lives in a bare repository on this disk holding main, staging,
- * hotfix and a batch branch; its working branch is staging. Requires desktop
- * Electron, local git and the mock provider; no sign-in or shared project.
+ * hotfix and a batch branch; its working branch is staging. The merge cards'
+ * project lives on the stand-in GitHub, which names its default branch.
+ * Requires desktop Electron, local git and the mock provider; no real sign-in
+ * or shared project.
  */
 
 const apps: LaunchedApp[] = [];
+const hosts: GitHubStub[] = [];
 test.afterEach(async () => {
   await catalogRefreshesSettled();
   for (const app of apps.splice(0)) await app.close();
+  for (const host of hosts.splice(0)) await host.close();
 });
 
 function projectWithBranches(): string {
@@ -198,6 +202,9 @@ function mergeCard(taskId: string, title: string): Card {
 test("a merge card's fact strip names the branch its change goes into", async () => {
   const userDataDir = scratchDir("infinitary-e2e-task-own-branch-strip-");
   const { repoDir } = seedRepo(userDataDir);
+  const github = await startGitHubStub();
+  hosts.push(github);
+  seedGitHubSignIn(userDataDir);
   const db = openDatabase(userDataDir);
   const cards = [
     { id: "task-hotfix", title: "The hotfix fix is ready to merge", into: "hotfix", pr: 58 },
@@ -236,7 +243,7 @@ test("a merge card's fact strip names the branch its change goes into", async ()
   } finally {
     db.close();
   }
-  const launched = await launchApp({ userDataDir, withMockProvider: true });
+  const launched = await launchApp({ userDataDir, withMockProvider: true, env: github.env });
   apps.push(launched);
   const { page } = launched;
   const [hotfix, follows] = cards.map((card) => card.title) as [string, string];
@@ -247,5 +254,5 @@ test("a merge card's fact strip names the branch its change goes into", async ()
   await showCard(page, follows);
   const followsFacts = factsStrip(cardBody(page, follows));
   await expect(followsFacts.project).toHaveText("meter");
-  await expect(followsFacts.cell("into")).toHaveCount(0);
+  await expect(followsFacts.into).toHaveText("into main");
 });

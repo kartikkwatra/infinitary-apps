@@ -30,6 +30,24 @@ export function moveOwnBranch(writer: TaskWriter, id: string, move: OwnBranchMov
       ledger.branch ? ledger : { ...ledger, branch: from },
     );
     const received = record.shape?.home_copy;
+    // Each write saves the change of the branch it finds and never erases its number, so the
+    // facts go before the branch moves: the new branch's change names no earlier pull request.
+    writer.writeDeliveryRecords(id, {
+      prNumber: undefined,
+      prUrl: undefined,
+      changeLabel: undefined,
+      prBase: undefined,
+      headSha: undefined,
+      unpushed: undefined,
+      localTip: undefined,
+      checks: undefined,
+      ci: undefined,
+      ciAt: undefined,
+      ciStartedAt: undefined,
+      ciFinishedAt: undefined,
+      mainChecks: undefined,
+      handedToQueue: undefined,
+    });
     writer.patch(id, {
       branch: move.to,
       updatedAt: at,
@@ -47,20 +65,6 @@ export function moveOwnBranch(writer: TaskWriter, id: string, move: OwnBranchMov
       ],
       presentation: undefined,
       presentations: ledgers.length > 0 ? ledgers : undefined,
-      prNumber: undefined,
-      prUrl: undefined,
-      changeLabel: undefined,
-      prBase: undefined,
-      headSha: undefined,
-      unpushed: undefined,
-      localTip: undefined,
-      checks: undefined,
-      ci: undefined,
-      ciAt: undefined,
-      ciStartedAt: undefined,
-      ciFinishedAt: undefined,
-      mainChecks: undefined,
-      handedToQueue: undefined,
     });
     // Its own line: an observation would copy every story ledger onto the timeline.
     const line: { text: string; said?: Said } =

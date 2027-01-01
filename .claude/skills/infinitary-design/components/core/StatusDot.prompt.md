@@ -1,7 +1,7 @@
 A 6px status dot for a dense list row, replacing a per-row Badge.
 ```jsx
 <StatusDot tone="ok" label="signed in"/>
-<StatusDot tone="ring" label="signed in · no reading yet"/>
+<StatusDot tone="ring" label="signed in no reading yet"/>
 ```
 Tones: ok (filled cyan: signed in with a reading) · ring (hollow: signed in, nothing read yet - not measured, rate limited, unavailable) · warn (ember: a stale last-known-good) · danger (lava: sign in again) · idle (grey: paused) · busy (ember: work in flight on this row - a panel header while the task building it is still active, in the working crewmate's own heat) · captain (violet, `--captain`: the captain's own hold on this row - a task's browser while the captain has control of it).
 Always pass `label`; it is the dot's only text.

@@ -19,7 +19,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { idleLadderHarness, idleWakes, minutes } from "../../../tests/helpers/idleLadderHarness";
-import { INBOX_BACKOFF_MS } from "../storage/inboxStore";
+import { INBOX_BACKOFF_MS } from "../storage/laneHolds";
 import { SERVABLE_BOUND_MS } from "./crewFacts";
 import { IDLE_NUDGE_TEXT } from "./idleWakes";
 
@@ -77,11 +77,34 @@ describe("CrewFacts.servesTurn", () => {
     const tried = created + 20 * 60_000;
     vi.setSystemTime(tried);
     inbox.markDelivered([id]);
-    inbox.releaseAfterProviderFailure([id]);
+    inbox.holds.releaseAfterProviderFailure([id]);
     expect(supervisor.facts.servesTurn(taskId, tried + 60_000)).toBe(true);
     const due = tried + (INBOX_BACKOFF_MS[0] ?? 0);
     expect(supervisor.facts.servesTurn(taskId, due + SERVABLE_BOUND_MS - 1)).toBe(true);
     expect(supervisor.facts.servesTurn(taskId, due + SERVABLE_BOUND_MS)).toBe(false);
+  });
+
+  // docs/crew-orbits.md, "Continuing-work posture": active is guidance a turn will take. A started
+  // task in the backlog keeps the app's own notices until a Start, and takes only words sent to it.
+  it("counts words sent to a task in the backlog, never a notice that waits there for a Start", async () => {
+    const { supervisor, inbox, crewmate, taskId } = await idleTask();
+    crewmate.finishPrompt();
+    await tick();
+    supervisor.hostOps.moveToBacklog(taskId, {
+      actor: "captain",
+      via: "task-card",
+      decision: null,
+    });
+    await tick();
+    const notice = inbox.enqueue(taskId, "The check you started finished.");
+    expect(supervisor.facts.servesTurn(taskId, Date.now())).toBe(false);
+
+    const words = inbox.enqueue(taskId, "Say where the branch stands.");
+    supervisor.facts.admit(taskId, words);
+    expect(supervisor.facts.servesTurn(taskId, Date.now())).toBe(true);
+    inbox.ack([notice, words]);
+    inbox.enqueue(taskId, "Another check finished.");
+    expect(supervisor.facts.servesTurn(taskId, Date.now())).toBe(false);
   });
 
   // INF-10903 measured the presentation refresh decoding every leftover on a

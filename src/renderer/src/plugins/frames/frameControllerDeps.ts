@@ -1,8 +1,5 @@
-import type {
-  PersonalStoreChange,
-  PersonalStoreRequest,
-  PersonalStoreResponse,
-} from "@shared/personal/manifest";
+import type { PersonalStoreChange, PersonalStoreResponse } from "@shared/personal/manifest";
+import type { PersonalStoreRequest } from "@shared/personal/storeRequest";
 import type { MediatedFetchCall, MediatedFetchResult } from "@shared/plugins/fetch";
 import type { ReadExecutor } from "../reads/executor";
 

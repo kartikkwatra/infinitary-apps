@@ -1,7 +1,23 @@
-import { englishOf, type SaidPart, said } from "@shared/i18n/said";
+import { englishOf, type Said, type SaidPart, said } from "@shared/i18n/said";
 import type { CrewStatusEntry } from "../pi/crewTools";
-import { RESTART_RESUMED_WORDS } from "../tasks/recordActivity";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+
+/**
+ * A restart's outcome as its note says it, worded where it is shown. The
+ * English of a resumed outcome is `RESTART_RESUMED_WORDS`, which readers of
+ * the observation compare.
+ */
+export function restartOutcomeSaid(
+  outcome: "pending" | "waiting" | "resumed" | "stopped",
+  reason: string | SaidPart | undefined,
+  reasonSaid?: SaidPart,
+): Said {
+  if (outcome === "resumed") return said("restartCarriedOn");
+  if (outcome === "stopped") return said("restartStopped", { reason: reason ?? "" });
+  return reasonSaid
+    ? said("restartNotCarriedOn", { reason: reasonSaid })
+    : said("restartWaiting", { reason: reason ?? "" });
+}
 
 /** What the restart watch reaches of the supervisor beyond its options. */
 export type RestartWatchHost = {
@@ -56,23 +72,16 @@ export class RestartWatch {
   recordRestartOutcome(
     taskId: string,
     outcome: "pending" | "waiting" | "resumed" | "stopped",
-    reason?: string,
-    /** The reason's saved fact, when it has one: the note is then worded where it is shown. */
+    /** Why it has not carried on: the app's own reason as a fact, or words such as an error's, as written. */
+    reason?: string | SaidPart,
+    /** A whole sentence's fact saying why it waits, which the note then closes with. */
     reasonSaid?: SaidPart,
   ): void {
     const observation = this.restartObservations.get(taskId);
     if (!observation) return;
-    const fact =
-      reasonSaid && (outcome === "waiting" || outcome === "pending")
-        ? said("restartNotCarriedOn", { reason: reasonSaid })
-        : undefined;
-    const text = fact
-      ? englishOf(fact)
-      : outcome === "resumed"
-        ? RESTART_RESUMED_WORDS
-        : outcome === "waiting" || outcome === "pending"
-          ? `Has not carried on after the app reopened: ${reason}.`
-          : `Stopped after the app reopened: ${reason}.`;
+    const fact = restartOutcomeSaid(outcome, reason, reasonSaid);
+    const text = englishOf(fact);
+    const reasonWords = typeof reason === "string" ? reason : reason && englishOf(reason);
     if (observation.last === text) return;
     observation.last = text;
     this.options.tasks.note(taskId, text, {
@@ -80,8 +89,12 @@ export class RestartWatch {
       feed: outcome !== "pending",
       data: {
         journal: true,
-        restartOutcome: { reopenedAt: observation.at, outcome, ...(reason ? { reason } : {}) },
-        ...(fact ? { said: fact } : {}),
+        restartOutcome: {
+          reopenedAt: observation.at,
+          outcome,
+          ...(reasonWords ? { reason: reasonWords } : {}),
+        },
+        said: fact,
       },
     });
     if (outcome === "resumed") this.restartObservations.delete(taskId);

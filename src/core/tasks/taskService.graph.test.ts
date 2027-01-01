@@ -407,7 +407,7 @@ describe("the task graph (task-system P2)", () => {
       expect(tasks.graph.awaitsStart(record)).toBe(true);
       // The careful review's finding f2: its queue line says only the first mate starts it.
       expect(queryTasks(tasks, { key: tell.key }).rows[0]?.waiting).toMatch(
-        /^Waiting for the first mate’s go · /,
+        /^Waiting for the first mate’s go\u2003/,
       );
 
       // One wait that merged is work to tell: the task starts.
@@ -1082,7 +1082,7 @@ describe("the task graph (task-system P2)", () => {
       const before = subtree();
 
       expect(() => tasks.updateFields("step", { project: "NOTE" }, "firstmate")).toThrow(
-        `Refused: NIA-2 is a part of NIA-1, which stays in nimbus-api, and a part lives in its parent's project. Move NIA-1 instead, and its parts go with it, or clear NIA-2's parent in the same update_task (parent "") to move it on its own; NIA-1 then no longer waits for it.`,
+        `Refused: NIA-2 is a part of NIA-1, which stays in nimbus-api, and a part lives in its parent's project. Move NIA-1 instead, and its parts go with it, or clear NIA-2's parent in the same infinitary-task-axi update (parent "") to move it on its own; NIA-1 then no longer waits for it.`,
       );
       expect(subtree()).toEqual(before);
       expect(tasks.timeline("step").map((event) => event.kind)).toEqual(["created"]);
@@ -1121,13 +1121,13 @@ describe("the task graph (task-system P2)", () => {
       const started = tasks.get("running")?.key;
       work("busy", { parentId: "running" });
       expect(() => tasks.updateFields("busy", { project: "NOTE" }, "firstmate")).toThrow(
-        `Refused: NIA-8 is a part of ${started}, which stays in nimbus-api, and a part lives in its parent's project. Clear NIA-8's parent in the same update_task (parent "") to move it on its own; ${started} then no longer waits for it.`,
+        `Refused: NIA-8 is a part of ${started}, which stays in nimbus-api, and a part lives in its parent's project. Clear NIA-8's parent in the same infinitary-task-axi update (parent "") to move it on its own; ${started} then no longer waits for it.`,
       );
       work("shipped", { repoId: "r1" });
       tasks.close("shipped", { status: "done", reason: "merged", actor: "captain" });
       work("late", { parentId: "shipped" });
       expect(() => tasks.updateFields("late", { project: "NOTE" }, "firstmate")).toThrow(
-        `Refused: NIA-10 is a part of NIA-9, which stays in nimbus-api, and a part lives in its parent's project. Clear NIA-10's parent in the same update_task (parent "") to move it on its own.`,
+        `Refused: NIA-10 is a part of NIA-9, which stays in nimbus-api, and a part lives in its parent's project. Clear NIA-10's parent in the same infinitary-task-axi update (parent "") to move it on its own.`,
       );
     });
 
@@ -1452,7 +1452,7 @@ describe("the task graph (task-system P2)", () => {
       expect(tasks.get("t")).toMatchObject({ title: "Renamed", priority: 0 });
       expect(tasks.timeline("t").map((e) => [e.kind, e.text])).toEqual([
         ["created", 'created "T"'],
-        ["note", 'updated: title "Renamed", priority 0'],
+        ["note", 'updated: title "Renamed" and priority 0'],
       ]);
       expect(tasks.resolve("scr-1")?.id).toBe("t");
       expect(tasks.resolve("t")?.id).toBe("t");
@@ -1520,7 +1520,7 @@ describe("the task graph (task-system P2)", () => {
         tasks: [{ key: "NIA-3", title: "Unblock" }],
       });
       expect(waitsOn?.text).toBe(
-        'Cannot close NIA-1 while it waits on: NIA-3 "Unblock". Leaving it waiting needs no one: the link already holds NIA-1 until that task closes. When that task does NIA-1\'s work itself, close NIA-1 with settle_task done, why carried_on, carried_by NIA-3. The wait also ends when that task closes: merge it, close it with settle_task done, why answered, when it is a step whose report was all NIA-1 needed, or drop it if the work is not wanted; remove the wait with link_tasks remove only when it names the wrong task.',
+        'Cannot close NIA-1 while it waits on: NIA-3 "Unblock". Leaving it waiting needs no one: the link already holds NIA-1 until that task closes. When that task does NIA-1\'s work itself, close NIA-1 with infinitary-task-axi settle done, why carried_on, carried_by NIA-3. The wait also ends when that task closes: merge it, close it with infinitary-task-axi settle done, why answered, when it is a step whose report was all NIA-1 needed, or drop it if the work is not wanted; remove the wait with infinitary-task-axi link remove only when it names the wrong task.',
       );
       // No proceed override on a wait (INF-3167): the ways close the origin
       // carried on by its blocker, close an answered step or remove a wait

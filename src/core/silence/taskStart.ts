@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { access, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { powerShellWord } from "../devices/joinCommand";
+import { powerShellWord } from "../devices/powerShellWord";
 import { startOutsideTask } from "../helper/windowsCopy";
 import { windowsPowerShell } from "../storage/ownerOnly";
 

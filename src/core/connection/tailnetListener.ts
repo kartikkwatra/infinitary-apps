@@ -16,12 +16,17 @@ export type TailnetListenerOptions = {
   again: () => void;
   onProblem: (text: string) => void;
   retryMs?: number;
+  /** The most connections held at once; one past it is dropped as it comes. Absent, no limit. */
+  maxSockets?: number;
+  /** What the log calls the way in. */
+  way: string;
 };
 
 type Open = {
   certificate: DoorCertificate;
-  server: NetServer;
-  sockets: Set<Socket>;
+  /** Closes the door's server and what it took, and refuses what still comes. */
+  end: () => void;
+  /** Tells the device to stop. */
   stop: () => void;
 };
 
@@ -30,9 +35,11 @@ type Open = {
  * (docs/browser-door.md, "At the built-in Tailscale device"): the device
  * passes each connection to its port 443 over a private channel on this
  * computer, and the door's own server answers it as one it accepted itself.
+ * A second one serves any device, while the person lets it ("Any device").
  */
 export class TailnetListener {
   private held: Open | null = null;
+  private opening: { cert: string; abort: AbortController } | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** The last refusal said, so one that repeats every few seconds is logged once. */
   private said: string | null = null;
@@ -42,6 +49,11 @@ export class TailnetListener {
   /** The name the device passes connections for now. */
   name(): string | null {
     return this.held?.certificate.name ?? null;
+  }
+
+  /** Gives up an opening under way that is no longer the one wanted, so a follow waiting behind it runs at once. */
+  giveUp(want: TailnetDoor | null): void {
+    if (this.opening && this.opening.cert !== want?.certificate.cert) this.opening.abort.abort();
   }
 
   /** Opens, moves or closes the listener. The door calls it one follow at a time. */
@@ -55,9 +67,27 @@ export class TailnetListener {
     // The server takes its sockets from the device and never listens itself; a
     // server starts its header and request time limits only as it hears this.
     server.emit("listening");
+    const { maxSockets } = this.options;
+    const abort = new AbortController();
+    this.opening = { cert: want.certificate.cert, abort };
+    // A closed server still answers a connection handed to it, and Tailscale can hand
+    // one over between being told to stop and stopping.
+    let over = false;
+    const end = () => {
+      over = true;
+      server.close();
+      for (const socket of sockets) socket.destroy();
+    };
     try {
-      const listen = await want.listen((socket) => server.emit("connection", socket));
-      const open: Open = { certificate: want.certificate, server, sockets, stop: listen.close };
+      const listen = await want.listen((socket) => {
+        if (over || (maxSockets !== undefined && sockets.size >= maxSockets)) socket.destroy();
+        else server.emit("connection", socket);
+      }, abort.signal);
+      if (abort.signal.aborted) {
+        listen.close();
+        throw new Error("no longer wanted");
+      }
+      const open: Open = { certificate: want.certificate, end, stop: listen.close };
       this.held = open;
       this.said = null;
       void listen.ended.then(() => {
@@ -67,20 +97,22 @@ export class TailnetListener {
         this.retry();
       });
     } catch (error) {
-      server.close();
+      end();
+      if (abort.signal.aborted) return;
       this.say(
         // i18n-exempt: the home's log line, which only a developer reads
-        `could not listen at the built-in Tailscale device: ${(error as Error).message}`,
+        `could not listen ${this.options.way}: ${(error as Error).message}`,
       );
       this.retry();
+    } finally {
+      this.opening = null;
     }
   }
 
   private drop(open: Open): void {
     this.held = null;
     open.stop();
-    open.server.close();
-    for (const socket of open.sockets) socket.destroy();
+    open.end();
   }
 
   private retry(): void {

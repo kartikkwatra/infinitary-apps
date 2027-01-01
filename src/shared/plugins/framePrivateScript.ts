@@ -1,4 +1,4 @@
-import { ON_SCREEN_HINT, ON_SCREEN_PATTERNS } from "../privateDetails";
+import { ON_SCREEN_HINT, ON_SCREEN_PATTERNS } from "../screenPatterns";
 import { FRAME_PRIVATE_ATTRIBUTE } from "./bridge";
 
 const PATTERNS = JSON.stringify(

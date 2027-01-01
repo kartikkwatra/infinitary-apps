@@ -1,3 +1,19 @@
 {
-  "restartNotCarriedOn": "Has not carried on after the app reopened. {reason}"
+  "restartCarriedOn": "Carried on by itself after the app reopened.",
+  "restartNotCarriedOn": "Has not carried on after the app reopened. {reason}",
+  "restartStopped": "Stopped after the app reopened: {reason}.",
+  "restartWaiting": "Has not carried on after the app reopened: {reason}.",
+  "restartWhyComputerReopened": "its computer reopened and has not confirmed a new request yet",
+  "restartWhyComputerUpdate": "its computer must be updated first",
+  "restartWhyMustUpdateOn": "Infinitary on {computer} must be updated first",
+  "restartWhyNewGuidance": "new guidance arrived before automatic recovery was confirmed",
+  "restartWhyNoConversation": "its saved conversation is unavailable",
+  "restartWhyNoRequestYet": "automatic recovery has not started a request yet",
+  "restartWhyNotResumable": "its task is not resumable",
+  "restartWhyOutOfReach": "its computer is out of reach or still catching up",
+  "restartWhyRestartingOn": "Infinitary on {computer} is being restarted",
+  "restartWhySignIn": "its subscription is waiting for its sign-in or allowance",
+  "restartWhySubscriptionGone": "it ran on a subscription Infinitary does not offer now",
+  "restartWhyUpdating": "Infinitary is being updated",
+  "restartWhyUpdatingOn": "Infinitary on {computer} is being updated"
 }

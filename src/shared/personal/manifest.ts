@@ -8,13 +8,14 @@ import {
   retiredGrantWords,
   STORAGE_KV_MAX_BYTES,
 } from "../plugins/manifest";
+import { PANEL_NAME_PATTERN } from "../plugins/panelCardEmit";
 import {
   PANEL_CARD_VIEWS_MAX,
-  PANEL_NAME_PATTERN,
   panelCardsDeclarationSchema,
   panelCommandsSchema,
   panelHeaderSchema,
 } from "../plugins/panelCards";
+import { panelOffersSchema } from "../plugins/panelOffers";
 import { SQL_VIEWS, sqlViewNameSchema } from "../sql";
 import type {
   PanelChangeSetting,
@@ -23,6 +24,13 @@ import type {
   PersonalPresence,
   StoreValue,
 } from "./contracts";
+import { PANEL_READ_NAMES } from "./panelReadNames.ts";
+import {
+  draftFlag,
+  PERSONAL_STORE_KEY_MAX_LENGTH,
+  personalIdSchema,
+  storeValueSchema,
+} from "./storeRequest.ts";
 
 /**
  * The runtime side of the personal-extension contracts (src/shared/personal/
@@ -33,25 +41,8 @@ import type {
  * drift from what the host actually accepts.
  */
 
-/**
- * An extension id is its directory name: kebab-case, like a plugin id, and
- * short enough that its plugin id (`personal-<id>`, PERSONAL_PLUGIN_PREFIX)
- * still fits the manifest's 64.
- */
-export const PERSONAL_ID_PATTERN = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-export const PERSONAL_ID_MAX_LENGTH = 48;
-export const personalIdSchema = z
-  .string()
-  .min(2)
-  .max(PERSONAL_ID_MAX_LENGTH)
-  .regex(PERSONAL_ID_PATTERN);
-/** The plugin id a personal extension registers under in the renderer's host. */
-export const PERSONAL_PLUGIN_PREFIX = "personal-";
 /** The plugin name every personal panel registers under; its header names no maker, since it is the captain's own. */
 export const PERSONAL_ATTRIBUTION = "yours";
-/** The plugin id an installed plugin registers under; its header reads its manifest's `name`. */
-export const INSTALLED_PLUGIN_PREFIX = "installed-";
-
 /**
  * The id the window draws a panel's draft under while a crewmate builds it
  * (docs/personal-panels.md, "Built apart"): out of sight, where the
@@ -79,10 +70,6 @@ export const MIN_BACKGROUND_INTERVAL_MS = 60_000;
 
 /** The most one extension's store slice may hold, in bytes of JSON. */
 export const PERSONAL_STORE_MAX_BYTES = 1_048_576;
-/** The most one value may take, in bytes of JSON. */
-export const PERSONAL_STORE_VALUE_MAX_BYTES = 262_144;
-export const PERSONAL_STORE_KEY_MAX_LENGTH = 128;
-
 /** The host modules a panel may import; the compiler admits nothing else from npm. */
 export const PERSONAL_HOST_MODULES = {
   react: "react",
@@ -93,33 +80,6 @@ export const PERSONAL_HOST_MODULES = {
 export type HostModuleSpecifier = keyof typeof PERSONAL_HOST_MODULES;
 export type HostModuleKey = (typeof PERSONAL_HOST_MODULES)[HostModuleSpecifier];
 
-/**
- * The app's own reads a panel may declare (talk-to-personalize Step 4,
- * captain decision Q3: app data through the read catalog). Each is a read
- * catalog entry (`src/shared/reads.ts`); the host serves a panel exactly
- * the names its manifest lists, and nothing else in the catalog.
- */
-export const PANEL_READ_NAMES = [
-  "computers.resources",
-  "quota.snapshot",
-  "tasks.board",
-  "tasks.detail",
-  "tasks.search",
-  "tasks.asks",
-  "feed.recent",
-  "forge.changes",
-  "automation.list",
-  "automation.kept",
-  "batches.list",
-  "knowledge.collections",
-  "knowledge.graph",
-  "knowledge.concepts",
-  "knowledge.directions",
-  "knowledge.findings",
-  "knowledge.entry",
-  "knowledge.direction",
-  "settings.current",
-] as const;
 export const panelReadNameSchema: z.ZodType<PanelReadName> = z.enum(PANEL_READ_NAMES);
 
 /**
@@ -200,17 +160,6 @@ export function undeclaredViewsMessage(): string {
  */
 export const PERSONAL_CONTRACTS_MODULE = "@infinitary/contracts";
 
-export const storeValueSchema: z.ZodType<StoreValue> = z.lazy(() =>
-  z.union([
-    z.null(),
-    z.boolean(),
-    z.number().finite(),
-    z.string(),
-    z.array(storeValueSchema),
-    z.record(z.string(), storeValueSchema),
-  ]),
-);
-
 export const storeEntrySchema = z.object({
   key: z.string(),
   value: storeValueSchema,
@@ -268,6 +217,7 @@ export const personalManifestSchema: z.ZodType<PersonalManifest> = z.strictObjec
   actions: z.array(panelSettingNameSchema).max(PANEL_CHANGE_NAMES.length).optional(),
   sql: z.array(sqlViewNameSchema).max(64).optional(),
   integrations: panelIntegrationsSchema.optional(),
+  offers: panelOffersSchema.optional(),
   /** Retired: a panel reaches a service through an integration (`retiredGrantWords`). */
   net: z.never({ message: retiredGrantWords("net") }).optional(),
   /** Retired, with `net`. */
@@ -574,44 +524,6 @@ export const personalStoreChangeSchema = z.object({
   draft: z.literal(true).optional(),
 });
 export type PersonalStoreChange = z.infer<typeof personalStoreChangeSchema>;
-
-const storeKeySchema = z.string().min(1).max(PERSONAL_STORE_KEY_MAX_LENGTH);
-
-/**
- * A request from an extension's draft (docs/personal-panels.md, "Built
- * apart"): it reaches the draft's own store or server, never the panel's.
- */
-const draftFlag = z.literal(true).optional();
-
-/** One channel, four operations, so the API grows by one verb, not four. */
-export const personalStoreRequestSchema = z.discriminatedUnion("op", [
-  z.object({
-    op: z.literal("get"),
-    extensionId: personalIdSchema,
-    key: storeKeySchema,
-    draft: draftFlag,
-  }),
-  z.object({
-    op: z.literal("set"),
-    extensionId: personalIdSchema,
-    key: storeKeySchema,
-    value: storeValueSchema,
-    draft: draftFlag,
-  }),
-  z.object({
-    op: z.literal("delete"),
-    extensionId: personalIdSchema,
-    key: storeKeySchema,
-    draft: draftFlag,
-  }),
-  z.object({
-    op: z.literal("list"),
-    extensionId: personalIdSchema,
-    prefix: z.string().max(PERSONAL_STORE_KEY_MAX_LENGTH).optional(),
-    draft: draftFlag,
-  }),
-]);
-export type PersonalStoreRequest = z.infer<typeof personalStoreRequestSchema>;
 
 export const personalStoreResponseSchema = z.object({
   /** `get`: the value, absent when the key is unset. */

@@ -1,5 +1,6 @@
 import type { AccountView } from "@shared/accounts";
 import { CUSTOM_READS_PICTURES, CUSTOM_TOKEN_FAILURE, type CustomApiView } from "@shared/customApi";
+import { namedLine } from "@shared/namedList";
 import type { QuotaProviderView, QuotaSnapshotView } from "@shared/quota";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -28,7 +29,10 @@ import * as m from "@shared/i18n/messages.generated";
 import { type DeviceSignIns, signInPlace, wordedPlace } from "@shared/signIns";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
 import { closeReaderSheet, useReaderSheet } from "../settings/AllowanceReaderSheet";
+import { ACCOUNT_DRAWS, CUSTOM_DRAWS } from "../settings/accountPresses";
+import { rowAt, type SettingDraw } from "../settings/settingSave";
 import { useDeviceSignIns } from "../settings/useDeviceSignIns";
+import { useSettingSave } from "../settings/useSettingSave";
 import { CustomApiFileRow, FileApproval, FileConnectionRow, FileWarnings } from "./CustomApiFile";
 import { type FirstmateModel, FirstmateRadio } from "./CustomApiFirstmate";
 import { CustomApiDialog, CustomApiForm } from "./CustomApiForm";
@@ -164,11 +168,12 @@ export function CustomConnection({
   const counts = budgetCounts(view.models);
   const budgetRefusal =
     counts === "unpriced"
-      ? m.settingsBudgetNeedsPrices({
-          models: unpriced.map((model) => model.name ?? model.id).join(", "),
-        })
+      ? namedLine(
+          unpriced.map((model) => model.name ?? model.id),
+          (models) => m.settingsBudgetNeedsPrices({ models }),
+        )
       : counts === "free"
-        ? m.settingsBudgetAllFree()
+        ? { text: m.settingsBudgetAllFree() }
         : undefined;
   // Prices a file or the first mate's computer sets are locked in Edit, so only a connection's own form offers them.
   const pricesHere = !onEdit && !approveAgain && !replaced && !fromHome && !view.file && !view.home;
@@ -403,6 +408,7 @@ export function ComputerCustomConnection({
   homeDefinition,
   client,
   place,
+  error,
   onDisconnect,
   onSetEnabled,
   pauseOff,
@@ -417,17 +423,15 @@ export function ComputerCustomConnection({
   homeDefinition?: CustomHomeConnection;
   client: CustomApiClient;
   place: { who: string; on: string };
-  onDisconnect: (accountId: string) => Promise<unknown>;
-  onSetEnabled: (accountId: string, enabled: boolean) => Promise<unknown>;
+  /** Why its last change was not made there. */
+  error?: string | undefined;
+  onDisconnect: (accountId: string) => void;
+  onSetEnabled: (accountId: string, enabled: boolean) => void;
   pauseOff?: string;
   /** Its Use on as that computer said it, and how to change it (docs/subscriptions-tab.md, "Use on"). */
   useOn?: { current: readonly string[] | undefined; offer: UseOnOffer };
 }) {
   const home = useFirstMatePlace().this;
-  // A refusal from that computer shows under its block, as this computer's own do.
-  const [error, setError] = useState("");
-  const failed = (fallback: string) => (caught: unknown) =>
-    setError(caught instanceof Error ? caught.message : fallback);
   const accountId = view.accountId ?? "";
   // A change at the home to its address, protocol or headers holds it there until approved again.
   const held = Boolean(view.home && view.home.state !== "current");
@@ -470,10 +474,7 @@ export function ComputerCustomConnection({
         ) : null
       }
       approveAgain={view.home?.state === "changed" && Boolean(homeDefinition)}
-      onSetEnabled={(enabled) => {
-        setError("");
-        void onSetEnabled(accountId, enabled).catch(failed(m.accountsCustomApiChangeFailed()));
-      }}
+      onSetEnabled={(enabled) => onSetEnabled(accountId, enabled)}
       {...(pauseOff ? { pauseOff } : {})}
       {...(useOn ? { useOn } : {})}
       disconnect={{
@@ -482,10 +483,7 @@ export function ComputerCustomConnection({
           here: m.placeThisComputerLead(),
         }),
         label: m.accountsCustomApiDisconnect(),
-        run: () => {
-          setError("");
-          void onDisconnect(accountId).catch(failed(m.accountsCustomApiDisconnectFailed()));
-        },
+        run: () => onDisconnect(accountId),
       }}
       crewUse={m.accountsCustomApiCrewUseRemote({ who: place.who })}
     >
@@ -498,16 +496,31 @@ export function ComputerCustomConnection({
   );
 }
 
+const NO_VIEWS: CustomApiView[] = [];
+
+const readConnections = async () => {
+  const [views, accounts] = await Promise.all([
+    window.infinitary.accounts.custom.list(),
+    window.infinitary.accounts.list(),
+  ]);
+  return { views, accounts };
+};
+
 /** The Settings list: one block per connection, one line per model. */
 export function CustomApiAccountsSection() {
-  const [views, setViews] = useState<CustomApiView[]>([]);
-  const [accounts, setAccounts] = useState<Record<string, AccountView>>({});
+  // The connections and their accounts are one saved view: pausing one changes both.
+  const save = useSettingSave(readConnections);
+  const views = save.value?.views ?? NO_VIEWS;
+  const accounts = Object.fromEntries(
+    (save.value?.accounts ?? []).map((account) => [account.id, account]),
+  );
   // Allowance its reader read, for a connection with one (docs/custom-api.md, "An allowance reader").
   const [snapshot, setSnapshot] = useState<QuotaSnapshotView | null>(null);
   const useOnProjects = useUseOnProjects();
-  const [chosen, setChosen] = useState<FirstmateModel>(null);
-  // A choice in flight is shown at once; the poll does not put the old one back meanwhile.
-  const choosing = useRef(false);
+  const choice = useSettingSave<FirstmateModel>(() =>
+    window.infinitary.settings.getFirstmateModel(),
+  );
+  const chosen = choice.value;
   const [editing, setEditing] = useState<CustomApiView>();
   const [editingReaderDraft, setEditingReaderDraft] = useState<{ draft?: string; fill: number }>();
   const handledReader = useRef<{ accountId: string; fill: number } | null>(null);
@@ -523,24 +536,16 @@ export function CustomApiAccountsSection() {
   }>();
   const computers = useDeviceSignIns();
   const [file, setFile] = useState<CustomApiFileView>();
-  const [error, setError] = useState("");
+  const refreshConnections = save.refresh;
+  const refreshChoice = choice.refresh;
   const refresh = useCallback(() => {
     void useShellStore.getState().loadFirstRun();
-    void Promise.all([
-      window.infinitary.accounts.custom.list(),
-      window.infinitary.accounts.list(),
-      window.infinitary.settings.getFirstmateModel(),
-    ])
-      .then(([custom, accounts, selected]) => {
-        setViews(custom);
-        setAccounts(Object.fromEntries(accounts.map((account) => [account.id, account])));
-        if (!choosing.current) setChosen(selected);
-      })
-      .catch(() => setError(m.accountsCustomApiListFailed()));
+    void refreshConnections();
+    void refreshChoice();
     window.infinitary.quota.snapshot().then(setSnapshot, () => {});
     // On its own: a home too old to read a connection file still lists every connection.
     window.infinitary.accounts.custom.file().then(setFile, () => setFile(undefined));
-  }, []);
+  }, [refreshConnections, refreshChoice]);
   useEffect(() => {
     refresh();
     const timer = setInterval(refresh, 3000);
@@ -574,8 +579,21 @@ export function CustomApiAccountsSection() {
     setEditingReaderDraft(undefined);
     refresh();
   };
-  const failed = (fallback: string) => (caught: unknown) =>
-    setError(caught instanceof Error ? caught.message : fallback);
+  const edit = (
+    accountId: string,
+    write: () => Promise<unknown>,
+    draw: SettingDraw<AccountView[]>,
+    at: string,
+    drawViews: SettingDraw<CustomApiView[]> = (views) => views,
+  ) => {
+    const made = save.send(
+      write,
+      (now) => ({ views: drawViews(now.views), accounts: draw(now.accounts) }),
+      at,
+    );
+    void made.then(refresh);
+    return made;
+  };
   const fileConnection = (view: CustomApiView) =>
     view.file && file?.connections.find((entry) => entry.name === view.file?.name);
   // The file's connections no saved one follows yet.
@@ -640,19 +658,25 @@ export function CustomApiAccountsSection() {
             {...(fromFile?.definition ? { onEdit: () => setApproving(view) } : {})}
             onSaved={refresh}
             onSetEnabled={(enabled) =>
-              void window.infinitary.accounts
-                .setEnabled(accountId, enabled)
-                .then(refresh)
-                .catch(failed(m.accountsCustomApiChangeFailed()))
+              void edit(
+                accountId,
+                () => window.infinitary.accounts.setEnabled(accountId, enabled),
+                ACCOUNT_DRAWS.setEnabled(accountId, enabled),
+                rowAt(accountId, "on"),
+                CUSTOM_DRAWS.setEnabled(accountId, enabled),
+              )
             }
             disconnect={{
               warning: m.accountsCustomApiDisconnectWarning(),
               label: m.accountsCustomApiStopAndDisconnect(),
               run: () =>
-                void window.infinitary.accounts
-                  .remove(accountId)
-                  .then(refresh)
-                  .catch(failed(m.accountsCustomApiDisconnectFailed())),
+                void edit(
+                  accountId,
+                  () => window.infinitary.accounts.remove(accountId),
+                  ACCOUNT_DRAWS.remove(accountId),
+                  rowAt(accountId, "remove"),
+                  CUSTOM_DRAWS.remove(accountId),
+                ),
             }}
             firstmate={(model, running) => {
               const usable = Boolean(provider) && running && model.checked;
@@ -671,19 +695,13 @@ export function CustomApiAccountsSection() {
                           : m.accountsCustomApiCheckModelFirst()
                   }
                   onChoose={() => {
-                    const before = chosen;
-                    choosing.current = true;
-                    setChosen({ provider, id: model.id });
-                    void window.infinitary.settings
-                      .setFirstmateModel({ provider, id: model.id })
-                      .then(setChosen, (caught: unknown) => {
-                        setChosen(before);
-                        failed(m.accountsCustomApiChooseFailed())(caught);
-                      })
-                      .finally(() => {
-                        choosing.current = false;
-                        refresh();
-                      });
+                    const picked = { provider, id: model.id };
+                    void choice
+                      .save(
+                        () => window.infinitary.settings.setFirstmateModel(picked),
+                        () => picked,
+                      )
+                      .then(refresh);
                   }}
                 />
               );
@@ -692,7 +710,15 @@ export function CustomApiAccountsSection() {
             {...(accountId
               ? {
                   budget: (budget: AccountBudget | null) =>
-                    window.infinitary.accounts.setBudget(accountId, budget).then(refresh),
+                    save.orSay(
+                      edit(
+                        accountId,
+                        () => window.infinitary.accounts.setBudget(accountId, budget),
+                        ACCOUNT_DRAWS.setBudget(accountId, budget),
+                        `budget:${accountId}`,
+                      ),
+                      `budget:${accountId}`,
+                    ),
                 }
               : {})}
             useOn={{
@@ -700,10 +726,23 @@ export function CustomApiAccountsSection() {
               offer: {
                 projects: choicesForUseOn(useOnProjects, account?.useOn),
                 onSave: (projects) =>
-                  window.infinitary.accounts.setUseOn(accountId, projects).then(refresh),
+                  save.orSay(
+                    edit(
+                      accountId,
+                      () => window.infinitary.accounts.setUseOn(accountId, projects),
+                      ACCOUNT_DRAWS.setUseOn(accountId, projects),
+                      `use-on:${accountId}`,
+                    ),
+                    `use-on:${accountId}`,
+                  ),
               },
             }}
           >
+            {save.errors?.[accountId] && (
+              <p role="alert" className="fm-custom-field-error" data-custom-error="">
+                {save.errors[accountId]}
+              </p>
+            )}
             {fromFile && <FileWarnings connection={fromFile} approved />}
             {(() => {
               const definition = held ? undefined : customHomeDefinition(view, file);
@@ -790,9 +829,9 @@ export function CustomApiAccountsSection() {
           />
         </CustomApiDialog>
       )}
-      {error && (
+      {(save.error ?? choice.error) && (
         <p role="alert" className="fm-custom-field-error">
-          {error}
+          {save.error ? m.accountsCustomApiListFailed() : choice.error}
         </p>
       )}
     </div>

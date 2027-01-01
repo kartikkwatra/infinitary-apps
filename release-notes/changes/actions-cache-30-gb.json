@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "actions-cache-30-gb",
+      "reason": "The project's own Actions cache now holds 30 GB, so main's Linux package check images stay until the next daily fill; only the project's CI changes, nothing in the app."
+    }
+  ]
+}

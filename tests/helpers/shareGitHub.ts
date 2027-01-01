@@ -35,6 +35,10 @@ export class ShareGitHubStandIn {
   readonly repos = new Map<string, Repo>();
   readonly pulls: StandInPull[] = [];
   readonly comments: { issue: number; user: { id: number; login: string }; body: string }[] = [];
+  /** Pull requests other people opened into a person's own repository, with the files each changes. */
+  readonly proposals: { repository: string; number: number; files: string[] }[] = [];
+  /** Every read asked for, in order, by its path. */
+  readonly reads: string[] = [];
   /** Every write that landed, in order, as `METHOD /path`. */
   readonly landed: string[] = [];
   /** The write to stop, counted from 0 over every write asked for, and on which side of landing. */
@@ -98,28 +102,36 @@ export class ShareGitHubStandIn {
     return repo;
   }
 
-  /** Its owner renaming a repository, which keeps its number. */
+  /** Its owner renaming a repository, which keeps its repository id. */
   rename(from: string, to: string): void {
     renameSync(this.dir(from), this.dir(to));
     this.repos.set(to.toLowerCase(), this.repos.get(from.toLowerCase()) as Repo);
     this.repos.delete(from.toLowerCase());
   }
 
-  /** One commit on a branch holding exactly these files beside the branch's own. */
-  commit(fullName: string, branch: string, files: Record<string, string>): string {
+  /** One commit on a branch: these files beside the branch's own, without those given as null. */
+  commit(
+    fullName: string,
+    branch: string,
+    files: Record<string, string | Buffer | null>,
+    message = "stand-in",
+  ): string {
     const work = mkdtempSync(join(this.root, "work-"));
     try {
-      for (const [path, text] of Object.entries(files)) {
-        mkdirSync(join(work, path, ".."), { recursive: true });
-        writeFileSync(join(work, path), text);
-      }
-      const at = ["--work-tree", work];
       const held = this.branches(fullName).has(branch);
       this.git(fullName, "read-tree", ...(held ? [branch] : ["--empty"]));
-      this.git(fullName, ...at, "add", "--", ...Object.keys(files));
+      for (const [path, text] of Object.entries(files)) {
+        if (text === null) {
+          this.git(fullName, "--work-tree", work, "update-index", "--force-remove", "--", path);
+          continue;
+        }
+        mkdirSync(join(work, path, ".."), { recursive: true });
+        writeFileSync(join(work, path), text);
+        this.git(fullName, "--work-tree", work, "add", "--", path);
+      }
       const tree = this.git(fullName, "write-tree");
       const parent = held ? ["-p", this.git(fullName, "rev-parse", branch)] : [];
-      const commit = this.git(fullName, "commit-tree", tree, ...parent, "-m", "stand-in");
+      const commit = this.git(fullName, "commit-tree", tree, ...parent, "-m", message);
       this.git(fullName, "update-ref", `refs/heads/${branch}`, commit);
       return commit;
     } finally {
@@ -152,6 +164,22 @@ export class ShareGitHubStandIn {
         }),
       ]),
     );
+  }
+
+  /** Git's own hash of each file of a commit, by path. */
+  blobs(fullName: string, at: string): Record<string, string> {
+    const listed = this.git(fullName, "ls-tree", "-r", "--format=%(objectname) %(path)", at);
+    return Object.fromEntries(
+      listed.split("\n").map((line) => {
+        const space = line.indexOf(" ");
+        return [line.slice(space + 1), line.slice(0, space)];
+      }),
+    );
+  }
+
+  /** One file of a commit, byte for byte. */
+  file(fullName: string, at: string, path: string): Buffer {
+    return execFileSync("git", ["cat-file", "blob", `${at}:${path}`], { cwd: this.dir(fullName) });
   }
 
   /** The registry's workflow accepting a pull request: its listing lands on the registry branch. */
@@ -209,6 +237,7 @@ export class ShareGitHubStandIn {
       };
     };
     if (method === "GET") {
+      this.reads.push(path);
       if (this.readsLeft-- <= 0) throw new Error("the connection dropped");
       return answer();
     }
@@ -247,6 +276,11 @@ export class ShareGitHubStandIn {
     if (byId) {
       const found = [...this.repos].find(([, repo]) => repo.id === Number(byId));
       return found ? { status: 200, body: this.view(found[0]) } : none;
+    }
+    const [, id, inside = ""] = /^\/repositories\/(\d+)(\/.+)$/.exec(path) ?? [];
+    if (id) {
+      const found = [...this.repos].find(([, repo]) => repo.id === Number(id))?.[0];
+      return found ? (this.inside(found, inside, url.searchParams) ?? none) : none;
     }
     const [, owner, name, rest = ""] = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(path) ?? [];
     const fullName = `${owner}/${name}`;
@@ -288,6 +322,79 @@ export class ShareGitHubStandIn {
       return { status: 201, body: said };
     }
     return none;
+  }
+
+  /** One read inside a person's own repository, as a linked copy's reading asks (`sharedCopies.ts`). */
+  private inside(fullName: string, rest: string, asked: URLSearchParams): Answer | undefined {
+    const has = (ref: string) => this.git(fullName, "cat-file", "-t", ref) === "commit";
+    const log = (...args: string[]) =>
+      this.git(fullName, "log", "--format=%H%x00%cI%x00%P%x00%B%x01", ...args)
+        .split("\x01")
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+        .map((entry) => {
+          const [sha = "", date, parents = "", message = ""] = entry.split("\0");
+          return {
+            sha,
+            html_url: `https://github.com/${fullName}/commit/${sha}`,
+            commit: { message: message.trim(), author: { name: "Ana", date }, committer: { date } },
+            author: { login: "ana-r" },
+            parents: parents
+              .split(" ")
+              .filter(Boolean)
+              .map((parent) => ({ sha: parent })),
+          };
+        });
+    try {
+      const commit = /^\/commits\/(.+)$/.exec(rest)?.[1];
+      if (commit) return { status: 200, body: log("-1", decodeURIComponent(commit))[0] };
+      if (rest === "/commits")
+        return {
+          status: 200,
+          body: log(String(asked.get("sha")), "--", String(asked.get("path"))),
+        };
+      const tree = /^\/git\/trees\/(\w+)$/.exec(rest)?.[1];
+      if (tree)
+        return {
+          status: 200,
+          body: {
+            truncated: false,
+            tree: this.git(fullName, "ls-tree", "-r", "-t", tree)
+              .split("\n")
+              .filter(Boolean)
+              .map((line) => {
+                const [, type, sha, path] = /^\d+ (\w+) (\w+)\t(.+)$/.exec(line) ?? [];
+                return { type, sha, path };
+              }),
+          },
+        };
+      const [, from = "", to = ""] = /^\/compare\/(\w+)\.\.\.(\w+)$/.exec(rest) ?? [];
+      if (from && has(from)) {
+        const commits = log("--reverse", `${from}..${to}`);
+        return { status: 200, body: { total_commits: commits.length, commits } };
+      }
+      const open = this.proposals.filter(
+        ({ repository }) => repository.toLowerCase() === fullName.toLowerCase(),
+      );
+      if (rest === "/pulls")
+        return {
+          status: 200,
+          body: open.map(({ number }) => ({
+            number,
+            title: "Show seconds",
+            html_url: `https://github.com/${fullName}/pull/${number}`,
+            state: "open",
+            merged_at: null,
+            created_at: "2026-12-27T10:00:00Z",
+            head: { ref: "seconds", sha: "f".repeat(40) },
+          })),
+        };
+      const files = open.find(({ number }) => rest === `/pulls/${number}/files`)?.files;
+      if (files) return { status: 200, body: files.map((filename) => ({ filename })) };
+    } catch {
+      // GitHub answers a commit it does not hold as it answers a missing page.
+    }
+    return undefined;
   }
 
   private readonly pullBranches = new Map<number, string>();

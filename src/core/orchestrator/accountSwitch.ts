@@ -25,7 +25,9 @@ export type AccountSwitchDeps = {
     | "machineOf"
     | "queuedShape"
     | "runtime"
-    | "releaseSession"
+    | "releaseForMove"
+    | "moveWaits"
+    | "moveWaitsThere"
     | "forgetRuntime"
     | "clearSignInCard"
     | "resumeTask"
@@ -46,7 +48,8 @@ export type AccountSwitchDeps = {
 
 /**
  * The task, the account it moves to, and optional context: `fromLabel` names
- * the spent account when the host moves it by itself (`ClaudeRunoutMoves`);
+ * the spent account when the host moves it by itself (`ClaudeRunoutMoves`),
+ * and only that move waits for what the task's client runs;
  * `queueIfBusy` queues the switch for after the current turn if mid-turn.
  * `asked` is a move asked for this task (a carry-on move, `MoveAsk.carryOn`):
  * the asker is the actor, its line names no provider but the spent
@@ -121,6 +124,10 @@ export async function switchTaskAccount(
     }
     return { ok: false, said: said("crewmateSwitchBusy", { task }) };
   }
+  // Read before the task counts as moving, since a waiting move is tried at each sync.
+  const byItself = ranOut?.fromLabel !== undefined && !ranOut.disconnect && !ranOut.asked;
+  const waits = { ok: false, said: said("crewmateSwitchRunsCommands", { task }) };
+  if (byItself && host.moveWaits(taskId)) return waits;
   moving.add(taskId);
   let crossProviderMove: MoveAsk | undefined;
   try {
@@ -136,6 +143,7 @@ export async function switchTaskAccount(
     const label = there
       ? (thereSignIns?.accounts.find((row) => row.id === there.accountId)?.label ?? there.accountId)
       : (options.accounts?.labelOf?.(accountId) ?? accountId);
+    if (byItself && ((await host.moveWaitsThere(taskId)) || host.moveWaits(taskId))) return waits;
     // Decide "lacks the model" from the target account's model list alone,
     // never from allowance or sign-in state.
     let targetModel = routed.model;
@@ -193,10 +201,8 @@ export async function switchTaskAccount(
       targetModel = rerouted.model;
       targetSlot = rerouted.slot;
     }
-    if (runtime) {
-      host.releaseSession(runtime);
-      host.forgetRuntime(taskId);
-    }
+    const told = runtime ? host.releaseForMove(runtime) : undefined;
+    if (runtime) host.forgetRuntime(taskId);
     const oneActive = isOneActiveProvider(targetModel.provider);
     const switched = saidLine(
       ranOut?.disconnect || ranOut?.asked
@@ -226,13 +232,14 @@ export async function switchTaskAccount(
     // only a move asked for this task (`TaskMoves.requestMove`, a carry-on's
     // account way included) answers it.
     const keepCrashHold = ranOut?.asked ? ranOut.asked.keepCrashHold === true : true;
-    options.inbox.movedProvider(taskId, { keepCrashHold });
+    options.inbox.holds.movedProvider(taskId, { keepCrashHold });
     const resumed = await host.resumeTask(taskId, "switch-reopen", {
       model: targetModel,
       accountId: there?.accountId ?? accountId,
       thinkingLevel: deps.effortFor(record, targetModel, targetSlot),
       providerName: deps.providerName(targetModel.provider),
       ...(oneActive ? { fresh: true as const } : {}),
+      ...(told ? { after: told } : {}),
     });
     if (ranOut?.deliver !== false) host.deliverPendingToTask(resumed);
     return { ok: true, said: said("crewmateSwitchDone", { task, account: label }) };

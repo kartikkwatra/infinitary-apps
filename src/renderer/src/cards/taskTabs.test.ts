@@ -41,7 +41,7 @@ describe("the task card's tabs", () => {
   });
 
   it("reads Info, then Browser and the page's title, never the site", () => {
-    expect(taskTabsOf(open()).map((tab) => tab.label)).toEqual(["Info", "Browser · Settings"]);
+    expect(taskTabsOf(open()).map((tab) => tab.label)).toEqual(["Info", "Browser\u2003Settings"]);
     expect(taskTabsOf(open({ title: "" })).map((tab) => tab.label)).toEqual(["Info", "Browser"]);
   });
 
@@ -56,8 +56,8 @@ describe("the task card's tabs", () => {
     const tabs = taskTabsOf(fact);
     expect(tabs.map((tab) => tab.label)).toEqual([
       "Info",
-      "Browser · Settings",
-      "Browser · Theme preview",
+      "Browser\u2003Settings",
+      "Browser\u2003Theme preview",
     ]);
     expect(shownTabIndex(tabs, "browser", fact)).toBe(2);
     expect(shownTabIndex(tabs, "info", fact)).toBe(0);
@@ -66,7 +66,7 @@ describe("the task card's tabs", () => {
   it("adds Crewmate after Info once a crewmate has run the task, with or without a browser", () => {
     expect(taskTabsOf(undefined, crewmate).map((tab) => tab.label)).toEqual(["Info", "Crewmate"]);
     const tabs = taskTabsOf(open(), crewmate);
-    expect(tabs.map((tab) => tab.label)).toEqual(["Info", "Crewmate", "Browser · Settings"]);
+    expect(tabs.map((tab) => tab.label)).toEqual(["Info", "Crewmate", "Browser\u2003Settings"]);
     expect(shownTabIndex(tabs, "crewmate", open())).toBe(1);
     expect(shownTabIndex(tabs, "browser", open())).toBe(2);
     expect(hasCrewmateTab({ startedAt: null })).toBe(false);
@@ -133,8 +133,8 @@ describe("the task card's tabs", () => {
   it("steps to the next enabled tab, wrapping, and skips one that is not the viewer's to pick", () => {
     const tabs: TaskTab[] = [
       { kind: "info", label: "Info" },
-      { kind: "browser", label: "Browser · A", page: 1 },
-      { kind: "browser", label: "Browser · B", page: 2 },
+      { kind: "browser", label: "Browser\u2003A", page: 1 },
+      { kind: "browser", label: "Browser\u2003B", page: 2 },
     ];
     const watching = (tab: TaskTab) => tab.kind !== "browser" || tab.page === 2;
     expect(steppedTab(tabs, 0, 1, watching)).toBe(2);

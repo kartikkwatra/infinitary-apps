@@ -56,7 +56,7 @@ extension PhoneJourney {
         let note = try XCTUnwrap(fixture["note"] as? String)
         // INF-1879: put the staged choice aside without discarding it or answering it.
         showCard(choice)
-        let reported = phoneFormCount(in: app, matching: #"1 to answer · 1 changed"#)
+        let reported = phoneFormCount(in: app, matching: #"1 to answer, 1 changed"#)
         XCTAssertTrue(reported.waitForPresence(timeout: 10), app.debugDescription)
         tapOnPhone(app.buttons["put-aside-card"])
         XCTAssertTrue(cardHeading(choice).waitForAbsence(timeout: 10), app.debugDescription)
@@ -194,7 +194,7 @@ extension PhoneJourney {
             $0["who"] as? String == "captain" && $0["text"] as? String == "Keep the northern entrance clear."
         })
         // INF-1919 (the captain's Approve and build): the send turns the card over to its thread, where the reply shows.
-        XCTAssertEqual(app.staticTexts["thread-count"].label, "THREAD · \(sent.count)")
+        XCTAssertEqual(app.staticTexts["thread-count"].label, "Thread\u{2003}\(sent.count)")
         picture("card-thread-sent")
         // Card turns it back; the face's latest line names the reply, and an answer that lands there lights it.
         tapOnPhone(app.buttons["thread-return"])
@@ -229,8 +229,9 @@ extension PhoneJourney {
         XCTAssertTrue(waitForPhonePredicate(NSPredicate { _, _ in cue.value as? String == "\(sent.count + 1) messages" }, object: cue, timeout: 10) == .completed,
                       app.debugDescription)
         let browser = app.buttons["card-action-browser"]
-        reveal(browser); tapOnPhone(browser)
-        XCTAssertTrue(app.staticTexts["Do this on Test Mac mini."].waitForPresence(timeout: 10))
+        reveal(browser); tapOnPhone(browser, repeatDiscarded: false)
+        // Outside request #1382: its press takes a page, so this phone asks who holds it before anything is sent.
+        backOutOfConfirmation()
 
         _ = try await home("offline")
         outOfReach()

@@ -35,6 +35,7 @@ import { focusedField } from "./pageField";
 import { answerScript, type Holding, holdPage, newHolding } from "./pageHold";
 import { inputsBesideStill, takeStill, WATCH_QUALITY } from "./pageStill";
 import { cropPng } from "./pngCrop";
+import { POINTER_BUTTONS } from "./pointerArrival";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 import { type ProtocolSend, wheelScroll } from "./wheelScroll";
 
@@ -266,6 +267,12 @@ export type ProtocolPage = {
    * (`pickerGuard`). Absent in an engine that holds each new window itself.
    */
   windowsReady?: () => Promise<unknown>;
+  /**
+   * The protocol attaches to the page's frames alone, never to its workers:
+   * for an engine that hears a worker's requests another way. Absent in one
+   * that asks the core about them over the protocol.
+   */
+  framesOnly?: true;
 };
 
 /** What a clipboard holds, in the forms a page pastes and copies: the picture is a PNG in base64, and an absent form is empty. */
@@ -311,6 +318,8 @@ export type ComputerClipboard = PageClipboard & {
 export type ProtocolState = {
   size: HostBrowserViewport;
   watcher: ((frame: HostBrowserFrame) => void) | undefined;
+  /** While the newest picture is not the page's size: its next ask (`keepToSize`), and how many asks went. */
+  wrongSize?: { asked: number; cancel: () => void };
   pickerBinding: string;
   /** The guard's function the host answers an ask through, in the asking document. */
   answerName: string;
@@ -332,6 +341,10 @@ export type ProtocolState = {
   frames: PageFrames;
   /** A sharp still being taken (`./pageStill.ts`), which a resize, an input and a crewmate's picture wait for. */
   still?: Promise<void>;
+  /** Called when a new document replaces the page's, which ends a still the browser was taking. */
+  renewed?: () => void;
+  /** Until when the browser may send the pointer by the page as a still drew it. */
+  strayUntil?: number;
   /** Set while a still keeps the page's stream stopped: one asked for meanwhile starts at its end. */
   streamHeld?: boolean;
   /** Called at the first picture of the stream asked for after a still. */
@@ -521,6 +534,10 @@ export function protocolMessage(
   }
   // The rest is the page's own: a frame from another site logs nothing to the crewmate.
   if (sessionId) return false;
+  if (method === "Page.frameNavigated") {
+    if (!(params.frame as { parentId?: string }).parentId) state.renewed?.();
+    return false;
+  }
   if (method === "Page.screencastFrame") {
     // Acknowledged at once, so the stream never stalls on a slow window:
     // the window keeps only the newest picture it has not drawn yet.
@@ -532,11 +549,13 @@ export function protocolMessage(
       return true;
     }
     const metadata = params.metadata as { deviceWidth?: number; deviceHeight?: number };
-    state.watcher?.({
+    const frame = {
       data: String(params.data ?? ""),
       width: Math.round(metadata?.deviceWidth ?? state.size.width),
       height: Math.round(metadata?.deviceHeight ?? state.size.height),
-    });
+    };
+    keepToSize((command, options) => sendTo(command, options), state, frame);
+    state.watcher?.(frame);
     state.shown?.();
     state.shown = undefined;
     return true;
@@ -819,6 +838,32 @@ export async function restream(
   // A watcher that left or came anew during the stop, or a picture begun in
   // it, already has the stream it needs.
   if (state.watcher === watcher && !state.picture) screencast(send, state);
+}
+
+/** How long a picture of another size stands before the stream is asked again: a resize's own new picture comes well within it. */
+const WRONG_SIZE_MS = 250;
+
+/** How often one is asked for before the page draws again: a page stopped on a dialog keeps its old picture until then. */
+const WRONG_SIZE_ASKS = 8;
+
+/**
+ * Chrome may send a picture at the old size after the one at the new size,
+ * when a page is resized as its document commits. A page at rest draws no
+ * other, so a newest picture that is not the page's size is asked for again.
+ */
+function keepToSize(send: ProtocolSend, state: ProtocolState, frame: HostBrowserViewport): void {
+  const asked = state.wrongSize?.asked ?? 0;
+  state.wrongSize?.cancel();
+  state.wrongSize = undefined;
+  if (frame.width === state.size.width && frame.height === state.size.height) return;
+  const timer = setTimeout(() => {
+    // A still asks for the stream again as it ends.
+    if (asked >= WRONG_SIZE_ASKS || state.still) return;
+    state.wrongSize = { asked: asked + 1, cancel: () => undefined };
+    void restream(send, state);
+  }, WRONG_SIZE_MS);
+  timer.unref?.();
+  state.wrongSize = { asked, cancel: () => clearTimeout(timer) };
 }
 
 /** How long a wait for the page to draw lasts before it goes on anyway, since a page Chrome stopped drawing never answers. */
@@ -1605,9 +1650,6 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     }
   }
 }
-
-/** The browser protocol's bit for each held mouse button, on a move. */
-const POINTER_BUTTONS: Record<string, number> = { left: 1, right: 2, middle: 4 };
 
 /**
  * A page's clipboard writes end within this many milliseconds, or their

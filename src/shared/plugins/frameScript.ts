@@ -1,7 +1,20 @@
-import { CARD_QUESTION_LABEL_MAX, CARD_QUESTIONS_MAX_BYTES, CARD_WRITTEN_MAX } from "../cards";
+import {
+  CARD_ANSWER_NAME_MAX,
+  CARD_MAX_ANSWERS,
+  CARD_QUESTION_LABEL_MAX,
+  CARD_QUESTIONS_MAX_BYTES,
+  CARD_WRITTEN_MAX,
+  LAST_QUESTION_ANSWER,
+  OPENED_TEXT_ANSWER,
+} from "../cardAnswers";
 import { OWN_SPELLING, SPELLINGS } from "../codeNames";
+import { FACT_GAP } from "../factGap";
 import { TYPING_CONTROL_SELECTOR } from "../keyboardOffer";
-import { KNOWLEDGE_ID_IN_TEXT } from "../knowledge";
+import {
+  DIRECTION_ID_IN_TEXT,
+  DIRECTION_REVISION_MARK,
+  KNOWLEDGE_ID_IN_TEXT,
+} from "../knowledgeReadArgs";
 import { COMPOSER_COUNT_FROM } from "../limitBand";
 import {
   FRAME_LINK_HREF_MAX,
@@ -17,6 +30,7 @@ import { FRAME_ANNOTATION_SCRIPT } from "./frameAnnotationScript";
 import { FRAME_CAPTURE_SCRIPT } from "./frameCaptureScript";
 import { FRAME_COMPARE_SCRIPT } from "./frameCompareScript";
 import { FRAME_COPY_SCRIPT } from "./frameCopyScript";
+import { FRAME_DRAWN_SCRIPT } from "./frameDrawnScript";
 import { FRAME_EXPAND_SCRIPT } from "./frameExpandScript";
 import { FRAME_FIND_SCRIPT } from "./frameFindScript";
 import { FRAME_FORM_SCRIPT } from "./frameFormScript";
@@ -90,8 +104,9 @@ import { READ_VALUE_DECODER } from "./readTransfer";
  *   `inf-expanded` event (docs/card-authoring.md, "A part full screen").
  * - `inf.stage(name, value, apply?)` - a JSON snapshot staged under a name
  *   beside the body's own form (inline decisions, contract 4.22). It joins
- *   the form's answers, the card's unsent draft included, and is submitted
- *   only with them. `apply(value)` sets the preview's own controls to a
+ *   the form's answers and is submitted only with them; the card's unsent
+ *   draft takes it once the captain moves it, never as the page staged it
+ *   by itself. `apply(value)` sets the preview's own controls to a
  *   snapshot, as the captain would; the bridge calls it for another
  *   window's setting and one restored at the body's birth, and sends only
  *   what the preview stages back, so a preview that gave none, or whose
@@ -230,9 +245,14 @@ import { READ_VALUE_DECODER } from "./readTransfer";
 export const FRAME_BRIDGE_SCRIPT = `${CLASSIC_WEBRTC_GUARD}(function () {
   var VERSION = ${FRAME_BRIDGE_VERSION};
   var LABEL_MAX = ${CARD_QUESTION_LABEL_MAX};
+  var ANSWERS_MAX = ${CARD_MAX_ANSWERS};
+  var NAME_MAX = ${CARD_ANSWER_NAME_MAX};
+  var OPENED = ${JSON.stringify(OPENED_TEXT_ANSWER)};
+  var LAST_QUESTION = ${JSON.stringify(LAST_QUESTION_ANSWER)};
   var QUESTIONS_MAX_BYTES = ${CARD_QUESTIONS_MAX_BYTES};
   var WRITTEN_MAX = ${CARD_WRITTEN_MAX};
   var WRITTEN_COUNT_FROM = ${Math.ceil(COMPOSER_COUNT_FROM * CARD_WRITTEN_MAX)};
+  ${FRAME_DRAWN_SCRIPT}
   ${FRAME_ANNOTATION_SCRIPT}
   ${FRAME_FIND_SCRIPT}
   ${FRAME_SECTION_SCRIPT}
@@ -254,9 +274,10 @@ ${FRAME_SCROLL_BAR_SCRIPT}
   var documentId = Date.now().toString(36) + Math.random().toString(36).slice(2);
   var capped = new WeakSet();
   var theme = document.documentElement.getAttribute("data-theme") || "dark";
-  var form = { on: false, locked: false, fill: null, filling: false, applying: false, staged: {}, appliers: {}, waiting: {}, unshown: {}, touched: {}, first: new WeakMap(), last: "", steps: undefined, fields: new WeakMap(), counts: new WeakMap(), current: null };
-  var KEY_IN_TEXT = new RegExp(${JSON.stringify(`${TASK_KEY_IN_TEXT}|${KNOWLEDGE_ID_IN_TEXT}`)}, "g");
+  var form = { on: false, locked: false, fill: null, late: [], filling: false, applying: false, acted: false, settings: new Map(), staged: {}, appliers: {}, waiting: {}, unshown: {}, touched: {}, opened: {}, first: new WeakMap(), last: "", steps: undefined, fields: new WeakMap(), counts: new WeakMap(), current: null };
+  var KEY_IN_TEXT = new RegExp(${JSON.stringify(`${TASK_KEY_IN_TEXT}|${DIRECTION_ID_IN_TEXT}|${KNOWLEDGE_ID_IN_TEXT}`)}, "g");
   var UNLINKED = "a, button, summary, input, select, option, textarea, script, style, svg, [role=button], [data-inf-action], [data-inf-draft], [contenteditable]";
+  var DIRECTION_REVISION_MARK = ${JSON.stringify(DIRECTION_REVISION_MARK)};
   var ADDRESS_IN_TEXT = new RegExp(${JSON.stringify(URL_IN_TEXT)}, "gi");
   var ADDRESS_TRAILING = ${JSON.stringify(URL_TRAILING_PUNCTUATION)};
   var ADDRESS_CLOSERS = ${JSON.stringify(URL_CLOSERS)};
@@ -369,6 +390,7 @@ ${FRAME_HOLD_SCRIPT}
     var next = document.createElement("template");
     next.innerHTML = html;
     morphChildren(document.body, next.content);
+    cutFacts();
   }
 ${FRAME_EXPAND_SCRIPT}${FRAME_SOUND_SCRIPT}
   document.addEventListener("DOMContentLoaded", function () {
@@ -477,6 +499,8 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
     if (!data || data.fm !== VERSION || typeof data.type !== "string") return;
     if (data.type === "initialize") {
       if (data.document !== documentId) return;
+      // A host says what this document may use before it initializes it.
+      capture.tell();
       var born = document.readyState === "loading"
         ? new Promise(function (resolve) { document.addEventListener("DOMContentLoaded", resolve, { once: true }); })
         : Promise.resolve();
@@ -541,8 +565,11 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
       else if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startForm);
       else startForm();
     } else if (data.type === "fill") {
-      // Another window's change to the draft: applied to the body on screen.
-      if (form.on && !form.locked && Array.isArray(data.answers)) fillForm(data.answers, true);
+      // Another window's change to the draft: applied to the body on screen,
+      // and to one whose form has not started, such as a held page, as it starts.
+      if (form.locked || !Array.isArray(data.answers)) return;
+      if (form.on) fillForm(data.answers, true);
+      else form.late = form.late.concat(data.answers);
     } else if (data.type === "tasks") {
       var known = {};
       var any = false;
@@ -567,7 +594,8 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
       var some = false;
       (Array.isArray(data.entries) ? data.entries : []).forEach(function (entry) {
         if (entry && typeof entry.id === "string" && typeof entry.label === "string") {
-          named[entry.id] = { label: entry.label, tone: entry.tone === "ok" || entry.tone === "warn" ? entry.tone : "none" };
+          var direction = entry.direction && typeof entry.direction === "object" ? String(entry.direction.revision || "") : null;
+          named[entry.id + (direction ? "@" + direction : "")] = { label: entry.label, tone: entry.tone === "ok" || entry.tone === "warn" ? entry.tone : "none", direction: direction };
           some = true;
         }
       });
@@ -580,6 +608,7 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
       caps.expand = data.expand === true;
       caps.sound = data.sound === true;
       caps.capture = data.capture === true;
+      if (data.captureSound === true && capture.asksForSound) capture.asksForSound();
       addresses.on = data.addresses === true;
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tagPictures, { once: true });
       else tagPictures();
@@ -588,6 +617,8 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
       var back = expandable()[data.index];
       var detail;
       try { detail = back && JSON.parse(data.state); } catch (e) { return; }
+      // What the captain moved in the part's full-screen copy is theirs here too.
+      form.acted = true;
       if (back) back.dispatchEvent(new CustomEvent("inf-expanded", { detail: detail }));
     } else if (data.type === "focus") {
       returnFocus();
@@ -681,6 +712,10 @@ ${FRAME_CAPTURE_SCRIPT}  // A window this page is or made, however deep. A sende
       var box = document.documentElement.style;
       box.setProperty("--inf-inset-width", Math.max(0, Number(data.width) || 0) + "px");
       box.setProperty("--inf-inset-height", Math.max(0, Number(data.height) || 0) + "px");
+    } else if (data.type === "facts-cut") {
+      factsCut = data.cut === true;
+      cutFacts();
+      resize();
     } else if (data.type === "text-scale") {
       // A phone's Text Size changed while this page shows: its own rule reads the factor (docs/ios.md, "Text size").
       if (typeof data.scale === "number" && isFinite(data.scale) && data.scale > 0) {
@@ -902,7 +937,7 @@ ${FRAME_COPY_SCRIPT}  var pressed = { ends: [], x: 0, y: 0, mouse: false, drag: 
     var reference = entryLink(target);
     if (reference) {
       event.preventDefault();
-      openEntry(reference);
+      postEntry(reference, "open");
       return;
     }
     var link = target && target.closest ? target.closest("a[href]") : null;
@@ -974,6 +1009,56 @@ ${FRAME_FORM_SCRIPT}
   function reading(height, width, line) {
     return height + ":" + width + ":" + line + ":" + initialized + ":" + (hold !== null) + ":" + scrollsItself();
   }
+  // A card the window cuts off gives its body the lines its facts would take:
+  // the stylesheet's [data-inf-facts-cut] rules keep them on one, the change's
+  // name shortened. Its whole name and its project's read on the name's rest,
+  // for the pointer, and on a line its focus shows. Facts that fit on one line
+  // whole stay whole.
+  var factsCut = false;
+  function cutFacts() {
+    var root = document.documentElement;
+    var line = document.querySelector("body > .inf-facts > .inf-foot-line");
+    if (!line || (!factsCut && !root.hasAttribute("data-inf-facts-cut"))) return;
+    root.removeAttribute("data-inf-facts-cut");
+    var change = line.querySelector('.inf-foot-ref > [data-fact="change"]');
+    var whole = line.querySelector(".inf-foot-whole");
+    // The strip gives the line all its width as a flex basis, which outranks a width.
+    line.style.flex = "none";
+    line.style.width = "max-content";
+    var cut = factsCut && line.getBoundingClientRect().width > line.parentElement.getBoundingClientRect().width + 0.5;
+    line.style.flex = "";
+    line.style.width = "";
+    if (change && cut) {
+      var project = line.querySelector('.inf-foot-ref > [data-fact="project"]');
+      var words = (project ? project.textContent + ${JSON.stringify(FACT_GAP)} : "") + change.textContent;
+      change.title = words;
+      if (!change.querySelector("a")) change.tabIndex = 0;
+      if (!whole) {
+        whole = document.createElement("span");
+        whole.className = "inf-foot-rest inf-foot-whole";
+        whole.setAttribute("aria-hidden", "true");
+        whole.setAttribute("data-rest", "change");
+        line.appendChild(whole);
+      }
+      if (whole.textContent !== words) whole.textContent = words;
+      // The least the name keeps beside the states, before it takes a line of its own.
+      change.style.width = "max-content";
+      var least = Math.min(120, Math.ceil(change.getBoundingClientRect().width));
+      change.style.width = "";
+      change.style.setProperty("--inf-foot-change", least + "px");
+    } else {
+      if (whole) whole.remove();
+      if (change) {
+        change.removeAttribute("title");
+        change.removeAttribute("tabindex");
+        change.removeAttribute("style");
+      }
+    }
+    if (!line.getAttribute("style")) line.removeAttribute("style");
+    if (cut) root.setAttribute("data-inf-facts-cut", "");
+    // These edits are no change of the page.
+    sizeWatch.takeRecords();
+  }
   // The width a card's facts take on one line, their page's own edges with
   // them, so the window can tell whether every fact fits beside the buttons.
   // Laid out at that width for the moment of the reading: a state cut by an
@@ -983,11 +1068,20 @@ ${FRAME_FORM_SCRIPT}
     var strip = document.querySelector("body > .inf-facts:only-child");
     if (!strip || !strip.querySelector(".inf-foot-line")) return undefined;
     if (strip.querySelector(".inf-foot-line ~ *")) return undefined;
-    var edges = document.documentElement.clientWidth - strip.getBoundingClientRect().width;
+    // Both widths are read exactly: clientWidth is rounded, so a sum from it
+    // moves with the width the window gives, which follows this answer, and the
+    // two would never settle.
+    var edges = document.documentElement.getBoundingClientRect().width - strip.getBoundingClientRect().width;
     var kept = strip.style.width;
+    var root = document.documentElement;
+    var cut = root.hasAttribute("data-inf-facts-cut");
+    root.removeAttribute("data-inf-facts-cut");
     strip.style.width = "max-content";
-    var line = Math.ceil(strip.getBoundingClientRect().width + edges);
+    // 1 px to spare: the window may lay the frame out a fraction narrower than
+    // it was asked for, and the line's end would wrap out of sight.
+    var line = Math.ceil(strip.getBoundingClientRect().width + edges) + 1;
     strip.style.width = kept;
+    if (cut) root.setAttribute("data-inf-facts-cut", "");
     if (!strip.getAttribute("style")) strip.removeAttribute("style");
     // The reading's own two edits are no change of the page.
     sizeWatch.takeRecords();
@@ -1000,6 +1094,7 @@ ${FRAME_FORM_SCRIPT}
       resizeQueued = false;
       capFigures();
       if (!document.body) return;
+      cutFacts();
       refreshSteps();
       var height = document.body.getBoundingClientRect().height;
       var width = document.documentElement.clientWidth;
@@ -1123,8 +1218,10 @@ ${FRAME_KEYBOARD_SCRIPT}
     var stampOf = Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp").get;
     var wallClock = Date.now;
     var clock = performance.now.bind(performance);
-    // With the wall-clock time of the event, which a busy frame says late.
-    function tell(word, event) { apply(say, presses.port1, [[word, wallClock() - (clock() - apply(stampOf, event, []))]]); }
+    var queue = window.queueMicrotask;
+    var scripted = false;
+    // With the wall-clock time of the event, which a busy frame says late, and whether a script brought it about.
+    function tell(word, event, byScript) { apply(say, presses.port1, [[word, wallClock() - (clock() - apply(stampOf, event, [])), byScript === true]]); }
     presses.port1.onmessage = function (event) { tell("said", event); };
     window.addEventListener("pointerdown", function (event) { if (event.isTrusted) tell("press", event); }, true);
     window.addEventListener("keydown", function (event) { if (!event.isTrusted) return; if (apply(keyOf, event, []) !== "Tab") tell("key", event); else {
@@ -1132,8 +1229,11 @@ ${FRAME_KEYBOARD_SCRIPT}
       later(function () { if (event.defaultPrevented) tell("kept", event); });
     } }, true);
     window.addEventListener("focusin", function (event) { if (event.isTrusted) tell("kept", event); }, true);
+    // A microtask runs between two listeners only when no script is running, so one still waiting at the second listener
+    // means a script moved this focus and the captain did not.
+    window.addEventListener("focus", function () { scripted = true; apply(queue, window, [function () { scripted = false; }]); }, true);
     ["focus", "blur"].forEach(function (type) {
-      window.addEventListener(type, function (event) { if (event.isTrusted && apply(targetOf, event, []) === window) tell(type, event); }, true);
+      window.addEventListener(type, function (event) { if (event.isTrusted && apply(targetOf, event, []) === window) tell(type, event, scripted); }, true);
     });
     parent.postMessage({ fm: VERSION, document: documentId, type: "ready", reuseReads: true }, "*", [presses.port2]);
   })();
@@ -1144,4 +1244,4 @@ ${FRAME_KEYBOARD_SCRIPT}
  * to the script moves it: re-pin it in the same change, or
  * frameBridgeHash.test.ts fails and every frame's CSP blocks the script.
  */
-export const FRAME_BRIDGE_SHA256 = "sha256-AuWcy/0sfQie5v5Q4aMzc6NHRgw0O3LD52UIzEnnyUY=";
+export const FRAME_BRIDGE_SHA256 = "sha256-3vS/bwXL/hXv/NeuowgfunVqlj240wsoYK4lhX1n0Mo=";

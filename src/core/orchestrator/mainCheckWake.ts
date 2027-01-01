@@ -25,7 +25,7 @@ export type MainBranchReading =
   | {
       kind: "failed";
       problem?: string;
-      /** The host's allowance is spent until this time (epoch ms); no read before it (INF-2149). */
+      /** The host's rate limit resets at this time (epoch ms); no read before it (INF-2149). */
       retryAt?: number;
     };
 

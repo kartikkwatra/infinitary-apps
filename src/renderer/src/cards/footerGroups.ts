@@ -22,8 +22,16 @@ export const FOOTER_GROUP_ROW: CSSProperties = {
  * row wraps, the default never sits alone on a line, so it shares the last
  * one, at its trailing edge, with Chat, or with the choice before it where no
  * Chat is drawn, as on a past card (design skill ResponseCard footer rule).
+ * Where the two are wider than the row, an ordinary default breaks its label
+ * between words and keeps its place. `parts` is for a default with a menu
+ * (`MenuSplit`), whose pill never shrinks: there Chat takes the line below
+ * rather than leave the card.
  */
-export function withFooterEnd(buttons: readonly ReactNode[], chat?: ReactNode): ReactNode[] {
+export function withFooterEnd(
+  buttons: readonly ReactNode[],
+  chat?: ReactNode,
+  parts = false,
+): ReactNode[] {
   const kept = chat ? 1 : 2;
   const end = chat ? [...buttons.slice(-kept), chat] : buttons.slice(-kept);
   if (end.length < 2) return end;
@@ -34,7 +42,9 @@ export function withFooterEnd(buttons: readonly ReactNode[], chat?: ReactNode): 
       {
         key: "footer-end",
         "data-card-footer-end": "",
-        style: { display: "flex", gap: "var(--space-2)", maxWidth: "100%" },
+        style: parts
+          ? FOOTER_GROUP_ROW
+          : { display: "flex", gap: "var(--space-2)", maxWidth: "100%" },
       },
       ...end,
     ),

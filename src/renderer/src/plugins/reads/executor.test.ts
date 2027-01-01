@@ -148,6 +148,43 @@ describe("ReadExecutor", () => {
     expect(read).toHaveBeenLastCalledWith("observe.sessions", {}, {});
   });
 
+  // Intent (INF-21859's approved plan, part use-covered): a panel's own computers.resources reads
+  // stop renewing while its window cannot be seen, and it reads at once when it can again.
+  it("rests a panel's computer readings while the window cannot be seen, and no other poll", async () => {
+    const { fake, read } = api();
+    let shown = true;
+    const changed = new Set<() => void>();
+    const see = (next: boolean) => {
+      shown = next;
+      for (const listener of changed) listener();
+    };
+    fake.seen = {
+      now: () => shown,
+      onChange: (listener) => {
+        changed.add(listener);
+        return () => changed.delete(listener);
+      },
+    };
+    const asked = (name: string) =>
+      (read.mock.calls as unknown[][]).filter(([asks]) => asks === name).length;
+    const executor = new ReadExecutor(fake);
+    const none = { onValue: () => {}, onError: () => {} };
+    const stop = executor.subscribe("computers.resources", {}, none);
+    executor.subscribe("observe.sessions", {}, none);
+    await vi.advanceTimersByTimeAsync(5_000 + COALESCE_MS * 2);
+    expect(asked("computers.resources"), "its first read and one renewal").toBe(2);
+    see(false);
+    const sessions = asked("observe.sessions");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked("computers.resources"), "unseen for a minute").toBe(2);
+    expect(asked("observe.sessions") - sessions, "another read's own poll").toBeGreaterThan(20);
+    see(true);
+    await vi.advanceTimersByTimeAsync(COALESCE_MS * 2);
+    expect(asked("computers.resources"), "at once when seen again").toBe(3);
+    stop();
+    expect(changed.size, "listeners left once nobody reads").toBe(0);
+  });
+
   // Intent: the captain's choice that the Crewmate tab re-reads its lines only
   // when the transcript changed, so its per-second read carries none otherwise.
   it("names the transcript it holds on each re-read and keeps it when the answer says it still stands", async () => {

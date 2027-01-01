@@ -15,7 +15,7 @@
   "wrappedLabelTasks": "Tác vụ hoàn thành",
   "wrappedLabelTokens": "Token",
   "wrappedModelShare": "{name} {share}",
-  "wrappedNameAndBrand": "{name} · {brand}",
+  "wrappedNameAndBrand": "{name}\u2003{brand}",
   "wrappedNoteCalls": "do tôi đưa ra",
   "wrappedNoteCost": "theo giá niêm yết",
   "wrappedNoteCourse": "trong các quyết định của tôi",
@@ -30,7 +30,7 @@
   "wrappedOneLinePerDay": "Mỗi ngày một dòng",
   "wrappedOrbitLineOne": "thủy thủ làm việc",
   "wrappedOrbitLineTwo": "cùng một lúc",
-  "wrappedOrbitTitle": "{brand} · {when}",
+  "wrappedOrbitTitle": "{brand}\u2003{when}",
   "wrappedOtherModels": "Khác",
   "wrappedRunUnit": {
     "plural": "count",

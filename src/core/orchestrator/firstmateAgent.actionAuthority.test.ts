@@ -149,6 +149,7 @@ describe("relayed words and a click keep their own authority beside another sour
       goal: "The integration list holds only servers in use.",
       user_words: earlierWords,
       ask_id: earlier,
+      kind: "fix",
     });
     await end(f);
     const inbox = new InboxStore(f.db);

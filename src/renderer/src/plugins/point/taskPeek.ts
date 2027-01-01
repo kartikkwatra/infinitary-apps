@@ -1,3 +1,4 @@
+import type { KnowledgeDirectionRef } from "@shared/knowledge";
 import type { PanelFeedLine } from "@shared/personal/contracts";
 import { useSyncExternalStore } from "react";
 import type { Box } from "../../character/crew/hover";
@@ -7,11 +8,13 @@ import { litTask } from "./litTask";
  * A task key the pointer rests on in a card body (FI3-594): the key's box
  * and its card's, in window coordinates, and the frame the key is in. On
  * the key's project part (#311) it names the project the window read for
- * that key's task, and no task.
+ * that key's task, and no task. A standing direction's id is such a key too
+ * (`direction`, docs/knowledge.md, "Directions a card names").
  */
 export type KeyPeek = { key: Box; card: Box; frame: HTMLIFrameElement } & (
   | { taskId: string }
   | { taskId: null; projectId: string }
+  | { taskId: null; direction: KnowledgeDirectionRef }
 );
 
 /**
@@ -76,6 +79,10 @@ export type TaskPeek = KeyPeek | PanelPeek | AnchorPeek | ProjectPeek | null;
 export const projectOfPeek = (peek: TaskPeek): string | null =>
   (peek && "projectId" in peek ? peek.projectId : null) ?? null;
 
+/** The standing direction a peek rests on, when it is a direction's id in a card. */
+export const directionOfPeek = (peek: TaskPeek): KnowledgeDirectionRef | null =>
+  peek && "direction" in peek ? peek.direction : null;
+
 /**
  * The task the pointer rests on: a task key in a card body, written by that
  * body's frame (`../../cards/taskLinks.ts`), a task key the window draws
@@ -95,6 +102,7 @@ const same = (a: TaskPeek, b: TaskPeek): boolean => {
   if (a === b) return true;
   if (a === null || b === null || a.taskId !== b.taskId) return false;
   if (projectOfPeek(a) !== projectOfPeek(b)) return false;
+  if (directionOfPeek(a) !== directionOfPeek(b)) return false;
   if ("page" in a) {
     return (
       "page" in b &&

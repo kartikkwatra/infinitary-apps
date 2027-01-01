@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "panel-mount-limit-journey-slow-machine",
+      "reason": "Test only: the journey that opens twenty panels counts the pages the window holds while it is touched, so a slow machine no longer fails it; nothing a person sees changes."
+    }
+  ]
+}

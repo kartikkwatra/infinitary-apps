@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "remote-mcp-sign-in-long-return",
+      "kind": "fix",
+      "title": "Sign in to an MCP server from another computer",
+      "body": "Signing in to a remote MCP server from another computer now saves when the service sends your browser back with a very long address. If the return is still refused, the form says so. While it waits, the form has a field where you can paste the address your browser ended on, in a web browser too.",
+      "area": "devices",
+      "picture": {
+        "dark": "remote-mcp-sign-in-long-return-dark.webp",
+        "light": "remote-mcp-sign-in-long-return-light.webp",
+        "alt": "The MCP server form waiting for a sign-in to Notes, with a field to paste the address the browser ended on beside a Send to button, above Open the page again and Cancel"
+      },
+      "docsSite": [
+        "integrations"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

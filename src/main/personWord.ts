@@ -422,9 +422,10 @@ function showThrough(
           `--user-data-dir=${profile}`,
         ],
         // Temporary files of its own, apart from the folder a later holder clears at its start:
-        // named by every setting that chooses it, as a Mac or Linux takes `TMPDIR` first.
+        // named by every setting that chooses it, as a Mac or Linux takes `TMPDIR` first and
+        // Chromium on a Mac only `MAC_CHROMIUM_TMPDIR`.
         {
-          env: { ...hostEnv(), TEMP: temp, TMP: temp, TMPDIR: temp },
+          env: { ...hostEnv(), TEMP: temp, TMP: temp, TMPDIR: temp, MAC_CHROMIUM_TMPDIR: temp },
           stdio: ["pipe", "pipe", "ignore"],
         },
       );

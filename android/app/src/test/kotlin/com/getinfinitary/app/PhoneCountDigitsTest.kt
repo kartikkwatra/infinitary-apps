@@ -78,8 +78,8 @@ class PhoneCountDigitsTest : PhoneScreenFixture() {
         compose.onNode(hasText(tag) and hasAnyAncestor(hasTestTag("tag-chip-tag-feature")), useUnmergedTree = true).assertExists()
     }
 
-    @Test @Config(qualifiers = "+ar-rEG") fun egyptsFilterCountsAreInArabicDigits() = filter("eg", "١ بانتظارك · ٣ قيد العمل · ٣ خامل")
-    @Test @Config(qualifiers = "+ar-rAE") fun theEmiratesFilterCountsAreInLatinDigits() = filter("ae", "1 بانتظارك · 3 قيد العمل · 3 خامل")
+    @Test @Config(qualifiers = "+ar-rEG") fun egyptsFilterCountsAreInArabicDigits() = filter("eg", "١ بانتظارك\u2003٣ قيد العمل\u2003٣ خامل")
+    @Test @Config(qualifiers = "+ar-rAE") fun theEmiratesFilterCountsAreInLatinDigits() = filter("ae", "1 بانتظارك\u20033 قيد العمل\u20033 خامل")
 
     private fun filter(look: String, counts: String) {
         inReach(StandInComputer(mapOf(PhoneRequest.`board`.raw to StandInComputer.recorded("PhoneProjectFocus.generated.json")["board"]!!)))

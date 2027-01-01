@@ -62,11 +62,12 @@ const vitestLog = [
 ].join("\n");
 
 describe("an outside pull request's confirm of a failed group", () => {
-  it("is asked for by the outside call alone, beside the Linux test groups' confirm", () => {
+  it("is asked for by the outside calls alone, beside the Linux test groups' confirm", () => {
     expect(jobs("contributors.yml").sweep?.with).toMatchObject({
       confirm_in_group: true,
       confirm_lanes_in_group: true,
     });
+    expect(jobs("contributors-mac.yml").sweep?.with).toHaveProperty("confirm_lanes_in_group", true);
     // Main keeps its Linux-only confirm, and the batch its own confirm jobs.
     expect(jobs("main.yml").verify?.with).not.toHaveProperty("confirm_lanes_in_group");
     expect(jobs("batch-checks.yml").sweep?.with).not.toHaveProperty("confirm_lanes_in_group");

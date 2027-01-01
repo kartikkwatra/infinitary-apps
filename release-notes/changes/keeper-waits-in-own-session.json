@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "keeper-waits-in-own-session",
+      "reason": "Internal: on Linux, what stands between the app and each crew program waits in sessions of its own, so the system never hangs up the app's process group as such a program ends beside a stopped one; nothing in the app is known to stop a program there, and only this project's own checks were ended by it."
+    }
+  ]
+}

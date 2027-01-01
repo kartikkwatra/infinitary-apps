@@ -4,6 +4,7 @@ import { ANYTHING_ELSE_MAX_CHARS, withAnythingElse } from "@shared/cardAnswers";
 import { ANSWER_DONE, buttonLabel, SIGNED_OFF_ACTION_ID } from "@shared/cardLeave";
 import type { CardNote } from "@shared/cardNotes";
 import { cardPlaceWords, shownToCaptain } from "@shared/cardPlace";
+import { takesTaskFacts } from "@shared/cardStanding";
 import {
   CARD_REPLY_MAX_CHARS,
   type Card,
@@ -20,7 +21,6 @@ import {
   cardWord,
   onStage,
   type PastCard,
-  takesTaskFacts,
 } from "@shared/cards";
 import type { CrewResponse } from "@shared/crewResponses";
 import {
@@ -28,10 +28,10 @@ import {
   putOffLineOf,
   SETTLED_BY_REPLY_ACTION_ID,
 } from "@shared/endedCard";
+import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import * as m from "@shared/i18n/messages.generated";
 import type { Said } from "@shared/i18n/said";
-import { FIRSTMATE_SESSION_ID } from "@shared/observe";
-import type { PutOffUntil } from "@shared/putOff";
+import { type PutOffUntil, savesToBacklog } from "@shared/putOff";
 import type { RequiredActionText } from "@shared/requiredActions";
 import { cutText } from "@shared/textCut";
 import { appTool } from "../axi/appToolWords";
@@ -57,6 +57,7 @@ import {
   signOffRefusal,
 } from "./cardSignOff";
 import type { CardAuthorRef, CardServiceHost, CardStack } from "./cardStackTypes";
+import { type ServedChoiceNotes, servedChoiceNotes } from "./choiceNotes";
 import { authorOnlyRefusal, taskOwnedRefusal } from "./contributionFields";
 import { FIRSTMATE_DOWN_CARD_IDS } from "./hostCards";
 import { waitingCardWords } from "./idleWakes";
@@ -83,6 +84,7 @@ import type { WakeCard } from "./reportWakes";
 import { requiredActionCard, requiredActionProvenance } from "./requiredActionCard";
 import { openReviewQuestions } from "./reviewCard";
 import { revisionLine } from "./revisionLine";
+import { requestNames, waitingRequestsOn } from "./validationQuestion";
 
 /**
  * A card's thread and every write on someone else's card
@@ -637,6 +639,7 @@ export class CardThreads {
       putOffCheckHostOf(this.host, this.putOffs),
       "puts_off",
       card?.taskId,
+      caller.actor === "crewmate" ? "crewmate" : "firstmate",
     );
     return "refusal" in checked ? checked.refusal : checked;
   }
@@ -656,6 +659,7 @@ export class CardThreads {
     const task = until.kind === "close" ? this.host.tasks.get(until.task)?.key : undefined;
     // Read before the resolve, whose write deletes the card's draft.
     const draft = this.host.keptDraft?.(card.id);
+    const stood = draft && this.host.endedDrafts?.stood(card.id);
     this.stack.resolve(
       { ...card, actions: [action] },
       PUT_OFF_BY_REPLY_ACTION_ID,
@@ -663,12 +667,14 @@ export class CardThreads {
       undefined,
       by,
       undefined,
-      () => this.putOffs.keep(card, PUT_OFF_BY_REPLY_ACTION_ID, until, draft),
+      () => this.putOffs.keep(card, PUT_OFF_BY_REPLY_ACTION_ID, until, draft, stood),
       { by, putOff: putOffLineOf(until, this.host.now(), task) },
     );
+    if (card.taskId && savesToBacklog(until)) this.host.planSaved?.(card.taskId);
     // i18n-exempt: part of a tool answer served only to a model
-    const back =
-      until.kind === "word"
+    const back = savesToBacklog(until)
+      ? "this task is back in the backlog as a saved plan, and its start brings the same card back with what the captain picked."
+      : until.kind === "word"
         ? "it comes back only on the captain's word, through the first mate's raise_put_off."
         : "an Automation rule brings the same card back, with its body and choices, at that moment.";
     // i18n-exempt: a tool answer served only to a model
@@ -790,6 +796,11 @@ export class CardThreads {
   /** A captain's reply under a card as an agent reads it (`servedReply` in readerReplies). */
   servedReply(card: ReplyCard, reply: CardReply): string {
     return servedReply(this.host.tasks, card, reply);
+  }
+
+  /** The notes the captain sent with each choice on a card, as an agent reads them (`servedChoiceNotes`). */
+  choiceNotes(card: ReplyCard): ServedChoiceNotes[] {
+    return servedChoiceNotes(this.host, card, (on, words) => this.servedCardWords(on, words));
   }
 
   /**
@@ -952,6 +963,7 @@ export class CardThreads {
     // A closed card's read says how it ended (INF-6523 part 1): a reviewer
     // that read only "open": false raised the captain's answered question again.
     const past = open ? undefined : this.host.cardStore.past(id);
+    const choiceNotes = this.choiceNotes(card);
     return {
       id: card.id,
       title: this.servedCardWords(card, card.title),
@@ -1003,6 +1015,7 @@ export class CardThreads {
         ...(message.answersMessage !== undefined ? { answers: message.answersMessage } : {}),
         ...(message.clarification ? { clarification: true } : {}),
       })),
+      ...(choiceNotes.length > 0 ? { choiceNotes } : {}),
       ...(captainAction && captainAction.cardId === id
         ? {
             requiredAction: {
@@ -1522,6 +1535,11 @@ export class CardThreads {
     if (raw.taskId && raw.taskId !== card.taskId) {
       return "a contribution keeps the card on its own task; drop task_id.";
     }
+    const waiting = waitingRequestsOn(task, card.id);
+    if (waiting.length > 0) {
+      // i18n-exempt: a refusal served only to the writer's model, never shown to a person
+      return `it asks the captain about ${requestNames(waiting)}, unanswered, and its buttons answer only the version its author bound to that, so a revision by anyone else would leave it with none that work. Write on its thread instead, as a reply alone without expected_revision, or leave the revision to the card's author.`;
+    }
     const effect = [...card.actions, ...raw.actions].find((action) => action.effect);
     if (effect || takesTaskFacts(card)) {
       return `choice "${effect?.id ?? "merge"}" carries an effect the app checks against this card's own task, checks and version, so only its author's own path changes it. Write on its thread instead, as a reply alone without expected_revision.`;
@@ -1732,6 +1750,8 @@ export type CardRead = {
     answers?: number;
     clarification?: boolean;
   }[];
+  /** The notes the captain sent with a choice, on any opening of the card. */
+  choiceNotes?: ServedChoiceNotes[];
   requiredAction?: {
     task?: string;
     generation: number;

@@ -213,7 +213,7 @@ function FocusRow() {
   );
 }
 
-/** "2 waiting on you · 1 working", in the pills' own words. */
+/** "2 waiting on you 1 working", in the pills' own words. */
 export const projectCounts = (counts: { waiting: number; working: number; idle: number }) =>
   m.phoneFilterCounts({
     waiting: formatNumber(counts.waiting),

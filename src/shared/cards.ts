@@ -1,18 +1,20 @@
 import { z } from "zod";
 import { afterMergeShownListSchema } from "./afterMerge.ts";
+import { allowYesSchema } from "./allowMenu.ts";
 import { sentLineFields, sentPicturesSchema } from "./attachments.ts";
+import { pressedBuildSettingsSchema } from "./buildSettings.ts";
+import { mergeEffectOf } from "./cardActionEffects.ts";
 import { cardAnswersSchema, cardPressInputSchema, cardQuestionsSchema } from "./cardAnswers.ts";
 import {
   cardEffectSchema,
   forgeSignInOnSchema,
-  mergeEffectOf,
   type RequestWriteEffect,
-  type SettleEffect,
   settingsPlaceShape,
   signInOnSchema,
 } from "./cardEffects.ts";
 
-export { isMergeDecision, mergeEffectOf } from "./cardEffects.ts";
+export { mergeEffectOf } from "./cardActionEffects.ts";
+export { isMergeDecision } from "./cardEffects.ts";
 
 import { cardFileSchema } from "./cardFiles.ts";
 import { cardCornerSchema, noteDoneSchema } from "./cardLeave.ts";
@@ -32,9 +34,13 @@ import { reasoningSchema, reasoningWord } from "./reasoning.ts";
 import { requiredActionsSchema } from "./requiredActions.ts";
 import { rigorSchema } from "./rigor.ts";
 import { SETTLE_FACTS_OPEN } from "./settleFacts.ts";
+import { shareItemSchema } from "./shareItem.ts";
 
 export { CARD_WIDTHS, type CardWidth, cardWidthSchema, widerCardWidth } from "./cardWidth.ts";
 
+import { settleEffectOf } from "./cardActionEffects.ts";
+import { REVISION_TARGETS_MAX } from "./cardBodyShape.ts";
+import { type FactsCard, MERGE_HELD_MARK } from "./cardStanding.ts";
 import { markedThroughSchema } from "./through.ts";
 
 export {
@@ -46,27 +52,6 @@ export {
   type SettleLevel,
   splitSettleFacts,
 } from "./settleFacts.ts";
-
-/**
- * Whether a card asks the captain something now, so its task lists under
- * Waiting on you: a card with choices whose author owes no reply and whose
- * Merge the host does not hold behind its change (`mergeHeldOn`). Eligibility
- * uses the shown version, never the pending durable head.
- */
-export function isReadyDecision(card: Card): boolean {
-  return !card.awaiting && card.actions.length > 0 && !mergeHeldOn(card);
-}
-
-/**
- * Whether the host holds a merge card's Merge behind its change
- * (`MERGE_HELD_MARK`, INF-4031): a newer version, a conflict or unpushed
- * commits. Its crewmate's next card brings the Merge back, so until then
- * the card waits on the crew and asks the captain nothing, though Discard
- * stays. Only the host writes the mark (`withoutHeldMark`).
- */
-export function mergeHeldOn(card: { body?: string }): boolean {
-  return card.body?.includes(MERGE_HELD_MARK) === true;
-}
 
 /**
  * The card model (decision D-9; cards/tasks/agents P1, captain ruling D1 a):
@@ -91,69 +76,24 @@ export * from "./cardEffects.ts";
 export const cardAuthorSchema = z.enum(["crewmate", "firstmate", "host"]);
 export type CardAuthor = z.infer<typeof cardAuthorSchema>;
 
-/**
- * The tags `bodyShape` reads, in document order: a comment, a script or
- * style element with its raw text (so a `</figure>` inside a script string
- * closes nothing, as in the browser), or a figure or canvas tag.
- */
-const PREVIEW_TAGS =
-  /<!--[\s\S]*?(?:-->|$)|<(script|style)(?=[\s>/])[^>]*>(?:[\s\S]*?<\/\1\s*>|[\s\S]*$)|<(\/?)(figure|canvas)(?=[\s>/])[^>]*>/gi;
-
-/**
- * What a body brings of its own: a style sheet, and controls of its own (a
- * `<canvas>` or a `<script>` outside every `<figure>`). A script inside a
- * figure only makes that figure move (FI3-796, the captain's yes), and a
- * canvas there only draws it (INF-16969).
- */
-function bodyShape(body: string): { styled: boolean; playable: boolean } {
-  let figures = 0;
-  let styled = false;
-  for (const [, raw, close, tag] of body.matchAll(PREVIEW_TAGS)) {
-    const name = (raw ?? tag ?? "").toLowerCase();
-    if (name === "style") styled = true;
-    if (figures === 0 && ((name === "canvas" && !close) || name === "script")) {
-      return { styled, playable: true };
-    }
-    if (name === "figure") figures = close ? Math.max(0, figures - 1) : figures + 1;
-  }
-  return { styled, playable: false };
-}
-
-/**
- * Whether a body lays out as a preview: a style sheet or controls of its
- * own. Only layout reads it - the card asks to be wide (core/pi/cardWidth.ts)
- * and, maximized, keeps the layout its author wrote (`data-inf-maximized`).
- * Everything that reads the body as copy asks `isPlayableBody`. A shape
- * test, never a kind.
- */
-export function isPreviewBody(body: string): boolean {
-  const shape = bodyShape(body);
-  return shape.styled || shape.playable;
-}
-
-/**
- * Whether a body is a playable preview, running controls of its own: it is
- * markup first, so no change bar marks it (core/orchestrator/cardChanges.ts),
- * a revision compares it whole rather than by its questions
- * (`askedChange`, ./quietRevision), the first mate's context lines quote no
- * excerpt from it (core/orchestrator/firstmateContext.ts), a run card draws
- * it as no row (core/orchestrator/runCards.ts), and a press on one of its
- * drawings opens nothing unless the body's own script asks with
- * `inf.picture`. It decides nothing about questions: a named control is a
- * question on every card (INF-8777). A style sheet alone does not make a
- * body playable (INF-5452, INF-16969).
- */
-export function isPlayableBody(body: string): boolean {
-  return bodyShape(body).playable;
-}
-
 /** The id of the Merge anyway action the host adds beside a merge on failed checks (`passes`). */
 export const MERGE_ANYWAY_ACTION = "merge-anyway";
+
+/** The id of the Merge without an approval action the host adds beside the merge (`withoutApproval`). */
+export const MERGE_WITHOUT_APPROVAL_ACTION = "merge-without-approval";
 
 export const cardActionSchema = z.object({
   id: z.string(),
   label: z.string(),
   labelSaid: saidPartSchema.optional(),
+  /**
+   * What follows the press, one line the button shows on rest and focus: its
+   * author's words, or the app's (`withFollows`), whose fact is `followsSaid`.
+   * Absent on a card written before the line and on a button that has words of
+   * its own, such as a merge.
+   */
+  follows: z.string().optional(),
+  followsSaid: saidPartSchema.optional(),
   variant: z.enum(["primary", "secondary", "ghost", "danger"]).optional(),
   /**
    * The step the emitter would take (interaction P1, WI-10): a decision
@@ -177,7 +117,7 @@ export const cardActionSchema = z.object({
    * card it words; no agent declares it, and a body's script cannot press it.
    */
   care: rigorSchema.optional(),
-  /** Only the host marks its merge card’s Discard for inline confirmation. */
+  /** The press asks inline before it is sent. The host marks every discard (`discardsAsk`); no agent declares it. */
   confirmDiscard: z.literal(true).optional(),
   /**
    * The soft hold the captain's click passes at the card's version before
@@ -187,6 +127,14 @@ export const cardActionSchema = z.object({
    * press it.
    */
   passes: z.literal("checks").optional(),
+  /**
+   * Merge without an approval: the click's own merge does not wait for the
+   * approval the project's Merges need a review asks for
+   * (docs/forge.md, "A project whose merges need a review"). Only the host
+   * adds it, on the same terms as `passes`; a field of its own, since an
+   * older window or phone refuses a `passes` it does not know.
+   */
+  withoutApproval: z.literal(true).optional(),
   /**
    * Critique on a ready plan card (#426, docs/delivery-rigor.md "Critiquing
    * a plan"): the press starts a critique of the plan shown and resolves
@@ -201,14 +149,48 @@ export const cardActionSchema = z.object({
    * `critique`.
    */
   advise: z.literal(true).optional(),
+  /**
+   * The approval of a ready plan card that files builds (docs/task-graph.md,
+   * "Settings picked at approval"): its arrow opens the settings those builds
+   * start with. Only the host adds it, so no agent offers the menu and only
+   * the person's own press of this button carries its picks.
+   */
+  builds: z.literal(true).optional(),
   /** Only the host binds this send to a draft observation; it carries no merge effect. */
   sendDraft: z.string().optional(),
   /** The choice says no to every other one (INF-3108); a decision with none gets `withAppDecline`'s. */
   declines: z.literal(true).optional(),
   /** A put-off ("Not until…", INF-3846 piece 3): the host keeps the card and raises it again (`./putOff`). */
   until: putOffUntilSchema.optional(),
+  /**
+   * One of several yeses to the same ask, which a window joins under one
+   * Allow button with a menu (`./allowMenu.ts`). Only the host sets it. A kind
+   * a later app adds reads as none here, so that yes keeps its own button.
+   */
+  yes: allowYesSchema.optional().catch(undefined),
 });
 export type CardAction = z.infer<typeof cardActionSchema>;
+
+/** Whether a press of this action goes on with the card's work: no decline, put-off or discard does. */
+export function goesOnWithWork(action: Pick<CardAction, "declines" | "until" | "effect">): boolean {
+  return !action.declines && !action.until && action.effect?.kind !== "settle";
+}
+
+/**
+ * Whether the card asks a yes to one side step, a write or a browser hand-off.
+ * No answer to it, a yes or a no, is an answer about its task's work.
+ */
+export function asksSideStep(card: Pick<Card, "actions" | "attachment">): boolean {
+  return (
+    card.actions.some(({ effect }) => effect?.kind === "request_write") ||
+    (card.attachment?.kind === "browser" && card.attachment.handoff === true)
+  );
+}
+
+/** Whether the host added this merge beside the card's own, to pass a hold on the click. */
+export function passesHold(action: Pick<CardAction, "passes" | "withoutApproval">): boolean {
+  return action.passes !== undefined || action.withoutApproval === true;
+}
 
 /**
  * One verified picture on a card (card pictures, phase 2; minted and
@@ -358,29 +340,6 @@ export const riskAssessmentSchema = z.object({
   declared: riskDeclarationSchema,
 });
 export type RiskAssessment = z.infer<typeof riskAssessmentSchema>;
-
-/** Marks the line on a merge card whose Merge the app holds behind a newer version (INF-4031). */
-export const MERGE_HELD_MARK = "data-inf-merge-held";
-
-/**
- * Whether the host writes its task's facts on a card's strip, which the
- * stage draws above the buttons: every merge card and one whose Merge it
- * holds (`MERGE_HELD_MARK`), a discard card, an independent review's card,
- * and the merge card of a task that merges on its own (INF-1219), which
- * carries the story's risk and no buttons - the risk rides only a merge
- * card, written by the host from the crewmate's story.
- */
-type FactsCard = Pick<Card, "actions" | "reviewTaskId" | "risk"> & { body?: string };
-export function takesTaskFacts(card: FactsCard): boolean {
-  if (
-    card.reviewTaskId ||
-    card.body?.includes(MERGE_HELD_MARK) ||
-    card.actions.some((a) => a.sendDraft)
-  )
-    return true;
-  if (card.actions.some((action) => settleEffectOf(action) || mergeEffectOf(action))) return true;
-  return card.risk !== undefined && card.actions.length === 0;
-}
 
 /**
  * How much of its task's facts a card's strip carries, on a card that takes
@@ -784,6 +743,13 @@ export const cardSchema = z.strictObject({
    */
   appNote: z.literal(true).optional(),
   /**
+   * Whether the card's thread held a line when this stack was composed, told
+   * only in the stack the views draw (`EndedCards.stack`) and never kept. A
+   * window draws a card with none before it has read its thread
+   * (docs/renderer.md); absent, as from an older home, says nothing.
+   */
+  hasThread: z.boolean().optional(),
+  /**
    * Who answers a reply under a card whose author cannot (`cards.answered_by`,
    * read through `cardAnswerer`): "crewmate" on the app's own card for a
    * crewmate's ask (a secret to keep or use, secrets to move in, an
@@ -812,7 +778,8 @@ export const cardSchema = z.strictObject({
    * but something it goes on from, such as a consent before it uses
    * something sensitive (INF-1226): on a task that only answers, the choice
    * reaches the crewmate and the task stays open. Absent means it did not;
-   * the host does not infer it. Kept in `cards.continues`.
+   * the host does not infer it, and reads a card that asks a permission from
+   * its task's record instead (`asksPermission`). Kept in `cards.continues`.
    */
   continues: z.literal(true).optional(),
   /**
@@ -917,14 +884,40 @@ export const cardSchema = z.strictObject({
   projects: z
     .array(z.strictObject({ projectId: z.string(), key: z.string(), taskId: z.string() }))
     .optional(),
+  /**
+   * The shared panels and runbooks this card's own finished work changed since
+   * they were last shared (docs/listing-share.md, "Offered when a change is
+   * finished"): the chrome offers Share new version for each, or says one is
+   * being prepared. Host-computed on the stage's snapshot (`NewVersionOffers`),
+   * never stored on the row and never an author's.
+   */
+  newVersions: z
+    .array(
+      z.strictObject({
+        ...shareItemSchema.shape,
+        name: z.string(),
+        /** The newest version listed. */
+        version: z.string(),
+        preparing: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
   /** Snapshot-only: the captain has seen an offer in this lifecycle, from card observations. */
   seen: z.boolean().optional(),
-  /** Snapshot-only: the exact released update, distinct from its historical offer. */
+  /**
+   * Snapshot-only: the exact released update, distinct from its historical
+   * offer, or the ending of a card standing in for its task's closing note
+   * (`CardEnded.note`). Any other ended card has none.
+   */
   currentUpdateId: z.string().max(64).optional(),
-  /** An accepted sighting of that exact update, shared by every updated view. */
+  /**
+   * An accepted sighting of that exact update, shared by every updated view;
+   * always true on an ended card with no update to read.
+   */
   currentUpdateSeen: z.boolean().optional(),
   /**
-   * Its author ended it while the captain had seen it (INF-3071): the record
+   * Its author ended it while the captain had seen it (INF-3071), or the app
+   * did as its task closed with it unanswered (INF-18590): the record
    * has closed it, and the stack keeps drawing it with no actions, one Close
    * and this app line until the captain closes it. Host stamp, never an
    * author's; absent on every live card.
@@ -967,8 +960,6 @@ export function cardPresentation(card: Pick<Card, "author" | "actions">): CardPr
 export const cardMessageWhoSchema = z.enum(["captain", "crewmate", "firstmate", "host"]);
 export type CardMessageWho = z.infer<typeof cardMessageWhoSchema>;
 
-/** Host-derived, bounded destinations, never author selectors. */
-export const REVISION_TARGETS_MAX = 512;
 export const revisionTargetSchema = z.strictObject({
   id: z
     .number()
@@ -1249,9 +1240,17 @@ export function cardWord(card: { actions: readonly unknown[] }): "decision" | "n
   return card.actions.length > 0 ? "decision" : "note";
 }
 
-/** The discard a card action asks for, if any. */
-export function settleEffectOf(action: Pick<CardAction, "effect">): SettleEffect | undefined {
-  return action.effect?.kind === "settle" ? action.effect : undefined;
+/**
+ * A card's actions with every discard marked to ask before it is sent (#3161),
+ * whoever wrote the card. Each card write passes it (`CardEvidence.stamp`), and
+ * so does each stored card's read, so a card saved before the mark asks too.
+ */
+export function discardsAsk<A extends Pick<CardAction, "effect" | "confirmDiscard">>(
+  actions: A[],
+): A[] {
+  return actions.map((action) =>
+    settleEffectOf(action) && !action.confirmDiscard ? { ...action, confirmDiscard: true } : action,
+  );
 }
 
 /**
@@ -1561,6 +1560,8 @@ export const cardActionPayloadSchema = z.strictObject({
   carried: choiceCarriedRecordSchema.optional(),
   /** The app's automatic choice: the Decision cards value, whose it was and the repository (docs/fleet.md). */
   automatic: automaticChoiceRecordSchema.optional(),
+  /** The settings picked on the button's menu for the builds it files (`build-menu.md`). */
+  buildSettings: pressedBuildSettingsSchema.optional(),
 });
 
 /**

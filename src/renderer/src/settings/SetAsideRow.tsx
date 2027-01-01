@@ -7,9 +7,11 @@ import { Button } from "../design";
 import { focusWithRing } from "../design/focus";
 import { InfoMark } from "./InfoMark";
 import { SETTINGS_QUIET_TEXT, SettingRow } from "./settingRows";
+import { rowAt } from "./settingSave";
 import { useSettingSave } from "./useSettingSave";
 
-const folderId = ({ deviceId, move }: SetAsidePlace) => `${deviceId ?? ""}/${move}`;
+const folderId = ({ deviceId, move }: Pick<SetAsidePlace, "deviceId" | "move">) =>
+  `${deviceId ?? ""}/${move}`;
 
 /**
  * Old copies from a move, in Settings → General (docs/devices.md, "What a
@@ -21,8 +23,10 @@ const folderId = ({ deviceId, move }: SetAsidePlace) => `${deviceId ?? ""}/${mov
  */
 export function SetAsideRow() {
   const save = useSettingSave(() => window.infinitary.retention.setAside());
+  const { value, refresh } = save;
   const [asking, setAsking] = useState<string | null>(null);
-  const [removed, setRemoved] = useState(false);
+  // The last copy a Remove was pressed for, and its line then.
+  const [removed, setRemoved] = useState<{ id: string; index: number } | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const note = useRef<HTMLDivElement>(null);
@@ -32,18 +36,25 @@ export function SetAsideRow() {
   // A copy can leave the list under its question, as when its computer answers too late: the question goes with it.
   if (asking !== null && !folders.some((folder) => folderId(folder) === asking)) setAsking(null);
 
+  // A Remove that left something behind takes its copy off the list too, so what it says counts first.
+  const gone =
+    removed !== null &&
+    save.errors?.[rowAt("", removed.id)] === undefined &&
+    !folders.some((folder) => folderId(folder) === removed.id);
+
   // A size still being measured is read again: the read itself waits for it a while, so this never spins.
   useEffect(() => {
-    if (save.value === null || save.value.some((folder) => folder.bytes === null))
-      void save.refresh();
-  }, [save.value, save.refresh]);
+    if (value === null || value.some((folder) => folder.bytes === null)) void refresh();
+  }, [value, refresh]);
 
   useLayoutEffect(() => {
-    if (asking !== null) {
-      if (keep.current) focusWithRing(keep.current);
-      return;
-    }
-    const from = askedAt.current;
+    if (asking !== null && keep.current) focusWithRing(keep.current);
+  }, [asking]);
+
+  useLayoutEffect(() => {
+    if (asking !== null) return;
+    // A refused removal takes the note focus stood on away, with no question to close.
+    const from = askedAt.current ?? (gone ? null : (removed?.index ?? null));
     askedAt.current = null;
     // Focus the person moved elsewhere meanwhile stays there.
     if (from === null || document.activeElement !== document.body) return;
@@ -56,26 +67,26 @@ export function SetAsideRow() {
       note.current ??
       list.current;
     if (next) focusWithRing(next);
-  }, [asking]);
+  }, [asking, gone, removed]);
 
   const ask = (id: string, index: number) => {
     askedAt.current = index;
     setAsking(id);
   };
-  const remove = ({ deviceId, move }: SetAsidePlace) => {
-    setRemoved(false);
-    void save
-      .save(async () => {
-        const left = await window.infinitary.retention.removeSetAside({ deviceId, move });
-        setRemoved(true);
-        return left;
-      })
-      .finally(() => setAsking(null));
+  const remove = ({ deviceId, move }: Pick<SetAsidePlace, "deviceId" | "move">, index: number) => {
+    const id = folderId({ deviceId, move });
+    setRemoved({ id, index });
+    void save.save(
+      () => window.infinitary.retention.removeSetAside({ deviceId, move }),
+      (now) => now.filter((folder) => folderId(folder) !== id),
+      rowAt("", id),
+    );
+    setAsking(null);
   };
 
   // A Remove that left something behind takes its copy off the list, and the row stays to say what stayed.
   const said = save.error !== null && save.value !== null;
-  if (folders.length === 0 && !removed && !said) return null;
+  if (folders.length === 0 && !gone && !said) return null;
   return (
     <SettingRow
       id="set-aside"
@@ -134,7 +145,7 @@ export function SetAsideRow() {
                           size="sm"
                           data-set-aside-remove={index}
                           aria-label={m.settingsGeneralSetAsideRemoveNamed({ computer, date })}
-                          disabled={asking !== null || save.saving}
+                          disabled={asking !== null}
                           onClick={() => ask(id, index)}
                         >
                           {m.settingsGeneralSetAsideRemove()}
@@ -166,17 +177,11 @@ export function SetAsideRow() {
                             variant="secondary"
                             size="sm"
                             ref={keep}
-                            disabled={save.saving}
                             onClick={() => setAsking(null)}
                           >
                             {m.settingsGeneralSetAsideKeep()}
                           </Button>
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            pending={save.saving}
-                            onClick={() => remove(folder)}
-                          >
+                          <Button variant="danger" size="sm" onClick={() => remove(folder, index)}>
                             {m.settingsGeneralSetAsideConfirm()}
                           </Button>
                         </span>
@@ -187,7 +192,7 @@ export function SetAsideRow() {
               })}
             </ul>
           )}
-          {removed && (
+          {gone && (
             <div
               ref={note}
               role="status"

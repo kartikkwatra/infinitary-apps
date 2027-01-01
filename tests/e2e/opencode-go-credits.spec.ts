@@ -69,7 +69,7 @@ async function openRow(page: Page) {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("tab", { name: "Intelligence", exact: true }).click();
   const row = page.locator(`[data-account-row="${OPENCODE_GO_ACCOUNT}"]`);
-  await expect(row.getByText("monthly", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(row.getByText("Monthly", { exact: true })).toBeVisible({ timeout: 30_000 });
   return row;
 }
 

@@ -7,7 +7,13 @@ import {
   browserPushSubscriptionSchema,
   notificationsHereSchema,
 } from "../browserPush";
-import { browserIdSchema, browserInviteSchema, browsersViewSchema } from "../browsers";
+import {
+  browserAnyDeviceRequestSchema,
+  browserIdSchema,
+  browserInviteSchema,
+  browsersViewSchema,
+  browserTailscalePermissionSchema,
+} from "../browsers";
 import {
   customApiAddressSchema,
   customApiConnectInputSchema,
@@ -62,6 +68,7 @@ import {
 import { schedulerAnswerSchema } from "../loadScheduler";
 import { macPromptSchema, macQuestionSchema } from "../macosQuestions";
 import { managedPolicySchema } from "../managedPolicy";
+import { memoryStoppedSchema } from "../memoryStopped";
 import { nearbyMacsViewSchema } from "../nearbyMacs";
 import { phonePushAnswerSchema, phonePushRegistrationSchema } from "../phonePush";
 import { computerDirectedSchema } from "../placement";
@@ -84,7 +91,7 @@ import {
 } from "../remoteLogin";
 import { repoViewSchema } from "../repos";
 import { computerResourcesSchema, RESOURCE_TASK_USE_DEMAND } from "../resources";
-import { runtimeFactSchema } from "../runsIn";
+import { guestsTooSchema, runtimeFactSchema } from "../runsIn";
 import { remoteProofSchema } from "../secrets";
 import {
   deviceSignInsSchema,
@@ -150,12 +157,13 @@ export const deviceChannels = {
   },
   // How the container apps of the home (null) or of one computer that runs
   // work are now, for a project's Runs in; null where it cannot say
-  // (`container-app-states.md`).
+  // (`container-app-states.md`), with its virtual machine apps where they are
+  // asked for (`tart-guests.md`).
   "inf:computers:container-apps": {
     effect: "read",
     surface: "core",
     reach: "views",
-    request: z.tuple([z.string().min(1).max(64).nullable()]),
+    request: z.tuple([z.string().min(1).max(64).nullable(), guestsTooSchema.optional()]),
     response: z.array(runtimeFactSchema).nullable(),
   },
   // Devices and pairing (docs/devices.md). A paired view asks them too, as
@@ -276,8 +284,9 @@ export const deviceChannels = {
     response: z.strictObject({ ok: z.boolean(), text: z.string().min(1).max(600) }),
   },
   // Where the running move stands, as its last push said, so a Devices tab
-  // opened mid-move shows it at once rather than at the next push; null with
-  // no move running (`home-move-steps.md`).
+  // opened mid-move shows it at once rather than at the next push; with none
+  // running, how the move ended that this app started again after, or null
+  // (`home-move-steps.md`, `home-move-undo-kept.md`).
   "inf:home-move:now": {
     effect: "read",
     surface: "core",
@@ -501,6 +510,16 @@ export const deviceChannels = {
       }),
     ]),
     response: z.strictObject({ ok: z.literal(true) }),
+  },
+  // A computer that runs work says its guard stopped a program of the crew's
+  // before the computer ran out of memory (docs/run.md, "The hard memory limit").
+  // `kept` is false until the home has it for good, and the computer says it again.
+  "inf:work:memory-stopped": {
+    effect: "change",
+    surface: "core",
+    reach: "work",
+    request: z.tuple([memoryStoppedSchema]),
+    response: z.strictObject({ kept: z.boolean() }),
   },
   // A computer that runs work says its administrator's policy whole as it
   // reaches the home and on each change (docs/managed-policy.md, "On every computer").
@@ -1177,13 +1196,31 @@ export const deviceChannels = {
     request: z.tuple([browserIdSchema]),
     response: okSchema,
   },
-  // Get the certificate: the captain's press after the public-logs notice,
-  // which asks the Tailscale app on this computer for its HTTPS certificate.
+  // Get my address: the captain's press beside the line that anyone can find the name,
+  // which asks Tailscale on this computer for its HTTPS certificate.
   "inf:browsers:tailscale-certificate": {
     effect: "change",
     surface: "core",
     reach: "views",
     request: z.tuple([]),
+    response: browsersViewSchema,
+  },
+  // Open Tailscale: the page of Tailscale's own that allows this computer's network such a
+  // certificate, asked of Tailscale and changing nothing.
+  "inf:browsers:tailscale-permission": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: browserTailscalePermissionSchema,
+  },
+  // Any device: the captain's switch beside the address, after the words that strangers can then
+  // reach the page.
+  "inf:browsers:any-device": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([browserAnyDeviceRequestSchema]),
     response: browsersViewSchema,
   },
   // The card bodies and panels a paired browser mounts, which the door serves it under the key

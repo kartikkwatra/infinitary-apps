@@ -60,6 +60,9 @@ export function previewRefusal(bytes) {
   return null;
 }
 
+/** The names of the required top-level pictures a proposed panel version lacks. */
+export const missingPreviews = (files) => PREVIEWS.filter((name) => !files.some(({ path }) => path === name));
+
 const previewsIn = (files) => PREVIEWS.flatMap((name) => files.filter(({ path }) => path === name));
 
 /** Why a panel's previews stop its listing; empty when they do not, or when it has none. */

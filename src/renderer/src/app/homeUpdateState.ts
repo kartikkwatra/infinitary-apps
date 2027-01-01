@@ -18,10 +18,6 @@ type State = {
   checking: boolean;
   /** The last pressed check did not reach that computer's release source. */
   checkFailed: boolean;
-  /** A failed channel change, the one problem the Update channel row shows. */
-  channelProblem: string | null;
-  /** A channel change is being asked. */
-  channelBusy: boolean;
   /** The notice's Update was pressed: the row in Settings, once drawn, reads again and asks first. */
   armPending: boolean;
 };
@@ -30,8 +26,6 @@ export const useHomeUpdateState = create<State>(() => ({
   update: null,
   checking: false,
   checkFailed: false,
-  channelProblem: null,
-  channelBusy: false,
   armPending: false,
 }));
 
@@ -134,17 +128,9 @@ export function checkHomeUpdate(): Promise<void> {
 }
 
 /** Sets that computer's update channel, which every computer follows. */
-export async function chooseHomeChannel(channel: UpdateChannel): Promise<void> {
-  useHomeUpdateState.setState({ channelBusy: true, channelProblem: null });
+export async function setHomeChannel(channel: UpdateChannel): Promise<HomeUpdate> {
   reading++;
-  try {
-    const update = await window.infinitary.update.home.setChannel(channel);
-    keep(update);
-    useHomeUpdateState.setState({ channelBusy: false });
-  } catch (caught) {
-    useHomeUpdateState.setState({
-      channelBusy: false,
-      channelProblem: caught instanceof Error ? caught.message : String(caught),
-    });
-  }
+  const update = await window.infinitary.update.home.setChannel(channel);
+  heardHomeUpdate(update);
+  return update;
 }

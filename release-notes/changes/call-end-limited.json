@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "call-end-limited",
+      "kind": "improvement",
+      "area": "message-box",
+      "title": "A call that meets the voice model's limit says so",
+      "body": "When the live voice model's account ran out of credit or quota, a call to your first mate only said it could not start or that it dropped, and its button started another call that met the same limit. Now the line under the message box says the live voice model's account hit its limit, with Open settings to pick another model or check the account. On an iPhone, iPad or Android phone, the line names the computer and the place in Settings to look.",
+      "noPicture": "The change is the words and button of the existing one-line notice under the message box, which a hero picture of one short line would not show better than the note.",
+      "noDocsSite": "No docs site page describes the lines a call leaves when it ends by itself.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 {
+  "mergeApprovalEnded": "应用对此合并的批准已结束：{why}。",
   "mergeButtonAfterFixing": "修复错误后合并",
   "mergeButtonAnyway": "仍然合并",
   "mergeButtonBatch": "随下一批改动合并",
@@ -11,6 +12,7 @@
   "mergeButtonSendForReview": "送去审查",
   "mergeButtonSkippingRules": "跳过规则合并",
   "mergeButtonWhenChecksPass": "检查通过后合并",
+  "mergeButtonWithoutApproval": "不经批准直接合并",
   "mergeContinues": "这次合并之后，任务还会继续。",
   "mergeDirectionAsk": "根据你的指示 {id}，此次合并由你决定。",
   "mergeDirectionAtVersion": "版本 {head}：{answer}",
@@ -20,7 +22,7 @@
   "mergeDirectionNone": "没有适用于此次合并的长期指示。",
   "mergeDirectionPermit": "你的指示 {id} 允许此次合并。",
   "mergeDirectionReadingStopped": "你的指示 {id} 适用于此次合并，但决策模型无法清楚读出它对合并的说法，因此此次合并需要询问你。",
-  "mergeDirectionSource": "依据你的指示 {id}：“{words}”",
+  "mergeDirectionSource": "依据你的指示 {id}。",
   "mergeDirectionStale": "版本或批准状态已更改，需要重新提议合并。",
   "mergeDirectionUnread": "决策模型无法清楚读出你的指示 {id} 对合并的说法，因此此次合并需要询问你。",
   "mergeDirectionUnsure": "决策模型无法确定是否有适用于此次合并的指示。",

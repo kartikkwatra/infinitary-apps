@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "calls-follow-your-runbooks",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Calls follow your runbooks and use your name",
+      "body": "On a call, the first mate now follows your runbooks and saved wishes as it does when you type, including the name you asked to be called. The voice keeps to the preferences an answer shows for the rest of the call; until the first answer, such as in its hello, it may still say Captain. Some spoken replies may start slightly later.",
+      "noPicture": "The change is in what the first mate says on a call; nothing on screen looks different.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": [
+    {
+      "id": "live-voice-replay-names",
+      "reason": "Internal: the call replay, a script run by hand to measure voice models, now holds a call about the name a person asked for and fails a voice that loses it."
+    }
+  ]
+}

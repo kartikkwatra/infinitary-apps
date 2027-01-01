@@ -146,15 +146,15 @@ struct PhoneLineDirectionTests {
     /// The words a row draws in a text of their own beside its name, such as a file's size: the separator is at the right.
     @Test func wordsBesideANameHaveTheirSeparatorTowardIt() {
         let words = PhoneWords.following("2.4 MB", rightToLeft: true)
-        #expect(Self.standRightToLeft(["·", "2.4 MB"], in: words), "\(words)")
+        #expect(Self.standRightToLeft([PhoneWords.factGap, "2.4 MB"], in: words), "\(words)")
     }
 
     /// A row with none of the app's Arabic stays left to right in the Arabic app, and every row does in English.
     @Test func aRowWithNothingToTurnStaysAsItIs() {
-        #expect(PhoneWords.row(["report.pdf", "2.4 MB"], rightToLeft: true).joined() == "report.pdf · 2.4 MB")
+        #expect(PhoneWords.row(["report.pdf", "2.4 MB"], rightToLeft: true).joined() == "report.pdf\u{2003}2.4 MB")
         #expect(PhoneWords.row(key: "INF-2908", title: "Which chart?", then: [], rightToLeft: true).joined() == "INF-2908 Which chart?")
-        #expect(PhoneWords.row(["سارة", "2 repositories"], rightToLeft: false).joined() == "سارة · 2 repositories")
-        #expect(PhoneWords.row(key: "INF-2908", title: "سارة", then: ["asked"], rightToLeft: false).joined() == "INF-2908 سارة · asked")
-        #expect(PhoneWords.following("سارة", rightToLeft: false) == " · سارة")
+        #expect(PhoneWords.row(["سارة", "2 repositories"], rightToLeft: false).joined() == "سارة\u{2003}2 repositories")
+        #expect(PhoneWords.row(key: "INF-2908", title: "سارة", then: ["asked"], rightToLeft: false).joined() == "INF-2908 سارة\u{2003}asked")
+        #expect(PhoneWords.following("سارة", rightToLeft: false) == "\u{2003}سارة")
     }
 }

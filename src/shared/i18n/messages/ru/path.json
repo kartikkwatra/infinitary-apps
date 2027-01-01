@@ -1,0 +1,12 @@
+{
+  "pathFaultDenied": "у вашего аккаунта нет доступа",
+  "pathFaultFileMessage": "Приложению Infinitary не удалось прочитать {file}: {cause}. Ваша сохранённая работа не изменена.",
+  "pathFaultFileNext": "Разрешите своему аккаунту читать этот файл, затем снова откройте Infinitary.",
+  "pathFaultFileTitle": "Приложению Infinitary не удалось прочитать вашу сохранённую работу",
+  "pathFaultFolderMessage": "Приложению Infinitary не удалось использовать папку {folder} для временных файлов: {cause}. Ваша сохранённая работа не изменена.",
+  "pathFaultFolderNext": "Убедитесь, что эта папка существует, в ней есть свободное место и ваш аккаунт может в неё записывать, затем снова откройте Infinitary.",
+  "pathFaultFolderTitle": "Приложению Infinitary не удалось использовать временную папку",
+  "pathFaultFull": "нет свободного места",
+  "pathFaultMissing": "не найдено",
+  "pathFaultReadOnly": "доступно только для чтения"
+}

@@ -10,24 +10,26 @@ import {
   type ShareLook,
   type SharePreview,
 } from "@shared/cardLinks";
+import { FACT_GAP } from "@shared/factGap";
 import { currentLanguage } from "@shared/i18n/current";
 import { formatDate, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { FRAME_BRIDGE_VERSION, frameMessageSchema } from "@shared/plugins/bridge";
+import { FRAME_BRIDGE_VERSION, frameMessageSchema, selectedWords } from "@shared/plugins/bridge";
 import { FRAME_SANDBOX, SRCDOC_FRAME_CSP } from "@shared/plugins/containment";
 import { buildFrameDocument } from "@shared/plugins/frameDocument";
-import { SHARED_NAME_MAX } from "@shared/share/sharedCard";
+import { SHARED_NAME_MAX } from "@shared/share/noteLimits";
 import type React from "react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useShellStore } from "../../app/store";
-import { Button, Input, Switch } from "../../design";
+import { Button, Input, NamesFold, Switch } from "../../design";
 import { useModalKeys } from "../../design/core/modalKeys";
 import { postToFrame } from "../../plugins/frames/postToFrame";
 import { cardStylesheet } from "../prototypeSrcdoc";
 import { useCardLinks } from "./cardLinksView";
 import { sharePreviewPage } from "./previewPage";
 import { ShareDaysSelect } from "./ShareDaysSelect";
+import { postsOwed, SharePosts, useSharePosts } from "./SharePosts";
 import { useSharePanel } from "./sharePanelStore";
 
 const KIND_WORDS: Record<PrivateDetailKind, () => string> = {
@@ -65,8 +67,13 @@ const HEADING: React.CSSProperties = {
   color: "var(--fg-1)",
 };
 
-function look(seen?: string): ShareLook {
-  return { style: cardStylesheet(), language: currentLanguage(), ...(seen ? { seen } : {}) };
+function look(seen?: string, post?: string): ShareLook {
+  return {
+    style: cardStylesheet(),
+    language: currentLanguage(),
+    ...(seen ? { seen } : {}),
+    ...(post ? { post } : {}),
+  };
 }
 
 /** The window's one Share panel, open while `useSharePanel` names a card. */
@@ -80,7 +87,8 @@ export function SharePanelHost() {
  * The Share panel (docs/card-links.md, "The Share panel"; design skill `components/cards/SharePanel.prompt.md`):
  * the finished page, the private details found, the words the author hides, pictures left out, the name people see,
  * what stays on this computer and how long the link lasts. Nothing leaves until Create link, or Update link on a card
- * already shared; every other control only builds the preview again.
+ * already shared; every other control only builds the preview again. The one part anyone who sees the link can read
+ * without its key is the preview for posts and chats, drawn beside its switch (`SharePosts`).
  */
 export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () => void }) {
   const root = useRef<HTMLDivElement>(null);
@@ -88,7 +96,7 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
   const nameId = useId();
   const daysId = useId();
   const [preview, setPreview] = useState<SharePreview | null>(null);
-  const liveAllowance = useCardLinks()?.allowance;
+  const live = useCardLinks();
   const [choices, setChoices] = useState<ShareChoices | null>(null);
   const [link, setLink] = useState<CardLinkView | null>(null);
   const [refusal, setRefusal] = useState<CardLinkRefusal | null>(null);
@@ -100,6 +108,7 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
   const selected = useRef("");
   const hideSelection = useRef<HTMLButtonElement>(null);
   useModalKeys(root, onClose);
+  const posts = useSharePosts(cardId, choices, { digest: preview?.digest, linkId: link?.id, look });
 
   const build = useCallback(
     (next: ShareChoices | null) => {
@@ -147,7 +156,13 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
     setBusy("create");
     setRefusal(null);
     try {
-      const made = await window.infinitary.cardLinks.create(cardId, choices, look(preview?.digest));
+      const now = await posts.settled();
+      if (!now.choices) return;
+      const made = await window.infinitary.cardLinks.create(
+        cardId,
+        now.choices,
+        look(now.digest, now.post),
+      );
       if (made.ok) {
         setLink(made.link);
         setDirty(false);
@@ -164,10 +179,12 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
     setBusy("update");
     setRefusal(null);
     try {
+      const now = await posts.settled();
+      if (!now.choices) return;
       const sent = await window.infinitary.cardLinks.update(
         link.id,
-        choices,
-        look(preview?.digest),
+        now.choices,
+        look(now.digest, now.post),
       );
       if (sent.ok) {
         setLink(sent.link);
@@ -221,7 +238,12 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
   };
 
   // The live view follows every create, end and expiry from any window; the preview's copy is as it was when built.
-  const allowance = liveAllowance ?? preview?.allowance;
+  const allowance = live?.allowance ?? preview?.allowance;
+  // A preview still on its way when Create link answered is heard of from the live view once it lands.
+  const held =
+    link?.preview === "unsure" ? live?.links.find((one) => one.id === link.id) : undefined;
+  const linkNow = held ? { ...link, preview: held.preview } : link;
+  const owed = linkNow ? postsOwed(posts, linkNow) : undefined;
 
   return createPortal(
     <div
@@ -363,8 +385,9 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
                     <span style={{ fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>
                       {detail.kind === "key" && detail.text !== undefined
                         ? m.cardShareKindNamed()
-                        : KIND_WORDS[detail.kind]()}{" "}
-                      · {m.cardShareDetailCount({ count: detail.count })}
+                        : KIND_WORDS[detail.kind]()}
+                      {FACT_GAP}
+                      {m.cardShareDetailCount({ count: detail.count })}
                     </span>
                     <span
                       className="inf-mono"
@@ -440,10 +463,12 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
                   const name = event.target.value;
                   const { name: _drop, ...rest } = choices;
                   setChoices(name ? { ...rest, name } : rest);
+                  if (link) setDirty(true);
                 }}
                 onBlur={() => build(choices)}
               />
             </div>
+            <SharePosts posts={posts} link={linkNow} />
             <section
               data-share-stays=""
               style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}
@@ -451,7 +476,7 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
               <h3 style={HEADING}>{m.cardShareStaysHeading()}</h3>
               <p style={QUIET}>{m.cardShareStays()}</p>
               {preview.files.length > 0 ? (
-                <p style={QUIET}>{m.cardShareStaysFiles({ names: preview.files.join(", ") })}</p>
+                <NamesFold label={m.cardShareStaysFiles()} names={preview.files} />
               ) : null}
               {preview.recordings ? <p style={QUIET}>{m.cardShareStaysRecordings()}</p> : null}
             </section>
@@ -557,7 +582,7 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
                 size="sm"
                 data-share-update=""
                 pending={busy === "update"}
-                disabled={busy !== null || !preview || !(link.changed || dirty)}
+                disabled={busy !== null || !preview || !(link.changed || dirty || owed)}
                 onClick={() => void update()}
               >
                 {m.cardShareUpdate()}
@@ -642,8 +667,8 @@ function PreviewFrame({
         const border = 2;
         setHeight(Math.ceil(message.height) + border);
         if (message.initialized) setDrawn(srcdoc);
-      } else if (message.type === "annotate" && message.target.span) {
-        const text = message.target.excerpt.trim();
+      } else if (message.type === "annotate") {
+        const text = selectedWords(message)?.trim();
         if (text) selected.current(text, message.focus);
         send({ type: "annotation", document: documentId, mode: false, queued: [] });
       } else if (message.type === "selection-cleared") {

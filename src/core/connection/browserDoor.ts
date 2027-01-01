@@ -7,8 +7,12 @@ import {
 } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import type { Server as NetServer, Socket } from "node:net";
-import { extname, join, normalize, sep } from "node:path";
-import type { Duplex } from "node:stream";
+import { extname, join } from "node:path";
+import { type Duplex, Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream } from "node:stream/web";
+import { promisify } from "node:util";
+import { brotliDecompress } from "node:zlib";
 import { BROWSER_FRAME_PATH } from "@shared/browserFrames";
 import {
   BROWSER_PUSH_SHOWN_PATH,
@@ -40,9 +44,21 @@ import {
   originIsOwn,
   ownOriginOf,
 } from "./browserAdmission";
-import { browserPage, type PageEntry, pageEntryOf } from "./browserPage";
+import {
+  BROWSER_COPY_LIST,
+  BROWSER_COPY_PATH,
+  type BrowserCopy,
+  browserCopySchema,
+  sha256,
+  takesBrotli,
+} from "./browserCopy";
+import { browserPage, filesOf, type PageEntry, pageEntryOf } from "./browserPage";
+import { type DoorFile, DoorFiles, pieces } from "./doorFiles";
 import { listenPastStarts } from "./listenPastStarts";
 import { TailnetListener } from "./tailnetListener";
+
+/** What the door makes its page from: what the window's build loads, the copy it is in, and what each file weighs. */
+type PageBuild = { entry: PageEntry; copy: BrowserCopy; sizes: BrowserPageFacts["files"] };
 
 /**
  * The browser door (docs/browser-door.md): a listener beside the device door
@@ -54,7 +70,8 @@ import { TailnetListener } from "./tailnetListener";
  * secure origin at `localhost`, and https at the computer's Tailscale name on
  * the Tailscale app's address, with that app's certificate. The built-in
  * Tailscale device passes it that device's own port 443 (`TailnetListener`),
- * answered by the same handlers under the same rules. Never on a wildcard, a
+ * answered by the same handlers under the same rules, and so does Tailscale's
+ * Funnel for any device, while the person lets one. Never on a wildcard, a
  * public or another private address, where no browser could reach a secure
  * origin.
  *
@@ -65,10 +82,15 @@ import { TailnetListener } from "./tailnetListener";
  */
 
 export type BrowserDoorFiles = {
-  /** The window's built page (`out/renderer`), served as it is but for its `index.html`. */
+  /**
+   * The window's build (`out/renderer`): what the page names comes from its `index.html`, and the
+   * files the copy does not pack, such as typefaces, are served from it.
+   */
   renderer: string;
-  /** The web bridge's build (`out/web`), served under `/web/`. */
+  /** The web bridge's build (`out/web`): the worker, and the manifest and icons under `/web/`. */
   web: string;
+  /** The packed copy of both (`out/browser`), which the page loads and a browser keeps (`browserCopy.ts`). */
+  copy: string;
 };
 
 export type BrowserDoorOptions = {
@@ -87,6 +109,8 @@ export type BrowserDoorOptions = {
   tailscale: () => { addresses: readonly string[]; certificate: DoorCertificate } | null;
   /** The built-in Tailscale device's port and certificate, while both are ready; absent, no such device. */
   tailnet?: () => TailnetDoor | null;
+  /** The way any device on the internet reaches the door, while the person lets one; absent, none ever does. */
+  anyDevice?: () => TailnetDoor | null;
   /** Said each time the door has followed and what it serves is not what it served before. */
   onServed?: () => void;
   /** What the page says this home's build speaks, for the bridge's hello. */
@@ -109,9 +133,17 @@ export type BrowserDoorOptions = {
   port?: number;
   /** How long the door waits before it asks again a built-in device that refused or ended its listen. */
   tailnetRetryMs?: number;
+  /** How long a caller may take nothing of its answer before the door ends the connection. */
+  unreadMs?: number;
   onProblem?: (text: string) => void;
   now?: () => number;
 };
+
+/** Connections held from the way open to any device, so a flood there cannot take this computer's sockets. */
+export const ANY_DEVICE_SOCKETS_MAX = 256;
+/** Requests one connection may have unanswered; a browser sends its next only after an answer. */
+export const UNANSWERED_MAX = 4;
+const UNREAD_MS = 30_000;
 
 /** The loopback addresses `localhost` may name: a browser may try either. */
 const LOOPBACK = ["127.0.0.1", "::1"] as const;
@@ -136,12 +168,20 @@ const TYPES: Record<string, string> = {
   ".wav": "audio/wav",
 };
 
+/** A name under `/app/` never means other bytes, so a browser keeps what it got. */
+// i18n-exempt: HTTP header values and status lines, which no person reads
+const KEPT = "max-age=31536000, immutable";
+
+const unpack = promisify(brotliDecompress);
+
 /** Headers on every answer: nothing sniffed, no referrer, nothing read across origins, and no framing by another page. */
 const ALWAYS = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "Cross-Origin-Resource-Policy": "same-origin",
   "Cross-Origin-Opener-Policy": "same-origin",
+  // A page open to any device is still nobody's to find by searching.
+  "X-Robots-Tag": "noindex",
 } as const;
 
 /** One listener, with the sockets it took, which closing it ends: an upgraded socket would hold `close` open. */
@@ -160,8 +200,12 @@ export type BrowserDoor = {
   serves(address: string): boolean;
   /** Whether the built-in Tailscale device passes `name`'s connections to the door now. */
   servesName(name: string): boolean;
+  /** Whether any device on the internet reaches the door at `name` now. */
+  servesAnyDevice(name: string): boolean;
   /** Follows the pairing, the policy and Tailscale again: opens, moves or closes listeners. */
   reconcile(): Promise<void>;
+  /** The same for the way open to any device alone, which can take Tailscale seconds, so `reconcile` never waits for it. */
+  followAnyDevice(): Promise<void>;
   close(): Promise<void>;
 };
 
@@ -174,7 +218,7 @@ export function startBrowserDoor(options: BrowserDoorOptions): BrowserDoor {
   let tailscaleName: string | null = null;
   let closed = false;
   let tail = Promise.resolve();
-  let entry: { renderer: string; read: PageEntry } | null = null;
+  let built: { copy: string; read: Promise<PageBuild> } | null = null;
 
   const origins = (): DoorOrigin[] => {
     const here = loopbackOrigin(port);
@@ -183,16 +227,24 @@ export function startBrowserDoor(options: BrowserDoorOptions): BrowserDoor {
       own.push({ origin: tailscaleOrigin(tailscaleName, port), host: `${tailscaleName}:${port}` });
     const tailnetName = tailnet.name();
     if (tailnetName) own.push({ origin: tailnetOrigin(tailnetName), host: tailnetName });
+    const anyName = anyDevice.name();
+    if (anyName && anyName !== tailnetName)
+      own.push({ origin: tailnetOrigin(anyName), host: anyName });
     return own;
   };
 
+  /** An answer's head; from here on a caller who takes nothing for a while is cut off. */
+  const begin = (response: ServerResponse, status: number, headers: Record<string, string>) =>
+    response
+      .setTimeout(options.unreadMs ?? UNREAD_MS)
+      .writeHead(status, { ...ALWAYS, "Cache-Control": "no-store", ...headers });
   const send = (
     response: ServerResponse,
     status: number,
-    body: string | Buffer,
+    body: string,
     headers: Record<string, string> = {},
   ) => {
-    response.writeHead(status, { ...ALWAYS, "Cache-Control": "no-store", ...headers }).end(body);
+    begin(response, status, headers).end(body);
   };
   const json = (response: ServerResponse, status: number, body: unknown) =>
     send(response, status, JSON.stringify(body), { "Content-Type": "application/json" });
@@ -218,40 +270,124 @@ export function startBrowserDoor(options: BrowserDoorOptions): BrowserDoor {
       request.on("error", fail);
     });
 
-  /** A file of the window's build, never one outside its folder. */
-  const fileIn = async (folder: string, path: string): Promise<Buffer | null> => {
-    let decoded: string;
+  const build = new DoorFiles();
+  const sendFile = async (
+    response: ServerResponse,
+    path: string,
+    file: DoorFile,
+    headers: Record<string, string>,
+  ) => {
     try {
-      decoded = decodeURIComponent(path);
+      begin(response, 200, {
+        "Content-Type": TYPES[extname(path).toLowerCase()] ?? "application/octet-stream",
+        "Content-Length": String(file.bytes.length),
+        ...headers,
+      });
+      if (response.req.method === "HEAD") response.end();
+      else await pipeline(Readable.from(pieces(file.bytes)), response);
     } catch {
-      // A malformed escape such as `/%` names no file.
-      return null;
+      // The caller went away or stopped reading: its connection has ended.
+    } finally {
+      file.done();
     }
-    const at = normalize(join(folder, decoded));
-    if (!at.startsWith(folder.endsWith(sep) ? folder : `${folder}${sep}`)) return null;
-    try {
-      if (!(await stat(at)).isFile()) return null;
-      return await readFile(at);
-    } catch {
-      return null;
-    }
+  };
+
+  /**
+   * How much each file weighs in the page's count: its bytes in the copy, for
+   * a browser that gets it unpacked too, since only their shares are shown.
+   * A file the build lacks is left out, so nothing waits for it.
+   */
+  const sizesOf = async (files: BrowserDoorFiles, copy: BrowserCopy, paths: string[]) => {
+    const sized = await Promise.all(
+      paths.map(async (path) => {
+        const name = path.slice(1);
+        const listed = Object.hasOwn(copy.files, name) ? copy.files[name] : undefined;
+        if (!listed) return [];
+        const at = listed.packed ? join(files.copy, `${name}.br`) : join(files.renderer, name);
+        return stat(at).then(
+          ({ size }) => (size > 0 ? [{ path, bytes: size }] : []),
+          () => [],
+        );
+      }),
+    );
+    return sized.flat();
+  };
+
+  /** What the page loads and the copy it loads it from, read once from this run's own build. */
+  const buildOf = (files: BrowserDoorFiles) => {
+    if (built?.copy === files.copy) return built.read;
+    const read = Promise.all([
+      readFile(join(files.renderer, "index.html"), "utf8"),
+      readFile(join(files.copy, BROWSER_COPY_LIST), "utf8"),
+    ]).then(async ([html, list]) => {
+      const entry = pageEntryOf(html);
+      const copy = browserCopySchema.parse(JSON.parse(list));
+      return { entry, copy, sizes: await sizesOf(files, copy, filesOf(entry)) };
+    });
+    const reading = { copy: files.copy, read };
+    built = reading;
+    // A build that could not be read is asked for again.
+    read.catch(() => {
+      if (built === reading) built = null;
+    });
+    return read;
+  };
+
+  /**
+   * A file of the copy, for the browser to keep; null for a name this build
+   * does not hold. An update may replace the files while this run goes on,
+   * so bytes other than the ones the name was made from are never served
+   * under it.
+   */
+  const keptFile = async (
+    files: BrowserDoorFiles,
+    path: string,
+    brotli: boolean,
+  ): Promise<{ file: DoorFile; headers: Record<string, string> } | null> => {
+    const copy = await buildOf(files).then(
+      (read) => read.copy,
+      () => null,
+    );
+    const base = `${BROWSER_COPY_PATH}${copy?.id}/`;
+    const name = path.slice(base.length);
+    if (!copy || !path.startsWith(base) || !Object.hasOwn(copy.files, name)) return null;
+    const listed = copy.files[name];
+    if (!listed) return null;
+    const unpacks = listed.packed && !brotli;
+    const file = await build.open(
+      listed.packed ? files.copy : files.renderer,
+      listed.packed ? `${name}.br` : name,
+      {
+        name: `${listed.sha256}${unpacks ? " unpacked" : ""}`,
+        make: async (stored) => {
+          if (sha256(stored) !== listed.sha256) return null;
+          return unpacks ? await unpack(stored) : stored;
+        },
+      },
+    );
+    if (!file) return null;
+    const headers = { "Cache-Control": KEPT };
+    if (!listed.packed) return { file, headers };
+    // i18n-exempt: HTTP header values and status lines, which no person reads
+    const varied = { ...headers, Vary: "Accept-Encoding" };
+    return { file, headers: brotli ? { ...varied, "Content-Encoding": "br" } : varied };
   };
 
   const page = async (response: ServerResponse, own: DoorOrigin) => {
     const files = options.files();
     if (!files) return send(response, 503, "");
-    let read = entry?.renderer === files.renderer ? entry.read : null;
-    if (!read) {
-      try {
-        read = pageEntryOf(await readFile(join(files.renderer, "index.html"), "utf8"));
-        entry = { renderer: files.renderer, read };
-      } catch (error) {
-        // i18n-exempt: the home's log line, which only a developer reads
-        onProblem(`the window's page could not be read: ${(error as Error).message}`);
-        return send(response, 503, "");
-      }
+    let read: PageBuild;
+    try {
+      read = await buildOf(files);
+    } catch (error) {
+      // i18n-exempt: the home's log line, which only a developer reads
+      onProblem(`the window's page could not be read: ${(error as Error).message}`);
+      return send(response, 503, "");
     }
-    const made = browserPage(read, own.origin, options.facts());
+    const made = browserPage(read.entry, `${BROWSER_COPY_PATH}${read.copy.id}`, own.origin, {
+      ...options.facts(),
+      files: read.sizes,
+    });
     send(response, 200, made.html, {
       // i18n-exempt: HTTP header values and status lines, which no person reads
       "Content-Type": "text/html; charset=utf-8",
@@ -270,33 +406,54 @@ export function startBrowserDoor(options: BrowserDoorOptions): BrowserDoor {
     if (asked.method !== "GET" && asked.method !== "HEAD") return send(response, 405, "");
     if (!options.frames) return send(response, 404, "");
     const details = { method: asked.method, range: asked.headers.range ?? null };
-    options.frames(path, origin, details).then(
-      async (answer) => {
+    options
+      .frames(path, origin, details)
+      .then(async (answer) => {
         if (!answer) return send(response, 404, "");
         const headers: Record<string, string> = {};
         answer.headers.forEach((value, name) => {
           headers[name] = value;
         });
         // Every frame answer is read by the frames' opaque origin, never framed by another page.
+        // Not `begin`: a paused sound or video takes nothing for minutes, and only a paired
+        // browser's key gets a frame.
         response.writeHead(answer.status, {
           ...ALWAYS,
           "Cross-Origin-Resource-Policy": "cross-origin",
           "Cache-Control": "no-store",
           ...headers,
         });
-        if (asked.method === "HEAD" || !answer.body) return void response.end();
-        response.end(Buffer.from(await answer.arrayBuffer()));
-      },
-      (error: unknown) => {
+        if (asked.method === "HEAD" || !answer.body || response.destroyed) {
+          response.end();
+          // An unread body holds its file open until it is cancelled.
+          return void (await answer.body?.cancel());
+        }
+        await pipeline(Readable.fromWeb(answer.body as ReadableStream), response);
+      })
+      .catch((error: NodeJS.ErrnoException) => {
+        // The caller went away, which is no fault of the frame's.
+        if (error.code === "ERR_STREAM_PREMATURE_CLOSE") return;
         // i18n-exempt: the home's log line, which only a developer reads
-        onProblem(`a frame could not be answered: ${(error as Error).message}`);
+        onProblem(`a frame could not be answered: ${error.message}`);
         if (!response.headersSent) send(response, 500, "");
         else response.destroy();
-      },
-    );
+      });
   };
 
+  const unanswered = new WeakMap<Socket, number>();
+  /** Answers a connection's requests one at a time, so what waits behind an unread answer holds nothing. */
   const request = (asked: IncomingMessage, response: ServerResponse) => {
+    const { socket } = asked;
+    const waiting = (unanswered.get(socket) ?? 0) + 1;
+    if (waiting > UNANSWERED_MAX) return void socket.destroy();
+    unanswered.set(socket, waiting);
+    response.once("close", () => unanswered.set(socket, (unanswered.get(socket) ?? 1) - 1));
+    // Node gives an answer its socket at its turn.
+    if (response.socket) answer(asked, response);
+    else response.once("socket", () => answer(asked, response));
+  };
+
+  const answer = (asked: IncomingMessage, response: ServerResponse) => {
     const seen = { url: asked.url, host: asked.headers.host, origin: asked.headers.origin };
     const own = ownOriginOf(seen, origins());
     // A Host not the door's own is a name pointed at this computer: nothing answers it.
@@ -375,19 +532,30 @@ export function startBrowserDoor(options: BrowserDoorOptions): BrowserDoor {
         if (!response.headersSent) send(response, 500, "");
       });
     const files = options.files();
-    const reading = !files
-      ? Promise.resolve(null)
-      : path === BROWSER_PUSH_WORKER_PATH
-        ? fileIn(files.web, "notifications.js")
-        : path.startsWith("/web/")
-          ? fileIn(files.web, path.slice("/web/".length))
-          : fileIn(files.renderer, path.slice(1));
-    void reading.then((bytes) => {
-      if (!bytes) return send(response, 404, "");
-      send(response, 200, asked.method === "HEAD" ? "" : bytes, {
-        "Content-Type": TYPES[extname(path).toLowerCase()] ?? "application/octet-stream",
-        "Cache-Control": "no-cache",
-      });
+    const answerWith = (file: DoorFile | null, headers: Record<string, string> = {}) =>
+      file ? sendFile(response, path, file, headers) : send(response, 404, "");
+    const reading = async () => {
+      if (!files) return answerWith(null);
+      if (path === BROWSER_PUSH_WORKER_PATH)
+        return answerWith(await build.open(files.web, "notifications.js"));
+      if (path.startsWith("/web/"))
+        return answerWith(await build.open(files.web, path.slice("/web/".length)));
+      if (!path.startsWith(BROWSER_COPY_PATH))
+        return answerWith(await build.open(files.renderer, path.slice(1)));
+      const brotli = takesBrotli(String(asked.headers["accept-encoding"] ?? ""));
+      const kept = await keptFile(files, path, brotli);
+      if (kept) return answerWith(kept.file, kept.headers);
+      // A tab opened before an update asks under the copy it came with: a file this build still
+      // has by that name, such as a typeface, answers it once and is not kept. Only the assets:
+      // the built pages carry none of the headers the door's own page does.
+      const asset = path.slice(BROWSER_COPY_PATH.length).match(/^[^/]+\/assets\/(.+)$/)?.[1];
+      return answerWith(asset ? await build.open(join(files.renderer, "assets"), asset) : null);
+    };
+    void reading().catch((error: unknown) => {
+      // i18n-exempt: the home's log line, which only a developer reads
+      onProblem(`a file of the page could not be answered: ${(error as Error).message}`);
+      if (!response.headersSent) send(response, 500, "");
+      else response.destroy();
     });
   };
 
@@ -464,14 +632,41 @@ export function startBrowserDoor(options: BrowserDoorOptions): BrowserDoor {
     serverFor,
     again: () => void reconcile(),
     onProblem,
+    // i18n-exempt: the home's log line, which only a developer reads
+    way: "at the built-in Tailscale device",
     ...(options.tailnetRetryMs !== undefined ? { retryMs: options.tailnetRetryMs } : {}),
   });
+  const anyDevice = new TailnetListener({
+    serverFor,
+    again: () => void followAnyDevice(),
+    onProblem,
+    // i18n-exempt: the home's log line, which only a developer reads
+    way: "for any device",
+    maxSockets: ANY_DEVICE_SOCKETS_MAX,
+    ...(options.tailnetRetryMs !== undefined ? { retryMs: options.tailnetRetryMs } : {}),
+  });
+  const isOpen = () => !closed && options.allows() && options.browsers.any();
   const served = () =>
     JSON.stringify([listeners.map((each) => each.address), servedCert, tailnet.name()]);
 
+  let anyDeviceTail = Promise.resolve();
+  const followAnyDevice = () => {
+    const wanted = () => (isOpen() ? (options.anyDevice?.() ?? null) : null);
+    anyDevice.giveUp(wanted());
+    anyDeviceTail = anyDeviceTail
+      .then(async () => {
+        const was = anyDevice.name();
+        await anyDevice.follow(wanted());
+        if (anyDevice.name() !== was) options.onServed?.();
+      })
+      // i18n-exempt: the home's log line, which only a developer reads
+      .catch((error) => onProblem(`stopped following: ${(error as Error).message}`));
+    return anyDeviceTail;
+  };
+
   const follow = async () => {
     const was = served();
-    const open = !closed && options.allows() && options.browsers.any();
+    const open = isOpen();
     const tailscale = open ? options.tailscale() : null;
     const want = open
       ? [
@@ -522,6 +717,7 @@ export function startBrowserDoor(options: BrowserDoorOptions): BrowserDoor {
   };
 
   const reconcile = () => {
+    void followAnyDevice();
     tail = tail
       .then(follow)
       // i18n-exempt: the home's log line, which only a developer reads
@@ -537,11 +733,13 @@ export function startBrowserDoor(options: BrowserDoorOptions): BrowserDoor {
       listeners.map(({ address }) => `${address.includes(":") ? `[${address}]` : address}:${port}`),
     serves: (address) => absent.has(address) || listeners.some((each) => each.address === address),
     servesName: (name) => tailnet.name() === name,
+    servesAnyDevice: (name) => anyDevice.name() === name,
     reconcile,
+    followAnyDevice,
     close: async () => {
       closed = true;
       unsubscribe();
-      await reconcile();
+      await Promise.all([reconcile(), followAnyDevice()]);
     },
   };
 }

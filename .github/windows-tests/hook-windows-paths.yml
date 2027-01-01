@@ -1,0 +1,6 @@
+# A hook that names its program or script by a relative path (docs/hooks.md,
+# "Paths on Windows"), run under the real cmd.exe: only Windows parts
+# folders at a backslash and has a current folder for each drive. It writes
+# only throwaway folders under the runner account's temporary folder.
+name: Run a hook's relative paths under cmd.exe
+test: src/core/hooks/hookWindowsPaths.bounded.test.ts

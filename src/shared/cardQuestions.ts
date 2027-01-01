@@ -1,4 +1,5 @@
 import { parseDocument } from "htmlparser2";
+import type { CardAnswer } from "./cardAnswers";
 import { type DomNode, ELEMENT_TYPES, NON_COPY, textOf } from "./cardHeadings";
 import { hasHook } from "./codeNames";
 
@@ -227,11 +228,30 @@ export type QuestionForm = {
 
 const SKIPPED_INPUTS = new Set(["hidden", "submit", "button", "reset", "image", "file"]);
 
-function wordsOf(node: DomNode | undefined): string {
+function allWordsOf(node: DomNode | undefined): string {
   return node ? textOf(node).replace(/\s+/g, " ").trim() : "";
 }
 
-export function questionForms(body: string): QuestionForm[] {
+/** Whether an element is a muted note beside an option's or question's own words, such as its size. */
+function isHint(node: ControlNode): boolean {
+  return /(?:^|\s)inf-muted(?:\s|$)/.test(node.attribs?.class ?? "");
+}
+
+/** A node's words without its hints; all of them when it holds nothing else. */
+function mainWordsOf(node: DomNode | undefined): string {
+  const without = (each: DomNode): DomNode => ({
+    ...each,
+    children: (each.children ?? []).filter((child) => !isHint(child)).map(without),
+  });
+  return (node && allWordsOf(without(node))) || allWordsOf(node);
+}
+
+export function questionForms(
+  body: string,
+  /** `main` leaves each option's and question's hints (`.inf-muted`) out of its words. */
+  { words = "all" }: { words?: "all" | "main" } = {},
+): QuestionForm[] {
+  const wordsOf = words === "main" ? mainWordsOf : allWordsOf;
   const document = parseDocument(body, { decodeEntities: true });
   const labelsFor = new Map<string, string>();
   const findLabels = (nodes: DomNode[]): void => {
@@ -333,4 +353,46 @@ export function questionForms(body: string): QuestionForm[] {
   };
   walk(document.children as unknown as DomNode[]);
   return [...found.values()];
+}
+
+/**
+ * What a press sends for each question the captain left untouched, as the
+ * card's frame sends it on a click (`frameFormScript.ts`, `answerOf`): the
+ * answer the body opens with (a checked option, a select's opening value, a
+ * field's prefilled words), unchanged; else, for a question the captain may
+ * skip (not required, with options its author marked), those options as its
+ * Default, marked skipped (INF-4425). `given` holds only the captain's own
+ * changes, so a question absent from it is untouched.
+ */
+export function untouchedAnswers(
+  forms: readonly QuestionForm[],
+  given: readonly Pick<CardAnswer, "name">[],
+): CardAnswer[] {
+  return forms.flatMap((question): CardAnswer[] => {
+    if (given.some((answer) => answer.name === question.name)) return [];
+    const labelled = (options: QuestionOption[]) =>
+      options.some((option) => option.label !== "")
+        ? { labels: options.map((option) => option.label) }
+        : {};
+    if (question.opening.length > 0)
+      return [
+        {
+          name: question.name,
+          values: question.opening.map((option) => option.value),
+          ...labelled(question.opening),
+          changed: false,
+        },
+      ];
+    const marked = question.options.filter((option) => option.recommended);
+    if (question.required || marked.length === 0) return [];
+    return [
+      {
+        name: question.name,
+        values: marked.map((option) => option.value),
+        ...labelled(marked),
+        changed: false,
+        skipped: true,
+      },
+    ];
+  });
 }

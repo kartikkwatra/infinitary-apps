@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "review-carefully-on-every-merge-you-click",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Review carefully shows on every merge that waits for your click",
+      "body": "In a project that merges on its own, a merge card could ask for your click without offering a review: this happened when Infinitary, not the crewmate, found that one of your directions leaves the merge to you, or could not tell what your directions say. Review carefully now shows on each such pull request that is not Careful yet, on your computer and your phone. If Infinitary then merges the change itself, the buttons go away.",
+      "picture": {
+        "dark": "review-carefully-on-every-merge-you-click-dark.webp",
+        "light": "review-carefully-on-every-merge-you-click-light.webp",
+        "alt": "A merge card reading Your direction leaves this merge to you, with Discard, Review carefully and Merge the pull request under it"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

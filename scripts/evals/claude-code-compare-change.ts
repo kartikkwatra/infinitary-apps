@@ -36,6 +36,8 @@ const need = (name: "manifest" | "out" | "account") => {
   if (!value) throw new Error(`Name --${name}`);
   return value;
 };
+/** A version that still had two ways to serve the app's tools ran typed tools unless told, and a later one refuses the flag. */
+const servedByArm = (tree: string) => existsSync(join(tree, "scripts/evals/toolArm.ts")) ? ["--arm", "commands"] : [];
 const list = (value: string | undefined) => value?.split(",").map((item) => item.trim()).filter(Boolean);
 
 async function main() {
@@ -56,7 +58,7 @@ async function main() {
     };
     const evaluate = (planned: Pick<Planned, "side" | "out" | "manifest">, extra: string[]) => {
       const role = (name: string) => [`--${name}-account`, account, `--${name}-provider`, "anthropic-claude", `--${name}-model`, "claude-opus-5-5"];
-      return spawnSync(process.execPath, ["scripts/evals/account-eval.ts", "--module", "scripts/evals/claudeCodeCompare.ts", "--arm", "commands",
+      return spawnSync(process.execPath, ["scripts/evals/account-eval.ts", "--module", "scripts/evals/claudeCodeCompare.ts", ...servedByArm(trees[planned.side]),
         "--user-data", userData, "--out", planned.out, ...role("firstmate"), ...role("builder"), ...extra],
       { cwd: trees[planned.side], env: { ...env, CLAUDE_COMPARE_CASES: planned.manifest, ...recorded }, stdio: ["ignore", "ignore", "inherit"] }).status;
     };

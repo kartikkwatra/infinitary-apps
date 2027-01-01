@@ -30,7 +30,7 @@ struct PhonePanelFileStrip: View {
     private func row(_ file: PhoneCardFile?, received: Int?, failure: String?) -> some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             HStack(spacing: PhoneTheme.space3) {
-                Text(PhoneMessages.cardFileLabel()).textCase(.uppercase).font(PhoneFont.micro).tracking(PhoneFont.labelTracking)
+                Text(PhoneMessages.cardFileLabel()).font(PhoneFont.caption)
                     .foregroundStyle(PhoneTheme.secondary).fixedSize()
                 if let file {
                     let size = received.map {
@@ -41,7 +41,7 @@ struct PhonePanelFileStrip: View {
                         Text(file.name).font(PhoneFont.mono).foregroundStyle(PhoneTheme.text).lineLimit(1).truncationMode(.middle)
                         Text(PhoneWords.following(size)).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).lineLimit(1).fixedSize()
                     }
-                    .accessibilityElement(children: .ignore).accessibilityLabel("\(file.name) · \(size)")
+                    .accessibilityElement(children: .ignore).accessibilityLabel("\(file.name), \(size)")
                     .accessibilityAddTraits(.isStaticText).accessibilityIdentifier("panel-file-line")
                 } else if received != nil {
                     Text(PhoneMessages.phonePanelFileWaiting(computer: computer)).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)

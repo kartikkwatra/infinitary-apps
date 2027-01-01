@@ -157,12 +157,17 @@ export function serializeAppToolCall(
     }
     const members = (schema.anyOf ?? []) as JsonSchema[];
     const takesText = members.some((member) => member.type === "string");
+    const takesNumbers =
+      members.length === 2 &&
+      ["integer", "number"].includes(String(members[0]?.type)) &&
+      members[1]?.type === "array";
+    const takesItems = takesText || takesNumbers;
     // One flag is the item by itself, so a list of one is written as JSON.
-    if (takesText && Array.isArray(value) && value.length < 2) {
+    if (takesItems && Array.isArray(value) && value.length < 2) {
       argv.push(`${flag}-json`, JSON.stringify(value));
       continue;
     }
-    if (takesText && value !== null) {
+    if (takesItems && value !== null) {
       for (const item of Array.isArray(value) ? value : [value])
         argv.push(...(String(item).startsWith("--") ? [`${flag}=${item}`] : [flag, String(item)]));
       continue;

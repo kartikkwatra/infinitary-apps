@@ -18,7 +18,7 @@ import type * as Rules from "./rules.mjs";
 import { LISTING_REPORT } from "../intake-labels.mjs";
 import { openModuleRunner, REPO_ROOT } from "../moduleRunner.ts";
 import { fileAt, gitHub } from "./github.mjs";
-import { itemFacts, previewRefusals } from "./inside.mjs";
+import { itemFacts, missingPreviews, previewRefusals } from "./inside.mjs";
 import {
   changedListing,
   changeRefusals,
@@ -153,6 +153,11 @@ export async function checkPull({ gh, number, tools }: { gh: GitHub; number: num
   if (verdict.version !== version) return refused(`Its files say version ${quoted(verdict.version)}, not ${quoted(version)}.`);
 
   const files = await tools.fetchFiles(source);
+  const missing = listing.kind === "panel" ? missingPreviews(files) : [];
+  if (missing.length > 0)
+    return refused(
+      `Missing panel pictures: ${missing.map((name) => `\`${name}\``).join(", ")}. Update Infinitary and share again.`,
+    );
   const readable = readFiles(files);
   if ("why" in readable) return refused(readable.why);
   const previews = listing.kind === "panel" ? previewRefusals(files) : [];

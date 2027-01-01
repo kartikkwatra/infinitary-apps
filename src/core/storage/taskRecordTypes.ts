@@ -317,6 +317,14 @@ export type MergeAuthorization = {
    * decisions hold at every last look. An older app reads it as a click.
    */
   fromWords?: true;
+  /**
+   * The captain's click said to merge without the approval the project's
+   * Merges need a review asks for: on Merge without an approval, or on the
+   * plain merge words a sign-in the host lets skip reviews reads (INF-8780).
+   * Never set by the app's own approvals or by words. An older app ignores it
+   * and merges as it always has.
+   */
+  withoutApproval?: true;
   at: number;
   /** The offer the captain clicked: the card, its occurrence and version, the action and the gesture. */
   card: {
@@ -493,9 +501,14 @@ export type QueueApprovalRemoval = Pick<MergeAuthorization, "target" | "review">
  * A plan card's critique (#426, docs/delivery-rigor.md "Critiquing a plan").
  * `shown` is the plan card up now and its version, a digest of what the
  * planner wrote on it; `run` is the newest critique and the version it read.
+ * `drawnOn` is the card its block is on and the version there now: the plan
+ * card up, and still that card once a later version is no ready plan, such
+ * as one that asks a question. A record from before it was kept has none,
+ * and its card is `shown`.
  */
 export type PlanCritique = {
   shown?: { cardId: string; version: string };
+  drawnOn?: { cardId: string; version: string };
   run?: PlanCritiqueRun;
 };
 
@@ -507,8 +520,12 @@ export type PlanCritiqueRun = {
   reviewId?: string;
   /** The model the critique runs on, by its label. */
   model?: string;
-  /** Findings by seriousness, once its verdict is in. */
+  /** Findings by seriousness, once its verdict is in; all a run from before `findings` kept. */
   counts?: { serious: number; worthRaising: number };
+  /** What it raised, whole, once its verdict is in, which the card's Critique block draws from. */
+  findings?: import("@shared/planCritique").PlanCritiqueFinding[];
+  /** The version the card was at when the verdict landed: a later one was revised after it. */
+  toldVersion?: string;
   /**
    * Why it did not run: no model could take it, the model picked on the
    * button cannot take it now (`miss` says why), it stopped before reporting,
@@ -533,7 +550,7 @@ export type PlanCritiqueRun = {
 };
 
 /** What a second read's run keeps, a critique's or an advice's (`secondReads.ts`). */
-export type SecondReadRun = Omit<PlanCritiqueRun, "cardId" | "counts">;
+export type SecondReadRun = Omit<PlanCritiqueRun, "cardId" | "counts" | "findings" | "toldVersion">;
 
 /**
  * One Review finding card's advice (docs/delivery-rigor.md, "Advising on
@@ -550,7 +567,11 @@ export type ReviewAdviceRun = SecondReadRun & {
   counts?: import("@shared/reviewAdvice").ReviewAdviceCounts;
   /** The option each question recommended when the advice was asked for, by control name. */
   recommended: Record<string, string>;
-  /** What it said, whole, so the card can show it once no reviewer is left to answer it. */
+  /** What the card asked at the press, so the card can say what changed since; absent on a run from before it was kept. */
+  asked?: import("../orchestrator/reviewAdviceDraw").AskedQuestion[];
+  /** The version the card was at when the reviewer was told: a later one is their answer. */
+  toldVersion?: string;
+  /** What it said, whole, which the card's Advice block draws from. */
   questions?: import("@shared/reviewAdvice").AdvisedQuestion[];
 };
 
@@ -911,6 +932,15 @@ export type TaskDelivery = {
   branchAbsence?: import("@shared/mergeReview").AbsentChecksDeclaration & { branch: string };
   /** Non-PR run watches, saved until their named terminal wake or a crewmate outcome read. */
   runWatches?: RunWatch[];
+  /** Runs the task watched, and those its change's failed checks ran in, newest last (`ownRuns.ts`). */
+  ownRuns?: number[];
+  /**
+   * The runs the task started or ran again through the app, newest last, at
+   * most `STARTED_RUNS_KEPT`: a later read of one watches it as the task's
+   * own, even where its watch was never saved or has ended (docs/forge.md,
+   * "The run watch").
+   */
+  startedRuns?: number[];
   /** Contract 4.66's unversioned kept click; retired at boot, never run. */
   mergeOrder?: MergeOrder;
   /**

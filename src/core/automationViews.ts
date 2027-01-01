@@ -59,7 +59,17 @@ export function automationRuleOf(
     nextFire: record.state === "enabled" && record.spec.kind !== "event" ? record.nextFire : null,
     lastFired: scheduler.lastFiredAt(record.id) ?? null,
     captainRequested: record.captainRequested === true,
-    ...(listened ? { when: automationEventWords(listened.label, listened.name) } : {}),
+    ...(listened
+      ? {
+          when: automationEventWords(listened.label, listened.name),
+          event: {
+            kind: listened.kind,
+            event: listened.event,
+            label: listened.label,
+            name: listened.name,
+          },
+        }
+      : {}),
     ...(stopped ? { stopped: stopped.words, stoppedBy: stopped.by } : {}),
     ...(failing ? { failing } : {}),
     ...runbookOf(scheduler, record),

@@ -206,8 +206,49 @@ it("answers a browser whose return the first mate's computer did not take with w
       args: [{ id: "return-1", address: "/?state=s1&code=a" }],
     },
   ]);
-  // Settings asks for the address now, and the wait there goes on.
-  expect(pro.signInReturn()).toEqual({ id: "return-1", caught: false });
+  // Settings says the return was not taken and asks for the address, and the wait there goes on.
+  expect(pro.signInReturn()).toEqual({ id: "return-1", caught: false, refused: "not-taken" });
+});
+
+// Outside issue #2030: a first mate from before `long-sign-in-returns` takes a loopback address
+// only over http, and a browser may show the same address as https.
+it("hands a pasted https address to an older first mate in the form it takes", async () => {
+  const pro = windowOfPro(() => ({ status: 200, page: "Signed in." }), { changes: () => [] });
+  await pro.view.dispatch("inf:integrations:sign-in-return", [
+    { id: "return-1", address: "https://127.0.0.1:53817/callback?state=s1&code=a" },
+  ]);
+  expect(pro.asked.map(({ args }) => args)).toEqual([
+    [{ id: "return-1", address: "http://127.0.0.1:53817/callback?state=s1&code=a" }],
+  ]);
+});
+
+// Outside issue #2030: a refused return is logged without its address, which holds a one-time code.
+it.each([
+  {
+    what: "is too long for any first mate",
+    changes: ["long-sign-in-returns"],
+    length: 20_000,
+    says: "longer than 16,384 characters",
+  },
+  { what: "is too long for an older one", changes: [], length: 6_000, says: "on MacBook Pro" },
+  {
+    what: "is turned away there",
+    changes: ["long-sign-in-returns"],
+    length: 200,
+    says: "turned away with 404",
+  },
+])("logs a pasted return that $what by its length alone", async ({ changes, length, says }) => {
+  const logged = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const pro = windowOfPro(() => ({ status: 404, page: "Not found" }), { changes: () => changes });
+  const address = "http://127.0.0.1:53817/callback?code=".padEnd(length, "secretcode");
+  await pro.view
+    .dispatch("inf:integrations:sign-in-return", [{ id: "return-1", address }])
+    .catch(() => {});
+  const lines = logged.mock.calls.flat().join("\n");
+  logged.mockRestore();
+  expect(lines).toContain(`a sign-in's return of ${length} characters was`);
+  expect(lines).toContain(says);
+  expect(lines).not.toContain("secretcode");
 });
 
 it("waits for the newest sign-in's return alone, until that one ends", async () => {
@@ -309,6 +350,15 @@ it.each<{
     args: ["t1", "a".repeat(64 * MB), {}],
     plain: ["t1", "Carry on", {}],
     says: "This message is too large to send to",
+  },
+  {
+    // Outside issue #2030: an older home's request check stops at 4,096 characters.
+    what: "a sign-in's long return",
+    channel: "inf:integrations:sign-in-return",
+    change: "long-sign-in-returns",
+    args: [{ id: "return-1", address: `/callback?code=${"c".repeat(6_000)}` }],
+    plain: [{ id: "return-1", address: "/callback?code=c" }],
+    says: "too long for the version of Infinitary on MacBook Pro. Update Infinitary there",
   },
 ])("refuses $what for an older home before sending it", async (row) => {
   let changes: HomeLinkState["homeChanges"] = row.lists ?? [];

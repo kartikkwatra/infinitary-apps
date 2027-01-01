@@ -33,6 +33,8 @@ type Scenario = {
   workflowRuns: unknown[];
   /** `GET /rules/branches/main`; undefined answers 404, as an older Enterprise Server does. */
   branchRules?: unknown[];
+  /** The checks the branch's own classic protection requires. */
+  protects?: string[];
   /** `GET /actions/jobs/<id>` by the job's id; one left out answers 404. */
   jobs?: Record<number, unknown>;
 };
@@ -149,7 +151,10 @@ async function github(scenario: Scenario) {
     )
       json(scenario.branchRules);
     else if (req.method === "GET" && path === `${PROJECT}/branches/main`)
-      json({ name: "main", protection: { required_status_checks: { contexts: [] } } });
+      json({
+        name: "main",
+        protection: { required_status_checks: { contexts: scenario.protects ?? [] } },
+      });
     else if (req.method === "GET" && scenario.jobs?.[Number(path.split("/actions/jobs/")[1])])
       json(scenario.jobs[Number(path.split("/actions/jobs/")[1])]);
     else if (req.method === "GET" && path === PROJECT)
@@ -243,7 +248,7 @@ describe("checks GitHub holds a pull request for without a check run or status (
     };
     expect(checkSnapshotSummary(snapshot)).toMatchObject({
       overall: "pending",
-      words: "1 passed · 1 required, not reported",
+      words: "1 passed\u20031 required, not reported",
     });
     // Nothing is running for it, so the check watch does not wait two hours on it.
     expect(checksStillRunning(snapshot)).toBe(false);
@@ -394,8 +399,33 @@ describe("checks GitHub holds a pull request for without a check run or status (
     },
   );
 
+  // Intent: a pull request is not sent to merge while a check its base branch requires has not
+  // reported, a pull request reviewed by its number included. GitHub reads this one clean, as
+  // it does for a sign-in a rule set exempts, so the reading alone can hold it.
+  it.each([
+    ["a rule set", { branchRules: requiresCodeql }],
+    ["classic branch protection", { branchRules: [], protects: ["CodeQL"] }],
+  ])("holds a merge review while a check %s requires has not reported", async (_by, requires) => {
+    const holding = await github({
+      mergeableState: "clean",
+      checkRuns: [lintPassed],
+      statuses: [],
+      workflowRuns: [],
+      ...requires,
+    });
+    const { tasks, delivery } = holding;
+    await delivery.checkTool.checkForCrew("t1", { pull: NUMBER });
+    const review = tasks.get("t1")?.delivery?.mergeReviews?.[0];
+    if (!review) throw new Error("no review stored");
+    expect(await delivery.reviews.reviewGate("t1", review.id)).toMatch(/^Card refused: .*checks/);
+    expect(await delivery.reviews.mergeReview("t1", review.id)).toMatchObject({
+      ok: false,
+      stop: "checks",
+    });
+  });
+
   it("says the reading may be incomplete when GitHub reads blocked for a rule it cannot read", async () => {
-    // A check a branch protection rule requires: the reading does not list it until it reports.
+    // Such as a rule that asks for signed commits, which no check shows.
     const blocked = await github({
       mergeableState: "blocked",
       checkRuns: [lintPassed],
@@ -416,6 +446,35 @@ describe("checks GitHub holds a pull request for without a check run or status (
     expect(await clean.delivery.checkTool.checkForCrew("t1")).not.toContain(
       "nothing in this reading explains it",
     );
+  });
+
+  // Intent: outside issue #544's second case (INF-15060, INF-17809): the merge card went up as
+  // passed while a check classic branch protection requires had not reported.
+  it("refuses the merge card while a check classic branch protection requires has not reported", async () => {
+    const { delivery, tasks, repos } = await github({
+      mergeableState: "blocked",
+      checkRuns: [lintPassed],
+      statuses: [],
+      workflowRuns: [],
+      branchRules: [],
+      protects: ["browser tests"],
+    });
+    expect(await delivery.checkTool.checkForCrew("t1")).toContain(
+      "browser tests is required by a rule on the base branch and has not reported at this version",
+    );
+    const deps = {
+      options: { tasks, repos, checkCi: (taskId: string) => delivery.checks.readForOffer(taskId) },
+      host: {
+        taskDelivery: () => "direct-pr",
+        cards: { openCompletionCard: () => false, threadAwaitingAuthor: () => false },
+      },
+    } as unknown as CardChecksDeps;
+    const refusal = await pendingCiGate(deps, "t1", undefined, {
+      kind: "merge",
+      after: "close",
+    })?.catch((caught: unknown) => (caught instanceof Error ? caught.message : String(caught)));
+    expect(refusal).toContain("Card refused");
+    expect(refusal).toContain("browser tests");
   });
 
   it("says so in the merge card's checks hold when no check reported and GitHub reads blocked", async () => {

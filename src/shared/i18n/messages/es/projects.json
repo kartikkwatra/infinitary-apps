@@ -7,6 +7,8 @@
     "many": "{count} tareas de {project} ahora se hacen en local, sin solicitud de incorporación de cambios.",
     "other": "{count} tareas de {project} ahora se hacen en local, sin solicitud de incorporación de cambios."
   },
+  "projectsFirstCommitNotSigned": "Se añadió {name}, pero tu git firma las confirmaciones y no pudo firmar la primera confirmación del proyecto, así que la app la escribió sin firmar con el nombre Infinitary. Desbloquea o corrige tu clave de firma antes de la próxima confirmación.",
+  "projectsFirstCommitSigningUnanswered": "Se añadió {name}, pero tu git firma las confirmaciones y tu programa de firma no respondió en {seconds} segundos, así que la app escribió la primera confirmación del proyecto sin firmar con el nombre Infinitary. Desbloquéalo antes de la próxima confirmación.",
   "projectsFolderCopyStranded": "La copia de trabajo en {copy} pertenece a una carpeta de proyecto que ya no está en {folder}, así que se dejó como está. Si la carpeta se movió, escribe su nueva ubicación en Configuración → Proyectos.",
   "projectsFolderFollowed": {
     "plural": "count",
@@ -21,6 +23,7 @@
   "projectsFolderNotBundled": "No se pudo empaquetar {path}: {reason}.",
   "projectsForgeAccountUpdate": "{name} debe actualizarse antes de poder trabajar en un proyecto que usa una de varias cuentas en el sitio que aloja su código.",
   "projectsHost": "el sitio que aloja el proyecto",
+  "projectsLeftCopyStays": "La copia de trabajo que esta tarea dejó en {copy} pertenece a otro repositorio y no se pudo guardar y quitar antes, así que la tarea no empezó: {error}",
   "projectsMoveAfterNew": "Un proyecto propio ({key})",
   "projectsMoveAfterRevive": "De nuevo su propio proyecto ({key})",
   "projectsMoveApply": "Aplicar traslado",
@@ -138,7 +141,7 @@
   "projectsSetupWorkLead": "«Empezar» añade {name} a tus proyectos y un tripulante comienza el trabajo. Nada cambia hasta que hagas clic en «Empezar».",
   "projectsSetupWorkLeadInto": "«Empezar» añade el repositorio {name} a {project} (clave {key}) y un tripulante comienza el trabajo. Nada cambia hasta que hagas clic en «Empezar».",
   "projectsSetupWorkStart": "Empezar",
-  "projectsSetupWorkSuggested": "Ajustes sugeridos · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Ajustes sugeridos\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "¿{work} en un clon de {name}?",
   "projectsSetupWorkTitleFolder": "¿{work} en {name}?",
   "projectsSetupWorkTitleNew": "¿{work} en un proyecto nuevo?",

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-app-call-check",
+      "reason": "A build check only: the Android check and every release build now fail when the app module calls something Android 10 lacks. The app has no such call today, so nothing in it changes."
+    }
+  ]
+}

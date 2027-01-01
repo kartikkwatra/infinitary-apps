@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "one-change-story",
+      "kind": "improvement",
+      "title": "Every finished change comes to you the same way",
+      "body": "A crewmate now ends every change, a Careful one included, with one story sent in one step. Its merge card always has every part: why, what changed, how it was before and after, what was checked, a reason for each risk and what is left open. Raising finished work to Careful asks only for the results of its live checks, and what a change leaves open always reaches your first mate to file.",
+      "area": "crewmates",
+      "noPicture": "The merge card looks as it did; the change is in how a crewmate sends it.",
+      "noDocsSite": "No page covers how a crewmate sends its merge card.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

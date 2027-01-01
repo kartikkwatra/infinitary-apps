@@ -138,10 +138,16 @@ describe("the line a check leaves under its row", () => {
       state: "done",
       outcome: "checked",
       text: "Checked just now as Codex 0.178.0",
-      details: [
-        "Infinitary's list of models it can run dates from Dec 11, 2026.",
-        "This account also offers models Infinitary can't run yet: GPT-6.3-Astra and gpt-7-preview.",
-        "This account also offers models that never run with a ChatGPT account: GPT-5.5.",
+      details: ["Infinitary's list of models it can run dates from Dec 11, 2026."],
+      lists: [
+        {
+          label: "This account also offers models Infinitary can't run yet",
+          names: ["GPT-6.3-Astra", "gpt-7-preview"],
+        },
+        {
+          label: "This account also offers models that never run with a ChatGPT account",
+          names: ["GPT-5.5"],
+        },
       ],
     });
     setComputerLocale(null);

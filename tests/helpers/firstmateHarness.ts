@@ -4,15 +4,17 @@ import { join } from "node:path";
 import { ACTIONS, actionRefusal } from "@shared/actions";
 import type { Card } from "@shared/cards";
 import type { FmEvent, FmUsage } from "@shared/events";
-import type { KnowledgeDirectionChange, KnowledgeDirectionsArgs } from "@shared/knowledge";
+import type { KnowledgeDirectionChange } from "@shared/knowledge";
+import type { KnowledgeDirectionsArgs } from "@shared/knowledgeReadArgs";
 import type { PersonalSnapshot } from "@shared/personal/manifest";
 import type { PanelMounts } from "@shared/personal/mounts";
 import type { ModelsCatalogView, Slot } from "@shared/quota";
 import { parseServedInput, type ServedWakeOrigin, withoutWordsMarks } from "@shared/servedFrame";
 import { decode } from "@toon-format/toon";
-import { afterEach, beforeEach, expect, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, TestRunner, vi } from "vitest";
 import { z } from "zod";
 import { heardFromActor } from "../../src/core/dispatcher/catalogDispatch";
+import { knowledgeHandlers } from "../../src/core/dispatcher/knowledgeHandlers";
 import type { IntegrationBinding, IntegrationsService } from "../../src/core/integrations";
 import { KnowledgeService } from "../../src/core/knowledge/knowledgeService";
 import { CrewSupervisor } from "../../src/core/orchestrator/crewSupervisor";
@@ -49,7 +51,7 @@ import type { WorkspaceService } from "../../src/core/workspace/workspaceService
 import { AdmissionClock } from "./admissionClock";
 import { readContexts } from "./contextReader";
 import { freshDatabase as openInMemoryDatabase } from "./database";
-import { FAKE_CONTROL_PROFILE, fakeBinding, fakeSessionFactory } from "./fakeSession";
+import { FAKE_CONTROL_PROFILE, fakeBinding, fakeSessionFactory, heldTools } from "./fakeSession";
 import { scratchDir } from "./scratchDirs";
 
 /**
@@ -325,6 +327,8 @@ export function setup(
     oldestLineJob?: ConstructorParameters<typeof CrewSupervisor>[0]["oldestLineJob"];
     failCreate?: string;
     onCaptainTurnAccepted?: () => void;
+    /** Hears the turn every window can interrupt (`InterruptOffer`). */
+    turnTold?: ConstructorParameters<typeof FirstmateAgent>[0]["turnTold"];
     /** A live call's hook for the first mate's words said before its turn ends (`Calls.say`). */
     sayOnCall?: ConstructorParameters<typeof FirstmateAgent>[0]["sayOnCall"];
     /** The turn the answer check waits for, as the app wires it; absent, it runs from its wait's own timer. */
@@ -366,8 +370,6 @@ export function setup(
     /** A Claude seat factory's open beside the Pi one (the seat seam); absent = none. */
     claudeSeat?: (spec: SessionSpec) => Promise<ModelSession>;
     piSeat?: (spec: SessionSpec) => Promise<ModelSession>;
-    /** Which backends serve commands in place of tools; absent, none does. */
-    appToolCommands?: ConstructorParameters<typeof FirstmateAgent>[0]["appToolCommands"];
     /** The home's captain-turn level, as its settings file names it; absent = medium. */
     captainThinking?: ConstructorParameters<typeof FirstmateAgent>[0]["captainThinking"];
     /** Where the seat records a typed cut-off on its account. */
@@ -490,13 +492,13 @@ export function setup(
       ...(options.computerVersions ? { computerVersions: options.computerVersions } : {}),
       inbox: new InboxStore(db),
       settings,
-      ...(options.appToolCommands ? { appToolCommands: options.appToolCommands } : {}),
       ...(options.captainThinking ? { captainThinking: options.captainThinking } : {}),
       onTurnSettled: (outcome) => {
         turns.push(outcome);
         options.onTurnSettled?.(outcome);
       },
       onCaptainTurnAccepted: options.onCaptainTurnAccepted,
+      ...(options.turnTold ? { turnTold: options.turnTold } : {}),
       personalize: {
         preferences,
         personal: () => options.personal ?? { extensions: [] },
@@ -708,6 +710,29 @@ function reactingSeats(
   return wrapped;
 }
 
+const madeIn = new WeakMap<object, WeakRef<FirstmateAgent>[]>();
+
+/**
+ * A wake opens the first mate's conversation in the background, and the opening makes folders
+ * under the app folder. A case can end with one under way, which would make the app folder
+ * again once the file's scratch folders are removed; the quit stops it and waits for it.
+ * One hook holds a test's agents weakly, or a long test would keep every case's agent until it
+ * ends (docs/test-cohorts/long-tests-close-databases.md).
+ */
+function disposeAtTestEnd(agent: FirstmateAgent): void {
+  const test = TestRunner.getCurrentTest();
+  const made = test && madeIn.get(test);
+  if (made) {
+    made.push(new WeakRef(agent));
+    return;
+  }
+  const first = [new WeakRef(agent)];
+  onTestFinished(async () => {
+    await Promise.all(first.map((held) => held.deref()?.dispose()));
+  });
+  if (test) madeIn.set(test, first);
+}
+
 export function createTrackedAgent(
   options: ConstructorParameters<typeof FirstmateAgent>[0],
   tracking: { silent?: boolean } = {},
@@ -725,6 +750,7 @@ export function createTrackedAgent(
   admission.drainInbox = admissionClock.track(admission.drainInbox.bind(agent));
   const seat = admission.seat;
   seat.moveFlagship = admissionClock.track(seat.moveFlagship.bind(seat));
+  disposeAtTestEnd(agent);
   return agent;
 }
 
@@ -818,6 +844,11 @@ export const FIX_MERGE_RULE =
  */
 export function bindDirections(agent: FirstmateAgent, knowledge: KnowledgeService): void {
   let operations = 0;
+  // Only a change naming a task it waits on reads the tasks, and none sent through here does.
+  const { "inf:knowledge:direction:set": saveDirection } = knowledgeHandlers({
+    knowledge,
+    tasks: {} as TaskService,
+  });
   agent.bindAppDispatch(async (channel, args, actor) => {
     if (channel === "inf:knowledge:directions")
       return knowledge.directions.page(
@@ -826,12 +857,12 @@ export function bindDirections(agent: FirstmateAgent, knowledge: KnowledgeServic
     if (channel !== "inf:knowledge:direction:set") throw new Error(`Not a direction: ${channel}`);
     const refusal = actor?.kind === "firstmate" && actionRefusal(ACTIONS.direction, actor);
     if (refusal) throw new Error(refusal);
-    const [change] = heardFromActor(
+    const heard = heardFromActor(
       channel,
       args as [KnowledgeDirectionChange],
       actor?.kind === "firstmate" ? actor : { kind: "captain" },
     );
-    const changed = knowledge.directions.change(change);
+    const changed = await saveDirection(...heard);
     operations += 1;
     agent.appActionRecorded(`op-${operations}`, "direction", {
       op: changed.op,
@@ -857,7 +888,7 @@ type ToolHandle = {
 };
 
 export function toolsOf(specs: SessionSpec[]): Map<string, ToolHandle> {
-  const tools = piToolsOf(specs[0]?.tools ?? []) as unknown as ToolHandle[];
+  const tools = piToolsOf(heldTools(specs[0])) as unknown as ToolHandle[];
   return new Map(tools.map((tool) => [tool.name, tool]));
 }
 

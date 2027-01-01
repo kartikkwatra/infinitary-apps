@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { personalIdSchema } from "./manifest";
+import { personalIdSchema } from "./storeRequest";
 
 /**
  * A panel's built files, as a window asks the first mate for them before it

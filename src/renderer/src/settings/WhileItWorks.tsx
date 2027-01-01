@@ -16,7 +16,7 @@ export function WhileItWorks({
   label,
   awake,
   scheduler,
-  onChanged,
+  onTurn,
 }: {
   /** The computer's device id, or null for the first mate's own computer. */
   computerId: string | null;
@@ -25,17 +25,14 @@ export function WhileItWorks({
   awake?: AwakeLine | undefined;
   /** Absent where the home keeps no switch for it, such as an older home. */
   scheduler?: boolean | undefined;
-  /** The switch turned: the own row reads its names again, which no push refreshes. */
-  onChanged?: () => void;
+  /** Turns it: answers how many runs wait there when turning it off would start them, null once turned. */
+  onTurn: (on: boolean, startWaiting: boolean) => Promise<number | null>;
 }) {
-  const [on, setOn] = useState(scheduler);
   const [waiting, setWaiting] = useState<number | null>(null);
-  const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const row = useRef<HTMLDivElement | null>(null);
   const refocus = useRef(false);
-
-  useEffect(() => setOn(scheduler), [scheduler]);
+  const presses = useRef(0);
 
   useEffect(() => {
     if (waiting !== null || !refocus.current) return;
@@ -43,7 +40,7 @@ export function WhileItWorks({
     row.current?.querySelector<HTMLElement>('[role="switch"]')?.focus();
   }, [waiting]);
 
-  if (!awake && on === undefined) return null;
+  if (!awake && scheduler === undefined) return null;
 
   const close = () => {
     refocus.current = true;
@@ -51,19 +48,16 @@ export function WhileItWorks({
   };
 
   const turn = (next: boolean, startWaiting: boolean) => {
+    const press = ++presses.current;
     setProblem(null);
-    setPending(true);
-    void window.infinitary.devices
-      .setScheduler(computerId, next, startWaiting)
-      .then((answer) => {
-        if (answer.ok) {
-          setOn(next);
-          onChanged?.();
-        } else if (answer.refused === "waiting") setWaiting(answer.waiting);
-        else setProblem(m.settingsDevicesSchedulerUnreadable());
-      })
-      .catch(() => setProblem(m.settingsSaveFailed()))
-      .finally(() => setPending(false));
+    onTurn(next, startWaiting).then(
+      (runs) => {
+        // One turned on again since asks nothing.
+        if (press === presses.current) setWaiting(runs);
+      },
+      (caught: unknown) =>
+        setProblem(caught instanceof Error ? caught.message : m.settingsSaveFailed()),
+    );
   };
 
   return (
@@ -74,11 +68,11 @@ export function WhileItWorks({
           {awakeWords(awake)}
         </span>
       )}
-      {on !== undefined && (
+      {scheduler !== undefined && (
         // biome-ignore lint/a11y/noStaticElementInteractions: Escape bubbles from the question's buttons.
         <div
           className="fm-device-ability"
-          data-device-scheduler={on ? "on" : "off"}
+          data-device-scheduler={scheduler ? "on" : "off"}
           ref={row}
           onKeyDown={(event) => {
             if (event.key !== "Escape" || waiting === null) return;
@@ -95,10 +89,8 @@ export function WhileItWorks({
             )}
           </span>
           <Switch
-            checked={on}
+            checked={scheduler}
             aria-label={m.settingsDevicesSchedulerNamed({ device: label })}
-            // Not disabled while the home answers: a disabled button drops the keyboard's focus.
-            off={pending}
             onChange={(next) => turn(next, false)}
           />
           {waiting !== null && (

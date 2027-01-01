@@ -229,7 +229,7 @@ struct PhoneHomeUpdateNames: View {
                             Text(owner.task).font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary)
                                 .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                             Text(PhoneMessages.settingsHomeUpdateStopsJobCount(count: owner.jobs))
-                                .font(PhoneFont.data).foregroundStyle(PhoneTheme.warning)
+                                .font(PhoneFont.caption).foregroundStyle(PhoneTheme.warning)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -240,7 +240,7 @@ struct PhoneHomeUpdateNames: View {
 
     private func section(_ heading: String, @ViewBuilder rows: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2 / 2) {
-            Text(heading).textCase(.uppercase).font(PhoneFont.micro).tracking(PhoneFont.labelTracking)
+            Text(heading).font(PhoneFont.caption)
                 .foregroundStyle(PhoneTheme.muted).accessibilityAddTraits(.isHeader)
             rows()
         }

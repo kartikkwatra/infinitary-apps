@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Card, CardThread, taskLifecycleOpSchema } from "./cards";
+import { linkKey } from "./boardDelta.ts";
 import { checkSnapshotSchema } from "./checkSnapshot";
 import { taskCostViewSchema } from "./costLimit";
 import { CREW_STOP_OWNERS } from "./crewStopOwners";
@@ -14,7 +14,7 @@ import { modelReasonSchema } from "./modelReason";
 import { slotSchema } from "./modelSlots";
 import { effortSwitchViewSchema, modelSwitchViewSchema } from "./modelSwitch";
 import { personalReadSchema } from "./personalSet";
-import { placementSnapshotSchema } from "./placement";
+import { placementSnapshotSchema, roomStartSchema } from "./placement";
 import { reasoningSchema } from "./reasoning";
 import { repoDeliverySchema, repoKindSchema } from "./repos";
 import { captainActionSchema, requiredActionStatusSchema } from "./requiredActions";
@@ -23,7 +23,9 @@ import { riskAssessmentSchema } from "./risk";
 import { deliverableSchema } from "./routingPolicy";
 import { projectTagViewSchema, taskTagViewSchema } from "./tags";
 import { taskBrowserFactSchema } from "./taskBrowser";
+import { type TaskEventKind, taskEventKindSchema } from "./taskEventKinds";
 import { taskCardHoldsShape } from "./taskFiles";
+import type { taskLifecycleOpSchema } from "./taskLifecycleOps";
 import { taskMatchSchema } from "./taskMatch";
 import { taskPlanSchema } from "./taskPlan";
 import { effectiveTaskPoliciesSchema, taskRunsOnSchema } from "./taskPolicies";
@@ -97,37 +99,7 @@ export function speaksAsFirstMatesComputer(actor: string | null | undefined): bo
   return actor === "host" || actor === "firstmate" || actor === "supervisor";
 }
 
-export const taskEventKindSchema = z.enum([
-  "created",
-  "ask",
-  "answered",
-  "briefed",
-  "dispatched",
-  "steered",
-  "progress",
-  "report",
-  "failed",
-  "card_raised",
-  "card_resolved",
-  "status",
-  "linked",
-  "unlinked",
-  "moved",
-  "pr_opened",
-  "ci",
-  "landed",
-  "merged",
-  "triaged",
-  "note",
-  "compacted",
-  "interrupted",
-  "decided",
-  "escalated",
-  "review",
-  "cap_reset",
-  "replied",
-]);
-export type TaskEventKind = z.infer<typeof taskEventKindSchema>;
+export { type TaskEventKind, taskEventKindSchema };
 
 /**
  * How a task's work reached its destination: one of the repository's
@@ -708,6 +680,7 @@ const taskViewShape = {
     .object({
       "start-task": taskMoveAllowanceSchema,
       "start-again": taskMoveAllowanceSchema.optional(),
+      "start-anyway": taskMoveAllowanceSchema.optional(),
       "stop-task": taskMoveAllowanceSchema,
       "continue-task": taskMoveAllowanceSchema,
       "drop-task": taskMoveAllowanceSchema,
@@ -726,7 +699,7 @@ const taskViewShape = {
   requiredAction: requiredActionStatusSchema.optional(),
   /** Replacement key, including a stronger-model retry; absent when none replaced it. */
   replacedBy: z.string().optional(),
-  /** Origin key when a crewmate filed this row. Absent otherwise. */
+  /** Key of the task this row was found on: a crewmate filed it there, or the first mate for that task's change. Absent otherwise. */
   foundOn: z.string().optional(),
   /** Crew-filed, and the captain has not opened the record yet. */
   filingNew: z.boolean().optional(),
@@ -771,6 +744,12 @@ const taskViewShape = {
       starts: z.number().optional(),
       /** The wait's saved fact, which a display in another language words with `since`. Absent on older waits. */
       said: saidPartSchema.optional(),
+      /**
+       * It waits for a computer with room, and Start now starts it anyway:
+       * on this computer, by its own name, short of this. Absent on every
+       * other wait, while no computer is refused for room alone, and on an older home.
+       */
+      startNow: roomStartSchema.optional(),
     })
     .optional(),
   /**
@@ -785,6 +764,12 @@ const taskViewShape = {
    * moved it, and on an older home.
    */
   backlogStop: crewStopViewSchema.optional(),
+  /**
+   * It is a plan the captain saved, in the backlog: its start brings the
+   * plan's card back and builds nothing (docs/task-graph.md). Absent
+   * otherwise, and on an older home.
+   */
+  savedPlan: z.literal(true).optional(),
   /**
    * When the captain pinned it to the top of Tasks (INF-3127): it lists in
    * Pinned whatever its state. Absent while it is not pinned, and on an older home.
@@ -805,34 +790,12 @@ const taskViewShape = {
 // limit (TS7056).
 type TaskViewFields = typeof taskViewShape;
 export interface TaskViewShape extends TaskViewFields {}
-/**
- * How many keys one exact-key lookup carries (`inf:tasks:keys`): a bound on
- * the request's size, well above the keys a window draws at once; a window
- * with more sends several.
- */
-export const TASK_KEYS_PER_READ = 500;
-
 export const taskViewSchema: z.ZodObject<TaskViewShape> = z.object(taskViewShape);
 export type TaskView = z.infer<typeof taskViewSchema>;
 
 /** A row a search of earlier work found (`inf:tasks:search`), with why; an older home sends no `match`. */
 export const foundTaskViewSchema = taskViewSchema.extend({ match: taskMatchSchema.optional() });
 export type FoundTaskView = z.infer<typeof foundTaskViewSchema>;
-
-/**
- * Open work that has never started. The record's Drop task is offered only
- * here, and the host refuses a drop that no longer matches.
- */
-export function isUnstartedWork(
-  task: Pick<TaskView, "kind" | "status" | "startedAt" | "activity">,
-): boolean {
-  return (
-    task.kind === "work" &&
-    task.status === "open" &&
-    task.startedAt == null &&
-    task.activity == null
-  );
-}
 
 /** One task a drop would name: a part, or a task waiting on this one. */
 export const dropEffectTaskSchema = z.object({
@@ -1328,23 +1291,6 @@ export const taskBoardDeltaSchema = z.object({
 export type TaskBoardDelta = z.infer<typeof taskBoardDeltaSchema>;
 
 /**
- * The board's canonical row order (creation, then id), which the core's
- * snapshot and a client's applied delta share so that the two are equal as
- * arrays, not only as sets.
- */
-export function sortBoardTasks(tasks: readonly TaskView[]): TaskView[] {
-  return [...tasks].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-}
-
-function linkKey(link: TaskLinkView): string {
-  return `${link.fromId} ${link.toId} ${link.type}`;
-}
-
-export function sortBoardLinks(links: readonly TaskLinkView[]): TaskLinkView[] {
-  return [...links].sort((a, b) => linkKey(a).localeCompare(linkKey(b)));
-}
-
-/**
  * The delta from `prev` to `next`: by construction
  * `applyTaskBoardDelta(prev, diffTaskBoards(prev, next))` deep-equals
  * `next` (pinned in tasks.test.ts). A row is upserted when its serialized
@@ -1396,169 +1342,6 @@ function diffTaskRows(prev: readonly TaskView[], next: readonly TaskView[]) {
     before.delete(task.id);
   }
   return { upserts, removed: [...before.keys()] };
-}
-
-/**
- * Applies a delta to the board a client holds. Returns the board unchanged
- * when the delta is older than it (a stale push), the next board when the
- * delta's base is the board's seq, and null on a gap - the one signal to
- * resync from a fresh snapshot rather than guess.
- */
-export function applyTaskBoardDelta(board: TaskBoard, delta: TaskBoardDelta): TaskBoard | null {
-  if (delta.seq <= board.seq) return board;
-  if (delta.baseSeq !== board.seq) return null;
-  const rows = new Map(board.tasks.map((task) => [task.id, task]));
-  for (const id of delta.removed) rows.delete(id);
-  for (const task of delta.upserts) rows.set(task.id, task);
-  const links = new Map(board.links.map((link) => [linkKey(link), link]));
-  for (const link of delta.links.removed) links.delete(linkKey(link));
-  for (const link of delta.links.added) links.set(linkKey(link), link);
-  const next: TaskBoard = {
-    seq: delta.seq,
-    at: delta.at,
-    projects: delta.projects,
-    tasks: sortBoardTasks([...rows.values()]),
-    links: sortBoardLinks([...links.values()]),
-  };
-  // A board read without its closed rows stays so: a row the delta brings
-  // back, or takes off the whole board, is no longer one it left out.
-  if (board.closedLeftOut) {
-    const gone = new Set([...delta.removed, ...delta.upserts.map((task) => task.id)]);
-    const done: Record<string, string[]> = {};
-    for (const [projectId, ids] of Object.entries(board.closedLeftOut.done)) {
-      const left = ids.filter((id) => !gone.has(id));
-      if (left.length > 0) done[projectId] = left;
-    }
-    next.closedLeftOut = { done };
-  }
-  return next;
-}
-
-/**
- * Whether a board delta may move what the record of task `id` shows
- * (`tasks.detail`): it adds or changes the record's own row, a row the held
- * record names (its parts, the open work under finished parts, its parent,
- * blockers, the tasks it blocks, its wait, its basis, its replacement, the
- * build a review reads, and each task that wrote a line of its Activity) or
- * a row directly under the record or one of those parts; it adds or
- * removes one of the record's links; or it takes any row off the board. The
- * record's own row carries what other rows decide of it (blocked, waits,
- * its parts' counts and status, its replacement), so a change elsewhere
- * that moves the record moves that row too. With no record held yet, every
- * delta may.
- *
- * A busy computer pushes the board about once a second, almost always for
- * other tasks, and each rebuild of a long record holds the home's main
- * thread for tens of milliseconds. A row leaves the board rarely, and the
- * delta names it by id alone where the record may name it by key.
- */
-export function boardDeltaMovesRecord(
-  delta: TaskBoardDelta,
-  id: string,
-  held:
-    | Pick<
-        TaskDetail,
-        | "blockedBy"
-        | "blocks"
-        | "parts"
-        | "partsUnderFinished"
-        | "parentId"
-        | "replacedBy"
-        | "reviewOf"
-        | "waitChain"
-        | "basis"
-        | "activityLog"
-      >
-    | undefined,
-): boolean {
-  if (!held || delta.removed.length > 0) return true;
-  // A record names some rows by key (blockers, its replacement) and others by id, so a row matches by either.
-  const named = new Set<string>([id, ...held.blockedBy, ...held.blocks]);
-  const under = new Set<string>([id]);
-  for (const part of [...(held.parts ?? []), ...(held.partsUnderFinished ?? [])]) {
-    named.add(part.id);
-    under.add(part.id);
-  }
-  for (const other of [
-    held.parentId,
-    held.replacedBy,
-    held.reviewOf,
-    held.waitChain?.on,
-    held.waitChain?.end,
-    held.basis?.ref,
-  ])
-    if (other) named.add(other);
-  // A writer's line reads its title and its change's label and link.
-  for (const row of held.activityLog) {
-    for (const line of [row, ...(row.folded ?? [])]) if (line.from) named.add(line.from.id);
-  }
-  return (
-    delta.upserts.some(
-      (row) =>
-        named.has(row.id) ||
-        named.has(row.key) ||
-        (row.parentId !== null && under.has(row.parentId)),
-    ) ||
-    [...delta.links.added, ...delta.links.removed].some(
-      (link) => link.fromId === id || link.toId === id,
-    )
-  );
-}
-
-/**
- * Whether the open cards, pushed whole as `cards`, may have moved the record
- * of task `id` (`tasks.detail`) since `before`, the ones pushed last: one of
- * its own - filed under the task, or listed by the held record, as a decision
- * about it that names no task is - came, changed or left. A pushed card says
- * whether the captain saw it (`Card.seen`, `Card.currentUpdateSeen`), so a
- * sighting the record lists changes it too. With no record held or no
- * earlier push heard, every push may.
- *
- * Any card on the stack changing pushes them all, about once a minute on a
- * busy computer, almost always for another task's card.
- */
-export function cardsMoveRecord(
-  cards: readonly Card[],
-  before: readonly Card[] | undefined,
-  id: string,
-  held: Pick<TaskDetail, "cards"> | undefined,
-): boolean {
-  if (!held || !before) return true;
-  const listed = new Set(held.cards.map((card) => card.id));
-  const own = (all: readonly Card[]) =>
-    JSON.stringify(all.filter((card) => card.taskId === id || listed.has(card.id)));
-  return own(cards) !== own(before);
-}
-
-/** Whether a card's thread, pushed as a line lands on it, is of a card the held record lists. */
-export function threadMovesRecord(
-  thread: CardThread,
-  held: Pick<TaskDetail, "cards"> | undefined,
-): boolean {
-  return !held || held.cards.some((card) => card.id === thread.cardId);
-}
-
-/**
- * Whether a model response of task `taskId` - a turn's end, or a call that
- * carries its own usage - may move what the record of task `id` shows: its
- * family spend counts the task and every task under it (`familySpend`). A
- * task under it answers only while it is open, so with no open work under
- * the record held, only the record's own responses and those of the parts
- * it lists, whose last response can land after they close, move it. With
- * open work under it, or no record held yet, every response may.
- */
-export function responseMovesRecord(
-  taskId: string,
-  id: string,
-  held: Pick<TaskDetail, "parts" | "partsUnderFinished"> | undefined,
-): boolean {
-  if (!held || taskId === id) return true;
-  const parts = held.parts ?? [];
-  const underFinished = held.partsUnderFinished ?? [];
-  return (
-    underFinished.length > 0 ||
-    parts.some((part) => part.id === taskId || part.status === "open" || part.status === "active")
-  );
 }
 
 /**

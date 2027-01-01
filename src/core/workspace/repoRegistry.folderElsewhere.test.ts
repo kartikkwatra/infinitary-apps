@@ -4,6 +4,7 @@ import { isFileOrderChannel } from "@shared/files";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { folderDigest } from "../../../tests/helpers/folderDigest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { routeGitHubThroughEndpoint } from "../../../tests/helpers/signedInGitRoute";
 import type { Computer } from "../computers/computers";
 import { deviceFolders, FOLDER_BUNDLE_CHANGE, folderComputersOf } from "../computers/folders";
 import { FileReach } from "../files/fileReach";
@@ -151,6 +152,27 @@ describe("adding a folder on another computer as a project", () => {
     );
     expect(await registry.check(spec)).toEqual({ existing: added.repo });
     expect(await registry.setup(spec)).toEqual({ repo: added.repo, created: false });
+  });
+
+  // Outside issue 3643: a computer signed in to GitHub gave the copy and its
+  // project the address of its own git endpoint, so nothing could be fetched,
+  // pushed or opened as a pull request.
+  it("gives the copy and its project the folder's GitHub origin while that computer's git reaches GitHub through the app", async () => {
+    routeGitHubThroughEndpoint();
+    const { home, registry } = world();
+    const folder = await bakery(home);
+    await git(folder, ["remote", "add", "origin", "https://github.com/bakery/site.git"]);
+
+    const { repo } = await registry.setup({ kind: "adopt", path: folder, computer: MINI.id });
+
+    expect(repo).toMatchObject({
+      origin: "https://github.com/bakery/site.git",
+      host: { kind: "github", name: "github.com" },
+      delivery: "direct-pr",
+    });
+    expect(await git(repo.path, ["config", "--local", "--get", "remote.origin.url"])).toBe(
+      "https://github.com/bakery/site.git",
+    );
   });
 
   // The captain's answer on this change's review (path-remote): a remote that

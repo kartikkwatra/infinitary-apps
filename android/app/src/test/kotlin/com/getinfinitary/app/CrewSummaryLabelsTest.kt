@@ -74,9 +74,9 @@ class CrewSummaryLabelsTest(language: String) : PhoneScreenFixture() {
     // Read once the fixture has set the words' language, in the order the summary shows them.
     private fun taskLabels() = listOf(
         PhoneMessages.`uiTaskFactsTask`(), PhoneMessages.`uiTaskFactsProject`(), PhoneMessages.`uiTaskFactsNow`(), PhoneMessages.`uiTaskFactsProgress`(),
-    ).map { it.uppercase() }
+    )
 
-    private fun programLabels() = listOf(PhoneMessages.`crewSummaryParts`(), PhoneMessages.`crewSummaryRunning`()).map { it.uppercase() }
+    private fun programLabels() = listOf(PhoneMessages.`crewSummaryParts`(), PhoneMessages.`crewSummaryRunning`())
 
     /** A recorded working task, with its newest doing and its plan. */
     private fun task() = summary(row("waiting for its checks"), emptyList(), until = "crew-summary-now")

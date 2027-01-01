@@ -25,6 +25,7 @@ Agrega un bloque `concurrency` al flujo de trabajo que ejecuta tus comprobacione
 El primer grupo detiene una versión reemplazada de la misma rama: cuando un tripulante vuelve a insertar, la ejecución de la versión anterior se cancela.
 El segundo grupo, en el job, deja pasar una ejecución pesada a la vez y mantiene las demás esperando en orden.
 Los lotes usan ramas cuyos nombres empiezan por `infinitary-batch/`, así que un lote tiene un lugar propio y nunca espera detrás de la ejecución de una tarea.
+Si [pones nombre a las ramas de tus lotes](#name-your-batches-branches), escribe aquí ese nombre en su lugar.
 
 ```yaml
 concurrency:
@@ -102,6 +103,21 @@ pipelines:
 Una pipeline cuyos steps no han empezado se lee como en espera en la cola de su CI.
 Los archivos de Bitbucket no tienen ninguna clave que detenga una versión reemplazada de una rama, así que la pipeline de una versión anterior conserva su lugar hasta que termina o alguien la detiene.
 Estas líneas siguen la documentación de Bitbucket y no se han ejecutado en un repositorio de prueba.
+
+## Pon nombre a las ramas de tus lotes {#name-your-batches-branches}
+
+Para dar a las ramas de los lotes un nombre propio, abre el proyecto en **Configuración → Proyectos** y escríbelo en **Nombre de la rama de los lotes**, por ejemplo `acme/batch-`.
+El próximo lote recibe entonces una rama como `acme/batch-1a2b3c4d`; un lote ya abierto conserva su rama.
+
+Al guardar, la app busca el nombre anterior en los archivos de tu proyecto. Si tus archivos de comprobaciones lo nombran, todavía no se guarda nada y tú eliges:
+
+- **Agregar primero `acme/batch-`**: un tripulante agrega el nombre nuevo junto al anterior, y los lotes conservan el nombre anterior hasta que ese cambio se fusione.
+- **Usarlo ahora**: el próximo lote toma el nombre nuevo, y las comprobaciones que solo empiezan con el anterior no se ejecutan en él.
+
+El tripulante también lee las reglas fuera de tus archivos a las que tiene acceso, como un conjunto de reglas de ramas, y te pregunta antes de cambiar una; un patrón de Jenkins o de otro servicio de comprobaciones lo cambias tú.
+Cuando un lote con el nombre nuevo se haya fusionado con sus comprobaciones aprobadas y nada use el nombre anterior, un segundo cambio quita el nombre anterior, con tu aprobación.
+En GitHub, GitLab y Bitbucket Cloud, una comprobación que se ejecutó en el último lote y no se inicia en el primer lote con un nombre nuevo, o se omite allí, retiene ese lote, y el lote dice cuál es.
+Esto no incluye Bitbucket Data Center ni los resultados que otro servicio de CI envía a GitLab o Bitbucket.
 
 ## Pregúntale al primer oficial {#ask-the-first-mate}
 

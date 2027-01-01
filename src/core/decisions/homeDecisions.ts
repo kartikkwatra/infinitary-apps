@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { OPENROUTER_PROVIDER_ID } from "@shared/budgetProviders";
 import type { DecisionModelCatalogRow } from "@shared/decisions";
 import { OPENCODE_GO_PROVIDER_ID } from "@shared/providers";
 import type { AppPaths } from "../paths";
@@ -52,11 +53,20 @@ export function startHomeDecisions(options: {
   >;
   /** Secrets, where the user's own keys for native models live. */
   secrets: DecisionKeysDeps["secrets"];
-  vault: Pick<AccountVault, "runtimeFor" | "list" | "connectedSync" | "piModelRuntimes" | "renew">;
+  vault: Pick<
+    AccountVault,
+    "runtimeFor" | "list" | "connectedSync" | "piModelRuntimes" | "renew" | "spendingLimits"
+  >;
   baseRuntime: ModelRuntime;
   adapted: Pick<
     AdaptedDecisionModelOptions,
-    "availableModels" | "namedModels" | "capabilityFor" | "quotaModels" | "sessions" | "noteCutOff"
+    | "availableModels"
+    | "namedModels"
+    | "levelsWait"
+    | "capabilityFor"
+    | "quotaModels"
+    | "sessions"
+    | "noteCutOff"
   >;
   /** AccountSelector.selectForSpawn, so the burn is attributable. */
   selectAccount: (
@@ -72,6 +82,7 @@ export function startHomeDecisions(options: {
     homeDir: paths.firstmateHomeDir,
     ...options.adapted,
     selectAccount,
+    managed: (provider) => vault.list(provider).length > 0,
     flagshipAccountId: () => settings.getFirstmateAccount(),
     runtimeFor: (accountId) => vault.runtimeFor(accountId),
     baseRuntime,
@@ -160,6 +171,12 @@ export function startHomeDecisions(options: {
           selectAccount: (taskId) => selectAccount(taskId, provider),
           runtimeFor: (accountId) => vault.runtimeFor(accountId),
           onUnauthorized: (accountId) => vault.renew(accountId, "vendor_rejected"),
+          ...(provider === OPENROUTER_PROVIDER_ID
+            ? {
+                onRefused: (accountId: string, status: number, body: string | undefined) =>
+                  vault.spendingLimits.refused(accountId, status, body),
+              }
+            : {}),
           ...(baseUrl ? { baseUrl } : {}),
         });
       },

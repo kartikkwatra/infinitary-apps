@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "other-account-kind-limit-docs",
+      "reason": "The administrators' page and docs/managed-policy.md now say what the this-computer-users kind of allowRemoteAccess does not cover, and which kinds to leave out where no other computer may run work; the app itself does not change."
+    }
+  ]
+}

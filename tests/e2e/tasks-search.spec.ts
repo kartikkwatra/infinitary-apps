@@ -258,12 +258,12 @@ test("typed words find finished work by any part of its record, each row saying 
   const launched = await launchApp({ userDataDir });
   const { app, page } = launched;
   const lines: Record<string, RegExp> = {
-    goal: /^In its goal · Pick between parquet/,
-    report: /^In a report · …Columnar parquet came out/,
-    card: /^In a card · .*parquet files on the storage box/,
-    "card answer": /^In your answer · .*Use parquet, one file/,
-    "captain's message": /^In your message · .*old parquet exports/,
-    "thread reply": /^In a reply · Count the parquet files/,
+    goal: /^In its goal\u2003Pick between parquet/,
+    report: /^In a report\u2003…Columnar parquet came out/,
+    card: /^In a card\u2003.*parquet files on the storage box/,
+    "card answer": /^In your answer\u2003.*Use parquet, one file/,
+    "captain's message": /^In your message\u2003.*old parquet exports/,
+    "thread reply": /^In a reply\u2003Count the parquet files/,
   };
   try {
     await expandDock(page, "now");

@@ -105,10 +105,10 @@ describe("a manifest's filters", () => {
     );
     if (!module.comparison) throw new Error("Expected a paired module");
     module.comparison.mergedVersion = false;
-    const { sheet } = await runEvaluation(
-      { ...options(root, "claude"), arm: "commands" },
-      { module, clientBase: () => ({ HOME: join(root, "home"), PATH: process.env.PATH }) },
-    );
+    const { sheet } = await runEvaluation(options(root, "claude"), {
+      module,
+      clientBase: () => ({ HOME: join(root, "home"), PATH: process.env.PATH }),
+    });
     expect(sheet.cases.map(({ id }) => id)).toEqual(["t02-2-infinitary"]);
     expect(sheet.comparison).toMatchObject({
       only,

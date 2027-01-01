@@ -60,6 +60,8 @@ See [Your other computers](/your-other-computers/).
   It is off at first; turned on, it lists each hook from your Claude Code user settings, your projects' `.claude` settings and the ones you add there, with its exact command and the files it runs.
   None runs until you press its **Turn on**, and a hook can stop a call or fail its result.
   If a hook's command or files change later, it shows **Changed**, and the version you turned on keeps running until you press **Turn on again**.
+  A program in your home or project folder, such as Python, runs where it is installed rather than from a copy; if it changes, the hook stops every call it covers until you press **Turn on again**.
+  On your other computers the same version has to be installed at the same place, or the hook stops every call it covers there.
   Each file a command runs has a **Read** button that shows its text, and the row says hooks run on the computer that runs the crewmate, in its working copy.
   On a computer your organization manages, its hooks list first under **Set by your organization**, with where each was set; they run before yours on every model, whether or not Hooks is on, and you cannot change them.
   On a Claude crewmate, a hook that Claude Code's own managed settings also hold is left to Claude Code, which answers it by its own rules and runs it beside yours.
@@ -152,7 +154,7 @@ It is off until you turn it on.
   It starts on **Infinitary**.
 - **Your own music** has **Describe your own**, which starts a message to your first mate.
   Describe the music you want, and your first mate writes it as a style, listed under **Yours** in **Style**.
-  **Remove** shows while one of your own styles is chosen, and takes it off the list.
+  **Remove** shows while one of your own styles is chosen. It first asks in the same row: only the **Remove** beside **Cancel** takes the style off the list.
   Your styles are on every computer too, so **Remove** takes one off all of them, and a computer playing it plays **Infinitary**.
 - **Volume** sets how loud the music plays.
 - **Pause when you're away**, on a Mac or a Windows PC, pauses the music while your screen is off or locked, so it does not keep your computer awake.
@@ -183,12 +185,22 @@ Community has four tabs, and opens on the one you used last until you close the 
 - **Find** lists the runbooks and panels people share.
   It opens on the newest of each, and **Show all** opens the whole list of runbooks or of panels.
   Type in **Find a runbook or panel** to search both lists, best match first.
+  **Order** puts the newest, the most added or the most recently updated first.
+  Each one, here, on its page and in **Mine**, says how many times it was added, or that it was fewer than 10.
+  Each panel is shown as a picture of itself, which Infinitary draws from made-up data when it is shared.
   Press one to open its page, which says what is in it, read from its own files: when a runbook is used and by whom, its skills and every file, or what a panel reads, uses and changes.
   The page also has its versions, license and repository, **Report**, and more by the same person; its back button or Esc returns you to where you were in the list.
   **Add** opens the same card as asking your first mate, and nothing is added until you press **Add it** there.
 - **Added** lists every runbook and panel you added from elsewhere, with **Remove**, and **Update** when a newer version is listed.
+  What the new version brings, in its author's words, stands beside **Update** and on the item's page.
 - **Mine** lists every runbook and panel you made, and whether each is shared.
+  A shared one says which copy changed since you last shared it: yours, the one on GitHub, or both.
+  **What changed** tells it in the words of your crew's reports and of the changes on GitHub, and **Keep to myself** leaves a change of yours out of later versions.
   **Share**, **Share new version** and **Take back** each start a crewmate, and nothing is public or taken back before you press the button on its card.
+  When a crewmate finishes a change to one you shared, the card that tells you about it also has **Share new version**; its **Got it** works as before.
+  A new version starts from the copy on GitHub as it is now and adds what changed in yours, so it undoes nobody's change there; its card says in words what changed, what it keeps from GitHub and what it leaves out.
+  **Bring it in** adds what changed on GitHub to your own copy, and **Bring together** does it when both copies changed.
+  A crewmate's card says in words what those changes do and whether they read or change more than before, and your copy stays as it is until you choose there to bring them in, or to bring them in and share the result as a new version.
 - **GitHub, Discord and X** has the places where people who use Infinitary meet.
 
 Each button on that last tab opens a page in your browser.

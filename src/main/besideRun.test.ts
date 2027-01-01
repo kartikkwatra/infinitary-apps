@@ -158,6 +158,23 @@ describe("what a window says once its command stops", () => {
       );
   });
 
+  // INF-19546 point 7, for outside issue #2897: "the window beside its service gives the cause".
+  it("gives the cause a run that could not start recorded, while its entry tries again and after", () => {
+    const cause = "The temporary folder /srv/tmp cannot be used: it is missing.";
+    const records = recorded("start-failed", 1);
+    const failed = { ...records, lastStop: { ...records.lastStop, lines: [cause] } } as Records;
+    const end = runEnd(failed, JOINED);
+    const at = (goneFor: number) => commandNotice({ end, entry: "linux-unit", goneFor, waitMs });
+    // The Linux unit starts a failed run again every ten seconds for good, so the wait may never end.
+    expect(at(0)?.state).toBe("waiting");
+    expect(at(waitMs)?.state).toBe("stopped");
+    for (const notice of [at(0), at(waitMs)] as CommandNotice[])
+      for (const byWindow of [true, undefined])
+        expect(
+          COMMAND_NOTICE_WORDS.line({ ...notice, ...(byWindow ? { byWindow } : {}) }),
+        ).toContain(cause);
+  });
+
   it("opens between two commands only where the entry starts the next one", () => {
     const soon = { now: STOPPED_AT + 1_000, waitMs, startedHere: null };
     expect(betweenStops(recorded("updated", RUN_UPDATED_EXIT), "linux-unit", soon)).toBe(true);

@@ -81,7 +81,7 @@ describe("an approving device's Allow for this task", () => {
         .up()
         .find((one) => one.id === card)
         ?.actions.map(({ label }) => label),
-    ).toEqual([SECRETS_WORDS.once, SECRETS_WORDS.deny, SECRETS_WORDS.always, SECRETS_WORDS.task]);
+    ).toEqual([SECRETS_WORDS.task, SECRETS_WORDS.once, SECRETS_WORDS.deny, SECRETS_WORDS.always]);
     const confirms = f.confirms();
     const signed = await signRows(f, key, [first.request], undefined, "task");
     const answer = await f.settings.decideRemotely(signed.input(card, []));
@@ -116,9 +116,9 @@ describe("an approving device's Allow for this task", () => {
     const card = cardOfUse(f);
     const drawn = f.up().find((one) => one.id === card);
     expect(drawn?.actions.map(({ label }) => label)).toEqual([
+      SECRETS_WORDS.task,
       SECRETS_WORDS.once,
       SECRETS_WORDS.deny,
-      SECRETS_WORDS.task,
     ]);
     // Pressed in this computer's own window it asks the system nothing and runs nothing.
     const confirms = f.confirms();

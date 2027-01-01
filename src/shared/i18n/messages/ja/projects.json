@@ -5,6 +5,8 @@
     "plural": "count",
     "other": "{project} のタスク{count}件は、プルリクエストを作らずにローカルで作業するようになりました。"
   },
+  "projectsFirstCommitNotSigned": "{name} を追加しましたが、git はコミットに署名する設定で、プロジェクトの最初のコミットに署名できなかったため、アプリが Infinitary の名前で署名なしで書き込みました。次のコミットの前に署名キーのロックを解除するか修正してください",
+  "projectsFirstCommitSigningUnanswered": "{name} を追加しましたが、git はコミットに署名する設定で、署名プログラムが {seconds} 秒以内に応答しなかったため、アプリがプロジェクトの最初のコミットを Infinitary の名前で署名なしで書き込みました。次のコミットの前にロックを解除してください",
   "projectsFolderCopyStranded": "{copy} の作業コピーが属するプロジェクトのフォルダが {folder} にないため、そのまま残しました。フォルダを移動した場合は、「設定 → プロジェクト」で新しい場所を入力してください。",
   "projectsFolderFollowed": {
     "plural": "count",
@@ -17,6 +19,7 @@
   "projectsFolderNotBundled": "{path} をバンドルできませんでした: {reason}。",
   "projectsForgeAccountUpdate": "コードのホストで複数あるアカウントの 1 つを使うプロジェクトで作業する前に、{name} を更新する必要があります。",
   "projectsHost": "プロジェクトのホスト",
+  "projectsLeftCopyStays": "このタスクが {copy} に残した作業コピーは別のリポジトリのもので、先に保存して削除できなかったため、タスクは開始しませんでした: {error}",
   "projectsMoveAfterNew": "単独のプロジェクト（{key}）",
   "projectsMoveAfterRevive": "再び単独のプロジェクト（{key}）",
   "projectsMoveApply": "移動を適用",
@@ -108,7 +111,7 @@
   "projectsSetupWorkLead": "「開始」をクリックすると {name} がプロジェクトに追加され、乗組員が作業を始めます。「開始」をクリックするまで、何も変更されません。",
   "projectsSetupWorkLeadInto": "「開始」をクリックするとリポジトリ {name} が {project}（キー {key}）に追加され、乗組員が作業を始めます。「開始」をクリックするまで、何も変更されません。",
   "projectsSetupWorkStart": "開始",
-  "projectsSetupWorkSuggested": "提案された設定 · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "提案された設定\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{name} のクローンで「{work}」を始めますか？",
   "projectsSetupWorkTitleFolder": "{name} で「{work}」を始めますか？",
   "projectsSetupWorkTitleNew": "新しいプロジェクトで「{work}」を始めますか？",

@@ -18,13 +18,14 @@ import {
   DOWNLOAD_FETCHED,
   DOWNLOAD_IDLE_SECONDS,
   MAC_DOWNLOAD,
+  macDownloadWords,
   readDownloadCount,
 } from "../devices/remoteDownload";
 import { shellWord } from "../devices/shellWord";
 import type { MoveDeps } from "../folderMove/move";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform, thisDeviceSystem } from "../platform";
-import { downloadChecked, UpdateChecksumProblem } from "../update/updateDownload";
+import { downloadUpdate, UpdateChecksumProblem } from "../update/updateDownload";
 import { atUtilityQos } from "../utilityQos";
 import {
   type BackgroundContext,
@@ -423,8 +424,8 @@ const CODESIGN = "/usr/bin/codesign";
  * as the update order keeps the home's.
  *
  * Anything short of that changes nothing here and answers `fallback`, so the
- * home sends its own copy at once: a download that failed, stopped with no
- * byte moving for `idleSeconds`, or was stopped (`signal`, as when its run
+ * home sends its own copy at once: a download that failed or crawled at our
+ * host and at GitHub, stopped with no byte moving for `idleSeconds`, or was stopped (`signal`, as when its run
  * stops), or one that did not match its checksum or publisher
  * (`mismatch`). A Linux computer, which keeps getting its copy from its
  * home, answers `fallback` at once; another user on the home's Mac has
@@ -483,10 +484,11 @@ function runDownload(
   const verifier = options.verifier ?? CODESIGN;
   const script =
     verifier === CODESIGN ? MAC_DOWNLOAD : MAC_DOWNLOAD.split(CODESIGN).join(shellWord(verifier));
-  const { url, sha256 } = options.download;
-  const idle = String(options.idleSeconds ?? DOWNLOAD_IDLE_SECONDS);
+  const words = macDownloadWords(into, options.download, {
+    idleSeconds: options.idleSeconds ?? DOWNLOAD_IDLE_SECONDS,
+  });
   return new Promise((resolve) => {
-    const child = spawn("/bin/sh", ["-c", script, "infinitary", into, sha256, url, idle], {
+    const child = spawn("/bin/sh", ["-c", script, "infinitary", ...words], {
       env: hostEnv(),
       stdio: ["ignore", "pipe", "ignore"],
     });
@@ -726,10 +728,10 @@ async function updateWindows(keep: WindowsKeep, options: UpdateHereOptions): Pro
 
 /**
  * The home's version for this PC, as the download order gets it: its
- * published zip from where the order says, kept only once its bytes match
- * the order's SHA-256. A download that fails, stops, or goes `idleSeconds`
- * with no byte moving changes nothing and answers `fallback`, so the home
- * sends the zip itself.
+ * published zip from where the order says or GitHub's copy of it, kept only
+ * once its bytes match the order's SHA-256. A download that fails or crawls
+ * at both, stops, or goes `idleSeconds` with no byte moving changes nothing
+ * and answers `fallback`, so the home sends the zip itself.
  */
 async function downloadWindows(
   keep: WindowsKeep,
@@ -743,7 +745,8 @@ async function downloadWindows(
   let quiet = setTimeout(() => idle.abort(), idleMs);
   try {
     try {
-      await downloadChecked(globalThis.fetch, options.download, zip, {
+      await downloadUpdate(globalThis.fetch, options.download, zip, {
+        homeSends: true,
         signal: AbortSignal.any([options.signal, idle.signal]),
         onProgress: (received, total) => {
           clearTimeout(quiet);

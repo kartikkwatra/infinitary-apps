@@ -127,7 +127,7 @@ class PhoneIntentsTest {
         EnglishWords.use()
         val queued = PhoneTask.read(row("open", null, mapOf("start-task" to true),
             mapOf("queueWait" to mapOf("line" to "Waiting for a free crewmate", "since" to 1_793_000_060_000))))
-        assertEquals("Waiting for a free crewmate", queued.queueWait?.line?.substringBefore(" · "))
+        assertEquals("Waiting for a free crewmate", queued.queueWait?.line?.substringBefore("\u2003"))
         val shown = PhoneIntentFold.task(queued, ledger(listOf(PhoneIntent.Kind.Start("t-buoys", "start-task"))).intents)
         assertEquals("preparing", shown.startAttempt?.phase)
         assertEquals(null, shown.queueWait)

@@ -1,17 +1,20 @@
 import { z } from "zod";
+import { BATCH_BRANCH_NAME_MAX } from "./batchBranchName";
 import { batchAsksSchema, batchRecordSchema } from "./batches";
+import { batchBranchRulesSchema, batchNamesSchema } from "./batchNames";
 import { contributionDestinationSchema, contributionRouteSchema } from "./contributions";
 import { contributorDisclosureSchema } from "./contributorDisclosure";
 import { costLimitSchema } from "./costLimit";
 import { decisionCardsSchema } from "./decisionCards";
-import { HERE, PLACE_SAID } from "./deviceNames";
+import { HERE, hereWords, PLACE_SAID } from "./deviceNames";
 import { type ForgeKind, hasChangeRequests } from "./forge";
 import { changeRequestHost, serverFactsAt } from "./forgeKinds";
+import * as m from "./i18n/messages.generated";
 import { englishOf, type Said, type SaidPart, said } from "./i18n/said";
 import { placementRequirementsSchema } from "./placement";
 import { repoFileSettingsSchema } from "./projectFiles";
 import { rigorSchema } from "./rigor";
-import { runsInSchema } from "./runsIn";
+import { CLOUD, runsInSchema } from "./runsIn";
 import { goesIntoOwnBranch, type WorkingBranchProject, workingBranchSchema } from "./workingBranch";
 
 /**
@@ -118,6 +121,18 @@ export const repoDeliverySchema = z.enum(["direct-pr", "queue-pr", "local-only"]
 export type RepoDelivery = z.infer<typeof repoDeliverySchema>;
 
 export type PullRequestDelivery = Exclude<RepoDelivery, "local-only">;
+
+/**
+ * A project change that moves where its code lives (its address) or where
+ * its changes go (the original project or the fork). The first mate asks
+ * these only on the app's exact-change card, which names the old and the
+ * new target, whatever the captain's words were (INF-5349).
+ */
+export function placeChange(
+  patch: Pick<RepoPolicyPatch, "origin" | "contributionDestination"> | undefined,
+): boolean {
+  return patch?.origin !== undefined || patch?.contributionDestination !== undefined;
+}
 
 export function opensPullRequest(
   delivery: string | null | undefined,
@@ -353,6 +368,9 @@ export function repoHostFrom(where: { kind: ForgeKind; host: string | null }): R
 /** A project's batch gap in whole minutes (`RepoView.batchGap`). */
 export const batchGapSchema = z.number().int().positive();
 
+/** A project's batch branch name (`RepoView.batchBranch`), judged by the home before it is kept. */
+export const batchBranchSchema = z.string().trim().min(1).max(BATCH_BRANCH_NAME_MAX);
+
 export const repoPolicyPatchSchema = z
   .object({
     contributionDestination: contributionDestinationSchema.optional(),
@@ -397,6 +415,18 @@ export const repoPolicyPatchSchema = z
      */
     batchGap: batchGapSchema.nullable().optional(),
     /**
+     * Settings → Projects' Batch branch name, for a batched project (docs/forge.md, "A
+     * project's batch branch name"): what the branch of its next batch starts with. Null, or
+     * the app's own `infinitary-batch/`, follows the app.
+     */
+    batchBranch: batchBranchSchema.nullable().optional(),
+    /**
+     * How `batchBranch` is saved while the project's files name the one in use (docs/forge.md,
+     * "A new name waits for the checks"): a crew task adds it to the rules first, or the next
+     * batch takes it now. Absent, the home refuses the name where files do.
+     */
+    batchBranchRules: batchBranchRulesSchema.optional(),
+    /**
      * Settings → Projects' Disclose AI assistance (docs/forge.md, "Disclosing AI
      * assistance"): the line that opens what the crew posts to an
      * outside contributor, an empty string to post none, or null for the
@@ -430,7 +460,12 @@ export const repoPolicyPatchSchema = z
   .refine((patch) => Object.values(patch).some((value) => value !== undefined), {
     // i18n-exempt: a tool answer served to the first mate
     message:
-      "pass delivery, autonomy, decisionCards, mergeNotes, runsIn, rigor, costLimit, scope, name, path, origin, requireChecks, batchGap, contributorDisclosure, reviewGate, workingBranch, forgeAccount, or several",
+      "pass delivery, autonomy, decisionCards, mergeNotes, runsIn, rigor, costLimit, scope, name, path, origin, requireChecks, batchGap, batchBranch (with batchBranchRules), contributorDisclosure, reviewGate, workingBranch, forgeAccount, or several",
+  })
+  .refine((patch) => patch.batchBranchRules === undefined || patch.batchBranch !== undefined, {
+    // i18n-exempt: a tool answer served to the first mate
+    message:
+      "pass batchBranch beside batchBranchRules, which says how that name is saved; to go on with a name that waits, pass that name again",
   });
 export type RepoPolicyPatch = z.infer<typeof repoPolicyPatchSchema>;
 
@@ -598,6 +633,16 @@ export const repoViewSchema = z.object({
    */
   batchGap: batchGapSchema.optional(),
   /**
+   * What the branch of the project's next batch starts with (docs/forge.md, "A project's batch
+   * branch name"); absent, the app's own `infinitary-batch/`. An open batch keeps its branch.
+   */
+  batchBranch: batchBranchSchema.optional(),
+  /**
+   * The name that waits until the project's check files hold it, and the names whose rules are
+   * still to come out (docs/forge.md, "A new name waits for the checks"); absent for neither.
+   */
+  batchNames: batchNamesSchema.optional(),
+  /**
    * The project's own line opening what the crew posts to an outside
    * contributor, or an empty string for none (docs/forge.md, "Disclosing AI
    * assistance"); absent, the default line.
@@ -638,9 +683,13 @@ export function ownsBatches(delivery: RepoDelivery, repo: Pick<RepoView, "host">
   return delivery === "queue-pr" && hostTakesBatches(repo.host);
 }
 
+/** Why nothing but the first mate's computer runs a task whose commands run in a cloud sandbox. */
+export const cloudRunsHereFacts = () => ({ here: hereWords().this });
+export const cloudRunsOnlyHere = (): string => m.settingsRunsOnCloudHere(cloudRunsHereFacts());
+
 /**
  * Why a project's tasks can run only on this Mac, or null when its Runs on
- * may name another computer: the personal workspace builds in place here.
+ * may name another place: the personal workspace builds in place here.
  * A project with no origin runs elsewhere too, its history sent there from
  * this Mac (docs/helper.md, "Its working copies").
  */
@@ -659,7 +708,7 @@ export const RUNS_ON_THIS_MAC = "this-mac";
  * The feed line when a project's Runs on changes (design skill
  * `components/devices/RunsOn`). `where` places the computer after a verb,
  * as `signInPlace` does ("on Mac mini", "as Builder"), as words or as the
- * fact `SignInPlace.said` holds; null is this Mac. `fromHere` says the
+ * fact `SignInPlace.said` holds, `CLOUD` is a cloud sandbox, and null is this Mac. `fromHere` says the
  * project ran on this Mac before.
  */
 export function runsOnLine(
@@ -683,6 +732,7 @@ export function runsOnSaid(
   automatic = false,
 ): Said {
   if (automatic) return said("feedRunsOnAutomatic", { name });
+  if (where === CLOUD) return said("feedRunsOnCloud", { name });
   if (where === null)
     return said("feedRunsOnHere", { name, computer: PLACE_SAID.this, here: PLACE_SAID.here });
   return fromHere
@@ -702,6 +752,12 @@ export const repoSetupResultSchema = z.object({
   created: z.boolean(),
   initializedGit: z.boolean().optional(),
   createdInitialCommit: z.boolean().optional(),
+  /**
+   * The person's git signs commits, and the first commit could not be signed
+   * (`unanswered`: the signer gave no answer in time), so it was written
+   * unsigned under the app's name (`src/core/workspace/firstCommit.ts`).
+   */
+  firstCommitNotSigned: z.object({ unanswered: z.boolean() }).optional(),
   accountAccessFailed: projectAccountChoicesSchema.optional(),
   /**
    * The folder a removed project left in the projects folder, linked where it

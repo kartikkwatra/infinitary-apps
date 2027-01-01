@@ -2,8 +2,9 @@
  * Installs the SDK packages the emulator action installs, before it runs, trying again when an install fails
  * (docs/testing.md, "The Android check on request"):
  *
- *   node scripts/android-sdk-install.ts
+ *   node scripts/android-sdk-install.ts [<API level>]
  *
+ * With no API level it installs the one every shape runs; android.yml's older Android jobs name theirs.
  * The action (`reactivecircus/android-emulator-runner`) installs its packages with one sdkmanager call each and no second
  * try. A download that arrives cut short fails sdkmanager's unzip ("Error on ZipFile unknown archive", exit 1), and the
  * job with it, before the emulator boots. sdkmanager keeps nothing of the broken download, so the same call again fetches
@@ -12,7 +13,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { SYSTEM_IMAGE } from "./android-devices.ts";
+import { SYSTEM_IMAGE, systemImage } from "./android-devices.ts";
 
 /** The action android.yml runs, at the commit whose install list (its `src/sdk-installer.ts`) `EMULATOR_PACKAGES` copies. */
 export const EMULATOR_ACTION = "reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d";
@@ -28,6 +29,12 @@ export const EMULATOR_PACKAGES = [
   "emulator",
   SYSTEM_IMAGE,
 ] as const;
+
+/** The same install list for an older Android version's emulator. */
+export const emulatorPackages = (api: number): string[] =>
+  EMULATOR_PACKAGES.map((name) =>
+    name === SYSTEM_IMAGE ? systemImage(api) : name.startsWith("platforms;") ? `platforms;android-${api}` : name,
+  );
 
 /** A corrupt download has come one at a time, once in a run of 20 jobs; three tries cost at most two more downloads. */
 export const TRIES = 3;
@@ -63,11 +70,13 @@ export async function installSdkPackages({
 }
 
 async function main() {
+  const api = process.argv[2];
+  if (api !== undefined && !/^\d+$/.test(api)) throw new Error("usage: node scripts/android-sdk-install.ts [<API level>]");
   const root = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT;
   if (!root) throw new Error("ANDROID_HOME names no Android SDK");
   const sdkmanager = join(root, "cmdline-tools/latest/bin/sdkmanager");
   execFileSync(sdkmanager, ["--licenses"], { input: "y\n".repeat(50), stdio: ["pipe", "ignore", "inherit"] });
-  await installSdkPackages({ sdkmanager });
+  await installSdkPackages({ sdkmanager, packages: api === undefined ? EMULATOR_PACKAGES : emulatorPackages(Number(api)) });
 }
 
 if (process.argv[1] === import.meta.filename) await main();

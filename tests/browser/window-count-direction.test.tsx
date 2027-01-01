@@ -173,7 +173,7 @@ test.each(LANGUAGES)(
         onClose={() => {}}
       />,
     );
-    const seen = await seenIn("[data-picture-count]", "2 / 3 · After");
+    const seen = await seenIn("[data-picture-count]", "2 / 3\u2003After");
     expect(seen).toContain("2 / 3");
     // The column's name stays on the line's own reading side of the count.
     expect(seen.indexOf("After") < seen.indexOf("2 / 3")).toBe(language === "ar");
@@ -245,7 +245,7 @@ test.each(LANGUAGES)(
       language,
       viewer("pdf", { type: "pages", page: 1, pages: 3, zoom: 0.75, fitted: true }),
     );
-    const pages = await seenIn("[data-file-viewer-meta]", "1 / 3 · 75%");
+    const pages = await seenIn("[data-file-viewer-meta]", "1 / 3\u200375%");
     expect(pages).toContain("1 / 3");
     expect(pages.indexOf("75%") < pages.indexOf("1 / 3")).toBe(language === "ar");
     const { root } = mounted ?? {};

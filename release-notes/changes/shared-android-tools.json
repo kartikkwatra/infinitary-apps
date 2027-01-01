@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "shared-android-tools",
+      "reason": "Internal: work on this project on one Mac shares one read-only copy of the Android tools; nothing in the app changes."
+    }
+  ]
+}

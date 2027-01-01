@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   applyTaskBoardDelta,
   boardDeltaMovesRecord,
-  diffTaskBoards,
-  type ProjectView,
   responseMovesRecord,
   sortBoardLinks,
   sortBoardTasks,
+} from "./boardDelta";
+import {
+  diffTaskBoards,
+  type ProjectView,
   type TaskBoard,
   type TaskLinkView,
   type TaskView,

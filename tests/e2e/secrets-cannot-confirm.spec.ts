@@ -20,7 +20,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import type { LaunchedApp } from "./launch";
 import { promptInput } from "./prompt";
 import { joinByLink } from "./replacedPage";
-import { launchSecrets, type SecretsJourneyGlobal } from "./secretsHarness";
+import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { commandSearch, pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
 
@@ -40,7 +40,8 @@ const TOKEN = "invented-cannot-confirm-token";
 // Data: an invented secret kept, then replaced, through the real controller, the real app,
 // renderer, IPC and task command, over `launchSecrets`' disposable custody,
 // with its confirmation stand-in saying the system cannot confirm anyone.
-// Completion: the notice and the off buttons show, the Move command is refused
+// Completion: the notice and the off buttons show, Save encrypted backup and Restore from backup
+// are off too and ask nothing when pressed (INF-10120), the Move command is refused
 // and starts no message, the check answers confirmation, inject and ask answer
 // unavailable, a hidden sign-in's own use completes, and no card goes up.
 // Prerequisites: Electron and the built renderer; no account, native store or
@@ -117,6 +118,23 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
       await expect(button).toHaveAttribute("aria-disabled", "true");
       await expect(button).toHaveAttribute("aria-description", SECRETS_CREW_OFF_WORDS.note);
     }
+    // INF-10120: Backup and restore need the same confirmation, so both are off
+    // with the same note, and pressed anyway ask nothing.
+    await secretsArea(page, "copy");
+    const recovery = section.getByRole("region", {
+      name: SECRETS_RECOVERY_WORDS.region,
+      exact: true,
+    });
+    const confirmations = () =>
+      app.evaluate(() => (globalThis as SecretsJourneyGlobal).secretsJourney.confirmations);
+    const asked = await confirmations();
+    for (const name of [SECRETS_RECOVERY_WORDS.saveButton, SECRETS_RECOVERY_WORDS.restoreButton]) {
+      const button = recovery.getByRole("button", { name, exact: true });
+      await expect(button).toHaveAttribute("aria-disabled", "true");
+      await expect(button).toHaveAttribute("aria-description", SECRETS_CREW_OFF_WORDS.note);
+      await pressKey(button, "Enter");
+    }
+    expect(await confirmations()).toBe(asked);
 
     const [bin] = shell.path;
     if (!bin) throw new Error("The task channel supplied no command folder.");
@@ -258,7 +276,7 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
 // Data: an invented secret kept by an earlier data folder whose custody the first mate's
 // computer launches on, so its Secrets need recovery, with its confirmation stand-in saying the
 // system cannot confirm anyone; a second app joins it as a window.
-// Completion: the notice's words and way out, Start over and Restore off with their note on both
+// Completion: the notice's words and way out, Start over, Restore and Save off with their note on both
 // computers, and Start over pressed anyway asking the system nothing and changing nothing.
 // Prerequisites: Electron and the built renderer; no account, native store or network.
 // Shared resources: none beyond its own scratch folders and the loopback link between the two.
@@ -322,6 +340,12 @@ test("Secrets needing recovery on a computer that cannot confirm the person says
       });
       await expect(restore).toHaveAttribute("aria-disabled", "true");
       await expect(restore).toHaveAttribute("aria-description", note);
+      const save = section.getByRole("button", {
+        name: SECRETS_RECOVERY_WORDS.saveButton,
+        exact: true,
+      });
+      await expect(save).toHaveAttribute("aria-disabled", "true");
+      await expect(save).toHaveAttribute("aria-description", note);
       return startOver;
     };
 

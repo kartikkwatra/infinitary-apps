@@ -1,0 +1,29 @@
+Privacy of the Infinitary Discord bot
+=====================================
+
+Infinitary's maintainer runs a bot on Infinitary's Discord server. It answers questions and helps turn bug reports and ideas into GitHub issues. This page covers that bot only.
+
+What it reads
+-------------
+
+- Every post in the infinitary-feedback, bug-reports and feature-requests forums, with the replies.
+- Elsewhere, messages that tag the bot or the maintainer or reply to the bot, and the messages around them.
+
+It does not answer direct messages.
+
+What happens with it
+--------------------
+
+- AI models process the messages to sort them and draft replies. Those models are run by model providers, under their terms.
+- A record of what the bot read and wrote is kept on the maintainer's computer.
+- Messages are not used to train AI models, sold or used for advertising.
+
+What reaches GitHub
+-------------------
+
+Nothing from your message is published on GitHub unless you agree when the bot asks. What is published is a retelling in other words, without your name, with a link to the Discord message. Your GitHub name is added only if you give it for credit.
+
+Removing or deleting
+--------------------
+
+To take down an issue made from your post, say so in the same thread, or reply to the bot. To ask what is kept about you, or to have it deleted, write to help@getinfinitary.com. GitHub keeps an edit history that the maintainer clears by hand.

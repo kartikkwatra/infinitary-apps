@@ -255,7 +255,8 @@
   display: grid;
   place-items: center;
 }
-.fm-custom-row-error {
+.fm-custom-row-error,
+.fm-custom-row-note {
   grid-column: 2 / -1;
 }
 .fm-custom-sizes-offer {
@@ -372,7 +373,7 @@
   min-width: 0;
 }
 .fm-custom-tag {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--text-xs);
   border-radius: var(--radius-pill);
   padding: 0 var(--space-2);
@@ -396,8 +397,8 @@
   gap: 6px var(--space-4);
 }
 .fm-custom-allowance-note {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 .fm-custom-allowance-note[data-tone="danger"] {
@@ -432,9 +433,8 @@
   min-height: 28px;
 }
 .fm-custom-lcols {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  letter-spacing: var(--tracking-label);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
   border-bottom: 1px solid var(--line-1);
   padding-bottom: var(--space-1);
@@ -571,8 +571,8 @@
   min-width: 0;
 }
 .fm-custom-pick-count {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 .fm-custom-pick[aria-pressed="true"] {

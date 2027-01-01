@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { listsPrivateSite, normalizePrivateSite } from "@shared/privateSites";
+import { listsPrivateSite, normalizePrivateSite, privateSitesOnBoth } from "@shared/privateSites";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { PrivateSites } from "./privateSites";
@@ -58,6 +58,38 @@ describe("the private sites list", () => {
     expect(listsPrivateSite(sites, "eng.example.com")).toBe(false);
     expect(listsPrivateSite(sites, "notwiki.corp.example")).toBe(false);
     expect(listsPrivateSite(sites, "xeng.example.com")).toBe(false);
+  });
+
+  // INF-22134: until the home answers again, a list that crossed another only takes sites away.
+  // Bounded check: every pair of lists of these four entries, and every name one of them covers.
+  it("covers on both lists exactly the names each of them covers", () => {
+    const entries = [
+      "wiki.corp.example",
+      ".corp.example",
+      ".eng.corp.example",
+      "ci.eng.corp.example",
+    ];
+    const names = [
+      "wiki.corp.example",
+      "chat.corp.example",
+      "eng.corp.example",
+      "ci.eng.corp.example",
+      "docs.eng.corp.example",
+      "corp.example",
+    ];
+    const lists = Array.from({ length: 2 ** entries.length }, (_, chosen) =>
+      entries.filter((_entry, bit) => chosen & (1 << bit)),
+    );
+    for (const one of lists)
+      for (const other of lists) {
+        const both = privateSitesOnBoth(one, other);
+        expect(
+          names.filter((name) => listsPrivateSite(both, name)),
+          `${one} and ${other}`,
+        ).toEqual(
+          names.filter((name) => listsPrivateSite(one, name) && listsPrivateSite(other, name)),
+        );
+      }
   });
 
   it("keeps each entry once, in one file only the person can read, until it is removed", () => {

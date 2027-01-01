@@ -131,9 +131,9 @@ const passStep = (line: FreezeLine) => {
 };
 
 test("the main thread never spends 250 ms of its own processor time at once on a record the captain's size", async () => {
-  // Seeding 909,810 events and 21,205 tasks through the one writer takes
-  // about three minutes on a Mac and longer on a shared runner; the places
-  // at rest, passes, turns, starts and the merge take about two more.
+  // Seeding 909,810 events and 21,205 tasks takes about a minute on a Mac and
+  // up to three on a slow shared runner; the places at rest, passes, turns,
+  // starts and the merge take about two more.
   test.setTimeout(600_000);
   const userDataDir = scratchDir("infinitary-freeze-journey-");
   // The seed hands this worker's event loop a turn between its transactions,

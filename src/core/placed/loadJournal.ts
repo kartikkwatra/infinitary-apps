@@ -55,11 +55,13 @@ export type LoadJournalEntry = {
   peakBytes?: number;
   /** The peak counts graphics and compressed memory (`LoadEndedRun.peakFootprint`). */
   peakFootprint?: true;
+  /** The peak is committed memory (`LoadEndedRun.peakCommitted`). */
+  peakCommitted?: true;
   /** Processors a running hold used on average over its readings. */
   usedCpu?: number;
   /** How many readings measured the running hold; 0 when the run ended before the first. */
   readings?: number;
-  /** The app restarted while the hold ran, so its peak and readings count only readings since. */
+  /** The app restarted while the hold ran, so its readings, and a peak taken from them, count only since. */
   countedSinceRestart?: true;
   why?: string;
 };

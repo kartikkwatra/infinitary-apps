@@ -153,27 +153,36 @@ export type GoogleRun = {
   reused: KeptCall[];
   finished: KeptCall[];
   kept?: GoogleKeptCalls;
+  /**
+   * The arguments of the call Google stopped, when a call before it changed
+   * or sent something and its answer is no longer held.
+   */
+  lost?: Record<string, unknown>;
 };
+
+/** Why a change is not called a second time (`GoogleRun.lost`). */
+// i18n-exempt: words served to the crew, which stay English
+const LOST_STEP =
+  "A step of this action changed or sent something before Google asked, and the app no longer holds that step's answer, so nothing ran again. Check in Google what that step did before calling again.";
 
 /**
  * A run for one action. An answer whose earlier calls are no longer held,
  * after a restart, runs them again, unless one of them changed or sent
- * something: then nothing runs, since running it again would do it twice.
+ * something (`lost`): then no change runs but the one the captain answered
+ * for, since running it again would do it twice.
  */
 export function googleRun(kept?: GoogleKeptCalls, answer?: GoogleAnswer): GoogleRun {
   if (!answer) return { reused: [], finished: [], ...(kept ? { kept } : {}) };
   const state = stateOf(answer);
-  const reused = state.kept !== undefined ? kept?.take(state.kept) : [];
-  if (!reused && state.changed)
-    // i18n-exempt: words served to the crew, which stay English
-    throw new Error(
-      "A step of this action changed or sent something before Google asked, and the app no longer holds that step's answer, so nothing ran again. Check in Google what that step did before calling again.",
-    );
+  const reused = state.kept !== undefined ? kept?.take(state.kept) : undefined;
   return {
     answer: { answer, state },
     reused: reused ?? [],
     finished: [],
     ...(kept ? { kept } : {}),
+    ...(!reused && state.changed
+      ? { lost: (jsonOf(state.args) as Record<string, unknown> | undefined) ?? {} }
+      : {}),
   };
 }
 
@@ -189,6 +198,18 @@ export type GoogleTool = ((
 ) => Promise<Record<string, unknown>>) & {
   /** Whether the service's tool list names this tool, read once a connection. */
   lists: (tool: string) => Promise<boolean>;
+  /**
+   * A read of how things stand now: an answer an earlier run kept, from
+   * before Google's question waited on the captain, is not taken for it. A
+   * read Google itself asked about is, or it would be asked about each time.
+   */
+  fresh: (tool: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  /**
+   * Set when this run can call no change again (`GoogleRun.lost`): the
+   * arguments of the call the captain answered for, from which an action
+   * that names there what its earlier step made can go on.
+   */
+  lost?: Record<string, unknown>;
 };
 
 /** A failure the transport's fetch raised; `left` when it was a tool call that may have reached Google. */
@@ -341,7 +362,7 @@ function confirmOf(
     property,
     ...(typeof result.requestState === "string" ? { requestState: result.requestState } : {}),
     ...(kept !== undefined ? { kept } : {}),
-    ...(kept !== undefined && run.finished.some((call) => call.change)
+    ...(run.lost || (kept !== undefined && run.finished.some((call) => call.change))
       ? { changed: true as const }
       : {}),
   };
@@ -552,17 +573,25 @@ export function googleMcp(options: GoogleMcpOptions): {
   };
 
   const tools = (run: GoogleRun = googleRun()): GoogleTool => {
-    const call = async (tool: string, args: Record<string, unknown>, change = false) => {
+    const { lost } = run;
+    const call = async (
+      tool: string,
+      args: Record<string, unknown>,
+      change = false,
+      fresh = false,
+    ) => {
       const same = (entry: { service?: string; tool: string; args: string }) =>
         (entry.service === undefined || entry.service === options.service) &&
         entry.tool === tool &&
         entry.args === canonical(args);
-      const at = run.reused.findIndex(same);
+      const at = run.reused.findIndex((entry) => same(entry) && (!fresh || entry.asked === true));
       if (at !== -1) {
         const [earlier] = run.reused.splice(at, 1) as [KeptCall];
         run.finished.push(earlier);
         return earlier.result;
       }
+      const answering = run.answer && same(run.answer.state) ? run.answer : undefined;
+      if (lost && change && !answering) throw new Error(LOST_STEP);
       const finished = (result: Record<string, unknown>) => {
         run.finished.push({
           service: options.service,
@@ -571,6 +600,7 @@ export function googleMcp(options: GoogleMcpOptions): {
           args: canonical(args),
           result,
           change,
+          ...(answering ? { asked: true as const } : {}),
         });
         return result;
       };
@@ -581,7 +611,6 @@ export function googleMcp(options: GoogleMcpOptions): {
         // Nothing was called yet, so nothing changed.
         return failed(error, false);
       }
-      const answering = run.answer && same(run.answer.state) ? run.answer : undefined;
       if (answering) delete run.answer;
       let result: unknown;
       try {
@@ -624,7 +653,15 @@ export function googleMcp(options: GoogleMcpOptions): {
         parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {},
       );
     };
-    return Object.assign(call, { lists });
+    const tool: GoogleTool = Object.assign(
+      (name: string, args: Record<string, unknown>, change?: boolean) => call(name, args, change),
+      {
+        lists,
+        fresh: (name: string, args: Record<string, unknown>) => call(name, args, false, true),
+        ...(lost ? { lost } : {}),
+      },
+    );
+    return tool;
   };
 
   return { tools, close: letGo };

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "saved-story-card-answers-message",
+      "reason": "Internal: a crewmate's card call that shows a merge card from its saved story now hands on the message it answers and the revision it read, as every other card call does, so one call answers a waiting question and revises the card; the answer a person reads is the same."
+    }
+  ]
+}

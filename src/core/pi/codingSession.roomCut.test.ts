@@ -168,14 +168,14 @@ const closings = (events: readonly SessionEvent[]) =>
   events.flatMap((event) => (event.type === "turn_closed" && event.text ? [event.text] : []));
 
 it("ends a nearly full seat's turn as the context limit when its reply is cut for lack of room", async () => {
-  // The service rejects every summary, short of the limit, so the summary the seat's size check
-  // makes before a message fails without ending the conversation and the conversation stays
-  // full; and it writes a long answer, which fills any allowance Pi's clamp trimmed below the
-  // seat's whole one. (A summary failed at the limit ends the conversation at the next message
-  // instead: codingSession.summaryFits.test.ts.)
+  // The service fails every summary with an outage, short of the limit, so the summary the seat's
+  // size check makes before a message fails without ending the conversation and the conversation
+  // stays full; and it writes a long answer, which fills any allowance Pi's clamp trimmed below
+  // the seat's whole one. (A summary failed at the limit, or refused, ends the conversation at the
+  // next message instead: codingSession.summaryFits.test.ts.)
   const seat = await open((request) => {
     const asked = request.maxOutputTokens ?? 0;
-    if (request.summary) return { refused: { status: 400, message: "The summary was rejected." } };
+    if (request.summary) return { refused: { status: 503, message: "The summary was not made." } };
     if (asked < FIRSTMATE_MAX_OUTPUT_TOKENS)
       return { text: CUT_WORDS, stop: "length", output: asked };
     return { text: "Aye.", stop: "complete" };
@@ -187,7 +187,7 @@ it("ends a nearly full seat's turn as the context limit when its reply is cut fo
     await promptOnce(seat, rows(fillingUpdate(service, 470_000)));
   const { events, requests } = await promptOnce(seat, rows(6_500));
   // The size check's summary failed and the message went anyway; Pi's clamp trimmed the reply,
-  // which the service cut, and Pi's own summary after it was rejected too.
+  // which the service cut, and Pi's own summary after it failed too.
   expect(requests.map((request) => request.summary)).toEqual([true, false, true]);
   expect(requests[1]?.maxOutputTokens).toBeLessThan(FIRSTMATE_MAX_OUTPUT_TOKENS);
   expect(failures(events)).toEqual([

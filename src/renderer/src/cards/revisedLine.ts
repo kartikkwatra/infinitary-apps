@@ -1,4 +1,5 @@
 import type { CardChanges } from "@shared/cards";
+import { FACT_GAP } from "@shared/factGap";
 import { formatDate, formatNumber, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 
@@ -22,7 +23,7 @@ export function revisedLine(changes: CardChanges, now: number = Date.now()): str
         : m.cardRevisedPartsRemoved({ count: changes.removed }),
     );
   }
-  return clauses.join(" · ");
+  return clauses.join(FACT_GAP);
 }
 
 export function clock(at: number, now: number): string {

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { systemSchtasks, systemSystemctl } from "@core/helper/background";
+import { carriedProxy } from "@core/helper/carriedProxy";
 import { appLauncher } from "@core/helper/launcher";
 import { userUnitsDir } from "@core/helper/serviceLifecycle";
 import { type Schtasks, windowsAccount } from "@core/helper/windowsTask";
@@ -117,6 +118,7 @@ export async function answerBootCommand(
     launcher,
     dataDir,
     env: app.isPackaged ? {} : carriedRunEnv(env),
+    proxy: carriedProxy(env),
     cwd: process.cwd(),
     systemctl: program("SYSTEMCTL", "systemctl"),
     loginctl: program("LOGINCTL", "loginctl"),

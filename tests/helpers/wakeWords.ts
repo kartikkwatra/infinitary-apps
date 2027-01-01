@@ -127,6 +127,7 @@ export type FirstmateWakeKind =
   | "taken-back"
   | "directions-to-confirm"
   | "direction-until-unmet"
+  | "closed-copy-stays"
   | "command-answered";
 
 /**
@@ -187,6 +188,7 @@ export type OwnBatchWakeKind =
   | "batch-rebuild"
   | "batch-trial-failed"
   | "batch-trial-not-started"
+  | "batch-fix-stopped"
   | "approval-left-line"
   | "batch-clash-merged"
   | "merge-line";
