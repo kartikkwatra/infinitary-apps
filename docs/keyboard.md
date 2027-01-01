@@ -1329,6 +1329,7 @@ which fades out while the hint shows;
 where the first mate's reply shows on that line,
 the hint takes the line of the captain's own words over it,
 so the reply stays in sight.
+With neither over the box, the card's pager takes that row, and the key reminder stands beside the pager, in two rows where one is too long.
 A list of keys too long for one row takes two and may cover the pager's count.
 The box moves nothing: the message box, the counter and the card keep their places while it shows.
 `tests/e2e/laptop-card-height.spec.ts` checks both places.

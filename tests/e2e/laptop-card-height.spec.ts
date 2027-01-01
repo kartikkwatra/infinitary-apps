@@ -721,17 +721,19 @@ test("a taller window never shows less of the card, at any Size", async () => {
     }
 
     await textAt(80, { width: 1512, height: 1010 });
-    // From 1,248 px tall the stage keeps the air it has always had, and a hint the window's bottom.
+    // From 1,248 px tall the message box keeps all 24 px under it (docs/renderer.md, "Short
+    // windows"), too little for a hint, which stands over the reply there and covers no count.
     const tall = await settled(page, async () => {
       const input = await box(messageBox(page));
       return (await page.evaluate(() => innerHeight)) - input.y - input.height;
     });
-    // 96 px, to the nearest px a page at Size 80% can stand on.
-    expect(Math.abs(tall - 96)).toBeLessThan(1);
+    // To the nearest px a page at Size 80% can stand on.
+    expect(Math.abs(tall - 24)).toBeLessThan(1);
     const next = page.getByRole("button", { name: "Next card", exact: true });
     await next.click();
-    await expect(reminder(page)).toHaveAttribute("data-key-hint-place", "bottom");
+    await expect(reminder(page)).toHaveAttribute("data-key-hint-place", "words");
     expect(intersects(await box(reminder(page)), await box(messageBox(page)))).toBe(false);
+    expect(intersects(await box(reminder(page)), await box(counterWords(page)))).toBe(false);
     await pressWindowKey(app, "Shift");
     await showCard(page, LONG_CARD_TITLE);
 

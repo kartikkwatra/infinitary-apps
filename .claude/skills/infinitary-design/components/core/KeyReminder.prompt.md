@@ -7,6 +7,7 @@ Centred on the window's bottom edge, `--space-3` up from the bottom, sized to it
 `--bg-1` with a `--line-1` hairline, `--radius-m`, `--shadow-2`, and `--space-2` by `--space-3` of padding, the next-keys hint's surface.
 Where under 64 px are free below the message box, as in a laptop's window, it stands above the box instead: one 28 px row, as wide as its words and centred on the box, with 2 px of padding above and below.
 It takes the line of the last choice there, which fades out over `--dur-fast` while the hint shows; where the first mate's reply shows on that line, it takes the line of the captain's own words over it and the reply stays in sight.
+With neither over the box, the card's pager takes that row: the line stands `12 px` after the pager, level with it, and wraps to two rows where one is too long.
 Settings and a maximized card have no message box, so the line keeps the window's bottom there, and it never covers a notice.
 It takes no pointer and no focus: a click passes through it to what is underneath, and nothing on screen moves when it shows or goes.
 Assistive technology skips it (`aria-hidden`): the control already names its key in `aria-keyshortcuts`.
