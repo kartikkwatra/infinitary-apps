@@ -134,3 +134,30 @@ it.skipIf(!enabled)(
     expect(receipt.state).toBe("unavailable");
   },
 );
+
+it.skipIf(!enabled)(
+  "takes out and replaces an item another program made, which refuses this one's read",
+  async () => {
+    security("unlock-keychain", "-p", SCRATCH_PASSWORD, keychainPath);
+    const service = `${SERVICE} refused`;
+    // -T "" trusts no program, as an item that trusts only an earlier build does not trust this one.
+    security(
+      "add-generic-password",
+      "-s",
+      service,
+      "-a",
+      "root",
+      "-w",
+      "b2xk",
+      "-T",
+      "",
+      keychainPath,
+    );
+    const custody = createDarwinSecretCustody(loadDarwinCustodyApi(keychainPath), { service });
+    expect(await custody.read("root")).toMatchObject({ kind: "locked" });
+    expect(await custody.write("root", Buffer.from("new"))).toBe("locked");
+    expect(await custody.discard?.("root")).toBe("removed");
+    expect(await custody.write("root", Buffer.from("new"))).toBe("stored");
+    expect(await custody.read("root")).toEqual({ kind: "value", bytes: Buffer.from("new") });
+  },
+);

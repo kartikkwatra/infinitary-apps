@@ -847,6 +847,8 @@ export const ACTION_FIELD_EXCEPTIONS: Partial<
       "credential",
       "Clears a value the captain copied with their own confirmation",
     ],
+    "kind=unlock-approver-key": ["credential", "macOS asks the captain for their password"],
+    "kind=replace-approver-key": ["credential", "The captain's own key for approving secret uses"],
     version: ["credential", "The record a copy is bound to"],
     revision: ["credential", "The record a copy is bound to"],
     request: ["consent", "Names a use the captain reviews or withdraws"],

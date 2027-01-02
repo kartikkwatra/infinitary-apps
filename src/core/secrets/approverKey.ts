@@ -1,4 +1,5 @@
 import { generateKeyPairSync, randomUUID } from "node:crypto";
+import type { SecretsUnlock } from "@shared/secretsUnlock";
 import type { FreshAuthentication } from "./approvals";
 import type { SecretCustody } from "./custody";
 
@@ -23,11 +24,14 @@ export async function readApproverKey(
   }
 }
 
-/** A new P-256 key under a new device id, kept in this computer's custody; undefined when it could not be kept. */
-export async function makeApproverKey(custody: SecretCustody): Promise<ApproverKey | undefined> {
+/** A new P-256 key under `device`, kept in this computer's custody; undefined when it could not be kept. */
+export async function makeApproverKey(
+  custody: SecretCustody,
+  device: string = randomUUID(),
+): Promise<ApproverKey | undefined> {
   const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const made: ApproverKey = {
-    device: randomUUID(),
+    device,
     privateKey: pair.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"),
     publicKey: pair.publicKey.export({ format: "der", type: "spki" }).toString("base64"),
   };
@@ -39,8 +43,42 @@ export async function makeApproverKey(custody: SecretCustody): Promise<ApproverK
   }
 }
 
+/**
+ * A new key in place of one custody keeps but will not hand over, such as a
+ * Keychain item that trusts an earlier build. A key that reads again by now
+ * stays, and so does the old item where custody cannot take it out.
+ */
+export async function replaceUnreadKey(
+  custody: SecretCustody,
+  device?: string,
+): Promise<ApproverKey | undefined> {
+  const kept = await readApproverKey(custody);
+  if (kept) return kept;
+  if (kept === undefined) {
+    const gone = await custody.discard?.("root");
+    if (gone !== "removed" && gone !== "absent") return undefined;
+  }
+  return makeApproverKey(custody, device);
+}
+
 /** This computer's approval key as the home learns it: its device id and public half, never its private half. */
 export type HeldApproverKey = { device: string; publicKey: string };
+
+/**
+ * A second copy of a Mac's approval key that only this Mac opens, after the
+ * person confirmed, whichever build of the app asks. The Keychain trusts one
+ * build of an app whose certificate is not Apple's (docs/local-code-signing.md,
+ * "An item's partition"), so this copy is what the next build signs with.
+ */
+export type SealedApproverKey = {
+  /** The key kept here, asking nothing; null when there is none. */
+  read(): Promise<HeldApproverKey | null>;
+  /** Keeps `key` here in place of any other, asking nothing; keeps none where this Mac cannot. */
+  keep(key: ApproverKey): Promise<void>;
+  /** The whole key for one signature, once the person confirmed `reason`. */
+  open(reason: string, touchIdOnly: boolean): Promise<ApproverKey | "not-confirmed" | "unreadable">;
+  forget(): Promise<void>;
+};
 
 /**
  * How a computer keeps its approval key and signs with it after confirming
@@ -54,6 +92,10 @@ export type ApproverSigner = {
   read(): Promise<HeldApproverKey | null | undefined>;
   /** A new key under a new device id; undefined when none could be made and kept. */
   make(): Promise<HeldApproverKey | undefined>;
+  /** Asks the person to let this app read the key it keeps, where the store can ask: a Mac's Keychain. */
+  unlock?(): Promise<SecretsUnlock>;
+  /** A new key in place of one that cannot be read, under `device` or a new id; the kept key where it reads. */
+  replace?(device?: string): Promise<HeldApproverKey | undefined>;
   /** Whether this computer can confirm the person before a signature now. */
   available(): Promise<boolean>;
   /** What this computer must have set up before it can keep a key, where it can say: Windows Hello. */
@@ -73,5 +115,9 @@ export type MacApproverHost =
       custody: SecretCustody;
       authentication: FreshAuthentication;
       touchId?: FreshAuthentication;
+      /** The Keychain's own dialogs for the key's one item (`darwinUnlock`). */
+      unlock?: () => Promise<SecretsUnlock>;
+      /** The copy every later build signs with, where this Mac has a Secure Enclave. */
+      sealed?: SealedApproverKey;
     }
   | { signer: ApproverSigner };

@@ -312,6 +312,14 @@ export const secretsViewSchema = z.strictObject({
   setUpHere: z.boolean().optional(),
   signedRecoveryHere: z.boolean().optional(),
   pairedCopyHere: z.boolean().optional(),
+  /**
+   * Filled only by the window's own program: macOS keeps this Mac's approval
+   * key from it, what the row of the device `paired` says about it, and
+   * whether a new key is offered beside Unlock approvals.
+   */
+  approverKeyHere: z
+    .strictObject({ paired: z.string(), line: z.string(), replace: z.boolean() })
+    .optional(),
   removalMac: z.string().optional(),
   entries: z.array(secretMetadataSchema),
   uses: z.array(secretUseSchema),
@@ -537,6 +545,9 @@ export const secretActionSchema = z.discriminatedUnion("kind", [
   }),
   // Clear now: takes the copied value off the clipboard while it still holds it.
   z.strictObject({ kind: z.literal("clear-copy") }),
+  // This Mac's own approval key, answered by the window's program and never sent to the home.
+  z.strictObject({ kind: z.literal("unlock-approver-key") }),
+  z.strictObject({ kind: z.literal("replace-approver-key") }),
 ]);
 
 /**

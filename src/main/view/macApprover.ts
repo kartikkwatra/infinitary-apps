@@ -49,6 +49,8 @@ import {
   type MacApproverHost,
   makeApproverKey,
   readApproverKey,
+  replaceUnreadKey,
+  type SealedApproverKey,
 } from "../../core/secrets/approverKey";
 import type { SecretCustody } from "../../core/secrets/custody";
 
@@ -68,30 +70,58 @@ const SIGNED_KINDS = {
 export function softwareSigner(
   custody: SecretCustody,
   authentication: FreshAuthentication,
+  unlock?: ApproverSigner["unlock"],
+  sealing?: { key: SealedApproverKey; touchIdOnly: boolean },
 ): ApproverSigner {
   let held: ApproverKey | null | undefined;
-  const read = async () => {
-    if (held === undefined) {
-      const read = await readApproverKey(custody);
-      if (read === undefined) return undefined;
-      held = read;
-    }
-    return held;
+  const seal = async (key: ApproverKey) => {
+    const sealed = await sealing?.key.read();
+    if (sealed?.device === key.device && sealed.publicKey === key.publicKey) return;
+    await sealing?.key.keep(key).catch(() => undefined);
   };
-  const shown = (key: ApproverKey | null | undefined) =>
+  /** The key custody hands over, which a home move may have made anew, before the sealed copy of it. */
+  const read = async (): Promise<ApproverKey | HeldApproverKey | null | undefined> => {
+    if (held) return held;
+    const kept = await readApproverKey(custody);
+    if (kept) {
+      held = kept;
+      await seal(kept);
+      return kept;
+    }
+    return (await sealing?.key.read()) ?? kept;
+  };
+  const shown = (key: HeldApproverKey | null | undefined) =>
     key ? { device: key.device, publicKey: key.publicKey } : key;
   return {
     kind: "mac",
     read: async () => shown(await read()),
     make: async () => {
       const made = await makeApproverKey(custody);
-      if (made) held = made;
+      if (made) {
+        held = made;
+        await seal(made);
+      }
+      return shown(made) ?? undefined;
+    },
+    ...(unlock ? { unlock } : {}),
+    replace: async (device) => {
+      const made = await replaceUnreadKey(custody, device);
+      if (made) {
+        held = made;
+        await seal(made);
+      }
       return shown(made) ?? undefined;
     },
     available: () => authentication.available(),
     sign: async (message, reason) => {
       const key = await read();
       if (!key) return undefined;
+      if (!("privateKey" in key)) {
+        const opened = await sealing?.key.open(reason, sealing.touchIdOnly);
+        // Forgotten, so the window offers to unlock the Keychain's own copy again.
+        if (opened === "unreadable") await sealing?.key.forget();
+        return typeof opened === "object" ? signed(opened, message) : undefined;
+      }
       let confirmed = false;
       try {
         confirmed = (await authentication.confirm(reason)) === true;
@@ -99,16 +129,20 @@ export function softwareSigner(
         // A failed or cancelled confirmation signs nothing.
       }
       if (!confirmed) return undefined;
-      return sign("sha256", Buffer.from(message), {
-        key: createPrivateKey({
-          key: Buffer.from(key.privateKey, "base64"),
-          format: "der",
-          type: "pkcs8",
-        }),
-        dsaEncoding: "der",
-      }).toString("base64");
+      return signed(key, message);
     },
   };
+}
+
+function signed(key: ApproverKey, message: string): string {
+  return sign("sha256", Buffer.from(message), {
+    key: createPrivateKey({
+      key: Buffer.from(key.privateKey, "base64"),
+      format: "der",
+      type: "pkcs8",
+    }),
+    dsaEncoding: "der",
+  }).toString("base64");
 }
 
 export type MacApproverOptions = {
@@ -121,16 +155,27 @@ export type MacApproverOptions = {
   invoke: (channel: CoreInvokeChannel, args: unknown[]) => Promise<unknown>;
   /** Whether this Mac approves, or which waiting brings hand kept keys, changed, so the window's cards are shown again. */
   changed?: () => void;
+  /** This window's paired device on the home, whose approval a new key takes over. */
+  paired?: () => string;
   /** A controller can confirm setup before it holds a key. */
   authentication?: () => FreshAuthentication | undefined;
 };
 
 type ShownCard = { id?: unknown; body?: unknown; actions?: unknown };
-type ShownAction = { id?: unknown; default?: unknown; variant?: unknown; yes?: unknown };
+type ShownAction = {
+  id?: unknown;
+  label?: unknown;
+  default?: unknown;
+  variant?: unknown;
+  yes?: unknown;
+};
 
 const ENROLL_CARD = "card-secrets-enroll-";
 /** The Confirm this window adds to a setup card the home hands to it; never an action of the home's own. */
 const CONFIRM_HERE = "secret-enroll-confirm-here";
+/** This window's own presses on a use card while macOS keeps its key from it; the home never hears them. */
+const UNLOCK_HERE = "secret-key-unlock-here";
+const REPLACE_HERE = "secret-key-replace-here";
 
 /**
  * A Mac or Windows PC that approves Secrets uses for the first mate's
@@ -149,6 +194,12 @@ export class MacApprover {
   private native: MacApproverHost | null | undefined;
   private signing: ApproverSigner | undefined;
   private touchIdSigning: ApproverSigner | undefined;
+  /**
+   * This Mac keeps a key macOS will not hand over silently, as after a new
+   * build is installed: `still` once the person's Unlock left it so, which is
+   * when a new key is offered. Undefined while the key reads, or there is none.
+   */
+  private unread: "refused" | "still" | undefined;
   /** What this computer said it lacks before it can keep a key, as its last read found. */
   private lacks: "windows-hello" | undefined;
   /**
@@ -191,7 +242,14 @@ export class MacApprover {
     const host = this.approver();
     if (!host) return undefined;
     this.signing ??=
-      "signer" in host ? host.signer : softwareSigner(host.custody, host.authentication);
+      "signer" in host
+        ? host.signer
+        : softwareSigner(
+            host.custody,
+            host.authentication,
+            host.unlock,
+            host.sealed && { key: host.sealed, touchIdOnly: false },
+          );
     return this.signing;
   }
 
@@ -201,7 +259,12 @@ export class MacApprover {
     if (!host) return undefined;
     if ("signer" in host) return host.signer.kind === "windows-hello" ? host.signer : undefined;
     if (!host.touchId) return undefined;
-    this.touchIdSigning ??= softwareSigner(host.custody, host.touchId);
+    this.touchIdSigning ??= softwareSigner(
+      host.custody,
+      host.touchId,
+      undefined,
+      host.sealed && { key: host.sealed, touchIdOnly: true },
+    );
     return this.touchIdSigning;
   }
 
@@ -223,14 +286,15 @@ export class MacApprover {
   /**
    * The window came to the front or left it: back after leaving since a
    * decline, a key is asked for again, and a PC that lacked Windows Hello
-   * reads again whether it is set up now.
+   * reads again whether it is set up now. A key macOS refused is read again
+   * too, since a locked keychain may be open by now.
    */
   front(inFront: boolean): void {
     if (!inFront) {
       if (this.declined) this.declined = "left";
       return;
     }
-    if (this.declined === "declined" || (!this.declined && !this.lacks)) return;
+    if (this.declined === "declined" || (!this.declined && !this.lacks && !this.unread)) return;
     this.declined = false;
     void this.refresh();
   }
@@ -274,7 +338,8 @@ export class MacApprover {
         return;
       }
       if (this.declined) return;
-      const held = existing ?? (await this.key(true));
+      // The captain turned the switch on anew, so a key macOS keeps from this build gives way to a new one.
+      const held = existing ?? (this.unread ? await this.replace() : await this.key(true));
       if (!held) {
         this.declined = this.held === null ? "declined" : false;
         return;
@@ -394,9 +459,10 @@ export class MacApprover {
           ? card
           : {
               ...shown,
-              body: this.noApprover()
-                ? shown.body
-                : `${shown.body}<p>${escapeCardText(this.notApproving(this.options.home()))}</p>`,
+              body:
+                this.noApprover() && !this.unread
+                  ? shown.body
+                  : `${shown.body}<p>${escapeCardText(this.notApproving(this.options.home(), false))}</p>`,
             };
       if (!shown.id.startsWith(SECRET_USE_CARD) || !Array.isArray(shown.actions)) return card;
       const offered = (shown.actions as ShownAction[]).filter((action) => {
@@ -417,10 +483,11 @@ export class MacApprover {
       if (task) this.taskCards.add(shown.id);
       else this.taskCards.delete(shown.id);
       const start = this.startOf(shown.actions as ShownAction[], offered);
+      const unlocks = this.unlockActions();
       return {
         ...shown,
         body: `${shown.body}${this.noteUnderUse(task, start?.dim === true)}`,
-        actions: offered.map((action, i) =>
+        actions: [...unlocks, ...offered].map((action, i) =>
           i === 0
             ? {
                 ...action,
@@ -432,6 +499,15 @@ export class MacApprover {
         ),
       };
     });
+  }
+
+  /** What a use card offers first while macOS keeps this Mac's key from it. */
+  private unlockActions(): ShownAction[] {
+    if (!this.unread || !this.signer()?.unlock) return [];
+    return [
+      { id: UNLOCK_HERE, label: m.secretsMacKeyUnlock() },
+      ...(this.unread === "still" ? [{ id: REPLACE_HERE, label: m.secretsMacKeyReplace() }] : []),
+    ];
   }
 
   /**
@@ -487,7 +563,7 @@ export class MacApprover {
         : task
           ? this.words().saveOnHomeTask(home)
           : this.words().saveOnHome(home)
-      : this.noApprover()
+      : this.noApprover() && !this.unread
         ? ""
         : this.notApproving(home);
     const note = words
@@ -501,12 +577,100 @@ export class MacApprover {
    * here at all, where to answer. An enrolled device may already be able
    * to sign this request when the first mate cannot confirm locally.
    */
-  private notApproving(home: string): string {
+  private notApproving(home: string, buttons = true): string {
+    if (this.unread)
+      return buttons && this.signer()?.unlock
+        ? this.unreadWords()
+        : m.secretsMacKeyRefusedSettings();
     if (this.approvers?.length) return SECRET_MAC_WORDS.homeCannotConfirm(home, this.approvers);
     if (!this.approver()) return SECRET_MAC_WORDS.cannotApprove(home);
     return this.lacks === "windows-hello"
       ? SECRET_PC_WORDS.noHello(home)
       : this.words().notSetUp(home);
+  }
+
+  /** Beside this window's Unlock approvals button. */
+  private unreadWords(): string {
+    return this.unread === "still" ? m.secretsMacKeyStillRefused() : m.secretsMacKeyRefused();
+  }
+
+  /**
+   * What this Mac's own row in Settings -> Devices says and offers while macOS
+   * keeps its key from it; undefined while the key reads, there is none, or
+   * this window cannot ask for it.
+   */
+  async keyHere(paired: string): Promise<SecretsView["approverKeyHere"]> {
+    if (!this.signer()?.unlock) return undefined;
+    await this.key(false).catch(() => undefined);
+    return this.unread
+      ? { paired, line: this.unreadWords(), replace: this.unread === "still" }
+      : undefined;
+  }
+
+  /**
+   * Unlock approvals: macOS asks the person for the one item that keeps this
+   * Mac's key. Its Always Allow lets this build read the key from then on, so
+   * the same key signs again.
+   */
+  async unlockKey(): Promise<string> {
+    const unlock = this.signer()?.unlock;
+    if (!unlock) return this.notApproving(this.options.home(), false);
+    // A card drawn before the key read again may still offer this press.
+    await this.key(false).catch(() => undefined);
+    const outcome = this.unread ? await unlock().catch(() => undefined) : "opened";
+    await this.key(false).catch(() => undefined);
+    if (this.unread || outcome === undefined) {
+      if (this.unread) this.refused("still");
+      return this.unreadWords();
+    }
+    await this.refresh();
+    return this.approves ? m.secretsMacKeyRead() : this.notApproving(this.options.home());
+  }
+
+  /**
+   * Make a new key, offered only once Unlock approvals left the key unread.
+   * It keeps the id the home lists this Mac under, so the home's code card
+   * replaces that approval instead of adding a second one. The home answers
+   * before the old key goes, so an unreachable home changes nothing.
+   */
+  async replaceKey(): Promise<string> {
+    const home = this.options.home();
+    if (this.unread !== "still") return this.notApproving(home);
+    try {
+      const view = (await this.options.invoke("inf:secrets:view", [])) as SecretsView;
+      const paired = this.options.paired?.();
+      const listed = paired && view.devices.find((device) => device.paired === paired)?.device;
+      const held = await this.replace(listed || undefined);
+      if (!held) return this.unreadWords();
+      const label = (await this.options.label()).slice(0, 64);
+      await this.options.invoke("inf:secrets:enroll", [
+        { device: held.device, label, key: held.publicKey },
+      ]);
+      const { offered } = (await this.options.invoke("inf:secrets:approvals", [
+        { device: held.device },
+      ])) as SecretApprovals;
+      await this.refresh();
+      // The old key read after all, so nothing was replaced.
+      if (this.approves) return m.secretsMacKeyRead();
+      return offered ? m.secretsMacKeyReplaced() : m.secretsMacKeyNotReplaced({ home });
+    } catch {
+      return m.secretsMacKeyNotReplaced({ home });
+    }
+  }
+
+  private async replace(device?: string): Promise<HeldApproverKey | undefined> {
+    const made = await this.signer()?.replace?.(device);
+    if (!made) return undefined;
+    this.held = made;
+    this.touchIdSigning = undefined;
+    this.refused(undefined);
+    return made;
+  }
+
+  private refused(unread: "refused" | "still" | undefined): void {
+    if (unread === this.unread) return;
+    this.unread = unread;
+    this.options.changed?.();
   }
 
   /**
@@ -529,6 +693,8 @@ export class MacApprover {
     value?: unknown,
   ): Promise<{ refusal?: string; reason?: "older" } | undefined> {
     if (action.startsWith(`${CONFIRM_HERE}:`)) return this.confirmSetUp(card, action);
+    if (action === UNLOCK_HERE) return { refusal: await this.unlockKey() };
+    if (action === REPLACE_HERE) return { refusal: await this.replaceKey() };
     if (!card.startsWith(SECRET_USE_CARD)) return undefined;
     const answer = secretUseAnswerOf(action);
     if (!answer || answer === "deny") return undefined;
@@ -819,7 +985,7 @@ export class MacApprover {
       !approvals.home ||
       !waiting.nonce
     )
-      return refused(this.notApproving(home));
+      return refused(this.notApproving(home, false));
     const signature = await this.sign(
       held,
       {
@@ -903,7 +1069,7 @@ export class MacApprover {
     const device = view.devices.find(({ device }) => device === held?.device);
     const { home, digest, nonce, expires, request } = question.removal;
     if (!held || !device || view.home !== home)
-      return { ...view, message: this.notApproving(this.options.home()) };
+      return { ...view, message: this.notApproving(this.options.home(), false) };
     const reason =
       question.about.kind === "rule"
         ? [question.title, question.lines[0]].filter(Boolean).join("\n")
@@ -1024,6 +1190,9 @@ export class MacApprover {
     if (!signer) return undefined;
     if (this.held === undefined) {
       const read = await signer.read();
+      // A refused read keeps what the person's Unlock found until a read answers.
+      if (signer.kind === "mac")
+        this.refused(read === undefined ? (this.unread ?? "refused") : undefined);
       if (read === undefined) return undefined;
       this.held = read;
     }

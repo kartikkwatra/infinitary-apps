@@ -21,6 +21,7 @@ import type { MacApproverHost } from "@core/secrets/approverKey";
 import type { UpdateChecker } from "@core/update/updateChecker";
 import { CARD_FILE_PIECE_BYTES, type CardFile } from "@shared/cardFiles";
 import type { Card } from "@shared/cards";
+import * as m from "@shared/i18n/messages.generated";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { SECRET_MAC_WORDS, SECRETS_WORDS } from "@shared/secrets";
 import { afterEach, expect, it, vi } from "vitest";
@@ -641,3 +642,35 @@ it("reads this computer's copy only while it is the file the card carries, and s
   expect(wrong).toEqual([]);
   expect(cases).toBe(6 * 8 * 4);
 }, 60_000);
+
+// Intent: INA-225 - "a refused or locked read is told apart from no key and from
+// not set up, and the card and the Settings, Devices row say so"; the presses
+// are this Mac's own, so the home never hears them.
+it("fills this Mac's row with its refused key, and answers Unlock approvals and Make a new key here", async () => {
+  const { host } = approvingKey();
+  if (!("custody" in host)) throw new Error("A Mac keeps its key in custody.");
+  const custody = disposableCustody();
+  custody.slots.set("root", Buffer.from("{}"));
+  custody.state = "locked";
+  const { view, asked } = windowOf(
+    (channel) =>
+      channel === "inf:secrets:view"
+        ? { availability: "available", devices: [], message: null }
+        : { asked: false, waiting: [] },
+    { ...host, custody, unlock: async () => "refused-asks" },
+  );
+  const row = (line: string, replace: boolean) => ({
+    approverKeyHere: { paired: "view", line, replace },
+  });
+  expect(await view.dispatch("inf:secrets:view", [])).toMatchObject(
+    row(m.secretsMacKeyRefused(), false),
+  );
+  expect(
+    await view.dispatch("inf:secrets:action", [{ kind: "unlock-approver-key" }]),
+  ).toMatchObject({
+    ...row(m.secretsMacKeyStillRefused(), true),
+    message: m.secretsMacKeyStillRefused(),
+  });
+  await view.dispatch("inf:secrets:action", [{ kind: "replace-approver-key" }]);
+  expect(asked.filter(([channel]) => channel === "inf:secrets:action")).toEqual([]);
+});

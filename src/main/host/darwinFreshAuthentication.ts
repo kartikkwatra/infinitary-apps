@@ -18,7 +18,12 @@ const BIOMETRICS = 1;
 
 type LocalAuthentication = {
   canEvaluate(policy: number): boolean;
-  evaluate(policy: number, reason: string, interactionNotAllowed: boolean): Promise<boolean>;
+  evaluate(
+    policy: number,
+    reason: string,
+    interactionNotAllowed: boolean,
+    use?: (context: unknown) => Promise<void>,
+  ): Promise<boolean>;
 };
 
 export type DarwinAuthenticationOptions = {
@@ -63,6 +68,32 @@ export function createDarwinFreshAuthentication(
     },
   };
 }
+
+/**
+ * Asks the person as `createDarwinFreshAuthentication` does, then runs `use`
+ * with the context they confirmed, which ends with it; undefined when they did
+ * not confirm.
+ */
+export type DarwinConfirmed = <T>(
+  options: Pick<DarwinAuthenticationOptions, "touchIdOnly">,
+  reason: string,
+  use: (context: unknown) => Promise<T>,
+) => Promise<T | undefined>;
+
+export const darwinConfirmed: DarwinConfirmed = async (options, reason, use) => {
+  if (hostPlatform() !== "darwin") return undefined;
+  binding ??= bindLocalAuthentication();
+  let answer: Awaited<ReturnType<typeof use>> | undefined;
+  await binding.evaluate(
+    options.touchIdOnly ? BIOMETRICS : DEVICE_OWNER,
+    outsideWords(reason),
+    false,
+    async (context) => {
+      answer = await use(context);
+    },
+  );
+  return answer;
+};
 
 /** One binding per process: koffi registers its types once, and the block lives as long. */
 let binding: LocalAuthentication | undefined;
@@ -130,7 +161,12 @@ function bindLocalAuthentication(): LocalAuthentication {
     return made;
   };
   const release = (object: unknown) => send(object, selector("release"));
-  const evaluateOnce = (policy: number, reason: string, interactionNotAllowed: boolean) =>
+  const evaluateOnce = (
+    policy: number,
+    reason: string,
+    interactionNotAllowed: boolean,
+    use?: (context: unknown) => Promise<void>,
+  ) =>
     new Promise<boolean>((resolve) => {
       const made = context();
       const text = sendString(
@@ -140,11 +176,17 @@ function bindLocalAuthentication(): LocalAuthentication {
       );
       replied = (ok) => {
         // After this reply returns, so nothing of LocalAuthentication's is still on the stack.
-        setImmediate(() => {
-          release(text);
-          release(made);
+        setImmediate(async () => {
+          try {
+            if (ok) await use?.(made);
+            resolve(ok);
+          } catch {
+            resolve(false);
+          } finally {
+            release(text);
+            release(made);
+          }
         });
-        resolve(ok);
       };
       try {
         if (interactionNotAllowed) sendBool(made, selector("setInteractionNotAllowed:"), 1);
@@ -167,8 +209,8 @@ function bindLocalAuthentication(): LocalAuthentication {
         release(made);
       }
     },
-    evaluate: (policy, reason, interactionNotAllowed) => {
-      const turn = queue.then(() => evaluateOnce(policy, reason, interactionNotAllowed));
+    evaluate: (policy, reason, interactionNotAllowed, use) => {
+      const turn = queue.then(() => evaluateOnce(policy, reason, interactionNotAllowed, use));
       // A turn that failed answers its own caller; the next one still asks.
       queue = turn.catch(() => undefined);
       return turn;

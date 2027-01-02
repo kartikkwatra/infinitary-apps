@@ -179773,6 +179773,25 @@
           "pairedCopyHere": {
             "type": "boolean"
           },
+          "approverKeyHere": {
+            "type": "object",
+            "properties": {
+              "paired": {
+                "type": "string"
+              },
+              "line": {
+                "type": "string"
+              },
+              "replace": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "paired",
+              "line",
+              "replace"
+            ]
+          },
           "removalMac": {
             "type": "string"
           },
@@ -180863,6 +180882,25 @@
           },
           "pairedCopyHere": {
             "type": "boolean"
+          },
+          "approverKeyHere": {
+            "type": "object",
+            "properties": {
+              "paired": {
+                "type": "string"
+              },
+              "line": {
+                "type": "string"
+              },
+              "replace": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "paired",
+              "line",
+              "replace"
+            ]
           },
           "removalMac": {
             "type": "string"
@@ -182238,6 +182276,32 @@
                   "kind"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "unlock-approver-key"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "replace-approver-key"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
               }
             ]
           }
@@ -182473,6 +182537,25 @@
           },
           "pairedCopyHere": {
             "type": "boolean"
+          },
+          "approverKeyHere": {
+            "type": "object",
+            "properties": {
+              "paired": {
+                "type": "string"
+              },
+              "line": {
+                "type": "string"
+              },
+              "replace": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "paired",
+              "line",
+              "replace"
+            ]
           },
           "removalMac": {
             "type": "string"

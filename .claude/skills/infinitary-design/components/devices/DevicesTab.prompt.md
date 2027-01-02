@@ -183,6 +183,9 @@ A use card there is cut down as a phone's is: while that Mac approves, it offers
 This Mac can allow one use at a time."
 While it does not approve, the card offers only "Not now", leaves out the lines explaining each allow, and adds one line in its fine print naming where to set it up: "This Mac does not approve Secrets uses.
 To set it up, turn on Approves secret uses on its row in Settings, Devices, then confirm it on MacBook Pro."
+While macOS keeps that Mac's approval key from the app, as after a new build is installed, the card offers "Unlock approvals", the primary, before "Not now", and its fine print says macOS did not let Infinitary read the key and to choose Always Allow.
+Once an Unlock left it so, "Make a new key", a ghost, stands between them.
+That Mac's own row says the same line under the switch's line, with a small secondary "Unlock approvals" and then a small ghost "Make a new key".
 A window that can keep no approval key, as on Linux, names where to answer instead: "This computer cannot approve Secrets uses.
 Allow this use on MacBook Pro, or on a phone or Mac set up to approve them."
 
