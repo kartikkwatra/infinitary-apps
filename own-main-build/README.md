@@ -1,6 +1,6 @@
-# Own-main package build
+# Own-main builds
 
-`build-patched.sh` builds an Arch package (`infinitary-bin`) from the tip of `main`, which holds an upstream release and every patch of ours.
+`build-patched.sh`, which the sections below describe except "The Mac build", builds an Arch package (`infinitary-bin`) from the tip of `main`, which holds an upstream release and every patch of ours.
 Nothing is cherry-picked or replayed.
 `install-patched.sh <package file>` installs that package into the home folder with no root.
 What the patches are, and how installing works, is in [Our copy of Infinitary](../docs/our-copy.md).
@@ -14,6 +14,10 @@ Android releases count their own builds, so the two apps can carry different num
 
 The app inside keeps the three-number version: its update check, release notes and paired computers compare it and cannot read four numbers.
 The build number is stamped into the package's `package.json` as `infinitaryPatchedBuild`, and Settings, General, Version shows all four.
+
+## The Mac build
+
+`build-mac.sh <build number>` builds the Mac app on the Mac that runs it, then installs it with `install-mac.sh` and `swap-mac.sh` ([Our copy of Infinitary](../docs/our-copy.md), "Building and installing the Mac app").
 
 ## Settings
 

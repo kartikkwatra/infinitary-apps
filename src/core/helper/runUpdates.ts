@@ -80,6 +80,7 @@ export function startHelperUpdates({
     | "sudo"
     | "systemPackage"
     | "rootUpdater"
+    | "patchedCopy"
     | "appVersion"
   >;
   dataDir: string;
@@ -175,6 +176,13 @@ export function startHelperUpdates({
   let afterUpdate: (() => Promise<void>) | undefined;
   const update = async (args: unknown): Promise<WorkUpdateAnswer> => {
     updateOrders[WORK_UPDATE_ORDER].request.parse(args);
+    if (options.patchedCopy) {
+      // i18n-exempt: a line in that computer's own log and the order's refusal, never a screen's words
+      const refusal =
+        "This Mac runs a patched copy of Infinitary, which only its own installer replaces.";
+      log(refusal);
+      throw new Error(refusal);
+    }
     // A download running here is waited for, as a home that could not look
     // its version up asks this order: one that kept its copy updated this
     // computer, and answers the same; one that ended with nothing changed
@@ -273,6 +281,8 @@ export function startHelperUpdates({
   let downloaded: WorkUpdateAnswer | undefined;
   const download = async (args: unknown): Promise<WorkDownloadAnswer> => {
     const [published] = downloadOrders[WORK_DOWNLOAD_ORDER].request.parse(args);
+    // The home sends the update order after this, which says why nothing changes.
+    if (options.patchedCopy) return { fallback: "failed", received: 0 };
     if (updating || downloading || building) return { updating: true };
     const stopping = new AbortController();
     downloading = stopping;

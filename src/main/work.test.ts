@@ -5,6 +5,7 @@ import { runCli } from "@core/helper/cli";
 import { APP_FRAME_SCHEME } from "@shared/csp";
 import { afterEach, expect, it, vi } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
+import { packagedPatchedBuild } from "./userDataDir";
 
 const registered = vi.hoisted(() => vi.fn());
 
@@ -79,7 +80,11 @@ vi.mock("./host/sessionScreen", async (importOriginal) => {
   return { sessionScreen: (env: NodeJS.ProcessEnv) => sessionScreen(env, () => null) };
 });
 vi.mock("./host/nativeSecrets", () => ({ nativeStandbyLock: vi.fn() }));
-vi.mock("./userDataDir", () => ({ packagedFlavor: vi.fn(), readPackageJsonAt: vi.fn() }));
+vi.mock("./userDataDir", () => ({
+  packagedFlavor: vi.fn(),
+  packagedPatchedBuild: vi.fn(),
+  readPackageJsonAt: vi.fn(),
+}));
 vi.mock("./ownDisplay", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./ownDisplay")>()),
   startOwnDisplay: vi.fn(),
@@ -184,6 +189,26 @@ it.each([
     expect(electronApp.setActivationPolicy.mock.calls).toEqual([["prohibited"], ["prohibited"]]);
   },
 );
+
+/**
+ * The intent of installing our own Mac builds (docs/our-copy.md): the home's
+ * update must not put the makers' release in our copy's place.
+ * Data: the build number our build stamps, and a release, which has none.
+ */
+it.each([
+  { copy: "our build of a release", build: 4, says: { patchedCopy: true } },
+  { copy: "the release itself", build: undefined, says: { patchedCopy: undefined } },
+])("a Mac's work running $copy says whether its home may update it", ({ build, says }) => {
+  platform.current = "darwin";
+  vi.mocked(packagedPatchedBuild).mockReturnValue(build);
+  Object.defineProperty(process, "resourcesPath", {
+    value: "/Applications/Infinitary.app/Contents/Resources",
+    configurable: true,
+    writable: true,
+  });
+  runWorkMode(["run"], "/main");
+  expect({ patchedCopy: vi.mocked(runCli).mock.calls[0]?.[1].patchedCopy }).toEqual(says);
+});
 
 /**
  * A Ubuntu computer's work service stopped at each start saying "Infinitary
