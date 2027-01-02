@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { keepCarriedProxy } from "@core/helper/carriedProxy";
 import { runCli } from "@core/helper/cli";
-import { packagedPatchedBuild } from "./userDataDir";
 import { APP_FRAME_SCHEME } from "@shared/csp";
 import { afterEach, expect, it, vi } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
+import { packagedPatchedBuild } from "./userDataDir";
 
 const registered = vi.hoisted(() => vi.fn());
 
