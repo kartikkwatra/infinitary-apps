@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "own-copy-home-folder-install",
+      "reason": "Changes only how this repository's own build is installed; the one change to the shipped launcher starts the same program from the packages' own folder."
+    }
+  ]
+}
