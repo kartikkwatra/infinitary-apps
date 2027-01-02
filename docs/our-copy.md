@@ -2,7 +2,7 @@
 
 This repository is a fork of [infinitary-labs/infinitary-apps](https://github.com/infinitary-labs/infinitary-apps), called upstream here.
 Its `main` is one upstream stable release with our own patches merged on top.
-This page lists every patch and says how our desktop package and Android app are built, installed and released.
+This page lists every patch and says how our desktop package, Mac app and Android app are built, installed and released.
 Everything else works as upstream's pages describe ([the docs index](README.md)).
 
 A patch's details live in the page of the feature it changes, and its entry here says what it does, why we carry it and where to read on.
@@ -146,6 +146,13 @@ A heavy run is a build or test that waits its turn in a computer's line ([Heavy 
 - **How:** the close reads the task's own systemd slice (`src/core/tasks/taskGroupPrograms.ts`).
   Read [Leftover programs](leftover-programs.md), "A task's own group".
 
+## Our Mac app
+
+- **What:** a Mac that runs our copy takes no update from the makers' release, by its window or by its home.
+- **Why:** either would put an app with none of our patches in our copy's place.
+- **How:** the installer removes the copy's installation receipt, so the window offers no update ([macOS installation ownership](mac-installation.md), "Per-copy update ownership").
+  The Mac's work refuses the home's update and download orders ([A patched copy's Mac](helper/patched-copy.md)).
+
 ## The Android app
 
 - **Readable cards and small text:** cards take the theme's card surface and small grey text is darker in light themes, since the grey was hard to read.
@@ -169,7 +176,8 @@ Android patches change the Android app only; the iPhone and iPad app stays as up
 - `src/core/storage/taskSearchWords.test.ts` reads recent tasks by today's date, since upstream's fixed date passed on January 1, 2027.
 - `src/core/orchestrator/buildMenu.bounded.test.ts` and `tests/outside-start.bounded.test.ts` let go of each finished case, since each passed a worker's 2 GiB limit.
 - `src/core/forge/providers/github/manyRuns.bounded.test.ts` gives its longest case a minute, since it takes seven times as long after `buildMenu.bounded.test.ts` in the same worker.
-- `own-main-build/` holds the desktop build, and `.github/workflows/android-patched-release.yml` the Android release.
+- `tests/patched-mac-swap.integration.test.ts` runs the Mac installer's swap through each way it can fail, with the macOS commands stood in.
+- `own-main-build/` holds the desktop build and the Mac build and installer, and `.github/workflows/android-patched-release.yml` the Android release.
 
 ## Building the desktop package
 
@@ -234,6 +242,38 @@ Anything the new copy wrote elsewhere stays after a return.
 The app's update check compares the three-number version, so its notice still offers the next upstream release, with a command to copy.
 That command, like any system update, changes only the system package, which our service and menu entry do not start.
 The release goes into `main` first all the same ("Taking a new upstream release").
+
+## Building and installing the Mac app
+
+A Mac compiles its own copy, so no build waits for a Mac on GitHub and none is downloaded.
+A Mac gets a build only once its home computer runs the same upstream release, so install the home computer first.
+After each such install, a crewmate on the Mac does the rest, whenever the Mac is awake.
+
+1. Bring a checkout of `main` up to date on the Mac.
+2. Run `bash own-main-build/build-mac.sh <build number>` with the next number for the current release.
+   It builds a universal app from that commit, at low priority, then installs it.
+   Each heavy step takes its place in the app's line by itself, so do not wrap the script in `infinitary-load-axi run`.
+3. Read the last line of `~/Library/Logs/infinitary-patched-install.log`: `installed`, `went back` or `unchanged`, with the reason.
+
+Once, on each Mac, the crewmate installs Apple's Command Line Tools, and the script stops before changing anything where they are missing.
+`softwareupdate --list` names them and `softwareupdate --install "<that name>"` installs them, which asked an administrator account for no password.
+Where the list does not name them, `xcode-select --install` opens Apple's window for someone at the Mac.
+It fetches Node, Go and pnpm itself into `~/Library/Caches/infinitary-patched/tools`, so no administrator password or Xcode is needed.
+
+The installer does not wait for anyone to stop using the app.
+It quits Infinitary and stops the Mac's background work, so anything running there is cut off and words typed but not sent are lost, then opens the window again.
+A process of the app that has not ended a minute after being asked is ended by force, and the log names it.
+It changes nothing when the download does not match its checksum, when the build does not start on a profile of its own, or when Homebrew installed Infinitary, whose upgrade would replace our copy.
+
+The app goes to `/Applications`, or to `~/Applications` where the account cannot write there or macOS refuses the replacement.
+A kept copy the Mac's background work starts from is replaced too.
+The copy that was there stays in `~/Library/Application Support/infinitary-patched`, and comes back if the new one does not stay up.
+
+Each build is signed on the Mac with one self-signed certificate that the first install makes there,
+in a keychain of its own under `~/.infinitary/patched-codesign` ([Local code signing](local-code-signing.md)). macOS ties Keychain and privacy permissions to that certificate,
+so they hold from build to build while it stays.
+Removing that folder makes the next build a different app to macOS, which asks for them again.
+The certificate and its key stay on that Mac.
 
 ## Releasing the Android app
 

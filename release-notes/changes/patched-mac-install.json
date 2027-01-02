@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "patched-mac-install",
+      "reason": "This fork's own Mac build and installer, and a refusal that only a patched copy gives; the published app behaves as before."
+    }
+  ]
+}

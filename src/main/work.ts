@@ -43,6 +43,7 @@ import { followProcessesGone } from "./processesGone";
 import { openWindowOnReopen } from "./runReopen";
 import { onStopSignals } from "./stopSignals";
 import { keepThroughShippedProgram } from "./taskKeeper";
+import { packagedPatchedBuild, readPackageJsonAt } from "./userDataDir";
 import { windowsStdin } from "./windowsStdin";
 import { workContext } from "./workContext";
 
@@ -298,6 +299,12 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
   const ask = askNotification({ isolated, packaged: app.isPackaged });
   void runCli(args, {
     version: app.getVersion(),
+    // Only a Mac, where the home's update replaces an installed app that our installer signed.
+    ...(hostPlatform() === "darwin" &&
+    app.isPackaged &&
+    packagedPatchedBuild(readPackageJsonAt(app.getAppPath()))
+      ? { patchedCopy: true }
+      : {}),
     ...(letGoOfCrashFiles ? { letGoOfFolder: letGoOfCrashFiles } : {}),
     ...(ask ? { notifications: { ask } } : {}),
     processesGone: (hear) => {

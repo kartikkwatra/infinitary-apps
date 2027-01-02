@@ -119,6 +119,8 @@ export type CliContext = Pick<
     notifications?: Pick<HostCapabilities["notifications"], "ask">;
     source?: import("../selfSource/resolve").SelfSourceReader;
     version: string;
+    /** Whether this Mac runs a patched copy (`StartHelperOptions.patchedCopy`). */
+    patchedCopy?: boolean;
     /** Which build it runs (`buildIdentityOf`), which its hello tells the home. */
     build?: BuildIdentity;
     /** The folder its app was loaded from: a build of its home's source in its work folder runs from there. */
@@ -797,6 +799,7 @@ async function runCommand(
         dialTailscale: workTailscale.dial,
         tailscale: workTailscale,
         appVersion: context.version,
+        ...(context.patchedCopy ? { patchedCopy: true } : {}),
         ...(context.processesGone ? { processesGone: context.processesGone } : {}),
         ...(context.notifications ? { notifications: context.notifications } : {}),
         orgTelemetry: createOrgTelemetry,
