@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "docs-mac-always-allow-per-build",
+      "reason": "Documentation only: corrects pages that said one Always Allow covers every self-signed build."
+    }
+  ]
+}
