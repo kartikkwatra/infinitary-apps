@@ -137,6 +137,10 @@ jobs:
           mkdir mac-app
           ditto -c -k --sequesterRsrc --keepParent dist/mac-universal/Infinitary.app "mac-app/$ZIP"
           (cd mac-app && shasum -a 256 "$ZIP" | tee "$ZIP.sha256")
+          # In parts: a crew computer reads one file of the artifact at a time, and GitHub's
+          # download link expires before a file the size of the whole app arrives.
+          split -b 48m "mac-app/$ZIP" "mac-app/$ZIP.part-"
+          rm "mac-app/$ZIP"
           cp own-main-build/install-mac.sh own-main-build/swap-mac.sh packaging/entitlements.plist mac-app/
       - name: Install it on this machine as the person's Mac would
         timeout-minutes: 15

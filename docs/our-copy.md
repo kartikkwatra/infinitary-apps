@@ -247,9 +247,10 @@ The release goes into `main` first all the same ("Taking a new upstream release"
 A Mac gets a build only once its home computer runs the same upstream release, so install the home computer first.
 
 1. Run the Patched Mac build workflow on `main` by hand, with the next build number for the current release.
-   GitHub's machine builds a universal app, installs it there with the same installer, and keeps the zip, its checksum and the installer as the run's artifact for 30 days.
-2. Fetch the artifact's files from the run without a browser, so macOS quarantines none of them.
-3. On the Mac, run `bash install-mac.sh <zip> <checksum file>` from the folder they are in.
+   GitHub's machine builds a universal app, installs it there with the same installer, and keeps the zip in parts of 48 MiB, its checksum and the installer as the run's artifact for 30 days.
+2. Fetch the artifact's files from the run one at a time, without a browser, so macOS quarantines none of them.
+   GitHub's download link expires before one file the size of the whole app arrives, hence the parts.
+3. On the Mac, run `bash install-mac.sh <zip> <checksum file>` from the folder they are in, naming the zip, which it joins from its parts.
    It needs only what macOS ships, so the Mac needs no Node, developer tools or copy of this repository.
 4. Read the last line of `~/Library/Logs/infinitary-patched-install.log`: `installed`, `went back` or `unchanged`, with the reason.
 

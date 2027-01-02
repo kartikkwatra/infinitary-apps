@@ -26,6 +26,9 @@ done
 [ -n "$zip" ] && [ -n "$sums" ] || fail "usage: install-mac.sh <zip> <sha256 file>"
 [ "$(uname)" = Darwin ] || fail "this installs on a Mac only"
 
+# The build arrives in parts; the checksum is of them joined.
+[ ! -f "$zip.part-aa" ] || cat "$zip".part-* > "$zip"
+
 expected=$(awk -v file="$(basename "$zip")" '{ sub(/^\*/, "", $2) } $2 == file { print $1; exit }' "$sums")
 [ -n "$expected" ] && [ "$(shasum -a 256 "$zip" | cut -d' ' -f1)" = "$expected" ] ||
   fail "$(basename "$zip") does not match its checksum"
