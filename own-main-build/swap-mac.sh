@@ -134,6 +134,7 @@ mkdir -p "$keep"
 backup() { echo "$keep/previous-$1/Infinitary.app"; }
 replaced=() # "index:path" of each copy already swapped, for going back
 plist_backups=() # "saved copy:agent" of each agent file rewritten
+refused= # the path given up for the fallback
 
 go_back() {
   for entry in ${replaced[@]+"${replaced[@]}"}; do
@@ -145,6 +146,8 @@ go_back() {
   for entry in ${plist_backups[@]+"${plist_backups[@]}"}; do
     cp "${entry%%:*}" "${entry#*:}"
   done
+  # The window opens again from where it was, not from the fallback just taken away.
+  [ -z "$refused" ] || target=$refused
 }
 
 put() { # index, path

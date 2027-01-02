@@ -176,6 +176,7 @@ Android patches change the Android app only; the iPhone and iPad app stays as up
 - `src/core/storage/taskSearchWords.test.ts` reads recent tasks by today's date, since upstream's fixed date passed on January 1, 2027.
 - `src/core/orchestrator/buildMenu.bounded.test.ts` and `tests/outside-start.bounded.test.ts` let go of each finished case, since each passed a worker's 2 GiB limit.
 - `src/core/forge/providers/github/manyRuns.bounded.test.ts` gives its longest case a minute, since it takes seven times as long after `buildMenu.bounded.test.ts` in the same worker.
+- `tests/patched-mac-swap.test.ts` runs the Mac installer's swap through each way it can fail, with the macOS commands stood in.
 - `own-main-build/` holds the desktop build and the Mac build and installer, and `.github/workflows/android-patched-release.yml` the Android release.
 
 ## Building the desktop package
@@ -254,8 +255,9 @@ After each such install, a crewmate on the Mac does the rest, whenever the Mac i
    Each heavy step takes its place in the app's line by itself, so do not wrap the script in `infinitary-load-axi run`.
 3. Read the last line of `~/Library/Logs/infinitary-patched-install.log`: `installed`, `went back` or `unchanged`, with the reason.
 
-Once, on each Mac, someone there installs Apple's Command Line Tools (`xcode-select --install`, then Install in the window macOS opens).
-The script stops before changing anything where they are missing.
+Once, on each Mac, the crewmate installs Apple's Command Line Tools, and the script stops before changing anything where they are missing.
+`softwareupdate --list` names them and `softwareupdate --install "<that name>"` installs them, which asked an administrator account for no password.
+Where the list does not name them, `xcode-select --install` opens Apple's window for someone at the Mac.
 It fetches Node, Go and pnpm itself into `~/Library/Caches/infinitary-patched/tools`, so no administrator password or Xcode is needed.
 
 The installer does not wait for anyone to stop using the app.
