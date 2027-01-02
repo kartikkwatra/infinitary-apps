@@ -128,6 +128,12 @@ export interface SecretCustody {
    */
   remove?(slot: CustodySlot): Promise<CustodyRemove>;
   /**
+   * Takes out a slot this app may not read, as a Mac's item that trusts an
+   * earlier build; `remove` keeps such an item. Only for a key that can be
+   * made again, never for Secrets' own slots.
+   */
+  discard?(slot: CustodySlot): Promise<CustodyRemove>;
+  /**
    * What the store lacks before it can keep a first key, read silently;
    * undefined when nothing is missing or the store cannot tell.
    */

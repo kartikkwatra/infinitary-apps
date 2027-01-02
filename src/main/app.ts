@@ -1433,7 +1433,12 @@ export async function startApp(
         },
         ...(standInReturnHost ? { returnHost: standInReturnHost } : {}),
         approver: () =>
-          capabilities.viewApprover ?? nativeApproverForView(capabilities.secrets, userDataChoice),
+          capabilities.viewApprover ??
+          nativeApproverForView(
+            capabilities.secrets,
+            userDataChoice,
+            createElectronKeychainFile(join(mainDir, "keychainProcessMain.js")),
+          ),
         ...(host.secrets?.clipboard ? { secretClipboard: host.secrets.clipboard } : {}),
         ...(host.secrets?.recovery ? { secretRecovery: host.secrets.recovery } : {}),
         // This computer's own system confirmation, as its Secrets confirm a use:

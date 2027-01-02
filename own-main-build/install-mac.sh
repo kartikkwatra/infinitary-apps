@@ -51,8 +51,9 @@ app=$work/staged/Infinitary.app
 xattr -d com.getinfinitary.installation "$app/Contents/Info.plist" 2>/dev/null || true
 xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
 
-# This Mac's certificate. macOS ties Keychain and privacy permissions to it, so an
-# incomplete folder stops the install instead of quietly making a new one.
+# This Mac's certificate. macOS ties privacy permissions to it (Keychain items follow each
+# build instead: docs/local-code-signing.md, "An item's partition"), so an incomplete
+# folder stops the install instead of quietly making a new one.
 dir=$HOME/.infinitary/patched-codesign
 secret=$dir/secret certificate=$dir/certificate.pem bundle=$dir/identity.p12
 keychain=$dir/infinitary-patched.keychain-db

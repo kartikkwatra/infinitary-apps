@@ -72,6 +72,7 @@ designated => identifier "com.getinfinitary.infinitary.dev" and certificate leaf
 ```
 
 Nothing in that sentence is a cdhash, a path, or an Electron version, so it survives a rebuild, a `node_modules` wipe, a pnpm store move, and an Electron upgrade.
+
 Both local forms sign with the **same certificate and the same identifier**, so a single "Always Allow" covers the dev run and the local package alike.
 
 `scripts/local-codesign.mjs` owns the material and the invariants:
@@ -116,6 +117,17 @@ The load-bearing details:
   Adding trust settings requires an interactive authorization prompt, which would break `pnpm install`.
   Untrusted is fine: `codesign` signs with it, and a designated requirement is a claim about *which leaf certificate signed this code*, not about who trusts that leaf.
   The only consequence is that `security find-identity -v` hides it, which is why the dev overlay needs its own signing hook.
+
+### An item's partition
+
+The requirement is one of two checks on a login keychain item. macOS also keeps a list of partitions on each item,
+and files code under one by its signature:
+a Developer ID or Apple Development certificate by its team,
+and code with no certificate from Apple,
+a self-signed one included,
+by its cdhash (`partitionIdForProcess` in Apple's [securityd](https://github.com/apple-oss-distributions/Security/blob/main/securityd/src/clientid.cpp)).
+So an item such a build made, or was given Always Allow for, can ask once more after the next build, even though the requirement still holds.
+A Mac's key for approving secret uses does not wait on that: a copy sealed to the Mac's Secure Enclave opens for any build once the person confirms ([Secrets](secrets.md), "Remote decisions").
 
 ## How each form uses it
 

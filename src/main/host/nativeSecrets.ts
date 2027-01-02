@@ -1,14 +1,17 @@
+import { join } from "node:path";
 import type { HostCapabilities, HostKeychainUnlockOutcome } from "@core/host";
 import { hostPlatform } from "@core/platform";
 import type { SecretsStillLocked, SecretsUnlock } from "@shared/secretsUnlock";
 import type { BuildFlavor } from "@shared/userDataFolders";
 import type { MacApproverHost } from "../../core/secrets/approverKey";
-import type { SecretCustody } from "../../core/secrets/custody";
+import type { CustodySlot, SecretCustody } from "../../core/secrets/custody";
 import type { StandbyLockHost } from "../../core/standby/lock";
 import { accountKeychainPath } from "../runEnvironment";
 import type { UserDataChoice } from "../userDataDir";
-import { createDarwinFreshAuthentication } from "./darwinFreshAuthentication";
+import { createDarwinFreshAuthentication, darwinConfirmed } from "./darwinFreshAuthentication";
+import { createDarwinSealedApproverKey } from "./darwinSealedApproverKey";
 import { createDarwinSecretCustody, loadDarwinCustodyApi } from "./darwinSecretCustody";
+import { loadSecureEnclave } from "./darwinSecureEnclave";
 import type { KeychainFile } from "./keychainProcess";
 import { createLinuxFreshAuthentication, linuxDesktop } from "./linuxFreshAuthentication";
 import { linuxSealedCustody } from "./linuxSealedCustody";
@@ -126,6 +129,8 @@ export type NativeApprover = MacApproverHost;
 export function nativeApprover(input: {
   platform: NodeJS.Platform;
   choice: UserDataChoice;
+  /** A Mac's Keychain child (`DarwinSecretsHost`), for a window that can ask the person for its key. */
+  keychainFile?: KeychainFile;
 }): NativeApprover | undefined {
   if (input.choice.kind !== "flavor") return undefined;
   const name = SECRET_APPROVER_NAMES[input.choice.flavor];
@@ -138,14 +143,36 @@ export function nativeApprover(input: {
     };
   }
   if (input.platform !== "darwin") return undefined;
-  const api = loadDarwinCustodyApi(accountKeychainPath());
+  const keychainPath = accountKeychainPath();
+  const api = loadDarwinCustodyApi(keychainPath);
   const authentication = createDarwinFreshAuthentication();
   if (!api || !authentication) return undefined;
+  const custody = createDarwinSecretCustody(api, { service: name });
+  const asking = createDarwinSecretCustody(api, { service: name, interactive: true });
   const touchId = createDarwinFreshAuthentication({ touchIdOnly: true });
+  const enclave = loadSecureEnclave();
   return {
+    ...(enclave
+      ? {
+          sealed: createDarwinSealedApproverKey(
+            join(input.choice.dir, "secret-approver-key.json"),
+            enclave,
+            darwinConfirmed,
+          ),
+        }
+      : {}),
     ...(touchId ? { touchId } : {}),
-    custody: createDarwinSecretCustody(api, { service: name }),
+    custody,
     authentication,
+    ...(input.keychainFile
+      ? {
+          unlock: darwinUnlock(
+            keychainPath,
+            input.keychainFile,
+            interactiveUnlock(asking, custody, ["root"]),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -153,6 +180,7 @@ export function nativeApprover(input: {
 export function nativeApproverForView(
   override: HostSecrets | undefined,
   choice: UserDataChoice,
+  keychainFile: KeychainFile,
 ): NativeApprover | undefined {
   const authentication = override?.authentication;
   if (authentication)
@@ -161,7 +189,7 @@ export function nativeApproverForView(
       authentication,
       touchId: authentication,
     };
-  return nativeApprover({ platform: hostPlatform(), choice });
+  return nativeApprover({ platform: hostPlatform(), choice, keychainFile });
 }
 
 /**
@@ -234,6 +262,15 @@ const SEC_AUTH_FAILED = -25293;
  */
 const SEC_NO_DIALOG = new Set([-25308, -60008]);
 
+/** Every item Secrets itself keeps in the Keychain. */
+const SECRETS_SLOTS: readonly CustodySlot[] = [
+  "root",
+  "authority-head",
+  "task-uses-head",
+  "project-uses-head",
+  "standby-locks-head",
+];
+
 /** What reading every slot came to. `codes` is each slot's OSStatus for the log, never a value. */
 type ItemsReading = {
   outcome: Extract<SecretsUnlock, "opened" | "no-dialog" | "refused-asks" | "refused-silently">;
@@ -256,14 +293,8 @@ type ItemsReading = {
 export function interactiveUnlock(
   interactive: SecretCustody,
   silent: SecretCustody,
+  slots: readonly CustodySlot[] = SECRETS_SLOTS,
 ): (mayAsk: boolean) => Promise<ItemsReading> {
-  const slots = [
-    "root",
-    "authority-head",
-    "task-uses-head",
-    "project-uses-head",
-    "standby-locks-head",
-  ] as const;
   const statuses = async (custody: SecretCustody) => {
     const found: (number | undefined)[] = [];
     for (const slot of slots) {

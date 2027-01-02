@@ -152,6 +152,10 @@ A heavy run is a build or test that waits its turn in a computer's line ([Heavy 
 - **Why:** either would put an app with none of our patches in our copy's place.
 - **How:** the installer removes the copy's installation receipt, so the window offers no update ([macOS installation ownership](mac-installation.md), "Per-copy update ownership").
   The Mac's work refuses the home's update and download orders ([A patched copy's Mac](helper/patched-copy.md)).
+- **Approving secret uses after an install:** the Mac's window says when macOS keeps its approval key from a new build, and one press lets it read the key again or makes a new one.
+  From then on later builds allow with a copy sealed to the Mac's Secure Enclave.
+  Upstream's window says the Mac is not set up and offers no way on.
+  Read [Secrets](secrets.md), "Remote decisions".
 
 ## The Android app
 
@@ -270,9 +274,17 @@ A kept copy the Mac's background work starts from is replaced too.
 The copy that was there stays in `~/Library/Application Support/infinitary-patched`, and comes back if the new one does not stay up.
 
 Each build is signed on the Mac with one self-signed certificate that the first install makes there,
-in a keychain of its own under `~/.infinitary/patched-codesign` ([Local code signing](local-code-signing.md)). macOS ties Keychain and privacy permissions to that certificate,
+in a keychain of its own under `~/.infinitary/patched-codesign` ([Local code signing](local-code-signing.md)). macOS ties privacy permissions to that certificate,
 so they hold from build to build while it stays.
 Removing that folder makes the next build a different app to macOS, which asks for them again.
+Keychain items do not follow it: macOS ties each to the one build it was allowed for, since the certificate is not Apple's ([Local code signing](local-code-signing.md), "An item's partition").
+So expect to type the Mac's password and choose Always Allow once after each install, for each item the app uses.
+Approving secret uses asks for that once,
+not after each install:
+a card in the Mac's window and its row in Settings → Devices offer Unlock approvals,
+and later builds use a copy sealed to the Mac's Secure Enclave ([Secrets](secrets.md),
+"Remote decisions").
+A Mac without a Secure Enclave is asked after each install.
 The certificate and its key stay on that Mac.
 
 ## Releasing the Android app

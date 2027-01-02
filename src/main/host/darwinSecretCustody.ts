@@ -49,6 +49,8 @@ export type DarwinCustodyApi = {
   write(service: string, account: string, bytes: Buffer): number;
   /** Deletes the item; errSecItemNotFound when there is none. */
   remove(service: string, account: string): number;
+  /** Deletes the item without reading it, so one that refuses this app goes too. */
+  discard(service: string, account: string): number;
 };
 
 export type DarwinCustodyOptions = {
@@ -77,6 +79,19 @@ export function createDarwinSecretCustody(
   api: DarwinCustodyApi | undefined,
   options: DarwinCustodyOptions,
 ): SecretCustody {
+  const take = (how: "remove" | "discard", slot: CustodySlot): Promise<CustodyRemove> =>
+    inKeychainTurn(() => {
+      if (!api) return "unavailable";
+      try {
+        api.setUserInteractionAllowed(options.interactive === true);
+        const status = api[how](options.service, slot);
+        if (status === SEC_SUCCESS) return "removed";
+        if (status === SEC_ITEM_NOT_FOUND) return "absent";
+        return SEC_LOCKED.has(status) ? "locked" : "unavailable";
+      } catch {
+        return "unavailable";
+      }
+    });
   return {
     read: (slot: CustodySlot): Promise<CustodyRead> =>
       inKeychainTurn(async () => {
@@ -116,19 +131,8 @@ export function createDarwinSecretCustody(
           encoded.fill(0);
         }
       }),
-    remove: (slot: CustodySlot): Promise<CustodyRemove> =>
-      inKeychainTurn(() => {
-        if (!api) return "unavailable";
-        try {
-          api.setUserInteractionAllowed(options.interactive === true);
-          const status = api.remove(options.service, slot);
-          if (status === SEC_SUCCESS) return "removed";
-          if (status === SEC_ITEM_NOT_FOUND) return "absent";
-          return SEC_LOCKED.has(status) ? "locked" : "unavailable";
-        } catch {
-          return "unavailable";
-        }
-      }),
+    remove: (slot) => take("remove", slot),
+    discard: (slot) => take("discard", slot),
   };
 }
 
@@ -156,6 +160,8 @@ export function silentWhileLocked(api: DarwinCustodyApi & { locked(): boolean })
       held() ? SEC_INTERACTION_NOT_ALLOWED : api.write(service, account, bytes),
     remove: (service, account) =>
       held() ? SEC_INTERACTION_NOT_ALLOWED : api.remove(service, account),
+    discard: (service, account) =>
+      held() ? SEC_INTERACTION_NOT_ALLOWED : api.discard(service, account),
   };
 }
 
@@ -318,6 +324,27 @@ function bindKeychain(keychainPath?: string): DarwinCustodyApi & { locked(): boo
       } finally {
         if (found.data != null) freeContent(null, found.data);
         if (found.item != null) cfRelease(found.item);
+      }
+    },
+    // macOS checks an item's trust only when its data is asked for, so neither
+    // the lookup nor the delete asks for it.
+    discard: (service, account) => {
+      const item: [unknown] = [null];
+      const status = find(
+        keychain,
+        Buffer.byteLength(service),
+        service,
+        Buffer.byteLength(account),
+        account,
+        null,
+        null,
+        item,
+      ) as number;
+      if (status !== SEC_SUCCESS || item[0] == null) return status;
+      try {
+        return deleteItem(item[0]) as number;
+      } finally {
+        cfRelease(item[0]);
       }
     },
   };

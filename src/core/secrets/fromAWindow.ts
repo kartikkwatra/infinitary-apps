@@ -76,6 +76,8 @@ export function acceptsWindowAction(
   switch (kind) {
     case "copy":
     case "clear-copy":
+    case "unlock-approver-key":
+    case "replace-approver-key":
       return false;
     case "ask-phone":
     case "cancel-phone":

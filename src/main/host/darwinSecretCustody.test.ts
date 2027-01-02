@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { standInKeychain } from "../../../tests/helpers/standInKeychain";
 import {
   createDarwinSecretCustody,
   type DarwinCustodyApi,
@@ -37,6 +38,7 @@ function keychain(status?: number) {
       if (status !== undefined) return status;
       return items.delete(`${service}/${account}`) ? 0 : -25300;
     },
+    discard: (service, account) => (items.delete(`${service}/${account}`) ? 0 : -25300),
   };
   return { api, items, interaction, offThread };
 }
@@ -109,7 +111,7 @@ describe("macOS Keychain custody", () => {
   // the app stood still until someone answered. Every call, with dialogs left
   // as macOS has them, turned off or turned on, on an open and a locked store:
   // only a silent call on a locked one stays away from the keychain.
-  const calls = ["read", "readOffThread", "write", "remove"] as const;
+  const calls = ["read", "readOffThread", "write", "remove", "discard"] as const;
   const cases = calls.flatMap((call) =>
     [undefined, false, true].flatMap((dialogs) =>
       [false, true].map((locked) => ({ call, dialogs, locked })),
@@ -131,6 +133,7 @@ describe("macOS Keychain custody", () => {
       readOffThread: noting("readOffThread"),
       write: noting("write"),
       remove: noting("remove"),
+      discard: noting("discard"),
     });
     if (one.dialogs !== undefined) store.setUserInteractionAllowed(one.dialogs);
     const answer = await store[one.call](SERVICE, "root", Buffer.from("new"));
@@ -195,6 +198,7 @@ describe("macOS Keychain custody", () => {
         readOffThread: async () => ({ status: 0 }),
         write: () => 0,
         remove: () => 0,
+        discard: () => 0,
       },
       { service: SERVICE },
     );
@@ -213,6 +217,23 @@ describe("macOS Keychain custody", () => {
     expect(await custody.remove?.("root")).toBe("removed");
     expect([...items.keys()]).toEqual([`${SERVICE}/authority-head`]);
     expect(await custody.remove?.("root")).toBe("absent");
+  });
+
+  // Intent: INA-225 - an approval key a new build may not read can be replaced,
+  // while Reset's `remove` still keeps an item that refuses it.
+  it("takes out an item that refuses its read, but nothing from a locked keychain", async () => {
+    const { api, state, kept } = standInKeychain();
+    const custody = createDarwinSecretCustody(silentWhileLocked(api), { service: SERVICE });
+    await custody.write("root", Buffer.alloc(32, 7));
+    state.caller = "new-team";
+    expect(await custody.read("root")).toMatchObject({ kind: "locked" });
+    state.locked = true;
+    expect(await custody.discard?.("root")).toBe("locked");
+    expect(kept(SERVICE, "root")).toBeDefined();
+    state.locked = false;
+    expect(await custody.discard?.("root")).toBe("removed");
+    expect(await custody.read("root")).toEqual({ kind: "absent" });
+    expect(await custody.discard?.("root")).toBe("absent");
   });
 
   it("reports a locked Keychain's removal as locked, never removed", async () => {
