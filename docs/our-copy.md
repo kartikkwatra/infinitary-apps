@@ -176,7 +176,7 @@ Android patches change the Android app only; the iPhone and iPad app stays as up
 - `src/core/storage/taskSearchWords.test.ts` reads recent tasks by today's date, since upstream's fixed date passed on January 1, 2027.
 - `src/core/orchestrator/buildMenu.bounded.test.ts` and `tests/outside-start.bounded.test.ts` let go of each finished case, since each passed a worker's 2 GiB limit.
 - `src/core/forge/providers/github/manyRuns.bounded.test.ts` gives its longest case a minute, since it takes seven times as long after `buildMenu.bounded.test.ts` in the same worker.
-- `tests/patched-mac-swap.test.ts` runs the Mac installer's swap through each way it can fail, with the macOS commands stood in.
+- `tests/patched-mac-swap.integration.test.ts` runs the Mac installer's swap through each way it can fail, with the macOS commands stood in.
 - `own-main-build/` holds the desktop build and the Mac build and installer, and `.github/workflows/android-patched-release.yml` the Android release.
 
 ## Building the desktop package
