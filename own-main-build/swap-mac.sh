@@ -78,10 +78,20 @@ start_agents() {
 
 # Everything from the bundle, not the window alone: the app also leaves processes of its own
 # running behind the window, such as its `run`.
+gone_within() {
+  for _ in $(seq 1 "$1"); do [ -z "$(any_process)" ] && return 0; sleep 1; done
+  return 1
+}
+# One that has not ended when asked is ended by force, as the app's own "Restart it" does, and
+# named in the log: otherwise a single stuck process would hold back every later build.
 quit_all() {
   for pid in $(any_process); do kill -TERM "$pid" 2>/dev/null; done
-  for _ in $(seq 1 "$quit_s"); do [ -z "$(any_process)" ] && return 0; sleep 1; done
-  return 1
+  gone_within "$quit_s" && return 0
+  for pid in $(any_process); do
+    say "ending by force: $(ps -ww -o pid=,stat=,command= -p "$pid")"
+    kill -KILL "$pid" 2>/dev/null
+  done
+  gone_within 10
 }
 
 # A new instance always: the background work runs the same bundle, and a plain `open` would reach it.
@@ -182,7 +192,7 @@ done
 if [ -z "$healthy" ]; then
   say "the new copy did not stay up; going back"
   stop_agents
-  quit_all || for pid in $(any_process); do kill -KILL "$pid" 2>/dev/null; done
+  quit_all
   go_back
   restart_as_before
   echo "RESULT: went back: the new copy did not stay up, and the one before it is in place"

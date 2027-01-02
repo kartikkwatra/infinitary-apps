@@ -255,6 +255,7 @@ A Mac gets a build only once its home computer runs the same upstream release, s
 
 The installer does not wait for anyone to stop using the app.
 It quits Infinitary and stops the Mac's background work, so anything running there is cut off and words typed but not sent are lost, then opens the window again.
+A process of the app that has not ended a minute after being asked is ended by force, and the log names it.
 It changes nothing when the download does not match its checksum, when the build does not start on a profile of its own, or when Homebrew installed Infinitary, whose upgrade would replace our copy.
 
 The app goes to `/Applications`, or to `~/Applications` where the account cannot write there or macOS refuses the replacement.
