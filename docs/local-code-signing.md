@@ -73,7 +73,10 @@ designated => identifier "com.getinfinitary.infinitary.dev" and certificate leaf
 
 Nothing in that sentence is a cdhash, a path, or an Electron version, so it survives a rebuild, a `node_modules` wipe, a pnpm store move, and an Electron upgrade.
 
-Both local forms sign with the **same certificate and the same identifier**, so a single "Always Allow" covers the dev run and the local package alike.
+Both local forms sign with the **same certificate and the same identifier**,
+so the requirement matches the dev run and the local package alike;
+an item's partition list still files each build by its cdhash,
+so one build's "Always Allow" does not carry to the next ("An item's partition" below).
 
 `scripts/local-codesign.mjs` owns the material and the invariants:
 

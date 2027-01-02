@@ -1023,7 +1023,14 @@ The app's own release workflows and Homebrew cask distribution carry the release
   The local hook signs every file the walk lists.
   **Local signing (2026-09-14)**: the dev overlay and `pnpm dev` no longer sign ad-hoc.
   Ad-hoc code has no designated requirement beyond `cdhash H"..."`, and macOS pins a Keychain "Always Allow" grant to that requirement, so every rebuild, `node_modules` wipe, or Electron bump cost the captain a fresh credential prompt.
-  Both local forms now sign with a **machine-local self-signed certificate** generated the first time either form signs - never by an install (`scripts/local-codesign.mjs`; material in `~/.infinitary/local-codesign/`, never committed and never shared; Firstmate 3000's `~/.firstmate-3000/local-codesign/` stays as it was), under the same signing identifier, so one grant covers both and survives rebuilds.
+  Both local forms now sign with a **machine-local self-signed certificate** generated the first time either form signs - never by an install (`scripts/local-codesign.mjs`;
+  material in `~/.infinitary/local-codesign/`,
+  never committed and never shared;
+  Firstmate 3000's `~/.firstmate-3000/local-codesign/` stays as it was),
+  under the same signing identifier,
+  so the requirement holds across rebuilds;
+  a Keychain item's partition list still files self-signed code by its cdhash,
+  so one build's Always Allow does not cover the next (`docs/local-code-signing.md`).
   It is not an Apple certificate, it never touches the Developer ID identity, and release signing is unchanged.
   See `docs/local-code-signing.md`.
   Secrets (GitHub repo secrets, names only): `MAC_DEVELOPER_ID_CERT_P12`, `MAC_DEVELOPER_ID_CERT_PASSWORD`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_API_KEY`, each also under a `COMPANY_` prefix for the Infinitary Labs team (`scripts/release-signing-team.ts` picks the set for the source's team), plus `PUBLIC_RELEASE_TOKEN` only when the configured public destination differs from this repository.
