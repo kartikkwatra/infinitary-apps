@@ -121,7 +121,11 @@ so that while it is held, an older version that drops the list of locks from the
 "Secrets on a computer that keeps a copy").
 Each app flavor uses its own custody name, so the local dev bundle and an isolated run from source never read the release root.
 `pnpm dev` on the person's own data folder is the release flavor for its folders and reads the release root, as the installed app does (`docs/saved-data-compatibility.md`, "A run from source").
-On a Mac every Electron signed with the local development identity shares one designated requirement, so an Always Allow the person gives `pnpm dev` on the release root lets every such build on that Mac read it.
+On a Mac every Electron signed with the local development identity shares one designated requirement,
+so the requirement alone does not tell such builds apart;
+but an item's partition list files self-signed code by its cdhash,
+so an Always Allow covers only the build it was given to and a new build can ask again (`docs/local-code-signing.md`).
+The Mac's approval key does not wait on that: it is sealed to the Secure Enclave and opens for any build once the person confirms ("Remote decisions").
 Every adapter reports what the platform answered (`value`, `absent`, `locked` or `unavailable`) and never falls back to a file, an environment variable or another store.
 A Linux computer whose TPM can seal keeps its custody in files sealed under that TPM instead: a store chosen for that computer, never a fallback, and a sealed file the TPM cannot open reads unavailable, never absent.
 The Mac's can also discard an item without reading it, for an approval key the app may no longer read ("Remote decisions").
