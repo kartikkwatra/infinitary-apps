@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "docs-signing-our-copy-mac",
+      "reason": "Documentation only: one line on the signing page about our copy's Mac certificate; nobody using Infinitary sees a difference."
+    }
+  ]
+}
