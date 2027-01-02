@@ -82,16 +82,28 @@ gone_within() {
   for _ in $(seq 1 "$1"); do [ -z "$(any_process)" ] && return 0; sleep 1; done
   return 1
 }
+describe() { ps -ww -o pid=,ppid=,stat=,command= -p "$1"; }
 # One that has not ended when asked is ended by force, as the app's own "Restart it" does, and
-# named in the log: otherwise a single stuck process would hold back every later build.
+# named in the log: otherwise a single stuck process would hold back every later build. The list
+# is read again each second, for a process started after the one before was read.
 quit_all() {
+  local forced=" " line
   for pid in $(any_process); do kill -TERM "$pid" 2>/dev/null; done
   gone_within "$quit_s" && return 0
-  for pid in $(any_process); do
-    say "ending by force: $(ps -ww -o pid=,stat=,command= -p "$pid")"
-    kill -KILL "$pid" 2>/dev/null
+  for _ in $(seq 1 30); do
+    for pid in $(any_process); do
+      case $forced in
+        *" $pid "*) ;;
+        *) line=$(describe "$pid") && say "ending by force: $line" ;;
+      esac
+      forced="$forced$pid "
+      kill -KILL "$pid" 2>/dev/null
+    done
+    sleep 1
+    [ -z "$(any_process)" ] && return 0
   done
-  gone_within 10
+  for pid in $(any_process); do say "still running: $(describe "$pid")"; done
+  return 1
 }
 
 # A new instance always: the background work runs the same bundle, and a plain `open` would reach it.
