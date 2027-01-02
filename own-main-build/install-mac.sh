@@ -1,7 +1,7 @@
 #!/bin/bash
-# Installs a build of our copy on this Mac (docs/our-copy.md, "Installing the Mac app"):
+# Installs a build of our copy on this Mac (docs/our-copy.md, "Building and installing the Mac app"):
 # checks the download, signs it with this Mac's own certificate, starts it once on a
-# throwaway profile, then hands the swap to swap-mac.sh. The build's artifact carries it.
+# throwaway profile, then hands the swap to swap-mac.sh. build-mac.sh runs it.
 #
 # Only what macOS ships is used: a Mac that installs has no Node and no developer tools, and
 # calling a shim such as python3 or git there opens Apple's install window on screen. So this
@@ -25,9 +25,6 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$zip" ] && [ -n "$sums" ] || fail "usage: install-mac.sh <zip> <sha256 file>"
 [ "$(uname)" = Darwin ] || fail "this installs on a Mac only"
-
-# The build arrives in parts; the checksum is of them joined.
-[ ! -f "$zip.part-aa" ] || cat "$zip".part-* > "$zip"
 
 expected=$(awk -v file="$(basename "$zip")" '{ sub(/^\*/, "", $2) } $2 == file { print $1; exit }' "$sums")
 [ -n "$expected" ] && [ "$(shasum -a 256 "$zip" | cut -d' ' -f1)" = "$expected" ] ||

@@ -17,7 +17,7 @@ The build number is stamped into the package's `package.json` as `infinitaryPatc
 
 ## The Mac build
 
-`.github/workflows/mac-patched-build.yml` builds the Mac app on GitHub, and its artifact carries `install-mac.sh` and `swap-mac.sh`, which install it ([Our copy of Infinitary](../docs/our-copy.md), "Installing the Mac app").
+`build-mac.sh <build number>` builds the Mac app on the Mac that runs it, then installs it with `install-mac.sh` and `swap-mac.sh` ([Our copy of Infinitary](../docs/our-copy.md), "Building and installing the Mac app").
 
 ## Settings
 

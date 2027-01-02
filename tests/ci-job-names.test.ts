@@ -330,12 +330,6 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" }, inputs: { build: 1 } },
   },
-  // This fork's Mac build (mac-patched-build.yml): one hosted job, by request alone.
-  {
-    file: "mac-patched-build.yml",
-    trigger: "Manual request",
-    scenario: { github: { event_name: "workflow_dispatch" }, inputs: { build: 1 } },
-  },
   // The Android app's Play release (android-release.yml, docs/android.md "Releases on Google Play"): an upload, whose
   // call of android.yml runs every journey part, a move, and the store listing.
   {

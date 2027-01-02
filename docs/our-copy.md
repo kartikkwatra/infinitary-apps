@@ -176,7 +176,7 @@ Android patches change the Android app only; the iPhone and iPad app stays as up
 - `src/core/storage/taskSearchWords.test.ts` reads recent tasks by today's date, since upstream's fixed date passed on January 1, 2027.
 - `src/core/orchestrator/buildMenu.bounded.test.ts` and `tests/outside-start.bounded.test.ts` let go of each finished case, since each passed a worker's 2 GiB limit.
 - `src/core/forge/providers/github/manyRuns.bounded.test.ts` gives its longest case a minute, since it takes seven times as long after `buildMenu.bounded.test.ts` in the same worker.
-- `own-main-build/` holds the desktop build and the Mac installer, `.github/workflows/mac-patched-build.yml` the Mac build, and `.github/workflows/android-patched-release.yml` the Android release.
+- `own-main-build/` holds the desktop build and the Mac build and installer, and `.github/workflows/android-patched-release.yml` the Android release.
 
 ## Building the desktop package
 
@@ -242,17 +242,21 @@ The app's update check compares the three-number version, so its notice still of
 That command, like any system update, changes only the system package, which our service and menu entry do not start.
 The release goes into `main` first all the same ("Taking a new upstream release").
 
-## Installing the Mac app
+## Building and installing the Mac app
 
+A Mac compiles its own copy, so no build waits for a Mac on GitHub and none is downloaded.
 A Mac gets a build only once its home computer runs the same upstream release, so install the home computer first.
+After each such install, a crewmate on the Mac does the rest, whenever the Mac is awake.
 
-1. Run the Patched Mac build workflow on `main` by hand, with the next build number for the current release.
-   GitHub's machine builds a universal app, installs it there with the same installer, and keeps the zip in parts of 48 MiB, its checksum and the installer as the run's artifact for 30 days.
-2. Fetch the artifact's files from the run one at a time, without a browser, so macOS quarantines none of them.
-   GitHub's download link expires before one file the size of the whole app arrives, hence the parts.
-3. On the Mac, run `bash install-mac.sh <zip> <checksum file>` from the folder they are in, naming the zip, which it joins from its parts.
-   It needs only what macOS ships, so the Mac needs no Node, developer tools or copy of this repository.
-4. Read the last line of `~/Library/Logs/infinitary-patched-install.log`: `installed`, `went back` or `unchanged`, with the reason.
+1. Bring a checkout of `main` up to date on the Mac.
+2. Run `bash own-main-build/build-mac.sh <build number>` with the next number for the current release.
+   It builds a universal app from that commit, at low priority, then installs it.
+   Each heavy step takes its place in the app's line by itself, so do not wrap the script in `infinitary-load-axi run`.
+3. Read the last line of `~/Library/Logs/infinitary-patched-install.log`: `installed`, `went back` or `unchanged`, with the reason.
+
+Once, on each Mac, someone there installs Apple's Command Line Tools (`xcode-select --install`, then Install in the window macOS opens).
+The script stops before changing anything where they are missing.
+It fetches Node, Go and pnpm itself into `~/Library/Caches/infinitary-patched/tools`, so no administrator password or Xcode is needed.
 
 The installer does not wait for anyone to stop using the app.
 It quits Infinitary and stops the Mac's background work, so anything running there is cut off and words typed but not sent are lost, then opens the window again.
@@ -267,7 +271,7 @@ Each build is signed on the Mac with one self-signed certificate that the first 
 in a keychain of its own under `~/.infinitary/patched-codesign` ([Local code signing](local-code-signing.md)). macOS ties Keychain and privacy permissions to that certificate,
 so they hold from build to build while it stays.
 Removing that folder makes the next build a different app to macOS, which asks for them again.
-Nothing on GitHub holds a certificate or a key.
+The certificate and its key stay on that Mac.
 
 ## Releasing the Android app
 
@@ -298,11 +302,5 @@ These workflows of upstream's are turned off in this repository's Actions settin
 `contributor-agreement`, `careful-review-check`, `check-file-flag`, `docs-site`, `failed-checks` and `share-page`.
 Their files stay, so a new release does not clash with their removal.
 The first three screen pull requests from outside contributors, and test nothing in the app.
-Upstream's own alpha,
-stable,
-Mac,
-Windows,
-iPhone and Google Play releases ([Alpha, stable and public downloads](alpha.md)) are not ours:
-this repository publishes only the Android release above,
-and the Mac build stays a run's artifact.
+Upstream's own alpha, stable, Mac, Windows, iPhone and Google Play releases ([Alpha, stable and public downloads](alpha.md)) are not ours: this repository publishes only the Android release above.
 A pull request to upstream follows upstream's rules, its Careful review included ([Contributing](../CONTRIBUTING.md)).
