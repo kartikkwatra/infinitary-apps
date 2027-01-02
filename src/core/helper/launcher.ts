@@ -77,8 +77,8 @@ const LAUNCHER_PACKAGES: ReadonlySet<LinuxPackage> = new Set(["deb", "rpm", "arc
  * The Ubuntu, Fedora and Arch packages' launcher (packaging/linux/launcher),
  * the program /usr/bin/infinitary leads to; undefined for any other
  * installation and for a package from before it. The Nix package copies the
- * Ubuntu package's folder, launcher included, but that launcher names the
- * Ubuntu package's place, so it never counts.
+ * Ubuntu package's folder, launcher included, but starts through its own
+ * wrapper, so that launcher never counts.
  */
 export function packageLauncher(options: {
   resourcesDir: string;

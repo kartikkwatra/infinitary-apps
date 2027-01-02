@@ -2,7 +2,8 @@
 
 `build-patched.sh` builds an Arch package (`infinitary-bin`) from the tip of `main`, which holds an upstream release and every patch of ours.
 Nothing is cherry-picked or replayed.
-What the patches are, and how the package is installed, is in [Our copy of Infinitary](../docs/our-copy.md).
+`install-patched.sh <package file>` installs that package into the home folder with no root.
+What the patches are, and how installing works, is in [Our copy of Infinitary](../docs/our-copy.md).
 
     ./own-main-build/build-patched.sh v0.8.23 4
 
@@ -36,4 +37,4 @@ It builds in a working copy of its own and removes it at the end, so the checkou
 
 It downloads Node 24 itself, and `libcrypt.so.1` from Arch's own packages where the computer has none, each checked before use.
 
-The script installs nothing and runs no `sudo`.
+Neither script runs `sudo`; `build-patched.sh` installs nothing.

@@ -11,7 +11,10 @@
 # filter refuses user namespaces and its root lacks CAP_SYS_ADMIN, so the
 # setuid helper the install script leaves there cannot make namespaces
 # either. A privileged container keeps CAP_SYS_ADMIN, so its helper works.
-DIR=/opt/infinitary
+# The folder two above this file, through links such as /usr/bin/infinitary:
+# a copy of the package's folder kept elsewhere starts itself, never /opt's.
+DIR="$(readlink -f -- "$0")"
+DIR="${DIR%/resources/launcher/*}"
 APP="$DIR/infinitary"
 # The package's version, filled in as the package is built
 # (packaging/linux/prepare-policy.mjs).
