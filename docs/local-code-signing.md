@@ -9,7 +9,8 @@ Keychain and signing access is sensitive and needs the captain's consent on a ca
 A crewmate's `keychain` guide and `spawn_crewmate` guidance prefer reproductions under a scratch home with stand-in signing commands; a scratch home alone does not move the real keychain search list.
 Secrets remain off command lines and out of printed output.
 
-No install signs.
+No install of the makers' app signs.
+Our copy's Mac install does: it signs with a separate certificate it makes once on that Mac, in `~/.infinitary/patched-codesign` with its own keychain, and never with the dev one above ([Our copy](our-copy.md), "Building and installing the Mac app").
 An install often runs with nobody there: pnpm installs on its own before a `pnpm run` or `pnpm exec` whose packages are out of date (its `verifyDepsBeforeRun` default), so bringing a branch up to date with a new version is enough to start one, and the app installs every working copy it makes for a crewmate.
 Signing can unlock the signing keychain, rebuild it, or regenerate the certificate, and none of that may happen without the captain’s consent.
 So run from any install stage (`preinstall`, `install`, `postinstall`, `prepare`, as `npm_lifecycle_event` names it), `scripts/prepare-local-codesign.mjs` only checks the dev Electron: it reads `designated-requirement.txt`, runs `codesign --verify`, and never calls `security`, signs, or writes the material.
