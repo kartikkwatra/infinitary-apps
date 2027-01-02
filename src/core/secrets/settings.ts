@@ -1096,6 +1096,10 @@ export class SecretsSettings {
         await this.clearCopy();
         this.message = SECRET_COPY_WORDS.cleared;
         break;
+      // Only a window on another computer has such a key, and its program answers there.
+      case "unlock-approver-key":
+      case "replace-approver-key":
+        break;
       case "delete-history":
         this.offers.askInPlace(
           "delete-history",

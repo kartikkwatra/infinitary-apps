@@ -53,7 +53,7 @@ function showCard(card: string): void {
 }
 
 /** What was pressed: the switch, or an answer to the question under it. */
-type Press = "switch" | "keep" | "confirm";
+type Press = "switch" | "keep" | "confirm" | "unlock-key" | "replace-key";
 
 /** The Secrets view while storage is open, read again whenever Secrets change; null otherwise. */
 function useOpenSecrets() {
@@ -73,13 +73,17 @@ function useOpenSecrets() {
   }, [read]);
   const [busy, setBusy] = useState<Press | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** What a press on this Mac's own key came to, until the next press. */
+  const [outcome, setOutcome] = useState<string | null>(null);
   const act = async (press: Press, action: SecretAction) => {
     setBusy(press);
     setError(null);
+    setOutcome(null);
     if (press === "keep" && action.kind === "answer") keep(action.pass);
     try {
       const next = await window.infinitary.secrets.action(action);
       setView(next.availability === "available" ? next : null);
+      if (press === "unlock-key" || press === "replace-key") setOutcome(next.message);
     } catch {
       setError(SECRETS_WORDS.unavailable);
     } finally {
@@ -87,12 +91,12 @@ function useOpenSecrets() {
       setBusy((now) => (now === press ? null : now));
     }
   };
-  return { view, act, busy, error };
+  return { view, act, busy, error, outcome };
 }
 
 /** The line under a paired phone's, Mac's or Windows PC's summary and its switch, or nothing while Secrets are not open. */
 export function PhoneApprovals({ paired, name }: { paired: string; name: string }) {
-  const { view, act, busy, error } = useOpenSecrets();
+  const { view, act, busy, error, outcome } = useOpenSecrets();
   // In a window on another computer the switch is that computer's own window's (docs/secrets.md).
   const there = useShellStore((s) => (isView(s.thisMac) ? s.thisMac.name : null));
   const approval = view ? phoneApprovalOf(view, paired) : null;
@@ -130,6 +134,7 @@ export function PhoneApprovals({ paired, name }: { paired: string; name: string 
   const confirms = (view.allows ?? "here") === "here";
   const setUp = there !== null && view.setUpHere === true && approval.state !== "on";
   const stop = there !== null && view.signedRemovalsHere && approval.state === "on";
+  const key = view.approverKeyHere?.paired === paired ? view.approverKeyHere : undefined;
   const line =
     approval.state === "waiting"
       ? approval.needs === "windows-hello"
@@ -176,6 +181,35 @@ export function PhoneApprovals({ paired, name }: { paired: string; name: string 
       {line && (
         <span className="fm-devices-summary" role="status">
           {line}
+        </span>
+      )}
+      {(key || outcome) && (
+        <span className="fm-devices-summary" role="status" data-approver-key={key ? "unread" : ""}>
+          {key?.line ?? outcome}
+        </span>
+      )}
+      {key && (
+        <span className="fm-devices-approver-key">
+          <Button
+            variant="secondary"
+            size="sm"
+            pending={busy === "unlock-key"}
+            disabled={busy !== null}
+            onClick={() => void act("unlock-key", { kind: "unlock-approver-key" })}
+          >
+            {m.secretsMacKeyUnlock()}
+          </Button>
+          {key.replace && (
+            <Button
+              variant="ghost"
+              size="sm"
+              pending={busy === "replace-key"}
+              disabled={busy !== null}
+              onClick={() => void act("replace-key", { kind: "replace-approver-key" })}
+            >
+              {m.secretsMacKeyReplace()}
+            </Button>
+          )}
         </span>
       )}
       <SettingError error={error} />

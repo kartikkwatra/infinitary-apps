@@ -124,6 +124,7 @@ Each app flavor uses its own custody name, so the local dev bundle and an isolat
 On a Mac every Electron signed with the local development identity shares one designated requirement, so an Always Allow the person gives `pnpm dev` on the release root lets every such build on that Mac read it.
 Every adapter reports what the platform answered (`value`, `absent`, `locked` or `unavailable`) and never falls back to a file, an environment variable or another store.
 A Linux computer whose TPM can seal keeps its custody in files sealed under that TPM instead: a store chosen for that computer, never a fallback, and a sealed file the TPM cannot open reads unavailable, never absent.
+The Mac's can also discard an item without reading it, for an approval key the app may no longer read ("Remote decisions").
 Each adapter can also remove a slot's item for Reset Infinitary (`docs/reset.md`) or, on Linux, retire the old head after a move, answering `removed`, `absent`, `locked` or `unavailable`.
 The standby lock's custody, under its own name, uses a slot of its own, `post-quantum`, for its ML-KEM half (`docs/devices.md`, "The post-quantum half").
 It also keeps `forge-sign-ins`, the key a computer that runs work seals its own code-host sign-ins with (`docs/helper.md`, "Its own sign-ins").
@@ -1909,6 +1910,27 @@ Allow for this task goes the same way as a task yes over the card's rows,
 offered only by a home whose `formats` lists the task kind;
 from an older home the menu keeps the other allows dim,
 naming that home's computer.
+Installing a build macOS counts as another program leaves that key in the Keychain but refused to the app ([local code signing](local-code-signing.md), "An item's partition").
+The window then says macOS did not let Infinitary read the key,
+never that the Mac is not set up,
+and offers Unlock approvals first on each use card and on that Mac's own row in Settings → Devices (`approverKeyHere`,
+which only the window's program fills).
+Unlock approvals is the same gesture as Secrets' own Unlock over the key's one item, so Always Allow brings Allow back with the same key and nothing to confirm on the home.
+The first build that reads the key also seals a copy of it to that Mac's Secure Enclave (`SealedApproverKey`,
+`src/main/host/darwinSealedApproverKey.ts`),
+in `secret-approver-key.json` in the app's data folder.
+Opening that copy takes this Mac's Enclave and the person's Touch ID or password,
+never a particular build,
+so a later build the Keychain refuses still allows,
+with the one confirmation each Allow asks anyway and no Keychain dialog.
+The file holds no readable private half, and another Mac cannot open it.
+A copy the Enclave no longer opens is removed, and the window offers Unlock approvals again; a Mac without a Secure Enclave keeps no copy and needs Unlock approvals after each such build.
+Once an Unlock left the key refused, both places also offer Make a new key.
+It takes the refused item out without reading it (`SecretCustody.discard`) and keeps the id the home lists that Mac under,
+so the home raises a code card that replaces the approval;
+the home must answer before the old key goes.
+Turning the switch off and on makes a new key the same way.
+A key that reads is never replaced, and a locked keychain keeps its item (`approverKeyRefused.bounded.test.ts` runs every order of four events, with and without a Secure Enclave).
 A Bring into Secrets on a bring that hands kept keys to its program goes the same way: the Mac reads that bring's challenge, confirms, signs and sends its decision with the Bring (`MacApprover.bring`), and while it does not approve, that bring's card says where to set it up, as a use card's does, or, while the home cannot confirm the person, names the devices that can allow, and adds nothing when there are none.
 An unenrolled window names where to approve.
 Older homes keep Always allow and Allow for 10 minutes on the home; Not now goes to the home as pressed.
@@ -1951,6 +1973,8 @@ These remain unproven in the app:
 - Saved decisions, saved task allowances, phone approvals, history export and storage use, and End access against native custody, beyond the journeys' disposable custody.
 - An Allow from a real iPhone or iPad, whose Secure Enclave key and Face ID, Touch ID or passcode only a device has.
 - An Allow from a second Mac's real Touch ID and Keychain, and a program run on a real computer that runs work over its work route.
+- A sealed approval key on a real Mac's Secure Enclave, and a second build allowing with it: the checks open it through a stand-in, and the virtual Macs that run checks have no Secure Enclave.
+  `INFINITARY_SECURE_ENCLAVE_PROBE=1 pnpm vitest run src/main/host/darwinSecureEnclave.test.ts` tries the Enclave with a person at the Mac.
 - An Allow on a real Windows PC through Windows Hello or the Windows password,
   which only a person at the PC can answer,
   and Windows Hello's prompt coming down when its confirmation ends unanswered:

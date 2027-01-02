@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "mac-approvals-after-build",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A Mac can approve secret uses again after a new build",
+      "body": "When macOS keeps a Mac's approval key from a newly installed build, the window says so. Unlock approvals brings Allow back with the same key, and later builds keep it on a Mac with Touch ID or an Apple chip.",
+      "noPicture": "This computer's own build; no release picture is published from it.",
+      "noDocsSite": "The change stays in this computer's own build and is not sent to the project the docs site describes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

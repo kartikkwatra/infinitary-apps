@@ -471,6 +471,7 @@ export class ViewBackend {
       host: () => options.approver?.(),
       label: () => (options.name ? options.name() : computerName()),
       home: () => this.homeName(),
+      paired: () => this.record.grant.deviceId,
       invoke: (channel, args) => this.link.invoke(channel, args),
       authentication: () =>
         options.ownAuthentication?.() ?? macAuthentication(options.approver?.()),
@@ -1019,7 +1020,21 @@ export class ViewBackend {
       const upkeep = listsChange(homeChanges, SIGNED_SECRET_UPKEEP);
       const paired = this.record.grant.deviceId;
       let answer: unknown;
-      if ((signedRemovals || pairedCopy || upkeep) && channel === "inf:secrets:action") {
+      let keyLine: string | undefined;
+      if (channel === "inf:secrets:action") {
+        const { kind } = secretActionSchema.parse(args[0]);
+        if (kind === "unlock-approver-key" || kind === "replace-approver-key") {
+          keyLine = await (kind === "unlock-approver-key"
+            ? this.approver.unlockKey()
+            : this.approver.replaceKey());
+          answer = await this.link.invoke("inf:secrets:view", []);
+        }
+      }
+      if (
+        answer === undefined &&
+        (signedRemovals || pairedCopy || upkeep) &&
+        channel === "inf:secrets:action"
+      ) {
         const input = secretActionSchema.parse(args[0]);
         const read = () => this.link.invoke("inf:secrets:view", []) as Promise<SecretsView>;
         if (signedRemovals && input.kind === "answer" && !input.proof)
@@ -1052,6 +1067,18 @@ export class ViewBackend {
           answer = await this.approver.startingMove(destination, ask);
         } else
           answer = channel === "inf:call:start" ? await this.calls.start(ask, viewer) : await ask();
+      }
+      if (
+        channel === "inf:secrets:action" ||
+        channel === "inf:secrets:view" ||
+        channel === "inf:secrets:entry"
+      ) {
+        const key = await this.approver.keyHere(paired);
+        answer = {
+          ...(answer as SecretsView),
+          ...(key ? { approverKeyHere: key } : {}),
+          ...(keyLine !== undefined ? { message: keyLine } : {}),
+        };
       }
       if (
         (signedRemovals || pairedCopy || setUp || upkeep) &&

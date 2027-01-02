@@ -4,9 +4,17 @@ import { KEYCHAIN_READ_INCOMPLETE_CODE } from "@shared/quota";
 import { SECRET_ASK_CARD_WORDS, secretKeepFields } from "@shared/secrets";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import {
+  AUTH_FAILED,
+  type Dialog,
+  NO_INTERACTION,
+  SCREEN_LOCKED,
+  standInKeychain,
+  USER_CANCELED,
+} from "../../../tests/helpers/standInKeychain";
 import { ProtectedSecrets } from "../../core/secrets/protected";
 import { SecretsSettings } from "../../core/secrets/settings";
-import { createDarwinSecretCustody, type DarwinCustodyApi } from "./darwinSecretCustody";
+import { createDarwinSecretCustody } from "./darwinSecretCustody";
 import type { KeychainFile } from "./keychainProcess";
 import { darwinUnlock, interactiveUnlock } from "./nativeSecrets";
 
@@ -20,69 +28,6 @@ import { darwinUnlock, interactiveUnlock } from "./nativeSecrets";
 // The Mac's real composition (createDarwinSecretCustody, darwinUnlock,
 // interactiveUnlock) runs under SecretsSettings and ProtectedSecrets; only the
 // Security.framework calls and the keychain file's child are stand-ins.
-
-type Caller = "old-team" | "new-team";
-type Dialog = "allow" | "always-allow" | "deny";
-// The OSStatus codes macOS answers: a silent read of an item another team's
-// app made gave errSecAuthFailed on a scratch keychain (INF-7345's live probe).
-const OK = 0;
-const NOT_FOUND = -25300;
-const AUTH_FAILED = -25293;
-const USER_CANCELED = -128;
-const NO_INTERACTION = -25308;
-// What the Keychain process answers behind a locked screen (darwinKeychain.scratch.test.ts).
-const SCREEN_LOCKED = -60008;
-
-/**
- * The login keychain, unlocked, holding generic passwords that trust the team
- * that made them. Another team's silent read is refused; an interactive one
- * shows the access dialog, answered from `dialogs`: Allow hands the value once
- * and changes nothing, Always Allow also trusts the caller from then on.
- */
-function standInKeychain() {
-  const items = new Map<string, { bytes: Buffer; trusts: Set<Caller> }>();
-  const state = {
-    caller: "old-team" as Caller,
-    interaction: false,
-    dialogs: [] as Dialog[],
-    /** Set, macOS refuses an item with this code and shows nothing. */
-    undialogued: undefined as number | undefined,
-  };
-  const shown: string[] = [];
-  const lookup = (service: string, account: string) => {
-    const item = items.get(`${service}/${account}`);
-    if (!item) return { status: NOT_FOUND };
-    if (item.trusts.has(state.caller)) return { status: OK, bytes: Buffer.from(item.bytes) };
-    if (!state.interaction) return { status: AUTH_FAILED };
-    if (state.undialogued !== undefined) return { status: state.undialogued };
-    shown.push(account);
-    const answer = state.dialogs.shift() ?? "deny";
-    if (answer === "deny") return { status: USER_CANCELED };
-    if (answer === "always-allow") item.trusts.add(state.caller);
-    return { status: OK, bytes: Buffer.from(item.bytes) };
-  };
-  const api: DarwinCustodyApi = {
-    setUserInteractionAllowed: (allowed) => {
-      state.interaction = allowed;
-    },
-    read: (service, account) => lookup(service, account),
-    readOffThread: async (service, account) => lookup(service, account),
-    write: (service, account, bytes) => {
-      const key = `${service}/${account}`;
-      const found = lookup(service, account);
-      if (found.status === OK) {
-        const item = items.get(key);
-        if (item) item.bytes = Buffer.from(bytes);
-        return OK;
-      }
-      if (found.status !== NOT_FOUND) return found.status;
-      items.set(key, { bytes: Buffer.from(bytes), trusts: new Set([state.caller]) });
-      return OK;
-    },
-    remove: () => OK,
-  };
-  return { api, state, shown };
-}
 
 type Raised = Omit<Card, "author" | "priority" | "status" | "createdAt">;
 const SERVICE = "Infinitary Secrets";
